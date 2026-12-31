@@ -245,9 +245,11 @@ export function stripeSessionPaid(value: unknown): boolean {
  * order's id, which a refund names (the session's own id where nothing was
  * charged, so there is none). The product is the line's price where the
  * session was read with `line_items`, else the `product_id` the checkout
- * wrote into its metadata. `paidAt` is when the session was created: it
- * holds no time of payment, and the one time that never moves keeps a
- * later read of the order the same.
+ * wrote into its metadata. `paidAt` is the time of its charge, where the
+ * session was read with `payment_intent.latest_charge`: a checkout stays
+ * open for a day, and the 14 days of a withdrawal count from the payment.
+ * With no charge it is when the session was created. Neither moves, so a
+ * later read of the order is the same.
  */
 export function stripeOrderOfSession(value: unknown): ProviderOrder | null {
   const data = raw(value)
@@ -256,7 +258,7 @@ export function stripeOrderOfSession(value: unknown): ProviderOrder | null {
   const customerId = idOf(data.customer)
   const amount = num(data.amount_total)
   const currency = str(data.currency)
-  const paidAt = seconds(data.created)
+  const paidAt = seconds(raw(raw(data.payment_intent)?.latest_charge)?.created) ?? seconds(data.created)
   if (!checkoutId || !customerId || amount === null || !currency || paidAt === null) return null
   const metadata = stringMetadata(data.metadata)
   return {

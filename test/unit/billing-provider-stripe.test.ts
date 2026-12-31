@@ -768,6 +768,20 @@ describe('stripe, beyond the suite', () => {
       expect(first.routes()).toEqual(['GET invoices/ord_1', 'GET checkout/sessions'])
     })
 
+    it('dates a one-time order by its charge, not by the hour its checkout was opened', async () => {
+      const opened = Date.UTC(2026, 11, 2, 9)
+      const paid = opened + 23 * 3600_000
+      const order = async (paymentIntent: Json | string | null) => {
+        const session = { ...sessionObject(orderState({ id: 'pi_1', subscriptionId: null, reason: 'purchase', checkoutId: 'cs_1', metadata: {} })), created: seconds(opened), payment_intent: paymentIntent }
+        const run = harness(request => /\/checkout\/sessions$/.test(request.url.pathname) ? list(session) : request.url.pathname.endsWith('/checkout/sessions/cs_1') ? session : undefined)
+        const { id, paidAt } = await run.adapter.getOrder(paymentIntent ? 'pi_1' : 'cs_1')
+        return { id, paidAt, expanded: [...run.sent[0]!.url.searchParams].flatMap(([key, value]) => key.startsWith('expand') ? [value] : []) }
+      }
+      expect(await order({ id: 'pi_1', object: 'payment_intent', latest_charge: { id: 'ch_1', object: 'charge', created: seconds(paid) } })).toEqual({ id: 'pi_1', paidAt: paid, expanded: ['data.line_items', 'data.payment_intent.latest_charge'] })
+      // Nothing was charged: the checkout has no other time that never moves.
+      expect(await order(null)).toMatchObject({ id: 'cs_1', paidAt: opened })
+    })
+
     it('getSubscription reads the schedule and the price\'s currency_options with the subscription', async () => {
       const { adapter, sent } = harness()
       await adapter.getSubscription('sub_1')

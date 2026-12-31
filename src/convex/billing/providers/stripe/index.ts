@@ -218,8 +218,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
 
   const getOrder = async (orderId: string): Promise<ProviderOrder> => {
     if (orderId.startsWith('pi_')) {
-      // A one-time order is read from its session, which holds the entity, the product and the checkout.
-      const session = stripeListed(await get('order read', 'checkout/sessions', { payment_intent: orderId, limit: 1, expand: ['data.line_items'] }))[0]
+      // A one-time order is read from its session, which holds the entity, the product and the checkout; its charge says when it was paid.
+      const session = stripeListed(await get('order read', 'checkout/sessions', { payment_intent: orderId, limit: 1, expand: ['data.line_items', 'data.payment_intent.latest_charge'] }))[0]
       if (!session) throw new BillingHttpError('stripe', 'order read', 404)
       return readAs('order read', stripeOrderOfSession(session))
     }
