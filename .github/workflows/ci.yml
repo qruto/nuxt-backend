@@ -692,7 +692,7 @@ jobs:
             printf '%s\n' '{ "name": "smoke-strict-pnpm", "private": true, "type": "module" }' > package.json
             printf '%s\n' "export default defineNuxtConfig({ modules: ['nuxt-backend'], telemetry: false })" > nuxt.config.ts
             printf '%s\n' '<template><div>smoke</div></template>' > app/app.vue
-            printf '%s\n' 'publicHoistPattern:' "  - '@convex-dev/*'" 'allowBuilds:' '  esbuild: false' 'minimumReleaseAge: 0' > pnpm-workspace.yaml
+            printf '%s\n' 'allowBuilds:' '  esbuild: false' 'minimumReleaseAge: 0' > pnpm-workspace.yaml
             lagged pnpm add nuxt convex "$TARBALL" \
               && pnpm exec nuxt-backend init \
               && lagged pnpm install --no-frozen-lockfile \

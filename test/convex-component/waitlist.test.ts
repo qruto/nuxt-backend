@@ -26,7 +26,7 @@ const audit = setupAudit(components as never)
 const access = setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit })
 const email = setupEmail(components as never, {})
 // The app moved its sign-in page: the "You're in" email follows the paths file.
-const waitlist = setupWaitlist(components as never, { access, email, paths: { login: '/sign-in' }, questions: { role: ['Writer', 'Illustrator', 'Reader'] } })
+const waitlist = setupWaitlist(components as never, { access, email, rateLimiter: setupRateLimiter(components as never) as never, paths: { login: '/sign-in' }, questions: { role: ['Writer', 'Illustrator', 'Reader'] } })
 
 /** What the sign-in hook does when a new address's code checks in early access. */
 const checkCode = mutationGeneric({

@@ -24,7 +24,7 @@ Uses [`StubBillingOptions`](#stubbillingoptions).
 
 ### backendTest()
 
-**Experimental.** Your app under test.
+**Experimental.** Your app under test: a fresh convex-test instance per call, with the `backend` component mounted, and the Agent and RAG components (`agent`, `rag`) when the app installs them. Call it once per test, so no test sees another's rows.
 
 ```ts
 function backendTest<Schema extends AnySchema>(appSchema: Schema, appModules: Record<string, () => Promise<unknown>>, options?: BackendTestOptions): () => BackendTest<Schema>
@@ -150,8 +150,7 @@ interface StubBillingOptions {
 
 ```ts
 interface BackendTestOptions {
-  // Components your app mounts under a name of its own, beside the ones the scaffold mounts
-  mounts?: Record<string, ComponentTestKit>
+  mounts?: Record<string, ComponentTestKit> // The components your app mounts beside `backend`
 }
 ```
 

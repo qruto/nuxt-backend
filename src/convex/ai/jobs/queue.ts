@@ -72,14 +72,12 @@ export const CATALOG_MARK = 'nuxt-backend:job-error:'
 
 /** The components `backend.ai.defineQueue` reads from your generated `components` object. */
 export interface JobQueueComponents {
-  /** The `backend` component: the queue's rows live there. */
+  /** The `backend` component: the queue's rows live there, and the jobs run on its workflows. */
   backend: object
-  /** The Workflow component the jobs run on, as the scaffold mounts it. */
-  workflow?: WorkflowComponent
 }
 
 /** The backend component's handles the queue calls. */
-type JobBackend = Pick<ComponentApi<'backend'>, 'jobs' | 'adapter' | 'billing'> & Partial<Pick<ComponentApi<'backend'>, 'flags' | 'audit'>>
+type JobBackend = Pick<ComponentApi<'backend'>, 'jobs' | 'adapter' | 'billing' | 'workflow'> & Partial<Pick<ComponentApi<'backend'>, 'flags' | 'audit'>>
 
 /** Jobs a signed-out visitor may start (`backend.ai.defineQueue({ guest })`). */
 export interface GuestJobs {
@@ -165,7 +163,7 @@ export interface JobQueueOptions {
   models?: Record<string, JobModelLimit>
   /** How long a running job may go without a sign of life before it fails and is refunded, in ms. Default 5 minutes. */
   stallAfter?: number
-  /** The Workflow component the jobs run on. Default `components.workflow`. */
+  /** The Workflow component the jobs run on. Default: the package's own. */
   workflow?: WorkflowComponent
   /**
    * Let a signed-out visitor start jobs of the kinds defined with
@@ -586,10 +584,8 @@ export function createQueueCore(components: JobQueueComponents, options: QueueOp
   const context = AI_CONTEXTS.get(options.ai)
   if (!context) throw new TypeError('[nuxt-backend] backend.ai.defineQueue: no AI domain to run jobs on. Set the `ai` key in defineBackend.')
   const { billing, rateLimiter, paused, refuseAi, config: aiConfig, routing } = context
-  const workflowComponent = options.workflow ?? components.workflow
-  if (!workflowComponent) throw new TypeError('[nuxt-backend] backend.ai.defineQueue: no Workflow component. Mount `@convex-dev/workflow` in convex.config.ts as `workflow`, or pass `workflow`.')
-  const workflow = new WorkflowManager(workflowComponent)
   const backend = components.backend as JobBackend
+  const workflow = new WorkflowManager(options.workflow ?? backend.workflow)
   const queue = backend.jobs
   const provenanceRows = (components.backend as unknown as { ai: ProvenanceRefs }).ai
 

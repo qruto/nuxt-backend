@@ -1,4 +1,4 @@
-import { RateLimiter } from '@convex-dev/rate-limiter'
+import type { RateLimiter } from '@convex-dev/rate-limiter'
 import {
   type FunctionReference,
   type GenericDataModel,
@@ -30,7 +30,7 @@ import type { EmailData } from '../../email/templates.js'
 import type { Email } from '../../email/index.js'
 import { verifyHuman } from '../../core/functions.js'
 import { provenVisitor } from '../../core/visitor.js'
-import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
+import type { DEFAULT_LIMITS } from '../../core/rate-limit.js'
 
 // Content duties, the app's half (`defineBackend({ admin: { reports } })`): the
 // one-click report a signed-in person makes (`reportContent`), the public
@@ -453,7 +453,7 @@ export interface ReportsRateLimiter {
  *
  * @internal
  */
-export function createReports(components: { backend: unknown, rateLimiter?: unknown }, options: ReportsOptions, deps: { email: Pick<Email, 'sendTemplate'>, administrators: Administrators, reportPath: string, audit?: EventTrail, rateLimiter?: ReportsRateLimiter }) {
+export function createReports(components: { backend: unknown }, options: ReportsOptions, deps: { email: Pick<Email, 'sendTemplate'>, administrators: Administrators, reportPath: string, audit?: EventTrail, rateLimiter?: ReportsRateLimiter }) {
   if (typeof options?.describe !== 'function' || typeof options.hide !== 'function') {
     throw new TypeError('[nuxt-backend] defineBackend({ admin: { reports } }): `describe` and `hide` are functions: what a reported thing is, and how it is hidden.')
   }
@@ -465,9 +465,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   const { email, administrators } = deps
   const fn = packagedBuilders({ components: components as never, administrators })
   const audit = deps.audit ?? setupAudit(components as never)
-  const limiter = (deps.rateLimiter as RateLimiter<ReportLimits> | undefined) ?? (components.rateLimiter
-    ? new RateLimiter(components.rateLimiter as never, { report: DEFAULT_LIMITS.report, reportGlobal: DEFAULT_LIMITS.reportGlobal, reportAnonymousGlobal: DEFAULT_LIMITS.reportAnonymousGlobal })
-    : undefined)
+  const limiter = deps.rateLimiter as RateLimiter<ReportLimits> | undefined
 
   /** A subject's id as an id of its table, or `null` when it is none (or the table is not the app's). */
   const normalized = (ctx: GenericQueryCtx<GenericDataModel>, subject: { table: string, id: string }): ReportSubject | null => {

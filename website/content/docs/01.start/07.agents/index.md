@@ -200,7 +200,7 @@ The plugin has the newest skills, and your project has those of its own version.
 - **Your users' agents** can't sign in to your app yet ([Roadmap](/docs/start/roadmap#service-app-features)).
 - **Write around the markers, not between them.** `<!-- nuxt-backend-start -->` and `<!-- nuxt-backend-end -->` mark the section, and a refresh replaces what is between. If one is missing or doubled, `init` changes nothing and exits with `1`.
 - **Skills you installed with the skills CLI stay with it.** They are in your `skills-lock.json`, and `init` leaves them alone. To match your version: `npx skills add ./node_modules/nuxt-backend/skills --skill '*' -y`.
-- **pnpm 12 offers the same skills.** Say no, or your agent sees each one twice ([Using strict pnpm](/docs/start/installation#using-strict-pnpm)).
+- **pnpm 12 offers the same skills.** Say no, or your agent sees each one twice ([What pnpm may ask](/docs/start/installation#what-pnpm-may-ask)).
 - **For Convex itself**, `npx convex ai-files install` adds Convex's own guidelines to your project.
 
 ## Related

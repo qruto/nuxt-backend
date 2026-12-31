@@ -422,7 +422,7 @@ function when(at: number | undefined): string {
             :signal="mount.mounted ? 'ok' : 'warn'"
             :title="mount.from"
           >
-            {{ mount.name }}{{ mount.scaffold ? '' : ' · yours' }}
+            {{ mount.name }}
           </SignalBadge>
         </div>
         <NTip
@@ -431,7 +431,7 @@ function when(at: number | undefined): string {
           icon="carbon-warning"
         >
           Not mounted: <code>{{ missingMounts.map(mount => mount.name).join(', ') }}</code>.
-          <code>npx nuxt-backend doctor --fix</code> adds them.
+          Doctor's <code>convex-config</code> finding has the lines to add.
         </NTip>
       </template>
     </PanelCard>

@@ -395,9 +395,8 @@ afterEach(() => {
 })
 
 describe('defineJobQueue', () => {
-  test('refuses a queue it cannot run: no setupAi instance, no Workflow component, a guest rule it cannot keep, a model limit out of order', () => {
+  test('refuses a queue it cannot run: no setupAi instance, a guest rule it cannot keep, a model limit out of order', () => {
     expect(() => defineJobQueue(components as never, { ai: {} as never })).toThrow(/no AI domain to run jobs on/)
-    expect(() => defineJobQueue({ backend: components.backend }, { ai })).toThrow(/no Workflow component/)
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 0 } })).toThrow(/`guest.perVisitor` is a whole number of 1 or more/)
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 1.5 } })).toThrow(/`guest.perVisitor`/)
     const unlimited = setupAi(components as never, { billing })

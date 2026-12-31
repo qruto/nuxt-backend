@@ -4,6 +4,7 @@ import { actionGeneric, componentsGeneric, defineSchema, defineTable, type Funct
 import { v } from 'convex/values'
 import componentKit, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { setupRateLimiter } from '#hub/rate-limit'
 import { backendError, getBackendError } from '#hub/errors'
 import { setupStorage } from '#hub/storage'
 import { exifJpeg, jpegSegments, orientationOf } from '../helpers/images'
@@ -32,6 +33,7 @@ const appSchema = defineSchema({
 })
 
 const storage = setupStorage(components as never, {
+  rateLimiter: setupRateLimiter(components as never),
   maxSize: 4096,
   accept: ['image/png', 'image/jpeg', 'image/webp'],
   quota: { files: 3, bytes: 3000 },

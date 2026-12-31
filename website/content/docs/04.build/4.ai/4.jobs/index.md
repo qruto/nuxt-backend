@@ -35,7 +35,7 @@ It needs the [`ai` key](/docs/build/ai#turn-it-on) in `defineBackend`. Keep the 
 | `models` | [How many calls a minute](/docs/build/ai/jobs/operate#model-limits) each model takes. |
 | `stallAfter` | After how long without a sign of life a job counts as failed. 5 minutes if you leave it out. |
 | `guest` | Lets a visitor [try once](/docs/build/ai/jobs/priority#guests) before they sign up. |
-| `workflow` | The Workflow mount the jobs run on. `components.workflow` if you leave it out. |
+| `workflow` | A Workflow component of your own to run the jobs on. The package's if you leave it out. |
 
 ## Define a job
 
@@ -238,7 +238,7 @@ From your own functions, `jobs.get(ctx, jobId)` reads a job and `jobs.cancel(ctx
 
 - A step runs as a Convex action, so Convex stops it after 30 minutes, or after 10 in a file with `"use node"`.
 - Image models are alpha on Convex's gateway, so they may change (checked on 2026-10-25).
-- Jobs share Convex's workflow component with [email sequences](/docs/build/growth/engage/lifecycle-emails). To separate them, mount a second one and pass it as `workflow`.
+- Jobs share the package's workflow component with [email sequences](/docs/build/growth/engage/lifecycle-emails). To separate them, install and [mount](/docs/build/data/convex#add-a-component) `@convex-dev/workflow`, and pass `components.workflow` as `workflow`.
 
 ## Before you launch
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { LOCK_FILE } from '../../src/api-lock'
 import { BACKEND_FILE } from '../../src/backend-file'
 import { CONFIG_FILE, configFileFinding, configPartsOf } from '../../src/config-file'
-import { readConvexConfigDrift } from '../../src/convex-config'
+import { convexConfigFinding } from '../../src/convex-config'
 import { MANAGED_FILES, MANAGED_MARKER, stamped } from '../../src/managed-files'
 import { ENV_EXAMPLE } from '../../src/setup'
 import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from '../../src/templates'
@@ -86,8 +86,8 @@ describe.each([
     }
   })
 
-  it('mounts every component the managed convex.config.ts mounts', async () => {
-    expect(await readConvexConfigDrift(appDir)).toMatchObject({ missingMounts: [], usedButUnmounted: [], unreadable: [] })
+  it('mounts every component its backend runs on', async () => {
+    expect(await convexConfigFinding(appDir)).toMatchObject({ status: 'pass' })
   })
 
   it('calls defineBackend with the generated config and exports every packaged function', () => {

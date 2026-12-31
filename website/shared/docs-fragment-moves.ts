@@ -15,7 +15,8 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   '/docs/start/concepts/how-it-works#what-one-call-mounts': '/docs/start/concepts/how-it-works#what-it-mounts',
   // Start: the 0.2.0 front door. The scaffold mounts what its helpers use, and agents no longer reach the backend.
   '/docs/start/concepts/how-it-works#the-scaffolded-convexconfigts-mounts-everything': '/docs/start/concepts/how-it-works#the-scaffolded-convexconfigts',
-  '/docs/start/concepts/how-it-works#one-backend-component-plus-the-upstream-components': '/docs/start/concepts/how-it-works#one-backend-component-beside-the-official-ones',
+  '/docs/start/concepts/how-it-works#one-backend-component-plus-the-upstream-components': '/docs/start/concepts/how-it-works#one-backend-component',
+  '/docs/start/installation#using-strict-pnpm': '/docs/start/installation#what-pnpm-may-ask',
   '/docs/start/concepts/how-it-works#agents-and-inbound-webhooks': '/docs/start/concepts/how-it-works#inbound-webhooks',
   // Start: the principles, named for the 0.2.0 decisions.
   '/docs/start/concepts/principles#passwordless-forever': '/docs/start/concepts/principles#email-codes-and-passkeys-only',

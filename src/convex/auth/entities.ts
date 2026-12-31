@@ -11,7 +11,7 @@ import { asMutationCtx, type AuthRuntime } from './runtime.js'
 // sign-in or the workspace stands.
 //
 // Where the auth routes are mounted, `nuxt-backend/http` connects billing
-// as a listener: it knows the catalog and queues on the workpool. Anywhere
+// as a listener: it knows the catalog and the queue. Anywhere
 // else — an app's own function calling `createAuth(ctx).api.*` — nothing
 // listens, so the entity is queued by name on the scheduler, and
 // `backend:startFreePlan` decides (nothing without a free plan, or for the

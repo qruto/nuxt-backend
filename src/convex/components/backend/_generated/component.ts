@@ -6518,6 +6518,15 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    planStarts: {
+      enqueue: FunctionReference<
+        "mutation",
+        "internal",
+        { args: Record<string, any>; start: string },
+        null,
+        Name
+      >;
+    };
     preferences: {
       choose: FunctionReference<
         "mutation",
@@ -6766,6 +6775,34 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { claimed: Record<string, number>; stored: Record<string, number> },
         Name
       >;
+    };
+    rateLimiter: {
+      lib: {
+        checkRateLimit: FunctionReference<"query", "internal", any, any, Name>;
+        creditRateLimit: FunctionReference<
+          "mutation",
+          "internal",
+          any,
+          any,
+          Name
+        >;
+        enqueueUpdates: FunctionReference<
+          "mutation",
+          "internal",
+          any,
+          any,
+          Name
+        >;
+        getValue: FunctionReference<"query", "internal", any, any, Name>;
+        rateLimit: FunctionReference<"mutation", "internal", any, any, Name>;
+        resetRateLimit: FunctionReference<
+          "mutation",
+          "internal",
+          any,
+          any,
+          Name
+        >;
+      };
     };
     records: {
       askedRefund: FunctionReference<
@@ -8494,5 +8531,26 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+    };
+    workflow: {
+      event: {
+        create: FunctionReference<"mutation", "internal", any, any, Name>;
+        send: FunctionReference<"mutation", "internal", any, any, Name>;
+      };
+      journal: {
+        load: FunctionReference<"query", "internal", any, any, Name>;
+        startSteps: FunctionReference<"mutation", "internal", any, any, Name>;
+      };
+      workflow: {
+        cancel: FunctionReference<"mutation", "internal", any, any, Name>;
+        cleanup: FunctionReference<"mutation", "internal", any, any, Name>;
+        complete: FunctionReference<"mutation", "internal", any, any, Name>;
+        create: FunctionReference<"mutation", "internal", any, any, Name>;
+        getStatus: FunctionReference<"query", "internal", any, any, Name>;
+        list: FunctionReference<"query", "internal", any, any, Name>;
+        listByName: FunctionReference<"query", "internal", any, any, Name>;
+        listSteps: FunctionReference<"query", "internal", any, any, Name>;
+        restart: FunctionReference<"mutation", "internal", any, any, Name>;
+      };
     };
   };

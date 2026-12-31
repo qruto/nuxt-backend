@@ -48,8 +48,9 @@ const hooks = vi.hoisted(() => ({ onReply: vi.fn(), onWorkspaceMail: vi.fn() }))
 
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const inbound = { domain: 'in.panels.example', onReply: hooks.onReply, onWorkspaceMail: hooks.onWorkspaceMail }
+const rateLimiter = setupRateLimiter(components as never)
 /** The full setup: a receiving domain, hooks, and a support inbox that test mode holds back from. */
-const email = setupEmail(components as never, { inbound: { ...inbound, support: 'support@panels.example' } })
+const email = setupEmail(components as never, { rateLimiter, inbound: { ...inbound, support: 'support@panels.example' } })
 /** Only a contact mailbox: the copy goes there. */
 const copyOnly = setupEmail(components as never, { contact: { to: 'team@panels.example' } })
 /** A contact mailbox that is a test address: test mode lets the copy through. */
