@@ -53,7 +53,7 @@ Each feature has a task skill in `node_modules/nuxt-backend/skills/<name>/`, and
 `.agents/skills/<name>/` once `init` copies them. Read the one a task needs first.
 
 <!-- generated:router -->
-- `nuxt-backend-auth`: sign-in, sessions, passkeys, roles, user-scoped functions, workspaces and invitations, invite codes and the waitlist, the admin console with impersonation, the activity trail, consents, and account export and deletion. 16 tasks; reach for `nuxt-backend/auth`, `useLoginFlow()`, `useHumanCheck()`.
+- `nuxt-backend-auth`: sign-in, sessions, passkeys, roles, user-scoped functions, workspaces and invitations, invite codes and the waitlist, the admin console with impersonation, the activity trail, consents, and account export and deletion. 17 tasks; reach for `nuxt-backend/auth`, `useLoginFlow()`, `useHumanCheck()`.
 - `nuxt-backend-billing`: the catalog, plans, checkout, the portal, feature gates, plan quotas and credits. 14 tasks; reach for `nuxt-backend/billing`, `usePricing()`, `useBilling()`.
 - `nuxt-backend-growth`: launch phases, offers, referrals, gifts, lifecycle email and the funnel. 9 tasks; reach for `useGifts()`, `nuxt-backend/billing`, `nuxt-backend/data`.
 - `nuxt-backend-email`: transactional email, templates, delivery tracking, the dev inbox and notifications. 8 tasks; reach for `nuxt-backend/email`, `useEmailStatus()`.

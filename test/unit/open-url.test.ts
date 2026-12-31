@@ -2,7 +2,7 @@ import { globSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
-import { openUrl } from '../../src/runtime/core/utils/open-url'
+import { leaveTo, openUrl } from '../../src/runtime/core/utils/open-url'
 
 // The `unit` project runs in Node, so there is no `window` until a test puts
 // one there: the SSR guard is the default, and the browser branches see only
@@ -173,5 +173,31 @@ describe('the one opener', () => {
       .filter(file => !file.endsWith('core/utils/open-url.ts') && !file.startsWith('server/'))
       .filter(file => opens.test(readFileSync(runtime + file, 'utf8')))
     expect(found).toEqual([])
+  })
+})
+
+describe('leaveTo', () => {
+  /** A page whose `location.replace` is watched. */
+  function stubReplace() {
+    const replace = vi.fn<(url: string) => void>()
+    vi.stubGlobal('window', { location: { href: 'https://app.test/connect', replace } })
+    return replace
+  }
+
+  it('does nothing without a window (SSR)', () => {
+    expect(() => leaveTo('https://claude.ai/callback')).not.toThrow()
+  })
+
+  // A program waits at an address of its own kind: a site, a port on this device, an app's scheme.
+  it.each(['https://claude.ai/callback?code=c1', 'http://127.0.0.1:4127/callback?code=c1', 'cursor://anysphere.cursor-mcp/oauth?code=c1'])('goes to %s in place of the page it leaves', (url) => {
+    const replace = stubReplace()
+    leaveTo(url)
+    expect(replace.mock.calls).toEqual([[url]])
+  })
+
+  it.each(['javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'data:text/html,<script>1</script>', 'blob:https://app.test/1', 'file:///etc/hosts', 'about:blank', 'view-source:https://app.test', '/callback', ''])('never goes to %j: the browser would run or show it itself, or it is no address', (url) => {
+    const replace = stubReplace()
+    leaveTo(url)
+    expect(replace).not.toHaveBeenCalled()
   })
 })

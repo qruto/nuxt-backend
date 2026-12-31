@@ -394,6 +394,14 @@ export const MAINTENANCE_TASKS = {
   knownDevices: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'knownDevices', [ctx.db.query('knownDevices')
     .withIndex('lastSeenAt', q => q.lt('lastSeenAt', startedAt - KNOWN_DEVICE_RETENTION_MS))], async row => keepSignedInBefore(ctx, row)),
 
+  // Connected apps: a request once it ran out, a connection and a pair of tokens at their end.
+  agentRequests: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'agentRequests', [ctx.db.query('agentRequests')
+    .withIndex('by_expiresAt', q => q.lt('expiresAt', startedAt))]),
+  agentConnections: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'agentConnections', [ctx.db.query('agentConnections')
+    .withIndex('by_expiresAt', q => q.lt('expiresAt', startedAt))]),
+  agentTokens: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'agentTokens', [ctx.db.query('agentTokens')
+    .withIndex('by_expiresAt', q => q.lt('expiresAt', startedAt))]),
+
   // A suppression the provider lifted, a week on: a late event from before the lift no longer comes.
   suppressions: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'suppressions', [ctx.db.query('suppressions')
     .withIndex('liftedAt_suppressedAt', q => q.gt('liftedAt', 0).lt('liftedAt', startedAt - LIFTED_SUPPRESSION_RETENTION_MS))]),

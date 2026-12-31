@@ -1,0 +1,117 @@
+/*
+ * ConnectedApps's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-connected-apps='root'] {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6rem;
+    color: var(--bk-ink);
+  }
+
+  [data-connected-apps='add'],
+  [data-connected-apps='connected'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  [data-connected-apps='root'] :where(p) {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.55;
+  }
+
+  [data-connected-apps='hint'],
+  [data-connected-apps='dates'],
+  [data-connected-apps='note']:not([data-tone]) {
+    color: var(--bk-muted);
+  }
+
+  [data-connected-apps='address'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  [data-connected-apps='address-input'] {
+    flex: 1 1 16rem;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
+  [data-connected-apps='list'],
+  [data-connected-apps='permissions'] {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  [data-connected-apps='list'] {
+    gap: 0.45rem;
+  }
+
+  [data-connected-apps='permissions'] {
+    font-size: 0.85rem;
+    line-height: 1.55;
+  }
+
+  [data-connected-apps='permission']::before {
+    content: '·';
+    margin-inline-end: 0.5rem;
+    color: var(--bk-muted);
+  }
+
+  [data-connected-apps='app'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.7rem 0.8rem;
+    border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
+    box-shadow: var(--bk-shadow);
+    border-radius: var(--bk-radius);
+  }
+
+  [data-connected-apps='details'] {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-connected-apps='name'] :where(strong) {
+    margin-inline-end: 0.5rem;
+    font-size: 0.95rem;
+  }
+
+  [data-connected-apps='origin'] {
+    color: var(--bk-muted);
+  }
+
+  [data-connected-apps='origin'][data-tone='warn'] {
+    color: var(--bk-warn);
+  }
+
+  [data-connected-apps='disconnect'] {
+    padding: 0.3rem 0.6rem;
+    border-color: color-mix(in srgb, var(--bk-error) 50%, transparent);
+    color: var(--bk-error);
+    font-size: 0.78rem;
+  }
+
+  [data-connected-apps='note'][data-tone='error'] {
+    color: var(--bk-error);
+  }
+
+  /* Focus rests on the message only after the button pressed went: a place, not a control. */
+  [data-connected-apps='message']:focus {
+    outline: none;
+  }
+}

@@ -2,7 +2,7 @@ import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { tryUseNuxtApp, useRuntimeConfig } from '#imports'
 
 /** A ready-made page, by its key under the `pages` module option. */
-export type BackendPageKey = 'acceptInvitation' | 'accessibility' | 'admin' | 'gifts' | 'invite' | 'join' | 'keepAccount' | 'login' | 'pricing' | 'privacy' | 'profile' | 'report' | 'referral' | 'security' | 'settings' | 'subprocessors' | 'terms' | 'unsubscribe' | 'waitlist' | 'welcome'
+export type BackendPageKey = 'acceptInvitation' | 'accessibility' | 'admin' | 'connect' | 'connectedApps' | 'gifts' | 'invite' | 'join' | 'keepAccount' | 'login' | 'pricing' | 'privacy' | 'profile' | 'report' | 'referral' | 'security' | 'settings' | 'subprocessors' | 'terms' | 'unsubscribe' | 'waitlist' | 'welcome'
 
 /**
  * Where each ready-made page mounts unless the `pages` module option moves
@@ -16,6 +16,8 @@ export const DEFAULT_PAGE_PATHS = {
   acceptInvitation: '/accept-invitation',
   accessibility: '/legal/accessibility',
   admin: '/admin',
+  connect: '/connect',
+  connectedApps: '/connected-apps',
   gifts: '/gifts',
   invite: '/invite',
   join: '/join',

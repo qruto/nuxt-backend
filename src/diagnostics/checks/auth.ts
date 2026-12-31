@@ -17,6 +17,7 @@ const BROKEN_BY: Readonly<Record<keyof BackendPaths, string>> = {
   report: 'a statement of reasons\' appeal link lands on a 404',
   settings: 'the billing emails\' manage links land on a 404',
   privacy: 'an access invitation email\'s privacy link lands on a 404',
+  connect: 'an AI assistant sends the person who connects it to a 404',
 }
 
 /**

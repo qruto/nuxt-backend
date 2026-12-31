@@ -394,7 +394,7 @@ describe('without the key of defineBackend', () => {
   test('there is no API, and making a key is refused', async () => {
     resetBackend()
     const backend = defineBackend({ permissions: PERMISSIONS })
-    expect(() => backend.defineApi({} as never)).toThrow(/needs the `apiKeys` key/)
+    expect(() => backend.defineApi({} as never)).toThrow(/needs the `apiKeys` or the `agents` key/)
     resetBackend()
     expect(() => defineBackend({ apiKeys: {} })).toThrow(/needs `permissions` beside it/)
   })

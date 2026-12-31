@@ -15,6 +15,7 @@ export const config = {
     report: '/report',
     settings: '/settings',
     privacy: '/legal/privacy',
+    connect: '/connect',
   },
   brand: {},
   labels: {},

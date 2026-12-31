@@ -18,8 +18,12 @@ import { type ApiEndpoints, type ApiRoute, type ApiRouteDescription, describeRou
 
 /** Who calls an endpoint, as its handler reads it. */
 export interface EndpointCaller {
-  /** The program that calls: a workspace's API key. */
-  caller: Pick<ProgramCaller, 'kind' | 'id' | 'name'>
+  /**
+   * The program that calls: a workspace's API key (`key`), or, for an
+   * endpoint with `tool`, a person's AI assistant (`agent`). An assistant
+   * acts for someone, whose account `userId` names.
+   */
+  caller: { kind: 'key', id: string, name: string } | { kind: 'agent', id: string, name: string, userId: string }
   /** The workspace it works in. Read and write nothing of another one. */
   workspace: ProgramCaller['workspace']
 }
@@ -45,7 +49,7 @@ export interface MutationEndpointOptions<Args extends PropertyValidators, Return
   args: Args
   /** What it answers; `v.null()` for nothing. */
   returns: Returns
-  /** A limit it spends per caller, a name of `limits`, beside the `apiKey` and `apiWorkspace` ones every call spends. */
+  /** A limit it spends, a name of `limits`, counted per API key, and per person for their AI assistants together. It comes beside the ones every call spends. */
   limit?: string
   handler: (ctx: EndpointMutationCtx, args: ObjectType<Args>) => Infer<Returns> | Promise<Infer<Returns>>
 }
@@ -170,6 +174,15 @@ function answerOf(ctx: GenericQueryCtx<RegisteredDataModel>, route: ApiRoute, va
 const fingerprint = (input: unknown): string => JSON.stringify(input, (_field, value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1)) : value)
 
+/** Who calls, as a handler reads it: of a key, not who made it, since it stands for its workspace. */
+const callerOf = ({ kind, id, name, userId }: ProgramCaller): EndpointCaller['caller'] => kind === 'agent' ? { kind, id, name, userId } : { kind, id, name }
+
+/** Whose limit a call spends: a key's own, and a person's for all their assistants, since connecting one more must not give them more. */
+const spenderOf = (program: ProgramCaller): string => program.kind === 'agent' ? program.userId : callerKey(program)
+
+/** What a program is called in a refusal it reads. */
+const PROGRAM_WORDS = { key: 'key', agent: 'connection' } as const
+
 /** What is wrong with an endpoint this backend cannot serve, or nothing. */
 function unservable({ feature, limit, kind }: Endpoint, deps: EndpointDeps): string | undefined {
   if (feature !== undefined && !deps.billing) return 'names a `feature`, which needs the `billing` key of defineBackend'
@@ -205,12 +218,14 @@ export function defineApi(endpoints: ApiEndpoints, deps: EndpointDeps): Api {
   /** The program that calls, live now and allowed to; the ctx its call runs with. */
   const admit = async <Ctx extends AuthorizationCtx>(ctx: Ctx, { kind, id }: ApiCall['caller']) => {
     const program = await (Object.hasOwn(deps.programs, kind) ? deps.programs[kind]!(ctx, id) : null)
-    if (!program) throw refuse('unauthenticated', {}, 'The key does not work any more.')
-    return { program, acting: Object.assign(actingAs(ctx, program), { caller: { kind: program.kind, id: program.id, name: program.name }, workspace: { ...program.workspace } }) }
+    if (!program) throw refuse('unauthenticated', {}, `The ${kind === 'agent' ? PROGRAM_WORDS.agent : PROGRAM_WORDS.key} does not work any more.`)
+    return { program, acting: Object.assign(actingAs(ctx, program), { caller: callerOf(program), workspace: { ...program.workspace } }) }
   }
 
-  const requirePermission = (program: ProgramCaller, { permission }: Endpoint): void => {
-    if (!program.permissions.includes(permission)) throw refuse('forbidden', { reason: 'permission', permission }, `The key does not have the permission ${permission}.`)
+  const requireAllowed = (program: ProgramCaller, { permission, tool }: Endpoint): void => {
+    // An assistant reaches what the app offers assistants, and nothing else of the list.
+    if (program.kind === 'agent' && !tool) throw refuse('not_found', {}, 'There is no such tool.')
+    if (!program.permissions.includes(permission)) throw refuse('forbidden', { reason: 'permission', permission }, `The ${PROGRAM_WORDS[program.kind]} does not have the permission ${permission}.`)
   }
 
   const run = async (acting: AuthorizationCtx & EndpointCaller, route: ApiRoute, input: unknown): Promise<string> => {
@@ -225,7 +240,7 @@ export function defineApi(endpoints: ApiEndpoints, deps: EndpointDeps): Api {
     handler: async (ctx, call): Promise<ApiAnswer> => {
       const { program, acting } = await admit(ctx, call.caller)
       const { route, input } = find(call, 'query')
-      requirePermission(program, route.endpoint)
+      requireAllowed(program, route.endpoint)
       if (route.endpoint.feature !== undefined) await deps.billing!.requireFeature(acting, route.endpoint.feature)
       return { json: await run(acting, route, input()), replayed: false }
     },
@@ -237,7 +252,7 @@ export function defineApi(endpoints: ApiEndpoints, deps: EndpointDeps): Api {
     handler: async (ctx: GenericMutationCtx<RegisteredDataModel>, call: ApiCall): Promise<ApiAnswer> => {
       const { program, acting } = await admit(ctx, call.caller)
       const { route, input: readFrom } = find(call, 'mutation')
-      requirePermission(program, route.endpoint)
+      requireAllowed(program, route.endpoint)
       const input = readFrom()
       const { token } = call
       const caller = callerKey(program)
@@ -250,7 +265,7 @@ export function defineApi(endpoints: ApiEndpoints, deps: EndpointDeps): Api {
       }
       const { feature, limit } = route.endpoint
       if (feature !== undefined) await deps.billing!.requireFeature(acting, feature)
-      if (limit !== undefined) await deps.limiter.limit(ctx as never, limit as never, { key: caller, throws: true } as never)
+      if (limit !== undefined) await deps.limiter.limit(ctx as never, limit as never, { key: spenderOf(program), throws: true } as never)
       const json = await run(acting, route, input)
       if (token !== undefined) await ctx.runMutation(deps.replies.keepReply, { caller, token, request, reply: json })
       return { json, replayed: false }

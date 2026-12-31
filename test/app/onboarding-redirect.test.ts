@@ -178,7 +178,7 @@ describe('the redirect to the first run', () => {
     expect(push).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['/welcome', '/accept-invitation', '/login', '/invite', '/waitlist', '/account/keep', '/fr/welcome'])('leaves a person on %s where they are', async (here) => {
+  it.each(['/welcome', '/accept-invitation', '/connect', '/login', '/invite', '/waitlist', '/account/keep', '/fr/welcome'])('leaves a person on %s where they are', async (here) => {
     goTo(here)
     await start()
     expect(push).not.toHaveBeenCalled()

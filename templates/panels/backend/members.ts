@@ -9,3 +9,9 @@ export async function isMember(ctx: Pick<QueryCtx, 'runQuery'>, workspaceId: str
   })
   return member !== null
 }
+
+/** The address of a person's account: whoever calls as an API key or an assistant has no `ctx.user` to read it from. */
+export async function emailOf(ctx: Pick<QueryCtx, 'runQuery'>, userId: string): Promise<string> {
+  const user = await ctx.runQuery(components.backend.adapter.findOne, { model: 'user', where: [{ field: '_id', value: userId }] })
+  return (user as { email?: string } | null)?.email ?? ''
+}

@@ -225,8 +225,8 @@ export function createBillingContext(components: BillingComponents, config: Setu
   /**
    * Resolve the billing entity: `billing.resolveEntity` when given,
    * else identity claims — the active workspace (org mode) or the signed-in
-   * user (user mode) — or the API key that calls: its workspace, or the
-   * account that made it. Claims carry `email` and `activeOrganizationId` via
+   * user (user mode) — or the program that calls: its workspace, or the
+   * account behind it. Claims carry `email` and `activeOrganizationId` via
    * this package's JWT payload. Every Convex context has `auth`, and an
    * internal call with no caller has a `null` identity: the default resolves
    * it to nobody, and a custom resolver is handed the context to do the same.
@@ -285,16 +285,16 @@ export function createBillingContext(components: BillingComponents, config: Setu
     : backendError('no_workspace', {}, detail)
 
   /**
-   * The same for a call by an API key, which was read fresh as the call was
-   * let in: it spends and reads what its workspace pays for, and changes
+   * The same for a call by an API key or a person's assistant, which was read
+   * fresh as the call was let in: it spends and reads what its workspace pays for, and changes
    * nothing of how it pays.
    */
   const decideForProgram = async (ctx: RunQueryCtx & { auth?: Auth }, program: ProgramCaller, rule: BillingAccessRule): Promise<BillingEntity | Error> => {
-    if (rule.access !== 'member') return backendError('forbidden', { reason: 'permission' }, '[nuxt-backend] Billing: an API key reads and spends what its workspace pays for. Buying, and changing the plan, takes a person.')
+    if (rule.access !== 'member') return backendError('forbidden', { reason: 'permission' }, '[nuxt-backend] Billing: an API key or an assistant reads and spends what its workspace pays for. Buying, and changing the plan, takes a person.')
     const entity = await resolveFor(ctx, rule)
     if (entity instanceof Error) return entity
-    if (!entity) return noEntity('[nuxt-backend] Billing found no billing entity for this API key.')
-    if (billTo === 'workspace' && entity.id !== program.workspace.id) return backendError('forbidden', { reason: 'not_member' }, '[nuxt-backend] Billing: this API key works in another workspace.')
+    if (!entity) return noEntity('[nuxt-backend] Billing found no billing entity for this program.')
+    if (billTo === 'workspace' && entity.id !== program.workspace.id) return backendError('forbidden', { reason: 'not_member' }, '[nuxt-backend] Billing: this program works in another workspace.')
     return entity
   }
 

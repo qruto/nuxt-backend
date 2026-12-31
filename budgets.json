@@ -1,12 +1,12 @@
 {
   "tarball": {
     "measured": {
-      "bytes": 11447537,
-      "files": 2293
+      "bytes": 11683203,
+      "files": 2334
     },
     "ceiling": {
-      "bytes": 12100000,
-      "files": 2408
+      "bytes": 12300000,
+      "files": 2451
     }
   },
   "install": {
@@ -49,11 +49,11 @@
     "measured": {
       "start": {
         "pages": 19,
-        "words": 21277
+        "words": 21249
       },
       "build": {
-        "pages": 93,
-        "words": 118683
+        "pages": 94,
+        "words": 120661
       },
       "test": {
         "pages": 7,
@@ -61,15 +61,15 @@
       },
       "ship": {
         "pages": 20,
-        "words": 36125
+        "words": 36275
       },
       "operate": {
         "pages": 9,
-        "words": 19734
+        "words": 19814
       },
       "reference": {
         "pages": 42,
-        "words": 145933
+        "words": 148293
       }
     },
     "ceiling": {
@@ -78,8 +78,8 @@
         "words": 22400
       },
       "build": {
-        "pages": 98,
-        "words": 125000
+        "pages": 99,
+        "words": 127000
       },
       "test": {
         "pages": 8,
@@ -87,24 +87,24 @@
       },
       "ship": {
         "pages": 21,
-        "words": 38000
+        "words": 38100
       },
       "operate": {
         "pages": 10,
-        "words": 20800
+        "words": 20900
       },
       "reference": {
         "pages": 45,
-        "words": 154000
+        "words": 156000
       }
     }
   },
   "security-sink": {
     "measured": {
-      "suppressions": 48
+      "suppressions": 49
     },
     "ceiling": {
-      "suppressions": 48
+      "suppressions": 49
     }
   }
 }

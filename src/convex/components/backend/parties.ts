@@ -13,6 +13,9 @@ export const ERASED_PREFIX = 'erased:'
 /** What an API key's id carries where an account's would stand (`callerKey`). */
 const KEY_PREFIX = 'key:'
 
+/** What the id of someone's AI assistant carries there. */
+const AGENT_PREFIX = 'agent:'
+
 /** Who someone named is to the reader. */
 export { vPartyKind } from '../../events/validators.js'
 
@@ -33,6 +36,10 @@ export function nameReader(ctx: QueryCtx) {
       const keyId = ctx.db.normalizeId('apiKeys', id)
       return keyId ? (await ctx.db.get('apiKeys', keyId))?.name ?? null : null
     },
+    agent: async (id: string) => {
+      const connectionId = ctx.db.normalizeId('agentConnections', id)
+      return connectionId ? (await ctx.db.get('agentConnections', connectionId))?.app.name ?? null : null
+    },
     workspace: (id: string) => cached(workspaces, id, async () => {
       const workspaceId = ctx.db.normalizeId('organization', id)
       return workspaceId ? (await ctx.db.get('organization', workspaceId))?.name ?? null : null
@@ -42,7 +49,7 @@ export function nameReader(ctx: QueryCtx) {
 
 /** Someone a row names, as its reader may know them (`id` is null for an administrator and the app, and an erased account's pseudonym). */
 export interface NamedParty {
-  kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased'
+  kind: 'you' | 'user' | 'key' | 'agent' | 'administrator' | 'app' | 'erased'
   id: string | null
   name: string | null
 }
@@ -51,12 +58,14 @@ export interface NamedParty {
  * Who an id is to the reader: `app` for none, `erased` for an account since
  * erased, by the pseudonym its rows share, `you` for the reader, `administrator` (unnamed) when an
  * administrator acted on the reader's account, `key` for one of the
- * workspace's API keys by its name, else the other account by its name.
+ * workspace's API keys and `agent` for someone's AI assistant, each by its
+ * name while there is one, else the other account by its name.
  */
 export async function partyOf(names: ReturnType<typeof nameReader>, id: string | undefined, viewerId: string, administrator: boolean): Promise<NamedParty> {
   if (id === undefined) return { kind: 'app', id: null, name: null }
   if (id.startsWith(ERASED_PREFIX)) return { kind: 'erased', id, name: null }
   if (id.startsWith(KEY_PREFIX)) return { kind: 'key', id, name: await names.key(id.slice(KEY_PREFIX.length)) }
+  if (id.startsWith(AGENT_PREFIX)) return { kind: 'agent', id, name: await names.agent(id.slice(AGENT_PREFIX.length)) }
   if (id === viewerId) return { kind: 'you', id, name: await names.user(id) }
   if (administrator) return { kind: 'administrator', id: null, name: null }
   return { kind: 'user', id, name: await names.user(id) }

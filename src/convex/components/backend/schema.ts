@@ -5,6 +5,7 @@ import { emailTables, inboundTables, notificationTables, preferenceTables, annou
 import { aiTables, jobTables, reportTables } from './schema/ai.tables.js'
 import { storageTables } from './schema/data.tables.js'
 import { accessTables, waitlistTables } from './schema/access.tables.js'
+import { agentTables } from './schema/agents.tables.js'
 import { apiKeyTables } from './schema/keys.tables.js'
 import { flagTables } from './schema/flags.tables.js'
 import { auditTables, funnelTables } from './schema/events.tables.js'
@@ -17,6 +18,7 @@ export * from './schema/email.tables.js'
 export * from './schema/ai.tables.js'
 export * from './schema/data.tables.js'
 export * from './schema/access.tables.js'
+export * from './schema/agents.tables.js'
 export * from './schema/flags.tables.js'
 export * from './schema/events.tables.js'
 export * from './schema/core.tables.js'
@@ -26,8 +28,8 @@ export * from './schema/keys.tables.js'
 export const authSchema: SchemaDefinition<typeof tables, true> = defineSchema(tables)
 
 /** Every table, named by its group: inferred, the declarations would spell each table out once more. */
-type Tables = typeof tables & typeof billingTables & typeof aiTables & typeof webhookTables & typeof emailTables & typeof maintenanceTables & typeof auditTables & typeof flagTables & typeof accountTables & typeof consentTables & typeof inboundTables & typeof accessTables & typeof waitlistTables & typeof referralTables & typeof storageTables & typeof jobTables & typeof notificationTables & typeof preferenceTables & typeof announcementTables & typeof lifecycleTables & typeof monitoringTables & typeof reportTables & typeof suppressionTables & typeof deviceTables & typeof funnelTables & typeof apiKeyTables
+type Tables = typeof tables & typeof billingTables & typeof aiTables & typeof webhookTables & typeof emailTables & typeof maintenanceTables & typeof auditTables & typeof flagTables & typeof accountTables & typeof consentTables & typeof inboundTables & typeof accessTables & typeof waitlistTables & typeof referralTables & typeof storageTables & typeof jobTables & typeof notificationTables & typeof preferenceTables & typeof announcementTables & typeof lifecycleTables & typeof monitoringTables & typeof reportTables & typeof suppressionTables & typeof deviceTables & typeof funnelTables & typeof apiKeyTables & typeof agentTables
 
-/** Full component schema: auth + billing cache + AI plumbing + webhook log + email plumbing + maintenance + the audit trail + flags + export and erasure + the contact form and inbound mail + launch access + the waitlist + the referral program + files + the job queue + notifications + email preferences + announcements + lifecycle email + the growth funnel. */
-const schema: SchemaDefinition<Tables, true> = defineSchema({ ...tables, ...billingTables, ...aiTables, ...webhookTables, ...emailTables, ...maintenanceTables, ...auditTables, ...flagTables, ...accountTables, ...consentTables, ...inboundTables, ...accessTables, ...waitlistTables, ...referralTables, ...storageTables, ...jobTables, ...notificationTables, ...preferenceTables, ...announcementTables, ...lifecycleTables, ...monitoringTables, ...reportTables, ...suppressionTables, ...deviceTables, ...funnelTables, ...apiKeyTables })
+/** Full component schema: auth + billing cache + AI plumbing + webhook log + email plumbing + maintenance + the audit trail + flags + export and erasure + the contact form and inbound mail + launch access + the waitlist + the referral program + files + the job queue + notifications + email preferences + announcements + lifecycle email + the growth funnel + API keys + connected AI assistants. */
+const schema: SchemaDefinition<Tables, true> = defineSchema({ ...tables, ...billingTables, ...aiTables, ...webhookTables, ...emailTables, ...maintenanceTables, ...auditTables, ...flagTables, ...accountTables, ...consentTables, ...inboundTables, ...accessTables, ...waitlistTables, ...referralTables, ...storageTables, ...jobTables, ...notificationTables, ...preferenceTables, ...announcementTables, ...lifecycleTables, ...monitoringTables, ...reportTables, ...suppressionTables, ...deviceTables, ...funnelTables, ...apiKeyTables, ...agentTables })
 export default schema

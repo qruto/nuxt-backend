@@ -65,7 +65,7 @@ export function isPageOff(pages: ModulePagesOptions | undefined, key: BackendPag
  *
  * @internal
  */
-export function pagesOf(pages: ModulePagesOptions | undefined, capabilities: { billing: boolean }): ModulePagesOptions {
+export function pagesOf(pages: ModulePagesOptions | undefined, capabilities: Record<NonNullable<BackendPageDef['capability']>, boolean>): ModulePagesOptions {
   const off = BACKEND_PAGE_DEFS.filter(def => def.capability && !capabilities[def.capability]).map(def => [def.key, false])
   return { ...pages, ...Object.fromEntries(off) }
 }
@@ -132,13 +132,14 @@ export function privatePagePaths(pages: ModulePagesOptions | undefined): string[
  * page's rules, though anyone may open it. Nitro matches rules case-sensitively and the
  * router does not, so the exemption holds at the exact path only; a wildcard
  * caching rule over a private page draws a warning at startup
- * ({@link cachingRulesOver}). The rules follow the path, not the component, so
+ * ({@link cachingRulesOver}). A page that grants access (`unframed`) also
+ * tells browsers to show it in no other site's frame. The rules follow the path, not the component, so
  * an app page at the same path gets them too; a rule the app sets for that
  * exact path wins key by key.
  *
  * @internal
  */
-export function pageRouteRules(def: Pick<BackendPageDef, 'auth' | 'noindex' | 'uncached'>): Record<string, unknown> {
+export function pageRouteRules(def: Pick<BackendPageDef, 'auth' | 'noindex' | 'uncached' | 'unframed'>): Record<string, unknown> {
   if (!def.auth && !def.uncached) return def.noindex ? { prerender: false, robots: false } : { prerender: false }
   return {
     prerender: false,
@@ -147,7 +148,7 @@ export function pageRouteRules(def: Pick<BackendPageDef, 'auth' | 'noindex' | 'u
     isr: false,
     robots: false,
     sitemap: false,
-    headers: { 'cache-control': 'private, no-store' },
+    headers: { 'cache-control': 'private, no-store', ...def.unframed ? { 'x-frame-options': 'DENY' } : {} },
   }
 }
 

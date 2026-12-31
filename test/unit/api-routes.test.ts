@@ -133,6 +133,12 @@ describe('the list of endpoints', () => {
     expect(() => match('GET', '/strips/%E0%A4%A')).toThrow('not readable')
   })
 
+  it('refuses a tool whose name is longer than a model takes', () => {
+    const deep = `GET /${'chapters-of-a-very-long-story/'.repeat(3)}latest` as const
+    expect(() => list({ [deep]: read({ tool: true }) })).toThrow('at most 64 characters')
+    expect(list({ [deep]: read() })).toHaveLength(1)
+  })
+
   it('describes itself, for whoever calls it', () => {
     const [route] = list({ 'POST /strips/{id}': write({ args: { ...id, title: v.string() }, fields: { title: 'At most 80 characters.' }, description: 'Costs one credit.', feature: 'api', tool: true }) })
     expect(describeRoute(route!)).toEqual({

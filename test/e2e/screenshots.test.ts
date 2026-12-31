@@ -11,8 +11,9 @@ import { billingRead } from '../helpers/billing-reads'
 import { prepareStarterVariant } from './helpers/example-app'
 
 // Every page the module mounts, photographed: the production build of
-// `templates/starter`, with `billing` and `apiKeys` turned on in `backend.ts` so
-// the pricing page has plans to show and the settings page keys, against a stub deployment, signed in for the pages
+// `templates/starter`, with `billing`, `apiKeys` and `agents` turned on in
+// `backend.ts` so the pricing page has plans to show, the settings page keys,
+// and the pages for AI assistants exist, against a stub deployment, signed in for the pages
 // behind the auth middleware, at a phone and a desktop width, in the light
 // and the dark scheme. The screenshots land in `.qa/module-pages/<engine>/` (CI uploads them
 // as the `module-page-screenshots-<engine>` artifacts), so a pull request that changes
@@ -73,6 +74,22 @@ const stub = await startConvexStub({
     'backend:listGifts': () => [],
     // The workspace's owner: the pages show the buttons a billing manager gets.
     'backend:getBilling': () => billingRead(),
+    // An assistant whose site proves its name asks to work for the person, who connected two before.
+    'backend:reviewConnection': () => ({
+      kind: 'ask',
+      requestId: 'request_1',
+      app: { name: 'Claude', host: 'claude.ai' },
+      redirect: { host: 'claude.ai', local: false },
+      permissions: [{ name: 'strips:read', label: 'See your strips' }, { name: 'strips:write', label: 'Draw and change strips' }],
+      workspaces: [{ id: WORKSPACE.id, name: WORKSPACE.name, permissions: ['strips:read', 'strips:write'] }, { id: SIDE.id, name: SIDE.name, permissions: ['strips:read'] }],
+    }),
+    'backend:listConnectedApps': () => ({
+      address: 'https://acme.example/mcp',
+      apps: [
+        { id: 'connection_1', app: { name: 'Claude', host: 'claude.ai' }, workspace: { id: WORKSPACE.id, name: WORKSPACE.name }, permissions: [{ name: 'strips:read', label: 'See your strips' }, { name: 'strips:write', label: 'Draw and change strips' }], connectedAt: Date.parse('2026-01-05'), lastUsedAt: Date.parse('2026-01-20'), expiresAt: Date.parse('2099-01-01') },
+        { id: 'connection_2', app: { name: 'Cursor', host: null }, workspace: { id: SIDE.id, name: SIDE.name }, permissions: [], connectedAt: Date.parse('2026-01-03'), lastUsedAt: Date.parse('2026-01-04'), expiresAt: Date.parse('2099-01-01') },
+      ],
+    }),
     // The admin console's accounts: the administrator and one other.
     'backend:listAdminUsers': () => ({
       page: [
@@ -112,7 +129,7 @@ stub
   .route('GET /api/auth/list-sessions', () => ({ body: [SESSION] }))
   .route('GET /api/auth/organization/get-invitation', () => ({ body: { id: 'inv_1', organizationName: 'Acme', inviterEmail: 'grace@example.com', role: 'member', status: 'pending' } }))
 
-const app = prepareStarterVariant('screenshots', `billing: { catalog: {} }, permissions: { 'invoices:read': 'Read invoices', 'invoices:write': 'Create and change invoices' }, apiKeys: {}`)
+const app = prepareStarterVariant('screenshots', `billing: { catalog: {} }, permissions: { 'invoices:read': 'Read invoices', 'invoices:write': 'Create and change invoices' }, apiKeys: {}, agents: {}`)
 const rootDir = app.rootDir
 
 afterAll(async () => {
@@ -152,6 +169,8 @@ const READY: Record<string, string> = {
   acceptInvitation: '[data-invitation="ready"]',
   join: '[data-state="ready"]',
   admin: '[data-admin="user"]',
+  connect: '[data-connect="permission"]',
+  connectedApps: '[data-connected-apps="app"]',
 }
 const shots = BACKEND_PAGE_DEFS.flatMap(def => WIDTHS.flatMap(width => SCHEMES.map(scheme => ({ key: def.key, path: pages[def.key], width, scheme }))))
 

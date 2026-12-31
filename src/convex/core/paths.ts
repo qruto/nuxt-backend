@@ -1,5 +1,6 @@
 import {
   DEFAULT_AUTH_ROUTE,
+  DEFAULT_CONNECT_PATH,
   DEFAULT_INVITATION_PATH,
   DEFAULT_KEEP_ACCOUNT_PATH,
   DEFAULT_LOGIN_PATH,
@@ -37,6 +38,8 @@ export interface BackendPaths {
   settings: string
   /** The privacy policy (`pages.privacy`, the packaged legal page): where an access invitation email ("Email them") links. */
   privacy: string
+  /** The page a person's AI assistant sends them to, to allow it (`pages.connect`): what the backend names as its OAuth authorization endpoint. */
+  connect: string
 }
 
 /** The paths every key takes when nuxt.config sets none: each page's default path. */
@@ -51,6 +54,7 @@ export const DEFAULT_BACKEND_PATHS: Readonly<BackendPaths> = Object.freeze({
   report: DEFAULT_REPORT_PATH,
   settings: DEFAULT_SETTINGS_PATH,
   privacy: DEFAULT_PRIVACY_PATH,
+  connect: DEFAULT_CONNECT_PATH,
 })
 
 /** The keys of {@link BackendPaths}, in the order the generated file writes them. */

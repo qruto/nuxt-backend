@@ -143,6 +143,7 @@
       "backupCodesNew": "Make new backup codes",
       "backupCodesMaking": "Making new codes…",
       "sessions": "Active sessions",
+      "connectedApps": "Connected apps",
       "sessionsLoading": "Loading sessions…",
       "unknownDevice": "Unknown device",
       "device": "{browser} · {os}",
@@ -252,6 +253,62 @@
         "expired": "This invite link has expired. Ask whoever sent it for a new one.",
         "usedUp": "Every place on this invite link is taken. Ask whoever sent it for a new one."
       }
+    },
+    "connect": {
+      "title": "Connect an assistant",
+      "loading": "Checking who is asking…",
+      "asks": "{app} wants to use this app for you.",
+      "proven": "It comes from {host}.",
+      "unproven": "Nobody has checked this name: any program can call itself that. Go on only if you started this yourself, just now.",
+      "signedInAs": "You are signed in as {email}.",
+      "workspace": "Workspace it works in",
+      "onlyWorkspace": "It will work in {workspace} only.",
+      "permissions": "What it may do",
+      "permissionsHint": "It never gets more than you may do yourself.",
+      "noPermissions": "It will see your name and the name of the workspace, and nothing else.",
+      "withheld": "It asked for more than your role in {workspace} allows, so that is left out.",
+      "answersTo": "Your answer goes to {host}.",
+      "answersToDevice": "Your answer goes to a program on this device.",
+      "allow": "Allow",
+      "allowing": "Connecting…",
+      "deny": "Don't allow",
+      "denying": "Refusing…",
+      "allowed": "{app} is connected. If nothing else opens, close this page and go back to it.",
+      "declined": "{app} was not connected.",
+      "manage": "See your connected apps",
+      "returned": "{app} asked for something this app can't give it, so nothing was connected.",
+      "goBack": "Go back to {app}",
+      "refused": {
+        "bad_request": "This link is not complete. Go back to your assistant and connect it again.",
+        "unknown_app": "We couldn't check who is asking, so nothing was connected. Go back to your assistant and try again.",
+        "redirect_mismatch": "This link would send your answer to an address the assistant never named, so we stopped it.",
+        "no_workspace": "You are in no workspace yet, so there is nothing to connect. Create one, then connect your assistant again."
+      },
+      "failed": "That didn't work. {message}"
+    },
+    "connectedApps": {
+      "title": "Connected apps",
+      "add": "Connect an AI assistant",
+      "addHint": "In Claude, ChatGPT, Cursor or another assistant, add a connector (some call it an MCP server) with this address. It brings you back here to choose what it may do.",
+      "address": "Address for your assistant",
+      "copy": "Copy address",
+      "copied": "Address copied.",
+      "copyFailed": "The browser didn't allow copying. Select the address and copy it yourself.",
+      "list": "Connected now",
+      "loading": "Loading connected apps…",
+      "empty": "No assistant is connected.",
+      "unproven": "unchecked name",
+      "worksIn": "Works in {workspace}",
+      "noPermissions": "Sees your name and the workspace's name only",
+      "connectedOn": "Connected {date}",
+      "lastUsed": "Last used {date}",
+      "disconnect": "Disconnect",
+      "disconnectNamed": "Disconnect {app} from {workspace}",
+      "disconnecting": "Disconnecting…",
+      "disconnectConfirm": "Disconnect {app}? It loses access to {workspace} at once.",
+      "disconnected": "{app} is disconnected.",
+      "confirmAccept": "Disconnect",
+      "confirmCancel": "Cancel"
     },
     "pricing": {
       "title": "Pricing",
@@ -643,6 +700,8 @@
         "app": "The app",
         "key": "The API key {name}",
         "keyUnnamed": "A deleted API key",
+        "agent": "The assistant {name}",
+        "agentUnnamed": "A disconnected assistant",
         "erased": "A deleted account",
         "unknown": "Someone"
       },
@@ -652,6 +711,8 @@
         "app": "the app",
         "key": "the API key {name}",
         "keyUnnamed": "a deleted API key",
+        "agent": "the assistant {name}",
+        "agentUnnamed": "a disconnected assistant",
         "erased": "a deleted account",
         "unknown": "someone"
       },
@@ -683,6 +744,11 @@
           "email_changed": "{actor} changed the email address",
           "session_revoked": "{actor} signed a session out",
           "new_device": "{actor} signed in from a new device"
+        },
+        "agent": {
+          "connected": "{actor} connected {app} to {workspace}",
+          "disconnected": "{actor} disconnected {app} from {workspace}",
+          "token_reused": "{actor} disconnected {app} from {workspace}: a used-up token came back"
         },
         "workspace": {
           "created": "{actor} created {workspace}",
@@ -2248,6 +2314,10 @@
           "holds": "The devices the account signed in from, for new-device alerts. Each is a keyed hash of the device's browser, system and network range, never the fingerprint itself. Beside the hash are the browser and system names, when the device was first and last seen, and whether its first sign-in was alerted. An alerted device also keeps the ids of the sessions it opened.",
           "kept": "A year after the device was last seen; that the account signed in before, as long as the account."
         },
+        "agents": {
+          "holds": "The AI assistants and other apps the account connected: each app's name and the site it proved to be from, the workspace it acts in, the permissions the person allowed, and when it was connected and last used; the requests waiting on the consent page; and SHA-256 hashes of the connections' tokens.",
+          "kept": "A connection until the person disconnects it, 30 days after it was last used, or a year after it was allowed; a request ten minutes."
+        },
         "access": {
           "holds": "The invitations by address an administrator made for the address, and the codes and links the account made as an administrator. Which ticket admitted the account while the app was closed: this redemption ledger names the member whose ticket admitted a friend. Its member tickets: a hash of each link, its uses and its end. Its waitlist entry: the address, its answers, its place, where it came from and the state of its launch-news contact. Where it came from is the form, followed by the page address's utm_source and utm_campaign. Whoever made the link chose those two, and they may carry an identifier. The launch-news consent itself is on the consent ledger.",
           "kept": "An invitation by address until it is used or revoked. The ticket record as long as the account, and a member ticket until 30 days after it ended. A waitlist entry until the person leaves or is erased. A join whose code was never confirmed, a day."
@@ -2600,6 +2670,7 @@
       "actorApp": "The app",
       "actorErased": "A former member",
       "actorKey": "An API key",
+      "actorAgent": "An AI assistant",
       "workspaceUnnamed": "a workspace",
       "fallbackTitle": "New activity",
       "emailOpen": "Open",
@@ -2628,6 +2699,16 @@
         "new_device": {
           "title": "New sign-in to your account",
           "body": "A new device signed in. If this wasn't you, sign it out in your security settings."
+        }
+      },
+      "agent": {
+        "connected": {
+          "title": "{app} can now act for you",
+          "body": "You connected it to {workspace}. If this wasn't you, disconnect it under Connected apps in your security settings."
+        },
+        "token_reused": {
+          "title": "{app} was disconnected",
+          "body": "A copy of its access may be in other hands, so it was cut off. Connect it again if you still use it."
         }
       },
       "workspace": {
@@ -3051,6 +3132,7 @@
       "invalid_input_no_password": "This app signs in with codes and passkeys: there is no password to reset.",
       "invalid_input_comment": "That comment is too long. Keep it to 500 characters.",
       "invalid_input_reason": "Give a reason.",
+      "invalid_input_connect_expired": "This request ran out. Go back to your assistant and connect it again.",
       "invalid_input_digitalConsent": "Tick the box first: your purchase starts at once, so we need your agreement to that.",
       "invalid_input_goodFaith": "Confirm that your report is accurate and made in good faith.",
       "invalid_input_cancel_scheduled": "This plan is already set to cancel at the end of its period.",
@@ -3093,6 +3175,7 @@
       "not_ready_sandbox": "This app is a demo, so this is turned off here.",
       "not_ready_refund_pending": "A refund of this order is on its way, so this request refunded nothing. Try again later.",
       "not_ready_refund_pending_until": "A refund of this order is on its way, so this request refunded nothing. Try again after {date}.",
+      "not_ready_connected_apps_full": "You have as many connected apps as an account can. Disconnect one you no longer use, then try again.",
       "not_ready_environment": "This is turned off on this deployment.",
       "unavailable": "This isn't available right now. Try again shortly.",
       "unavailable_not_configured": "This isn't set up on this app yet.",

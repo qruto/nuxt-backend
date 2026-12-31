@@ -103,6 +103,8 @@ The `storage` key of `defineBackend` changes that: `maxSize`, `accept`, `stripMe
 - In a handler, `ctx.workspace.id` is the key's workspace and `ctx.caller` the key. There is no
   `ctx.user`. Compare `row?.workspaceId` with it and throw `backendError('not_found')`.
 - `returns` is checked, and an undeclared field answers a 500: return named fields, not rows.
+- `tool: true` offers the endpoint to people's AI assistants too, with the `agents` key
+  (`{ destructive: false }` when it only adds). The model reads `summary`, `description` and `fields`.
 - `billing.spendCredits` and a job's `enqueue` charge the key's workspace. Long work answers a job id.
 - `Idempotency-Key`, limits per key, problem documents (RFC 9457) and `/api/v1/openapi.json` are
   built in. Owners and admins manage keys on `/settings` (`<ApiKeySettings>`, `useApiKeys`).

@@ -365,6 +365,13 @@ const ROWS = {
   // Turning a key off is how a leak is stopped: it waits for no sign-in and spends no `write`.
   'backend:revokeApiKey': OWN,
 
+  // Connecting an AI assistant hands an app the person's access, so it takes a recent sign-in. Reading the
+  // request fetches an address the app named, under a limit of its own. Refusing one and disconnecting one are ways out.
+  'backend:reviewConnection': { ...OWN, limit: { caller: 'agentRequest' } },
+  'backend:approveConnection': { ...STEP_UP, limit: WRITE },
+  'backend:declineConnection': OWN,
+  'backend:disconnectApp': OWN,
+
   // A person's referrals are theirs. `ensureReferralCode` writes the code the first time it is asked for.
   'backend:ensureReferralCode': { ...OWN, limit: WRITE },
   'backend:claimReferral': { ...OWN, limit: WRITE },

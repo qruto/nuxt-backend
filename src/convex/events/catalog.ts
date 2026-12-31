@@ -188,6 +188,27 @@ export const BACKEND_EVENTS = {
     description: 'The account was taken out of the workspace, or left it: then it is its own actor. `targetId` is the membership.',
     recordedBy: '`/organization/remove-member` and `/organization/leave`',
   },
+  'agent.connected': {
+    scope: 'workspace',
+    data: { app: STRING, host: OPTIONAL_STRING },
+    channels: ['in-app', 'email'],
+    description: 'The account connected an AI assistant, which acts for it in the workspace. `app` is the name the app gives itself, `host` the site that proves it; an app that proves none carries no `host`. `targetId` is the connection.',
+    recordedBy: '`/oauth/token`, when the app exchanges the code of an allowed request',
+  },
+  'agent.disconnected': {
+    scope: 'workspace',
+    data: { app: STRING, host: OPTIONAL_STRING },
+    channels: [],
+    description: 'A connected AI assistant was disconnected: by the account, by the app itself, or because the account lost its access to the workspace. `targetId` is the connection.',
+    recordedBy: 'The Connected apps page, `/oauth/revoke`, and the first call after the access was lost',
+  },
+  'agent.token_reused': {
+    scope: 'workspace',
+    data: { app: STRING, host: OPTIONAL_STRING },
+    channels: ['in-app', 'email'],
+    description: 'A connected AI assistant was disconnected because a code or a token of it that was used up came back: a copy of it may be in other hands. `targetId` is the connection.',
+    recordedBy: '`/oauth/token` and `/mcp`',
+  },
   'workspace.member_role_changed': {
     scope: 'workspace',
     data: { role: STRING },

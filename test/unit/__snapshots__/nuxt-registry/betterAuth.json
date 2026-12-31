@@ -308,6 +308,20 @@
   },
   {
     "addComponent": {
+      "name": "ConnectApp",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/account/ConnectApp.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ConnectedApps",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/account/ConnectedApps.vue"
+    }
+  },
+  {
+    "addComponent": {
       "name": "AccountData",
       "export": "default",
       "filePath": "<src>/runtime/auth/components/account/AccountData.vue"
@@ -972,6 +986,12 @@
     "addImports": {
       "name": "useConsents",
       "from": "<src>/runtime/auth/composables/use-consents"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useConnectedApps",
+      "from": "<src>/runtime/auth/composables/use-connected-apps"
     }
   },
   {

@@ -9,6 +9,7 @@ import { pagesOf, resolveAuthPath, resolvePagePath, type PublishedPages } from '
 import { registerDevtoolsPanel, runPreflight } from './nuxt/dev'
 import { registerI18nMessages } from './nuxt/i18n'
 import { registerLabels } from './nuxt/labels'
+import { registerAgents } from './nuxt/agents'
 import { type BuildCapabilities, buildCapabilities } from './nuxt/capabilities'
 import type { PolicyExceptions } from './runtime/server/csp'
 import { VISITOR_IP_ROUTE } from './convex/core/constants'
@@ -250,6 +251,8 @@ export default defineNuxtModule<ModuleOptions>({
 
     // The pages of a domain the app lacks stay out: no billing, no pricing page.
     const pagesInfo = registerModulePages({ ...options, pages: pagesOf(options.pages, capabilities) }, resolver, nuxt)
+    // The paths people's AI assistants call on the app's own address.
+    if (capabilities.agents) registerAgents(options, resolver, nuxt)
     // The paths the backend links to, and the brand and the labels its emails and
     // notifications read, carried from this config and app.config into the functions directory.
     registerConfigFile(options, nuxt)
