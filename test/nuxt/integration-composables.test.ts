@@ -1155,12 +1155,15 @@ describe('useCredits', () => {
     seed(store => store.setQuery(creditsRef, {}, { meters: [] }))
     const { result } = await mountWithConvex(client, () => useCredits({ api: billingApi }))
     expect([result.hasMeter.value, result.balance.value]).toEqual([false, 0])
-    // Signed out, and with no billing entity yet.
     const { result: visitor } = await mountWithConvex(client, () => useCredits({ api: billingApi }), { provide: () => provide(ConvexAuthStateKey, authState(ref(false))) })
     expect(visitor.hasMeter.value).toBeUndefined()
+  })
+
+  // The server answers them `null`, with or without credits in the catalog: a notice of 0 left would be wrong in one, and no help in the other.
+  it('has no meter to show someone in no workspace', async () => {
     seed(store => store.setQuery(creditsRef, {}, null))
-    const { result: early } = await mountWithConvex(client, () => useCredits({ api: billingApi }))
-    expect(early.hasMeter.value).toBeUndefined()
+    const { result } = await mountWithConvex(client, () => useCredits({ api: billingApi }))
+    expect(result.hasMeter.value).toBe(false)
   })
 
   it('follows a meter given as a getter', async () => {

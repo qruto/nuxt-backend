@@ -49,11 +49,11 @@
     "measured": {
       "start": {
         "pages": 19,
-        "words": 21470
+        "words": 21484
       },
       "build": {
         "pages": 96,
-        "words": 124532
+        "words": 124588
       },
       "test": {
         "pages": 7,
@@ -69,7 +69,7 @@
       },
       "reference": {
         "pages": 42,
-        "words": 150534
+        "words": 150536
       }
     },
     "ceiling": {
