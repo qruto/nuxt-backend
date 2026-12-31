@@ -23,7 +23,7 @@
     "permissions": 1
   },
   "findings": {
-    "all": 119,
+    "all": 120,
     "failProduction": 28
   },
   "taskSkills": 8,

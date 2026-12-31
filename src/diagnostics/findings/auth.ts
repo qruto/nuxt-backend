@@ -16,6 +16,8 @@ export const AUTH_FINDINGS = {
   'site-auth-proxy': { title: 'Sign-in proxy' },
   // --prod only: every required consent links its document.
   'consent-urls': { title: 'Consent documents' },
+  // --prod only: the company, address and contacts the packaged legal pages are filled from.
+  'legal-details': { title: 'Legal details' },
   // An account with the admin role, read off the deployment; --fix asks for its address.
   'admin-bootstrap': { title: 'First administrator', fixable: true },
   // Accounts whose deletion date passed a day ago, still there: its call went to a function the app no longer deploys. --fix schedules them again.

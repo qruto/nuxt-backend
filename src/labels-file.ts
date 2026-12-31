@@ -42,7 +42,7 @@ interface ModuleScope {
 }
 
 /** A node with the TypeScript wrappers that leave its value as it is (`as const`, `satisfies`, `!`, parentheses) taken off. */
-function unwrapped(node: Node | undefined): Node | undefined {
+export function unwrapped(node: Node | undefined): Node | undefined {
   let current = node
   while (current && ['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'ParenthesizedExpression', 'TSTypeAssertion'].includes(current.type)) current = current.expression as Node
   return current

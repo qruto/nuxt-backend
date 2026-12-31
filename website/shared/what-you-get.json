@@ -564,6 +564,10 @@
           "to": "/docs/reference/cli/diagnostics#consent-urls"
         },
         {
+          "name": "legal-details",
+          "to": "/docs/reference/cli/diagnostics#legal-details"
+        },
+        {
           "name": "admin-bootstrap",
           "to": "/docs/reference/cli/diagnostics#admin-bootstrap"
         },
@@ -614,6 +618,10 @@
     {
       "kind": "Pages",
       "items": [
+        {
+          "name": "/cancel",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
         {
           "name": "/gifts",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
@@ -1348,6 +1356,10 @@
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
         {
+          "name": "/cancel",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
+        {
           "name": "/connect",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
@@ -1771,9 +1783,9 @@
       "kind": "Pages",
       "items": [
         {
-          "name": "22 in all",
+          "name": "23 in all",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app",
-          "label": "22 in all: pages"
+          "label": "23 in all: pages"
         }
       ]
     },
@@ -1841,9 +1853,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "119 in all",
+          "name": "120 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "119 in all: findings"
+          "label": "120 in all: findings"
         }
       ]
     }

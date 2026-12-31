@@ -49,6 +49,12 @@
       "url": "/docs/reference/cli/diagnostics#consent-urls",
       "entry": "### `consent-urls`\n\nEvery required consent has a `url`. Checked under `--prod` only. Doctor reads `defineBackend({ account: { consents } })` from the source of `backend/backend.ts`, so it skips `consents` that is not an object literal in the call. Warns when a required consent has no `url`.\n\n**Consent documents**. In dev: not checked. Under `--prod`: warns.\n\n**Why it matters:** The agreement line on the sign-up form links each consent to its `url`. So does the prompt that asks again after a change. Without a `url`, the link goes nowhere, and people cannot read what they agree to.\n\n**Fix:** Set the consent's `url` to the page of the document, such as `/terms` ([Record consents](/docs/build/auth/accounts/consents#declare-your-consents))."
     },
+    "legal-details": {
+      "capability": "auth",
+      "title": "Legal details",
+      "url": "/docs/reference/cli/diagnostics#legal-details",
+      "entry": "### `legal-details`\n\n`backend.legal` in `app/app.config.ts` says who runs the app and how to reach them: `company`, `address` and `contact`. With the terms and the report page on, also `contactPoints.authorities` and `contactPoints.languages`. Checked under `--prod` only. Doctor reads the file without running it, so a value from an import or a call counts as set. No finding when every packaged legal page is off, or replaced by a page of yours. Warns when one is missing.\n\n**Legal details**. In dev: not checked. Under `--prod`: warns.\n\n**Why it matters:** The packaged legal pages leave out what is not set, and say so only in development. Your visitors then can't tell who runs the app, or who they buy from. The GDPR (Art. 13) and EU consumer law ask for it. The contact points are what the Digital Services Act (Art. 11 and 12) asks of an app where people publish content.\n\n**Fix:** Set what it names ([Legal pages](/docs/ship/compliance/privacy#legal-pages)). If nobody publishes content in your app, turn the report page off with `backend.pages.report: false`."
+    },
     "admin-bootstrap": {
       "capability": "auth",
       "title": "First administrator",
