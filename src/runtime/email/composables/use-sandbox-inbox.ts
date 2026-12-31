@@ -46,18 +46,19 @@ export interface UseSandboxInboxReturn {
 const POLL_MS = 10_000
 
 /**
- * The mail a test address (a value, ref or getter; reading pauses while it
- * is `null`, `undefined` or blank) received within the last hour, refreshed
- * while the page is open — so a demo, a preview deployment or an e2e run can finish an
- * email-code sign-in without a real mailbox. Only the provider's test
- * addresses (`delivered+label@resend.dev`) have an inbox, and only while
- * email runs in test mode. The backend reads the mail back from the email
- * provider's own log of sent email with its `EMAIL_API_KEY`, and keeps no
- * copy. It answers where `EMAIL_DEV_INBOX` is `1` and
- * `BACKEND_ENVIRONMENT` is set and not `production`; elsewhere the inbox
- * stays empty. Anyone who knows an address can read its inbox, so use it
- * only where every account is a throwaway one. It never throws: a failed
- * read shows in `error`.
+ * The mail a test address received within the last hour, refreshed while the
+ * page is open. With it a demo, a preview deployment or an e2e run can
+ * finish an email-code sign-in without a real mailbox. The address is a
+ * value, ref or getter, and reading pauses while it is `null`, `undefined`
+ * or blank. It never throws: a failed read shows in `error`.
+ *
+ * Only the provider's test addresses (`delivered+label@resend.dev`) have an
+ * inbox, and only while email runs in test mode. The backend reads the mail
+ * back from the email provider's own log of sent email with its
+ * `EMAIL_API_KEY`, and keeps no copy. It answers where `EMAIL_DEV_INBOX` is
+ * `1` and `BACKEND_ENVIRONMENT` is set and not `production`. Elsewhere the
+ * inbox stays empty. Anyone who knows an address can read its inbox, so use
+ * it only where every account is a throwaway one.
  *
  * @experimental
  *

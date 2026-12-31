@@ -53,10 +53,10 @@ export interface UseHowDidYouHearReturn {
 }
 
 /**
- * "How did you hear about us?" without its markup: the answers offered, the
- * one picked, an "Other" answer's own words, and keeping the answer (or the
- * skip) once, with the first-touch campaign the address carries. Needs
- * `getSource` and `recordSource` of `backend/backend.ts`.
+ * `<HowDidYouHear>` without its markup: the answers offered, the one picked,
+ * and an "Other" answer's own words. It keeps the answer (or the skip) once,
+ * with the first-touch campaign in the address. It needs `getSource` and
+ * `recordSource` of `backend/backend.ts`.
  */
 export function useHowDidYouHear(options: UseHowDidYouHearOptions = {}): UseHowDidYouHearReturn {
   const api = options.api ?? useApiNamespace<HowDidYouHearApi>('audit') ?? {}

@@ -5,16 +5,18 @@ import type { BackendError } from '../../core/utils/backend-error'
 import type { BillingLinkSlots } from './billing-links'
 
 /**
- * A link that opens the billing customer portal for the caller's billing
- * entity, through the app's `createPortal`, on click. With
- * workspaces the portal is the caller's own member of the workspace's
- * billing customer: anyone but its owner or an admin is refused
- * (`forbidden`, reason `not_billing_manager`), as is a manager on Dodo or
- * Creem where the customer's address is somebody else's; an entity that
- * never paid has no portal yet (`not_ready`, reason `no_customer`) — both emitted
- * as `error`. It renders nothing for a caller the server says manages none
- * of the billing (`useBilling().canManage`).
- * The logic is `useBillingPortalLink`, so markup of your own can do the same.
+ * A link that opens the billing provider's customer portal for the caller's
+ * billing entity. The click creates the session through the app's
+ * `createPortal` and emits a refusal as `error`, such as `not_ready` (reason
+ * `no_customer`) for an entity that never paid. With workspaces, anyone but
+ * an owner or admin is refused (`forbidden`, reason `not_billing_manager`),
+ * as is a manager on Dodo or Creem when the customer's address is somebody
+ * else's. It renders nothing for a caller who manages no billing
+ * (`useBilling().canManage`). To write your own markup, use
+ * `useBillingPortalLink`.
+ *
+ * With workspaces, the portal is the caller's own member of the workspace's
+ * billing customer.
  *
  * @example
  * ```vue

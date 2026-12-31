@@ -68,11 +68,12 @@ export interface UseSessionsReturn {
 /**
  * Device-session management: list, revoke one, revoke the rest. The list is
  * a live query over `listSessions` from `backend/backend.ts`, so a session
- * signed out anywhere drops off without a reload; it works for sessions of
- * any age (Better Auth's own `/list-sessions` demands a sign-in from the
- * last ten minutes). Rows carry ids, never session tokens. The list never throws: a
- * failed read shows in `error`. The actions reject on failure and mirror it
- * into `error`.
+ * signed out anywhere disappears without a reload. It works for sessions of
+ * any age, where Better Auth's own `/list-sessions` demands a sign-in from
+ * the last ten minutes. Rows have ids, never session tokens.
+ *
+ * The list never throws: a failed read shows in `error`. The actions reject
+ * on failure and mirror it into `error`.
  *
  * @example
  * ```vue

@@ -125,7 +125,7 @@ describe('<ActivationChecklist>', () => {
     backend.state.queries['backend:getActivation'] = view(OPEN, { readOnly: true })
     const wrapper = await mountSuspended(ActivationChecklist)
     await flushPromises()
-    expect(wrapper.find('[data-activation="read-only"]').text()).toBe('You are viewing this account: its checklist cannot be changed.')
+    expect(wrapper.find('[data-activation="read-only"]').text()).toBe('You\'re viewing this account: its checklist can\'t be changed.')
     expect(wrapper.find('[data-activation="dismiss"]').exists()).toBe(false)
     expect(wrapper.find('a').exists()).toBe(false)
     expect(wrapper.find('[data-activation="count"]').text()).toBe('1 of 4 done')

@@ -3,17 +3,14 @@ import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { type LegalDetailField, useLegalDetail } from '../composables/use-legal'
 
 /**
- * One of the company details `appConfig.backend.legal` holds, inside a
- * sentence of yours: the company, its address and phone, the contact, the
- * data protection officer, the registration number, the share capital, the
- * VAT line, the publication director, the host or the consumer mediator.
- * The contact and the officer are links when they are an address or a URL,
- * the phone a `tel:` link, and the mediator links its site. Write a detail
- * once in app config, and every page that names it says the same, a
- * Content page included: it is globally registered for Markdown. Unset, it
- * renders nothing; in development it marks the gap, so an unfinished page
- * never passes for a finished one.
- * The logic is `useLegalDetail`, so markup of your own can do the same.
+ * Prints one company detail from `appConfig.backend.legal`, such as the
+ * address or the VAT line, inside a sentence of yours. The contact and the
+ * data protection officer are links when they are an address or a URL, the
+ * phone is a `tel:` link, and the mediator links to its site. You write a
+ * detail once, and every page that names it says the same, a Content page
+ * included, because it's registered globally for Markdown. An unset detail
+ * renders nothing, and in development it marks the gap. To write your own
+ * markup, use `useLegalDetail`.
  *
  * @example
  * ```md

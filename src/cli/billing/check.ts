@@ -109,10 +109,10 @@ function formatBillingCheck({ data, errors, next }: Awaited<ReturnType<typeof bi
 
 export const billingCheckCommand = withContract('billing check', {
   sideEffects: ['reads only'],
-  data: '`{ environment, findings, differences, warnings, webhook }`: `findings` are doctor\'s billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `warnings` its `warn` entries, and `webhook` the endpoint as the sync would leave it',
+  data: '`{ environment, findings, differences, warnings, webhook }`. `findings` are doctor\'s billing findings. `differences` are the entries of `billing sync --dry-run` that would change the provider (`would-*`), or that the sync reports and leaves alone (`drift`). `warnings` are its `warn` entries, and `webhook` is the endpoint as the sync would leave it',
   exitCodes: {
     0: 'the provider matches the catalog, and no billing finding failed',
-    1: 'a billing finding failed, the provider differs from the catalog or has no webhook endpoint for the deployment, or the plan could not be made',
+    1: 'a billing finding failed, the provider differs from the catalog, the deployment has no webhook endpoint there, or the plan could not be made',
   },
 }, {
   meta: { name: 'check', description: 'Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.generated.ts: doctor\'s billing findings, and each product, price and webhook endpoint billing sync would create, change or archive, or reports as drift. Reads only, on every provider' },

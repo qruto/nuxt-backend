@@ -323,6 +323,6 @@ describe('<GiftForm>', () => {
     clearNuxtData()
     backend()
     const back = await mounted('/gifts?sent=1')
-    expect(part(back, 'sent').text()).toBe('Paid. The gift goes out on the day you picked; you will find it under Sent.')
+    expect(part(back, 'sent').text()).toBe('Paid. The gift goes out on the day you picked. You\'ll find it under Sent.')
   })
 })

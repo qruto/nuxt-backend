@@ -55,11 +55,11 @@ export const RETENTION_DAYS = { polar: 90, stripe: 30, dodo: 2, creem: 1, resend
 export type DeliverySender = keyof typeof RETENTION_DAYS
 
 /**
- * The shortest a verified delivery's row, and with it its claim, is kept
- * after it was received: longer where its provider redelivers for longer
- * ({@link RETENTION_DAYS}, Polar's 90 days), and pruned by age alone, never
- * by a row count, so no burst pushes a claim out. Also how long a row
- * with no expiry is kept.
+ * The shortest time a verified delivery's row, and its claim with it, is kept
+ * after it was received. It is kept longer where its provider redelivers for
+ * longer ({@link RETENTION_DAYS}, Polar's 90 days). Rows are pruned by age
+ * alone, never by a row count, so no burst pushes a claim out. Also how long a
+ * row with no expiry is kept.
  */
 const MIN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 

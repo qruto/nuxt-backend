@@ -89,18 +89,19 @@ const NULL_REFUSALS: Partial<Record<AuditScope, () => BackendError>> = {
 }
 
 /**
- * The activity trail, a page at a time: the signed-in account's own (sign-ins,
- * passkeys, email and session changes, workspaces joined, an administrator's
- * actions on it), the active workspace's for its owners and admins, or every
- * event for administrators. Each page is a live query over
- * `backend/backend.ts`; older pages are read by a cursor, so they hold still
+ * The activity trail, a page at a time, for an account, a workspace or the
+ * whole app. The signed-in account's own trail has its sign-ins, passkeys,
+ * email and session changes, workspaces joined and an administrator's
+ * actions on it. Owners and admins read the active workspace's, and
+ * administrators read every event. Each page is a live query over
+ * `backend/backend.ts`. Older pages are read by a cursor, so they hold still
  * while new events arrive at the top of the first.
  *
- * Entries carry names, never addresses: who acted (`you`, another account,
- * an unnamed `administrator` in an account's own activity, the `app`, or an
- * `erased` account), the account it is about and the workspace.
- * Reads never throw: a failed read shows in `error`, and a scope the caller
- * may not read is empty, with `forbidden` in `error`.
+ * Entries have names, never addresses: who acted, the account it is about
+ * and the workspace. The one who acted is `you`, another account, an unnamed
+ * `administrator` in an account's own activity, the `app`, or an `erased`
+ * account. Reads never throw: a failed read shows in `error`. A scope the
+ * caller may not read is empty, with `forbidden` in `error`.
  *
  * @example
  * ```vue

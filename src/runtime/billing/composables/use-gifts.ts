@@ -74,14 +74,16 @@ export interface UseGiftsReturn {
 }
 
 /**
- * Gifts, from both sides. A gift is a credit pack or a plan pass someone
- * paid for on their own billing account; the recipient receives it by
- * claiming it, which grants the credits or the plan to a workspace they
- * manage. Nothing is claimed without the recipient asking — show a "Receive"
- * button, or the `gift` notice of `<BackendNotices>`. The purchaser sees what
- * they sent and, until it is claimed, can resend its notice, change its
- * recipient or date, or cancel it for a refund. The lists never throw (a
- * failed read shows in `error`); the actions reject on failure.
+ * Gifts, from both sides: what a person received, and what they sent. A gift
+ * is a credit pack or a plan pass someone paid for on their own billing
+ * account. The recipient claims it, which grants the credits or the plan to
+ * a workspace they manage. Nothing is claimed without the recipient asking,
+ * so show a "Receive" button, or the `gift` notice of `<BackendNotices>`.
+ *
+ * The purchaser sees what they sent and, until it is claimed, can resend its
+ * notice, change its recipient or date, or cancel it for a refund. The lists
+ * never throw (a failed read shows in `error`), and the actions reject on
+ * failure.
  *
  * @example
  * ```vue

@@ -9,17 +9,17 @@ import { SingleRoot, VNodes } from '../../../core/utils/vnodes'
 import { provideAcceptInvitationContext, type AcceptInvitationSlots, type AcceptInvitationActionsContext } from './accept-invitation'
 
 /**
- * Accept/decline UI for a workspace-invitation link
- * (`/accept-invitation?id=<invitationId>` — the URL invitation emails point
- * at). Loads the invitation, shows who invited the user to which workspace,
- * and offers Accept / Decline (`AcceptInvitationActions`). Accepting joins
- * the workspace and (by default) makes it the active one.
+ * Where an invited person accepts or declines a workspace invitation.
+ * Invitation emails link to it, as `/accept-invitation?id=<invitationId>`.
+ * It loads the invitation and shows who invited the person to which
+ * workspace, with Accept and Decline (`AcceptInvitationActions`). Accepting
+ * joins the workspace and, by default, makes it the active one. To write
+ * your own markup, use `useAcceptInvitation`.
  *
- * The Nuxt module registers a ready-made page rendering this component
- * (module option `pages.acceptInvitation`). Markup with `data-invitation`
- * attributes, or replace any state via its slot (each receives the loaded
- * invitation and the actions).
- * The logic is `useAcceptInvitation`, so markup of your own can do the same.
+ * The module registers a ready-made page that renders this component (module
+ * option `pages.acceptInvitation`). Style it by its `data-invitation`
+ * attributes, or replace a state through its slot, which receives the loaded
+ * invitation and the actions.
  *
  * @example
  * ```vue

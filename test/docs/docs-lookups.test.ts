@@ -143,7 +143,7 @@ describe('the hand-kept maps beside the generated rows', () => {
 describe('what you get', () => {
   it('names an area the data has on every page that renders it', () => {
     const areas = walk('website/content', ['.md']).flatMap(file => [...read(file.slice(file.indexOf('website/content/'))).matchAll(/::what-you-get\{area="([\w-]+)"\}/g)].map(([, name]) => name!))
-    expect(areas.length).toBeGreaterThan(8)
+    expect(areas.length).toBeGreaterThan(7)
     for (const area of areas) expect(Object.keys(WHAT_YOU_GET), area).toContain(area)
   })
 

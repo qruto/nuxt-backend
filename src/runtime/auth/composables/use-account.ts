@@ -104,15 +104,18 @@ export interface UseAccountReturn {
 
 /**
  * The account itself: its profile, its export and its deletion. Save the
- * name, the avatar and the language with `updateProfile`; download
- * everything the app keeps of the account, and delete it for good. The
- * export runs `exportAccountData` from `backend/backend.ts`, and the newest
+ * name, the avatar and the language with `updateProfile`, download
+ * everything the app keeps of the account, or delete it for good.
+ *
+ * The export runs `exportAccountData` from `backend/backend.ts`. The newest
  * export's link is a live query over `getAccountExport`, so it disappears
- * the moment it expires. The deletion is scheduled, once the person typed
- * their address (`confirmation`) and signed in recently: `deletion` holds
- * when it happens, `cancelDeletion()` keeps the account, and when the grace
- * period ends an erasure removes the account's data everywhere, the billing
- * and email providers included.
+ * the moment it expires.
+ *
+ * The deletion is scheduled, once the person typed their address
+ * (`confirmation`) and signed in recently. `deletion` holds when it happens,
+ * and `cancelDeletion()` keeps the account. When the grace period ends, an
+ * erasure removes the account's data everywhere, the billing and email
+ * providers included.
  *
  * @example
  * ```vue

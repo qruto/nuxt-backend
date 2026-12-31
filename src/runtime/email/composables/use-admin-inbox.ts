@@ -36,11 +36,11 @@ export interface UseAdminInboxReturn {
 }
 
 /**
- * The admin console's Inbox tab, as data: what people sent through the
- * contact form and by email (reply addresses, workspace addresses, the support
- * inbox), newest first, and the replies an administrator sends to the
- * support inbox's threads, through `backend/backend.ts`. A reply is an
- * administrator's in person and takes a recent sign-in
+ * The admin console's Inbox tab, as data: the messages people sent, newest
+ * first, and an administrator's replies. Messages come from the contact form
+ * and by email (reply addresses, workspace addresses, the support inbox).
+ * Replies go to the support inbox's threads, through `backend/backend.ts`. A
+ * reply is an administrator's in person and takes a recent sign-in
  * (`useReauthentication().withReauthentication` asks for one).
  *
  * @experimental

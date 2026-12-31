@@ -391,9 +391,9 @@ export async function runRotate(rootDir: string, name: string, options: RotateOp
 export const envRotate = withContract('env rotate', {
   sideEffects: ['writes the dev deployment', 'writes provider accounts'],
   byFlag: { '--prod --yes': ['writes production', 'writes provider accounts'] },
-  data: '`{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`: `outcome` is `done`, `planned`, `skipped` or `manual`, and `state` `rotating`, `rotated` or `unchanged`; values never appear',
+  data: '`{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`. `outcome` is `done`, `planned`, `skipped` or `manual`. `state` is `rotating`, `rotated` or `unchanged`. Values never appear',
   exitCodes: {
-    3: 'the provider makes a new webhook secret in its dashboard only (Stripe, Dodo, Creem): the `manual` step says how',
+    3: 'the provider creates a webhook secret only in its dashboard (Stripe, Dodo, Creem): the `manual` step says how',
   },
 }, {
   meta: { name: 'rotate', description: 'Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downtime: the new value beside the old, then the old retired' },

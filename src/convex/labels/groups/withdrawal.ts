@@ -22,7 +22,7 @@ const WITHDRAWAL_LABELS = {
   confirming: 'Withdrawing…',
   back: 'Go back',
   done: 'We received your withdrawal on {at}. A receipt is on its way to your email.',
-  failed: 'The withdrawal did not go through. Try again.',
+  failed: 'The withdrawal didn\'t go through. Try again.',
 } satisfies LabelTree
 
 export default WITHDRAWAL_LABELS

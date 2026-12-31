@@ -3,13 +3,13 @@ import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { useLegalStorage } from '../composables/use-legal'
 
 /**
- * Every cookie and storage key the package writes for the capabilities the
- * app uses, then the app's own (`appConfig.backend.legal.storage`), as a
- * table: its name, where it lives, what it is for, how long it lasts, and
- * whether it waits for the person's permission. The privacy page shows it;
- * a Content page of your own does too, globally registered for Markdown,
- * so your cookie policy lists what the app writes.
- * The logic is `useLegalStorage`, so markup of your own can do the same.
+ * A table of every cookie and storage key your app writes. It lists the
+ * package's, for the capabilities the app uses, then your own
+ * (`appConfig.backend.legal.storage`). Each row says the name, where it
+ * lives, what it's for, how long it lasts, and whether it waits for the
+ * person's permission. The privacy page shows it, and a Content page of
+ * yours can too, because it's registered globally for Markdown. To write
+ * your own markup, use `useLegalStorage`.
  *
  * @example
  * ```md
