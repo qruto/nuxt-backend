@@ -58,6 +58,7 @@ function recordingSteps(overrides: Partial<DevSteps> & { onOnce?: () => void } =
       return 0
     },
     envPush: vi.fn(async () => cleanPush),
+    reaches: async () => true,
     log: line => lines.push(line),
     ...overrides,
   }
@@ -110,7 +111,21 @@ describe('runDev', () => {
 
     expect(await runDev(rootDir, [], steps)).toBe(1)
     expect(convexCalls.map(call => call.args)).toEqual([['dev', '--once', '--typecheck', 'disable']])
-    expect(lines.at(-1)).toContain('No deployment is configured')
+    expect(lines.at(-1)).toContain('its lines above say why')
+    expect(lines.at(-1)).toContain('npx nuxt-backend dev --anonymous')
+  })
+
+  it.each([
+    ['a local one', true, 'version.convex.dev', ['github.com', '*.githubusercontent.com']],
+    ['one in the cloud', false, 'api.convex.dev', ['auth.convex.dev', '*.convex.cloud', '*.convex.site']],
+  ])('names every host to allow when the network kept %s from being set up', async (_label, anonymous, asked, others) => {
+    mkdirSync(join(rootDir, 'backend'))
+    const reaches = vi.fn(async () => false)
+    const { steps, lines } = recordingSteps({ reaches })
+
+    expect(await runDev(rootDir, [], steps, { anonymous })).toBe(1)
+    expect(reaches).toHaveBeenCalledExactlyOnceWith(asked)
+    for (const host of [asked, ...others]) expect(lines.at(-1)).toContain(host)
   })
 
   it('still starts after a failed env set, and leaves no marker so the next start retries', async () => {

@@ -606,6 +606,16 @@ Run Convex and Nuxt together: set up the dev deployment on the first run, provis
 - `--cwd`: Project directory
 - `--anonymous`: Start on an account-free local deployment, with no Convex login and no question, on every OS
 
+### `npx nuxt-backend check`
+
+Check that a change is done: `nuxt typecheck` over the app and the backend, the Vitest tests, and what `doctor` fails for. It names what it could not check, and passes only when nothing failed.
+
+- `--cwd`: Project directory
+- `--only`: Run only these steps, comma-separated: types, tests, setup
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ steps: [{ name, status, summary }], unchecked }`: `name` is `types`, `tests` or `setup`, `status` is `pass`, `fail` or `skipped`, and `unchecked` says what the run could not look at.
+
 ### `npx nuxt-backend doctor`
 
 Show each capability's state — live, test, missing or failing — and the versions, then check the project, the deployment and the providers.

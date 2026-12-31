@@ -284,7 +284,7 @@ export const AGENT_FILES_COMMAND = 'npx nuxt-backend init --agents'
 
 /** The tools of the developer MCP server (src/mcp): those that only read, and those that write once a person agrees. */
 export const HOME_MCP_TOOLS = {
-  reads: ['doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs'],
+  reads: ['check', 'doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs'],
   writes: ['fix', 'upgrade', 'env_push'],
 } as const
 

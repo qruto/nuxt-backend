@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { schemaUrl } from '../../src/cli/contract'
 import type { DocsClient } from '../../src/mcp/docs'
 import { createDeveloperMcpServer } from '../../src/mcp/server'
+import checkSchema from '../../website/public/schemas/check.json'
 import doctorSchema from '../../website/public/schemas/doctor.json'
 import { schemaErrors } from '../helpers/json-schema'
 
@@ -77,6 +78,16 @@ async function connect({ prod = false } = {}) {
 }
 
 describe('the reads, as an agent calls them', () => {
+  it('check: the envelope check --json prints, for the steps asked for', async () => {
+    const { call, close } = await connect()
+    const report = (await call('check', { only: ['tests', 'setup'] })).data() as { ok: boolean, command: string, deployment: unknown, data: { steps: Array<{ name: string, status: string }>, unchecked: string[] } }
+    expect(schemaErrors(checkSchema, report)).toEqual([])
+    expect(report).toMatchObject({ command: 'check', deployment: { kind: 'cloud-dev' } })
+    expect(report.data.steps.map(step => step.name)).toEqual(['tests', 'setup'])
+    expect(report.data.unchecked).toEqual(['Tests: Vitest is not installed, so no test ran.'])
+    await close()
+  })
+
   it('doctor: the envelope doctor --json prints, for the capabilities asked for, and a refusal for one it does not know', async () => {
     const { call, close } = await connect()
     const report = (await call('doctor', { only: ['auth'] })).data() as { data: { findings: Array<{ capability: string }>, capabilities: Array<{ name: string }> } }

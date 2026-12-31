@@ -160,7 +160,9 @@ push of a new deployment fails until `AUTH_SECRET` and `SITE_URL` are on it, and
    deployment, such as `Backend URLs derived from anonymous:anonymous-agent`, and one that sums
    up the checks: `backend preflight: …`. The email and billing findings in it are expected until
    the user connects those services. Anything about `AUTH_SECRET`, `SITE_URL` or the backend URL
-   is not: run `npx nuxt-backend doctor` and follow its fix lines.
+   is not: run `npx nuxt-backend doctor` and follow its fix lines. If `dev` stops because it
+   cannot reach a host, give the user the whole list it prints, to allow at once in the
+   environment's network settings.
 3. Request `/login` with `curl` and check for HTTP 200. With no email provider connected, sign-in
    codes are printed in the `dev` output instead of being emailed. To sign in yourself, use a
    sandbox address such as `delivered+agent@resend.dev` and read its code with

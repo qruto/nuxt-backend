@@ -78,6 +78,8 @@ ${wrapItem(`Each task has a task skill beside the core in \`${INSTALLED_SKILLS}/
   \`useAuth\` and \`useWorkspace\` are auto-imported.
 - Names are neutral: auth, email, backend. Keep provider names out of app code, labels and
   env var names.
+- After a change, run \`npx nuxt-backend check\` before you call it done: types, tests and setup in
+  one run. It names what it could not check: all of \`backend/\`, until the backend has run once.
 - \`npx nuxt-backend dev\` runs Convex and Nuxt together, and \`npx nuxt-backend doctor\` checks the
   whole setup. \`npx nuxt-backend env push\` syncs \`.env.local\` to the deployment.
 - The CLI never prompts: every input is a flag, \`--json\` prints one JSON document, and \`--help\`
@@ -88,9 +90,9 @@ ${wrapItem(`Each task has a task skill beside the core in \`${INSTALLED_SKILLS}/
   the domains \`backend.ts\` turns on are optional. \`CONVEX_DEPLOYMENT\` belongs to the Convex CLI:
   read it, never rename it.
 - Docs for agents: https://nuxt-backend.dev/llms.txt.
-- The \`nuxt-backend\` server in \`.mcp.json\` (\`npx nuxt-backend mcp\`) answers \`doctor\`, the
-  capabilities, the upgrade plan, the billing check, the dev inbox and the docs, each as its
-  command's \`--json\`. \`fix\`, \`upgrade\` and \`env_push\` plan first, and write only with
+- The \`nuxt-backend\` server in \`.mcp.json\` (\`npx nuxt-backend mcp\`) answers \`check\`,
+  \`doctor\`, the capabilities, the upgrade plan, the billing check, the dev inbox and the docs, each
+  as its command's \`--json\`. \`fix\`, \`upgrade\` and \`env_push\` plan first, and write only with
   \`dry_run: false\` and \`confirm: true\`.
 - For Convex itself, \`npx convex ai-files install\` writes its guidelines.
 ${AGENTS_END}

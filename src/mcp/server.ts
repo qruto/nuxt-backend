@@ -30,7 +30,7 @@ export function developerMcpInstructions(prod: boolean): string {
   return [
     `The developer MCP server of a nuxt-backend app${prod ? ', reading production: no tool that writes is listed' : ', on its dev deployment and the providers\' test modes'}.`,
     'Each tool answers its command\'s --json envelope: `{ schema, ok, command, version, dryRun, deployment, data, errors, next }`.',
-    'Read: `doctor` (findings and each capability\'s state), `capabilities` (the states alone), `upgrade_plan` (what `upgrade` would do), `billing_check` (the provider against the catalog), `inbox` (the dev deployment\'s sign-in codes) and `docs` (search with `query`, read with `path`).',
+    'Read: `check` (types, tests and setup in one run: call it before saying that a change works), `doctor` (findings and each capability\'s state), `capabilities` (the states alone), `upgrade_plan` (what `upgrade` would do), `billing_check` (the provider against the catalog), `inbox` (the dev deployment\'s sign-in codes) and `docs` (search with `query`, read with `path`).',
     ...prod ? [] : ['Write: `fix` (`doctor --fix`), `upgrade` and `env_push`. Each plans by default; call it with dry_run: false and confirm: true only once the person has seen the plan and agreed.'],
   ].join('\n')
 }

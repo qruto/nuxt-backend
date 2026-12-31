@@ -45,12 +45,12 @@ async function connect({ prod = false } = {}) {
 }
 
 describe('the developer MCP server', () => {
-  it('lists a few tools over the engine and the commands: six that read, three that write', async () => {
+  it('lists a few tools over the engine and the commands: seven that read, three that write', async () => {
     const { client, close } = await connect()
     const { tools } = await client.listTools()
-    expect(tools.map(tool => tool.name)).toEqual(['doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs', 'fix', 'upgrade', 'env_push'])
+    expect(tools.map(tool => tool.name)).toEqual(['check', 'doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs', 'fix', 'upgrade', 'env_push'])
     const annotations = Object.fromEntries(tools.map(tool => [tool.name, tool.annotations]))
-    for (const name of ['doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs']) expect(annotations[name], name).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+    for (const name of ['check', 'doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs']) expect(annotations[name], name).toMatchObject({ readOnlyHint: true, destructiveHint: false })
     for (const name of ['fix', 'upgrade', 'env_push']) expect(annotations[name], name).toMatchObject({ readOnlyHint: false, destructiveHint: true })
     expect(annotations.billing_check).toMatchObject({ openWorldHint: true })
     // Every write takes dry_run, true by default, and confirm, false by default.
@@ -62,7 +62,7 @@ describe('the developer MCP server', () => {
 
   it('with --prod, lists the reads alone, and tells the agent so', async () => {
     const { client, close } = await connect({ prod: true })
-    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(['doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs'])
+    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(['check', 'doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs'])
     expect(client.getInstructions()).toBe(developerMcpInstructions(true))
     expect(developerMcpInstructions(true)).not.toContain('env_push')
     expect(developerMcpInstructions(false)).toContain('dry_run: false and confirm: true')
