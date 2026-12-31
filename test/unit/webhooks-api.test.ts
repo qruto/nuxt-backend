@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setupWebhooks, type SetupWebhooksOptions } from '../../src/convex/auth/admin/webhooks'
+import { setupWebhookLog, type SetupWebhookLogOptions } from '../../src/convex/auth/admin/webhooks'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 
-// The log's own module, setupWebhooks. `listAdminWebhooks` serves the
+// The log's own module, setupWebhookLog. `listAdminWebhooks` serves the
 // deployment-wide delivery log — every account's provider delivery ids,
 // event types, outcomes and handler errors —
 // so it answers an administrator now, in person, the role read fresh from
@@ -42,8 +42,8 @@ type Stored = { role?: string, banned?: boolean } | null
 
 type Handler = { _handler: (ctx: unknown, args: unknown) => Promise<unknown> }
 
-function read(claims: Record<string, unknown> | null, options: SetupWebhooksOptions = {}, args: { limit?: number } = {}, stored: Stored = claims as Stored) {
-  const webhooks = setupWebhooks(components, options)
+function read(claims: Record<string, unknown> | null, options: SetupWebhookLogOptions = {}, args: { limit?: number } = {}, stored: Stored = claims as Stored) {
+  const webhooks = setupWebhookLog(components, options)
   const ctx = {
     auth: { getUserIdentity: vi.fn(async () => claims) },
     runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === listRecent ? log : ref === findOne ? authTables(args, stored) : null),
@@ -118,7 +118,7 @@ describe('listAdminWebhooks — which rows can be replayed', () => {
   ])('on %s, selling through %s: %j', async (environment, provider, expected) => {
     vi.stubEnv('BACKEND_ENVIRONMENT', environment)
     vi.stubEnv('BILLING_PROVIDER', provider)
-    const webhooks = setupWebhooks(components)
+    const webhooks = setupWebhookLog(components)
     const ctx = {
       auth: { getUserIdentity: vi.fn(async () => admin) },
       runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === listRecent ? [paid, sent, tally, read] : ref === findOne ? authTables(args, admin) : null),
@@ -140,7 +140,7 @@ describe('replayWebhook', () => {
 
   function replay(claims: Record<string, unknown> | null, args: { service: 'billing' | 'email', deliveryId: string }, held: Record<string, unknown> | null = { type: 'order.paid', outcome: 'handler_error', receivedAt: 1 }, options: { emailPath?: string } = {}) {
     const recordBackendEvent = vi.fn(async () => {})
-    const webhooks = setupWebhooks(components, { ...options, audit: { recordBackendEvent } as never })
+    const webhooks = setupWebhookLog(components, { ...options, audit: { recordBackendEvent } as never })
     const ctx = {
       auth: { getUserIdentity: vi.fn(async () => claims) },
       runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === findOne ? authTables(args, { role: claims?.role }) : ref === entry ? held : null),

@@ -175,6 +175,13 @@ describe('the erasure sweep', () => {
       // Someone its workspace invitation let in while the app was closed.
       await ctx.db.insert('accessRedemptions', { userId: stays, ticket: 'workspace-invitation', inviterId: gone, at: now })
       await ctx.db.insert('referralTallies', { referrerId: gone, referrals: 2, rewarded: 1 })
+      // Where each workspace has its events sent, and one event sent there.
+      for (const workspaceId of [personal, shared]) {
+        const endpointId = await ctx.db.insert('outgoingEndpoints', { workspaceId, url: `https://${workspaceId === shared ? 'acme' : 'gone'}.com/in`, events: [], secret: 'whsec_c2VjcmV0' })
+        await ctx.db.insert('outgoingLines', { endpointId, taken: [], failures: 0 })
+        const eventId = await ctx.db.insert('outgoingEvents', { workspaceId, type: 'strip.finished', body: JSON.stringify({ by: workspaceId === shared ? stays : gone }), deliveries: 1 })
+        await ctx.db.insert('outgoingDeliveries', { endpointId, eventId, type: 'strip.finished', status: 'delivered', tries: 1, attempts: [] })
+      }
       return { gone, stays, personal, solo, shared, bought, received, storageId, partId, decided, onItsStrip }
     })
   }
@@ -222,6 +229,8 @@ describe('the erasure sweep', () => {
     expect(tables.consents).toEqual([expect.objectContaining({ userId: seeded.stays, kind: 'terms' })])
     expect(tables.guestTries).toEqual([expect.objectContaining({ visitor: 'visitor-of-stays', userId: seeded.stays })])
     expect(tables.referralTallies).toEqual([])
+    expect(tables.outgoingEndpoints).toEqual([expect.objectContaining({ workspaceId: seeded.shared })])
+    for (const table of ['outgoingLines', 'outgoingEvents', 'outgoingDeliveries']) expect(tables[table], table).toHaveLength(1)
     expect(tables.accessRedemptions).toEqual([expect.objectContaining({ userId: seeded.stays, ticket: 'workspace-invitation' })])
     // The flags on legal hold stay until they expire, the account and its own workspace under the pseudonym.
     expect(tables.aiFlags).toEqual([

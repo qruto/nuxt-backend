@@ -476,6 +476,18 @@ export const ACCOUNT_DATA_SOURCES = {
     exported: true,
     leftOut: 'The tokens of the share links.',
   },
+  webhooks: {
+    capability: 'data',
+    where: 'component',
+    tables: ['outgoingEndpoints', 'outgoingLines', 'outgoingEvents', 'outgoingDeliveries'],
+    holds: 'The addresses a workspace has its events sent to, each with its description, the events it gets and its signing secret. Every event sent, with the data your app put in it, and each try to deliver it: when, how long it took and how the address answered.',
+    keyedBy: ['entity'],
+    erasure: 'deleted',
+    erasureNote: 'The addresses of every workspace deleted with the account are removed, with every event sent for it. An event of a workspace that stays may name the account, where your app put it in the data: it goes with the log, within 30 days. What an address received is out of your hands: tell its owner when a person asks for their data to be erased.',
+    retention: 'An address as long as its workspace; an event and its deliveries 30 days.',
+    exported: true,
+    leftOut: 'The signing secrets, and the events sent: their data is your app\'s own, which its own `sources` export.',
+  },
   exports: {
     capability: 'auth',
     where: 'component',

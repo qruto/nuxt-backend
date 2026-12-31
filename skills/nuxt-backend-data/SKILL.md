@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend-data
-description: Data in a Nuxt app on nuxt-backend. Your own Convex tables and functions, live queries, mutations, actions and pagination from Vue, server rendering, error codes and how to read and throw them, search, counts and sums, who is online, checked file uploads, images, private URLs and share links, retention rules, workflows, queued work, cached action results, scheduled jobs, and migrations. Use when adding a Convex table or function, reading or writing app data, handling a refused call, searching or counting, uploading, showing or sharing files, deleting old rows, mounting a Convex component, or running background, bulk and scheduled work. Read the nuxt-backend core skill first.
+description: Data in a Nuxt app on nuxt-backend. Your own Convex tables and functions, live queries, mutations, actions and pagination from Vue, server rendering, error codes and how to read and throw them, search, counts and sums, who is online, checked file uploads, images, private URLs and share links, retention rules, workflows, queued work, cached action results, scheduled jobs, migrations, and webhooks sent to customers' systems. Use when adding a Convex table or function, reading or writing app data, handling a refused call, searching or counting, uploading, showing or sharing files, deleting old rows, mounting a Convex component, or running background, bulk and scheduled work, or telling another system what happened. Read the nuxt-backend core skill first.
 ---
 
 # nuxt-backend: data, files and jobs
@@ -118,6 +118,11 @@ Several of these are Convex components the app mounts itself: install it, delete
 - The same expensive call again: `@convex-dev/action-cache`. The arguments are the whole key: put the
   person's id among them when the result is theirs.
 - Migrations: `@convex-dev/migrations`. Dry-run first.
+- Webhooks to a customer's system: name the events in the `webhooks: { events }` key of `defineBackend`,
+  then `backend.webhooks.send(ctx, { workspaceId, type, data })` in the mutation where it happens. Don't
+  `fetch` an address a person typed: `send` signs, retries, logs and refuses private networks.
+  `backend.webhooks` checks nobody: wrap `addEndpoint` and the others in `member` functions with
+  `roles: ['owner', 'admin']`, and pass `ctx.workspace.id`. `addEndpoint` alone returns the secret: show it once.
 - The package cleans its own tables. Don't write crons for them.
 
 ## Tasks
@@ -137,6 +142,7 @@ Several of these are Convex components the app mounts itself: install it, delete
 - [Migrate data](https://nuxt-backend.dev/docs/build/data/jobs/migrations): Change rows that already exist while the app keeps running: try the migration first, run it in batches, and continue where it stopped. Then make a new field required without blocking the deploy.
 - [Background work](https://nuxt-backend.dev/docs/build/data/jobs): Run work after the request is over: once and later, on a schedule, or many jobs a few at a time. Also cache a slow call, and see what the package runs by itself.
 - [Convex](https://nuxt-backend.dev/docs/build/data/convex): Set up Convex, the service that runs your database and functions: the account, the region, development and production, the keys, adding a component, and what it costs.
+- [Send webhooks](https://nuxt-backend.dev/docs/build/data/webhooks): Tell a customer's own systems what happened in your app. Name your events, let a workspace add an address, and send: each event is signed, tried again for three days, and kept in a log. Reach for `nuxt-backend/events`.
 <!-- /generated:tasks -->
 
 ## The API
