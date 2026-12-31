@@ -1159,6 +1159,20 @@
       "api": "/docs/reference/nuxt/composables#useapikeys",
       "url": "/docs/reference/nuxt/composables"
     },
+    "useWebhooks": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "The webhooks of the active workspace, for whoever manages them there (`webhooks:manage`): which other systems hear what happens in the app.",
+      "api": "/docs/reference/nuxt/composables#usewebhooks",
+      "url": "/docs/reference/nuxt/composables"
+    },
+    "useWebhookDeliveries": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "What was sent to one webhook of the active workspace in the last 30 days, a page at a time, for whoever manages the webhooks there (`webhooks:manage`): where each delivery stands and how every try of it ended.",
+      "api": "/docs/reference/nuxt/composables#usewebhookdeliveries",
+      "url": "/docs/reference/nuxt/composables"
+    },
     "useSearch": {
       "tab": "Data",
       "tier": "stable",
@@ -1691,6 +1705,14 @@
       "api": "/docs/reference/nuxt/composables#useapikeysettings",
       "url": "/docs/reference/nuxt/composables"
     },
+    "useWebhookSettings": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "`<WebhookSettings>` without its markup: the workspace's webhooks, the one form that is open, the secret made last, and turning a webhook off and on, testing and removing it.",
+      "import": "#backend/headless",
+      "api": "/docs/reference/nuxt/composables#usewebhooksettings",
+      "url": "/docs/reference/nuxt/composables"
+    },
     "useAcceptInvitation": {
       "tab": "Auth",
       "tier": "stable",
@@ -2028,6 +2050,13 @@
       "summary": "The active workspace's API keys, for whoever manages them: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off.",
       "url": "/docs/reference/components/workspaces#apikeysettings",
       "entry": "## `<ApiKeySettings>`\n\nThe active workspace's API keys, for whoever manages them: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off. Nobody gives a key more than their own role holds. A new secret shows once, until the person closes it (`ApiKeySecret`). It renders nothing for a member who may not manage the keys, so a page can mount it for everyone. To write your own markup, use `useApiKeySettings` with a `<ReauthenticateDialog>` beside it.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/auth/components/workspaces/ApiKeySettings.vue` |\n| Rendered by | the `/settings` page (`pages.settings`) |\n| Family | `data-api-keys` |\n| Labels | [`apiKeys`](/docs/reference/configuration/labels#groups) |\n| Slots | `header`, `key` |\n| Events | `created`, `updated`, `replaced`, `revoked`, `error` |\n| States | ready, empty, pending, error, refused |\n| Parts | `ApiKeyRow`, `ApiKeyForm`, `ApiKeySecret` |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `confirm` | `(message: string) => boolean \\| Promise<boolean>` | none | Confirm turning a key off; return `false` to abort. Default: the component's own confirmation dialog. |\n| `labels` | `LabelOverrides<BackendLabels['apiKeys']>` | none | Copy for this component, over `appConfig.backend.labels.apiKeys` and the translations. |\n\n**Accessibility:** The section is named by its heading. Each key's buttons are named after the key they act on. The button that opens a form says whether it is expanded. Focus moves to the form's first field, and back to the button once the form closes. Escape closes it too.\n\nThe permissions and the choices about the old secret are groups with a legend, and every field has a visible label. A refused field is `aria-invalid` and described by the refusal, which is an alert. A new secret is a named read-only field that takes focus and selects itself, beside a button that copies it. Where the browser refuses to copy, a polite status says how to do it by hand.\n\nTurning a key off asks first, in a modal dialog that opens on the button that changes nothing. A busy button keeps focus (`aria-disabled`) and says what it waits for. An outcome is a polite status and a failure is an alert, and focus moves there when the button pressed went away. It renders nothing at all for a member who may not manage the keys."
+    },
+    "WebhookSettings": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "The active workspace's webhooks, for whoever manages them: which other systems hear what happens in the app, how each one stands, what was sent to it, and the forms that add one, change it and give it a new secret.",
+      "url": "/docs/reference/components/workspaces#webhooksettings",
+      "entry": "## `<WebhookSettings>`\n\nThe active workspace's webhooks, for whoever manages them: which other systems hear what happens in the app, how each one stands, what was sent to it, and the forms that add one, change it and give it a new secret. A new secret shows once, until the person closes it (`WebhookSecret`). It renders nothing for a member who may not manage the webhooks, so a page can mount it for everyone. To write your own markup, use `useWebhookSettings` with a `<ReauthenticateDialog>` beside it.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/auth/components/workspaces/WebhookSettings.vue` |\n| Rendered by | the `/settings` page (`pages.settings`) |\n| Family | `data-webhooks` |\n| Labels | [`webhooks`](/docs/reference/configuration/labels#groups) |\n| Slots | `header`, `webhook` |\n| Events | `added`, `updated`, `replaced`, `removed`, `error` |\n| States | ready, empty, pending, error, refused |\n| Parts | `WebhookRow`, `WebhookForm`, `WebhookSecret`, `WebhookDeliveries`, `WebhookDelivery` |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `confirm` | `(message: string) => boolean \\| Promise<boolean>` | none | Confirm removing a webhook; return `false` to abort. Default: the component's own confirmation dialog. |\n| `labels` | `LabelOverrides<BackendLabels['webhooks']>` | none | Copy for this component, over `appConfig.backend.labels.webhooks` and the translations. |\n\n**Accessibility:** The section is named by its heading. Each webhook's buttons are named after the webhook they act on. The button that opens a form or the list of what was sent says whether it is expanded. Focus moves to the form's first field, and back to the button once the form closes. Escape closes it too.\n\nThe choices about the events and the old secret are groups with a legend, and every field has a visible label. A refused field is `aria-invalid` and described by the refusal, which is an alert. A new secret is a named read-only field that takes focus and selects itself, beside a button that copies it. Where the browser refuses to copy, a polite status says how to do it by hand.\n\nWhat was sent to a webhook is a group named after it. Each delivery's buttons are named by its event and its time, and its text scrolls in a frame that the keyboard reaches. A page button that was pressed keeps focus while the page loads.\n\nRemoving a webhook asks first, in a modal dialog that opens on the button that changes nothing. A busy button keeps focus (`aria-disabled`) and says what it waits for. An outcome is a polite status and a failure is an alert, and focus moves there when the button pressed went away. It renders nothing at all for a member who may not manage the webhooks."
     },
     "AuditLog": {
       "tab": "Auth",

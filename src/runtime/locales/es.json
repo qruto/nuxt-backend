@@ -497,6 +497,7 @@
           "members": "Invitar a personas y cambiar o quitar miembros",
           "roles": "Añadir y cambiar roles",
           "apiKeys": "Crear, cambiar y desactivar claves de API",
+          "webhooks": "Elegir qué otros sistemas se enteran de lo que pasa aquí",
           "workspace": "Cambiar el nombre y la dirección del espacio de trabajo",
           "activity": "Ver lo que ha pasado en el espacio de trabajo"
         },
@@ -700,6 +701,125 @@
       "revoked": "«{name}» está desactivada.",
       "confirmAccept": "Desactivar",
       "confirmCancel": "Cancelar"
+    },
+    "webhooks": {
+      "title": "Webhooks",
+      "hint": "Un webhook avisa a otro sistema de lo que pasa en este espacio de trabajo en cuanto pasa: por ejemplo, a tu contabilidad o a tu propio sitio web.",
+      "empty": "Todavía no hay webhooks.",
+      "create": "Nuevo webhook",
+      "full": "Este espacio de trabajo tiene todos los webhooks que puede tener ({max}). Quita uno para añadir otro.",
+      "createTitle": "Nuevo webhook",
+      "editTitle": "Cambiar «{name}»",
+      "url": "Dirección",
+      "urlHint": "Dónde escucha el otro sistema. Empieza por https:// y se puede alcanzar desde internet.",
+      "description": "Nombre",
+      "descriptionHint": "Qué escucha ahí, por ejemplo «Contabilidad». Puedes dejarlo vacío.",
+      "events": "De qué avisa",
+      "everyEvent": "De todo, también de lo que la app añada después",
+      "someEvents": "Solo de lo que elijas",
+      "add": "Añadir webhook",
+      "adding": "Añadiendo el webhook…",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "«{name}» se guardó.",
+      "cancel": "Cancelar",
+      "replaceTitle": "Nuevo secreto para «{name}»",
+      "replaceHint": "Pon el nuevo secreto donde el otro sistema guarda el anterior.",
+      "oldSecret": "El secreto anterior",
+      "overlaps": {
+        "none": "Deja de funcionar ya, porque otra persona podría tenerlo",
+        "day": "Funciona un día más",
+        "week": "Funciona una semana más"
+      },
+      "replaceSubmit": "Crear nuevo secreto",
+      "replacing": "Creando el secreto…",
+      "secretTitle": "El secreto de «{name}»",
+      "secretHint": "Cópialo ahora en el otro sistema, que comprueba con él que un mensaje viene de verdad de aquí. Se muestra una sola vez.",
+      "secret": "Secreto",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "Tu navegador no permitió copiar. Selecciona el secreto y cópialo tú.",
+      "done": "Listo",
+      "statuses": {
+        "on": "Activo",
+        "struggling": "No responde",
+        "paused": "Apagado",
+        "gone": "Apagado",
+        "failing": "Apagado",
+        "copied": "Apagado aquí"
+      },
+      "statusHints": {
+        "struggling": "No ha aceptado nada desde el {date}. Tras cinco días así, se apaga solo.",
+        "gone": "El otro sistema respondió que en esta dirección ya no escucha nada, así que el webhook se apagó. Cambia la dirección o vuelve a encenderlo.",
+        "failing": "No aceptó nada durante cinco días, así que se apagó. Enciéndelo cuando el otro sistema vuelva a funcionar.",
+        "copied": "Esto es una copia de la app, y no envía nada a una dirección añadida en la original. Enciéndelo para enviar también desde aquí."
+      },
+      "edit": "Cambiar",
+      "editNamed": "Cambiar el webhook {name}",
+      "replace": "Nuevo secreto",
+      "replaceNamed": "Nuevo secreto para el webhook {name}",
+      "test": "Enviar una prueba",
+      "testNamed": "Enviar una prueba al webhook {name}",
+      "testing": "Enviando…",
+      "tested": "Una prueba va de camino a «{name}». Mira abajo cómo ha ido.",
+      "turnOff": "Apagar",
+      "turnOffNamed": "Apagar el webhook {name}",
+      "turningOff": "Apagando…",
+      "turnedOff": "«{name}» está apagado.",
+      "turnOn": "Encender",
+      "turnOnNamed": "Encender el webhook {name}",
+      "turningOn": "Encendiendo…",
+      "turnedOn": "«{name}» está encendido.",
+      "remove": "Quitar",
+      "removeNamed": "Quitar el webhook {name}",
+      "removing": "Quitando…",
+      "removeConfirm": "¿Quitar «{name}»? No recibirá nada más, y la lista de lo que se le envió también se borra.",
+      "removed": "«{name}» se quitó.",
+      "confirmAccept": "Quitar",
+      "confirmCancel": "Cancelar",
+      "log": "Lo enviado",
+      "logNamed": "Lo enviado al webhook {name}",
+      "logLoading": "Cargando lo enviado…",
+      "logEmpty": "No se envió nada en los últimos 30 días.",
+      "logEmptyFailed": "Nada falló en los últimos 30 días.",
+      "filter": "Mostrar",
+      "filters": {
+        "all": "Todo",
+        "failed": "Solo lo que falló"
+      },
+      "testEvent": "Una prueba",
+      "deliveryStatuses": {
+        "pending": "De camino",
+        "delivered": "Aceptado",
+        "failed": "Falló"
+      },
+      "nextTry": "próximo intento el {date}",
+      "details": "Detalles",
+      "detailsNamed": "Detalles de {event}, {date}",
+      "tries": "Intentos",
+      "noTries": "Todavía sin intentos.",
+      "results": {
+        "ok": "aceptado ({status})",
+        "status": "rechazado ({status})",
+        "redirect": "remitido a otra dirección ({status}), que no se sigue",
+        "gone": "ahí ya no escucha nada (410)",
+        "timeout": "sin respuesta en 15 segundos",
+        "unreachable": "no se pudo conectar",
+        "refused_address": "la dirección no es pública",
+        "unresolved": "no se encontró la dirección",
+        "interrupted": "se cortó aquí, así que quizá llegó"
+      },
+      "body": "Qué se envió",
+      "bodyLoading": "Cargando…",
+      "resend": "Enviar otra vez",
+      "resendNamed": "Enviar otra vez {event}, {date}",
+      "resending": "Enviando…",
+      "resent": "Va de camino otra vez.",
+      "resendFailed": "Enviar otra vez todo lo que falló",
+      "resentFailed": "Todo lo que falló va de camino otra vez.",
+      "newer": "Más recientes",
+      "older": "Más antiguos",
+      "pageLoading": "Cargando…"
     },
     "history": {
       "title": "Pagos",
@@ -908,7 +1028,15 @@
           "suppression_lifted": "{actor} levantó un bloqueo de envío de correo"
         },
         "webhook": {
-          "replayed": "{actor} reenvió una entrega de webhook"
+          "replayed": "{actor} reenvió una entrega de webhook",
+          "added": "{actor} añadió el webhook {label}",
+          "moved": "{actor} cambió la dirección del webhook {label}",
+          "updated": "{actor} modificó el webhook {label}",
+          "secret_replaced": "{actor} cambió el secreto del webhook {label}",
+          "paused": "{actor} apagó el webhook {label}",
+          "resumed": "{actor} encendió el webhook {label}",
+          "removed": "{actor} quitó el webhook {label}",
+          "off": "{actor} apagó el webhook {label}, que ya no aceptaba nada"
         },
         "account": {
           "created": "{actor} se registró",
@@ -2782,6 +2910,7 @@
       "actorKey": "Una clave de API",
       "actorAgent": "Un asistente de IA",
       "workspaceUnnamed": "un espacio de trabajo",
+      "webhookUnnamed": "un webhook",
       "fallbackTitle": "Nueva actividad",
       "emailOpen": "Abrir",
       "emailNote": "Puedes elegir qué notificaciones te llegan por correo desde tu perfil.",
@@ -2859,6 +2988,20 @@
         "maker_left": {
           "title": "Alguien que creó claves de API dejó {workspace}",
           "body": "Estas claves siguen activas y esa persona conoce sus secretos: {labels}. Cambia los secretos para mayor seguridad."
+        }
+      },
+      "webhook": {
+        "added": {
+          "title": "Un nuevo webhook en {workspace}",
+          "body": "{actor} añadió {label}. Otro sistema se entera ahora de lo que pasa en el espacio de trabajo. Si nadie quería hacerlo, apágalo en los ajustes."
+        },
+        "moved": {
+          "title": "Un webhook de {workspace} lleva a otro sitio",
+          "body": "{actor} cambió la dirección de {label}. Si nadie quería hacerlo, apágalo en los ajustes."
+        },
+        "off": {
+          "title": "Un webhook de {workspace} se apagó",
+          "body": "Ya no se envía nada a {label}, porque el otro sistema dejó de aceptarlo. Cuando ese sistema vuelva a funcionar, enciende el webhook en los ajustes."
         }
       },
       "admin": {
@@ -3282,6 +3425,15 @@
       "invalid_input_api_key_permissions": "Elige al menos una cosa que la clave pueda hacer.",
       "invalid_input_api_key_days": "Elige cuánto tiempo funciona la clave.",
       "invalid_input_api_key_credits": "Escribe un número de créditos mayor que cero, o déjalo vacío si no quieres límite.",
+      "invalid_input_url": "Escribe la dirección completa, por ejemplo https://example.com/page.",
+      "invalid_input_not_https": "La dirección tiene que empezar por https://.",
+      "invalid_input_credentials": "Quita el nombre de usuario y la contraseña de la dirección.",
+      "invalid_input_port": "Ese puerto no se puede usar. Quítalo o usa uno a partir del 1024.",
+      "invalid_input_private_host": "No se puede llegar a esa dirección desde internet. Usa una pública, por su nombre.",
+      "invalid_input_too_many_webhooks": "Este espacio de trabajo tiene todos los webhooks que puede tener. Quita uno primero.",
+      "invalid_input_events": "Elige al menos un evento.",
+      "invalid_input_endpointId": "Ese webhook ya no existe.",
+      "invalid_input_deliveryId": "Eso ya no se conserva, así que no se puede enviar otra vez.",
       "invalid_input_file": "Ese archivo no se puede guardar. Prueba con otro.",
       "invalid_input_over_budget": "Esto supera lo que cualquier plan permite en un día. Hazlo más pequeño.",
       "invalid_input_oversized": "Es demasiado de una vez. Acórtalo e inténtalo de nuevo.",
@@ -3306,6 +3458,7 @@
       "not_ready_refund_pending_until": "Ya hay un reembolso de este pedido en camino, así que esta solicitud no reembolsó nada. Inténtalo de nuevo después del {date}.",
       "not_ready_connected_apps_full": "Tienes tantas aplicaciones conectadas como puede tener una cuenta. Desconecta una que ya no uses y vuelve a intentarlo.",
       "not_ready_environment": "Esto está desactivado en este despliegue.",
+      "not_ready_webhook_off": "Este webhook está apagado. Enciéndelo primero.",
       "unavailable": "Esto no está disponible ahora mismo. Inténtalo de nuevo en breve.",
       "unavailable_not_configured": "Esto aún no está configurado en esta app.",
       "unavailable_test_mode": "Esta app está en modo de prueba y solo envía correos a direcciones de prueba, así que esta dirección no puede recibir correo aquí.",

@@ -21,6 +21,8 @@ ships inside the package, so it describes exactly the version in `node_modules`.
 | `useWorkspaceRoles()` | The roles the active workspace makes of its own, beside the built-in owner, admin and member: a name and a list of permissions, such as a "Bookkeeper" who only handles the payments. |
 | `usePermissions()` | What the person may do in their workspace, live: a role changed for them, or what the role holds, shows at once. |
 | `useApiKeys()` | The API keys of the active workspace, for whoever manages them there (`api-keys:manage`): the live list, and making, changing, replacing and turning off a key. |
+| `useWebhooks()` | The webhooks of the active workspace, for whoever manages them there (`webhooks:manage`): which other systems hear what happens in the app. |
+| `useWebhookDeliveries()` | What was sent to one webhook of the active workspace in the last 30 days, a page at a time, for whoever manages the webhooks there (`webhooks:manage`): where each delivery stands and how every try of it ended. |
 | `useSearch()` | Reactive, debounced full-text search. |
 | `useBilling()` | The person's subscription, live, with checkout, the portal and every change to the plan. |
 | `useFeatures()` | The features the person's plan includes, live, to decide what the page shows. |
@@ -106,6 +108,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useConnectApp()` | `<ConnectApp>` without its markup: an AI assistant's request to use the app for the person, read from the link that opened the page, and the person's answer. |
 | `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the members, the plan and the credits. |
 | `useApiKeySettings()` | `<ApiKeySettings>` without its markup: the workspace's keys, the one form that is open, the secret made last, and turning a key off. |
+| `useWebhookSettings()` | `<WebhookSettings>` without its markup: the workspace's webhooks, the one form that is open, the secret made last, and turning a webhook off and on, testing and removing it. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
 | `useJoinWorkspace()` | `<JoinWorkspace>` without its markup: the workspace an invite link leads to, the way to sign in, and joining it. |
 | `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, and the account open in the drawer. |
@@ -155,6 +158,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<AcceptInvitation>` | Where an invited person accepts or declines a workspace invitation. |
 | `<JoinWorkspace>` | What a workspace's invite link opens (`/join#<token>`). |
 | `<ApiKeySettings>` | The active workspace's API keys, for whoever manages them: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off. |
+| `<WebhookSettings>` | The active workspace's webhooks, for whoever manages them: which other systems hear what happens in the app, how each one stands, what was sent to it, and the forms that add one, change it and give it a new secret. |
 | `<AuditLog>` | The activity trail as a list, one page at a time. |
 | `<PricingTable>` | A complete pricing table with plans, packs and checkout, rendered on the server. |
 | `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a pack, for the caller's billing entity. |
@@ -257,6 +261,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | Export | What it is |
 |---|---|
 | `acceptSaveOffer` | `backend:acceptSaveOffer`: a public action of billing, with the `billing` key. |
+| `addWebhookEndpoint` | `backend:addWebhookEndpoint`: a public mutation of outgoing, with the `webhooks` key. |
 | `admitApiKey` | `backend:admitApiKey`: an internal mutation of apiKeys, with the `apiKeys` key. |
 | `admitEmails` | `backend:admitEmails`: a public mutation of access. |
 | `admitWaitlist` | `backend:admitWaitlist`: a public mutation of waitlist. |
@@ -346,6 +351,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getUnreadCount` | `backend:getUnreadCount`: a public query of notifications. |
 | `getWaitlistQuestions` | `backend:getWaitlistQuestions`: a public query of waitlist. |
 | `getWaitlistStatus` | `backend:getWaitlistStatus`: a public query of waitlist. |
+| `getWebhookDelivery` | `backend:getWebhookDelivery`: a public query of outgoing, with the `webhooks` key. |
 | `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
 | `getWorkspaces` | `backend:getWorkspaces`: a public query of auth. |
 | `grantConsent` | `backend:grantConsent`: a public mutation of account. |
@@ -375,6 +381,8 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `listSessions` | `backend:listSessions`: a public query of auth. |
 | `listSignInAlerts` | `backend:listSignInAlerts`: a public query of auth. |
 | `listUsageEvents` | `backend:listUsageEvents`: a public action of billing, with the `billing` key. |
+| `listWebhookDeliveries` | `backend:listWebhookDeliveries`: a public query of outgoing, with the `webhooks` key. |
+| `listWebhookEndpoints` | `backend:listWebhookEndpoints`: a public query of outgoing, with the `webhooks` key. |
 | `listWorkspaceActivity` | `backend:listWorkspaceActivity`: a public query of events. |
 | `listWorkspaceRoles` | `backend:listWorkspaceRoles`: a public query of auth. |
 | `markNotificationsRead` | `backend:markNotificationsRead`: a public mutation of notifications. |
@@ -388,10 +396,15 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `receiveNotice` | `backend:receiveNotice`: an internal mutation of admin, with the `admin.reports` key. |
 | `recordSource` | `backend:recordSource`: a public mutation of events. |
 | `recordTimeZone` | `backend:recordTimeZone`: a public mutation of email. |
+| `recordWebhookOff` | `backend:recordWebhookOff`: an internal mutation of outgoing, with the `webhooks` key. |
 | `refundOrder` | `backend:refundOrder`: a public action of billing, with the `billing` key. |
 | `remindOfApiKey` | `backend:remindOfApiKey`: an internal mutation of apiKeys, with the `apiKeys` key. |
+| `removeWebhookEndpoint` | `backend:removeWebhookEndpoint`: a public mutation of outgoing, with the `webhooks` key. |
 | `replaceApiKey` | `backend:replaceApiKey`: a public action of apiKeys, with the `apiKeys` key. |
+| `replaceWebhookSecret` | `backend:replaceWebhookSecret`: a public mutation of outgoing, with the `webhooks` key. |
 | `replayWebhook` | `backend:replayWebhook`: a public action of webhooks. |
+| `replayWebhookDelivery` | `backend:replayWebhookDelivery`: a public mutation of outgoing, with the `webhooks` key. |
+| `replayWebhookFailures` | `backend:replayWebhookFailures`: a public mutation of outgoing, with the `webhooks` key. |
 | `replyToInbox` | `backend:replyToInbox`: a public action of email. |
 | `reportContent` | `backend:reportContent`: a public mutation of admin, with the `admin.reports` key. |
 | `requestCancellation` | `backend:requestCancellation`: a public action of billing, with the `billing` key. |
@@ -424,6 +437,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `setNotificationChannel` | `backend:setNotificationChannel`: a public mutation of notifications. |
 | `setReferralSharing` | `backend:setReferralSharing`: a public mutation of referrals, with the `referrals` key. |
 | `setUserRole` | `backend:setUserRole`: an internal mutation of auth. |
+| `setWebhookPaused` | `backend:setWebhookPaused`: a public mutation of outgoing, with the `webhooks` key. |
 | `startFreePlan` | `backend:startFreePlan`: an internal action of billing, with the `billing` key. |
 | `startUpload` | `backend:startUpload`: a public mutation of storage. |
 | `storeApiKey` | `backend:storeApiKey`: an internal mutation of apiKeys, with the `apiKeys` key. |
@@ -433,6 +447,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `syncEmail` | `backend:syncEmail`: an internal action of email. |
 | `syncEntitlements` | `backend:syncEntitlements`: a public action of billing, with the `billing` key. |
 | `syncInbound` | `backend:syncInbound`: an internal action of email. |
+| `testWebhookEndpoint` | `backend:testWebhookEndpoint`: a public mutation of outgoing, with the `webhooks` key. |
 | `transferWorkspace` | `backend:transferWorkspace`: a public mutation of auth. |
 | `uncancelSubscription` | `backend:uncancelSubscription`: a public action of billing, with the `billing` key. |
 | `unsubscribeAllTopics` | `backend:unsubscribeAllTopics`: a public mutation of email. |
@@ -440,6 +455,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `unsubscribePush` | `backend:unsubscribePush`: a public mutation of notifications. |
 | `updateApiKey` | `backend:updateApiKey`: a public mutation of apiKeys, with the `apiKeys` key. |
 | `updateProfile` | `backend:updateProfile`: a public mutation of auth. |
+| `updateWebhookEndpoint` | `backend:updateWebhookEndpoint`: a public mutation of outgoing, with the `webhooks` key. |
 | `updateWorkspaceRole` | `backend:updateWorkspaceRole`: a public mutation of auth. |
 | `withdraw` | `backend:withdraw`: a public action of billing, with the `billing` key. |
 | `withdrawConsent` | `backend:withdrawConsent`: a public mutation of account. |

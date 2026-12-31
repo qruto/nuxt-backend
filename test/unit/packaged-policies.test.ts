@@ -15,7 +15,7 @@ interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'acti
 const rows = manifest.functions as Row[]
 
 /** The domains, every one of whose functions is on the package's builder. */
-const ON_THE_BUILDER = ['access', 'account', 'admin', 'agents', 'ai', 'apiKeys', 'auth', 'billing', 'email', 'events', 'flags', 'limits', 'notifications', 'permissions', 'presence', 'referrals', 'restored', 'storage', 'waitlist', 'webhooks']
+const ON_THE_BUILDER = ['access', 'account', 'admin', 'agents', 'ai', 'apiKeys', 'auth', 'billing', 'email', 'events', 'flags', 'limits', 'notifications', 'outgoing', 'permissions', 'presence', 'referrals', 'restored', 'storage', 'waitlist', 'webhooks']
 
 describe('the package\'s functions on its builder', () => {
   it('lists every domain', () => {
@@ -206,6 +206,20 @@ const EXPECTED: Record<string, string> = {
   storeApiKey: 'internal',
   admitApiKey: 'internal',
   remindOfApiKey: 'internal',
+  // Outgoing webhooks: an address is where a workspace's data goes, so who
+  // manages them says which, in person. Taking one away waits for no sign-in.
+  listWebhookEndpoints: 'member+permission=webhooks:manage',
+  addWebhookEndpoint: 'member+permission=webhooks:manage+recentSignIn',
+  updateWebhookEndpoint: 'member+permission=webhooks:manage+recentSignIn',
+  replaceWebhookSecret: 'member+permission=webhooks:manage+recentSignIn',
+  setWebhookPaused: 'member+permission=webhooks:manage+sensitive',
+  removeWebhookEndpoint: 'member+permission=webhooks:manage+sensitive',
+  testWebhookEndpoint: 'member+permission=webhooks:manage+sensitive',
+  listWebhookDeliveries: 'member+permission=webhooks:manage',
+  getWebhookDelivery: 'member+permission=webhooks:manage',
+  replayWebhookDelivery: 'member+permission=webhooks:manage+sensitive',
+  replayWebhookFailures: 'member+permission=webhooks:manage+sensitive',
+  recordWebhookOff: 'internal',
   listUsageEvents: 'user+entity=read',
   listAdminUsers: 'admin',
   listWorkspaceActivity: 'member+permission=workspace:activity',

@@ -346,6 +346,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'labels.pricing',
   'labels.settings',
   'labels.apiKeys',
+  'labels.webhooks',
   'labels.history',
   'labels.usage',
   'labels.audit',

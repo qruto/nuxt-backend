@@ -71,6 +71,8 @@ export interface RoleOptions {
   billing?: boolean
   /** Whether a workspace has API keys here, so a role may include making them. */
   apiKeys?: boolean
+  /** Whether a workspace has webhooks here, so a role may include managing them. */
+  webhooks?: boolean
 }
 
 /** Refuse a role that gives something its giver doesn't hold. */
@@ -90,7 +92,7 @@ const REFUSALS = {
 const refusal = (reason: keyof typeof REFUSALS, what: string) => backendError('invalid_input', REFUSALS[reason], `[nuxt-backend] ${what}: ${reason}.`)
 
 /** The packaged functions of the roles a workspace makes. */
-export function workspaceRoleFunctions({ components, fn, max = CUSTOM_ROLES, permissions = checkPermissions(), billing = false, apiKeys = false, record }: RoleOptions & {
+export function workspaceRoleFunctions({ components, fn, max = CUSTOM_ROLES, permissions = checkPermissions(), billing = false, apiKeys = false, webhooks = false, record }: RoleOptions & {
   components: AuthSetupComponents
   fn: PackagedBuilders
   max?: number
@@ -99,7 +101,7 @@ export function workspaceRoleFunctions({ components, fn, max = CUSTOM_ROLES, per
   const refs = roleRefs(components)
   const reads = readsOf(components)
   // What the app has turned off is nothing to give.
-  const offered: Record<string, boolean> = { 'billing:manage': billing, 'api-keys:manage': apiKeys }
+  const offered: Record<string, boolean> = { 'billing:manage': billing, 'api-keys:manage': apiKeys, 'webhooks:manage': webhooks }
   const grantable = permissions.grantable.filter(({ name }) => offered[name] ?? true)
   const isGrantable = (permission: string) => grantable.some(({ name }) => name === permission)
 

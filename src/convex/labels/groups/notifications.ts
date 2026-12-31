@@ -41,6 +41,7 @@ const NOTIFICATIONS_LABELS = {
   actorKey: 'An API key',
   actorAgent: 'An AI assistant',
   workspaceUnnamed: 'a workspace',
+  webhookUnnamed: 'a webhook',
   // A kind with no words of its own: an app's kind nobody wrote labels for.
   fallbackTitle: 'New activity',
   // A notification by email: its button, and the line under it.
@@ -71,6 +72,12 @@ const NOTIFICATIONS_LABELS = {
     revoked: { title: 'An API key in {workspace} was turned off', body: '{actor} turned off {label}. Whatever used it can no longer call the app.' },
     ending: { title: 'An API key in {workspace} is about to end', body: '{label} stops working in {days} days. Replace its secret to keep it working.' },
     maker_left: { title: 'Someone who made API keys left {workspace}', body: 'These keys still work, and that person knows their secrets: {labels}. Replace the secrets to be safe.' },
+  },
+  // {label} is the name its workspace gave a webhook; an email and a push show `webhookUnnamed` for one with none.
+  webhook: {
+    added: { title: 'A new webhook in {workspace}', body: '{actor} added {label}. Another system now hears what happens in the workspace. If nobody meant to, turn it off in the settings.' },
+    moved: { title: 'A webhook in {workspace} leads somewhere else', body: '{actor} changed the address of {label}. If nobody meant to, turn it off in the settings.' },
+    off: { title: 'A webhook in {workspace} turned off', body: 'Nothing goes to {label} any more, because the other system stopped accepting it. Once that system works again, turn the webhook on in the settings.' },
   },
   admin: {
     role_changed: { title: 'Your role changed', body: 'An administrator set your role to {role}.' },

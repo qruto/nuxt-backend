@@ -25,6 +25,8 @@ export const OWN_PERMISSIONS = {
   'roles:manage': 'admin',
   /** Make, change, replace and turn off the workspace's API keys. */
   'api-keys:manage': 'admin',
+  /** Say which other systems hear what happens in the workspace, and read what was sent to them. */
+  'webhooks:manage': 'admin',
   /** Change the workspace's name, address and logo. */
   'workspace:manage': 'admin',
   /** Read what happened in the workspace, and who did it. */
@@ -48,6 +50,7 @@ const OWN_LABELS: Record<Exclude<OwnPermission, 'workspace:transfer'>, string> =
   'members:manage': 'settings.roles.can.members',
   'roles:manage': 'settings.roles.can.roles',
   'api-keys:manage': 'settings.roles.can.apiKeys',
+  'webhooks:manage': 'settings.roles.can.webhooks',
   'workspace:manage': 'settings.roles.can.workspace',
   'workspace:activity': 'settings.roles.can.activity',
 }

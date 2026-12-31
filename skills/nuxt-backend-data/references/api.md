@@ -24,6 +24,8 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
 | `useApiKeys()` | The API keys of the active workspace, for whoever manages them there (`api-keys:manage`): the live list, and making, changing, replacing and turning off a key. |
+| `useWebhooks()` | The webhooks of the active workspace, for whoever manages them there (`webhooks:manage`): which other systems hear what happens in the app. |
+| `useWebhookDeliveries()` | What was sent to one webhook of the active workspace in the last 30 days, a page at a time, for whoever manages the webhooks there (`webhooks:manage`): where each delivery stands and how every try of it ended. |
 
 ## Headless composables
 
@@ -34,6 +36,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useUploadField()` | `<UploadField>` without its markup: pick a file, upload it, and have your deployment check it. |
 | `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
 | `useApiKeySettings()` | `<ApiKeySettings>` without its markup: the workspace's keys, the one form that is open, the secret made last, and turning a key off. |
+| `useWebhookSettings()` | `<WebhookSettings>` without its markup: the workspace's webhooks, the one form that is open, the secret made last, and turning a webhook off and on, testing and removing it. |
 
 ## Components
 
@@ -42,6 +45,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<ConnectionStatus>` | Says in words when the live connection drops, and nothing while it's up. |
 | `<UploadField>` | A labelled file field that uploads a file, then asks your deployment to check it. |
 | `<ApiKeySettings>` | The active workspace's API keys, for whoever manages them: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off. |
+| `<WebhookSettings>` | The active workspace's webhooks, for whoever manages them: which other systems hear what happens in the app, how each one stands, what was sent to it, and the forms that add one, change it and give it a new secret. |
 
 ## Import paths
 

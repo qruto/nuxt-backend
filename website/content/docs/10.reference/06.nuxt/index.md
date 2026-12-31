@@ -14,8 +14,6 @@ The module adds four things to your app. Two have pages of their own: every [com
 
 The module auto-imports a few helpers in `server/` and in your server routes, so the app's server can call the backend for a request. The fetch and preload helpers are the base module's, and have the same names as those of the official `convex/nextjs`. `backendAuth` is the package's: the same calls, made as the signed-in person.
 
-There are no helpers for writing agent tools yet. They come in a later release, with the MCP (Model Context Protocol) endpoint for the people who use your app ([Roadmap](/docs/start/roadmap)).
-
 ### Fetch and preload
 
 The first three run one function and return its result. `preloadQuery` reads a query for a page to keep live, and `preloadedQueryResult` gives the value it read:

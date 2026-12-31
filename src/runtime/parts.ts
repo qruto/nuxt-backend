@@ -29,6 +29,9 @@ import type { UsePermissionsReturn } from './auth/composables/use-permissions'
 import type { UseWorkspaceInviteLinkReturn } from './auth/composables/use-workspace-invite-link'
 import type { ApiKey } from './auth/composables/use-api-keys'
 import type { UseApiKeySettingsReturn } from './auth/composables/use-api-key-settings'
+import type { OutgoingDelivery, UseWebhookDeliveriesReturn } from './auth/composables/use-webhook-deliveries'
+import type { UseWebhookSettingsReturn } from './auth/composables/use-webhook-settings'
+import type { WebhookEndpoint } from './auth/composables/use-webhooks'
 import type { UseWorkspaceRolesReturn } from './auth/composables/use-workspace-roles'
 import type { ResolvedPack, ResolvedPlan } from './billing/components/pricing-table'
 import type { AdminUserRow, AdminWorkspaceRow } from './auth/components/admin/admin'
@@ -221,6 +224,28 @@ export type ApiKeySecretProps = ApiKeySettingsPartProps
 export interface ApiKeyRowProps extends ApiKeySettingsPartProps {
   /** The key the row shows. */
   entry: ApiKey
+}
+/** The parts of `<WebhookSettings>`: `WebhookRow`, `WebhookForm`, `WebhookSecret`, `WebhookDeliveries` and `WebhookDelivery`. */
+export interface WebhookSettingsPartProps {
+  /** The webhooks, the open form and the actions: `useWebhookSettings()`. */
+  settings: UseWebhookSettingsReturn
+}
+export type WebhookFormProps = WebhookSettingsPartProps
+export type WebhookSecretProps = WebhookSettingsPartProps
+/** `WebhookRow` and `WebhookDeliveries`. */
+export interface WebhookRowProps extends WebhookSettingsPartProps {
+  /** The webhook the part shows. */
+  entry: WebhookEndpoint
+}
+export type WebhookDeliveriesProps = WebhookRowProps
+/** `WebhookDelivery`, which emits `resend` to send the delivery again. */
+export interface WebhookDeliveryProps extends WebhookRowProps {
+  /** The delivery the part shows. */
+  delivery: OutgoingDelivery
+  /** What was sent to the webhook: `useWebhookDeliveries()`. */
+  log: UseWebhookDeliveriesReturn
+  /** Whether the delivery is being sent again. */
+  sending: boolean
 }
 /** `AcceptInvitationActions`. */
 export interface AcceptInvitationActionsProps {

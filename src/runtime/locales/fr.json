@@ -497,6 +497,7 @@
           "members": "Inviter des personnes, modifier ou retirer des membres",
           "roles": "Ajouter et modifier des rôles",
           "apiKeys": "Créer, modifier et désactiver des clés API",
+          "webhooks": "Choisir quels autres systèmes apprennent ce qui se passe ici",
           "workspace": "Changer le nom et l’adresse de l’espace de travail",
           "activity": "Voir ce qui s’est passé dans l’espace de travail"
         },
@@ -700,6 +701,125 @@
       "revoked": "« {name} » est désactivée.",
       "confirmAccept": "Désactiver",
       "confirmCancel": "Annuler"
+    },
+    "webhooks": {
+      "title": "Webhooks",
+      "hint": "Un webhook signale à un autre système ce qui se passe dans cet espace de travail, dès que cela se passe : à votre comptabilité ou à votre propre site, par exemple.",
+      "empty": "Aucun webhook pour l’instant.",
+      "create": "Nouveau webhook",
+      "full": "Cet espace de travail a déjà le maximum de webhooks ({max}). Retirez-en un pour en ajouter un autre.",
+      "createTitle": "Nouveau webhook",
+      "editTitle": "Modifier « {name} »",
+      "url": "Adresse",
+      "urlHint": "Là où l’autre système écoute. Elle commence par https:// et est accessible depuis Internet.",
+      "description": "Nom",
+      "descriptionHint": "Ce qui écoute à cette adresse, par exemple « Comptabilité ». Vous pouvez laisser ce champ vide.",
+      "events": "Ce qu’il signale",
+      "everyEvent": "Tout, y compris ce que l’application ajoutera plus tard",
+      "someEvents": "Seulement ce que vous choisissez",
+      "add": "Ajouter le webhook",
+      "adding": "Ajout du webhook…",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "saved": "« {name} » est enregistré.",
+      "cancel": "Annuler",
+      "replaceTitle": "Nouveau secret pour « {name} »",
+      "replaceHint": "Mettez le nouveau secret là où l’autre système garde l’ancien.",
+      "oldSecret": "L’ancien secret",
+      "overlaps": {
+        "none": "Cesse de fonctionner maintenant, car quelqu’un d’autre l’a peut-être",
+        "day": "Fonctionne encore un jour",
+        "week": "Fonctionne encore une semaine"
+      },
+      "replaceSubmit": "Créer un nouveau secret",
+      "replacing": "Création du secret…",
+      "secretTitle": "Le secret de « {name} »",
+      "secretHint": "Copiez-le maintenant dans l’autre système, qui s’en sert pour vérifier qu’un message vient bien d’ici. Il ne s’affiche qu’une fois.",
+      "secret": "Secret",
+      "copy": "Copier",
+      "copied": "Copié",
+      "copyFailed": "Votre navigateur n’a pas autorisé la copie. Sélectionnez le secret et copiez-le vous-même.",
+      "done": "Terminé",
+      "statuses": {
+        "on": "Actif",
+        "struggling": "Ne répond pas",
+        "paused": "Désactivé",
+        "gone": "Désactivé",
+        "failing": "Désactivé",
+        "copied": "Désactivé ici"
+      },
+      "statusHints": {
+        "struggling": "Il n’a rien accepté depuis le {date}. Au bout de cinq jours ainsi, il se désactive tout seul.",
+        "gone": "L’autre système a répondu que plus rien n’écoute à cette adresse, donc le webhook s’est désactivé. Changez l’adresse ou réactivez-le.",
+        "failing": "Il n’a rien accepté pendant cinq jours, donc il s’est désactivé. Réactivez-le quand l’autre système fonctionnera de nouveau.",
+        "copied": "Ceci est une copie de l’application, et rien n’en part vers une adresse ajoutée dans l’original. Activez-le pour envoyer aussi d’ici."
+      },
+      "edit": "Modifier",
+      "editNamed": "Modifier le webhook {name}",
+      "replace": "Nouveau secret",
+      "replaceNamed": "Nouveau secret pour le webhook {name}",
+      "test": "Envoyer un test",
+      "testNamed": "Envoyer un test au webhook {name}",
+      "testing": "Envoi…",
+      "tested": "Un test est en route vers « {name} ». Voyez ci-dessous comment cela s’est passé.",
+      "turnOff": "Désactiver",
+      "turnOffNamed": "Désactiver le webhook {name}",
+      "turningOff": "Désactivation…",
+      "turnedOff": "« {name} » est désactivé.",
+      "turnOn": "Activer",
+      "turnOnNamed": "Activer le webhook {name}",
+      "turningOn": "Activation…",
+      "turnedOn": "« {name} » est activé.",
+      "remove": "Retirer",
+      "removeNamed": "Retirer le webhook {name}",
+      "removing": "Retrait…",
+      "removeConfirm": "Retirer « {name} » ? Il ne recevra plus rien, et la liste de ce qui lui a été envoyé disparaît aussi.",
+      "removed": "« {name} » est retiré.",
+      "confirmAccept": "Retirer",
+      "confirmCancel": "Annuler",
+      "log": "Envois",
+      "logNamed": "Envois au webhook {name}",
+      "logLoading": "Chargement des envois…",
+      "logEmpty": "Rien n’a été envoyé ces 30 derniers jours.",
+      "logEmptyFailed": "Rien n’a échoué ces 30 derniers jours.",
+      "filter": "Afficher",
+      "filters": {
+        "all": "Tout",
+        "failed": "Seulement les échecs"
+      },
+      "testEvent": "Un test",
+      "deliveryStatuses": {
+        "pending": "En route",
+        "delivered": "Accepté",
+        "failed": "Échec"
+      },
+      "nextTry": "prochain essai le {date}",
+      "details": "Détails",
+      "detailsNamed": "Détails de {event}, {date}",
+      "tries": "Essais",
+      "noTries": "Pas encore essayé.",
+      "results": {
+        "ok": "accepté ({status})",
+        "status": "refusé ({status})",
+        "redirect": "renvoyé vers une autre adresse ({status}), qui n’est pas suivie",
+        "gone": "plus rien n’écoute là (410)",
+        "timeout": "pas de réponse en 15 secondes",
+        "unreachable": "injoignable",
+        "refused_address": "l’adresse n’est pas publique",
+        "unresolved": "l’adresse est introuvable",
+        "interrupted": "interrompu ici, donc peut-être arrivé"
+      },
+      "body": "Ce qui a été envoyé",
+      "bodyLoading": "Chargement…",
+      "resend": "Renvoyer",
+      "resendNamed": "Renvoyer {event}, {date}",
+      "resending": "Envoi…",
+      "resent": "C’est de nouveau en route.",
+      "resendFailed": "Renvoyer tous les échecs",
+      "resentFailed": "Tous les échecs sont de nouveau en route.",
+      "newer": "Plus récents",
+      "older": "Plus anciens",
+      "pageLoading": "Chargement…"
     },
     "history": {
       "title": "Paiements",
@@ -908,7 +1028,15 @@
           "suppression_lifted": "{actor} : levée d’un blocage d’e-mail"
         },
         "webhook": {
-          "replayed": "{actor} : relance d’une livraison de webhook"
+          "replayed": "{actor} : relance d’une livraison de webhook",
+          "added": "{actor} : ajout du webhook {label}",
+          "moved": "{actor} : changement d’adresse du webhook {label}",
+          "updated": "{actor} : modification du webhook {label}",
+          "secret_replaced": "{actor} : remplacement du secret du webhook {label}",
+          "paused": "{actor} : désactivation du webhook {label}",
+          "resumed": "{actor} : activation du webhook {label}",
+          "removed": "{actor} : retrait du webhook {label}",
+          "off": "{actor} : désactivation du webhook {label}, qui n’acceptait plus rien"
         },
         "account": {
           "created": "{actor} : inscription",
@@ -2782,6 +2910,7 @@
       "actorKey": "Une clé API",
       "actorAgent": "Un assistant IA",
       "workspaceUnnamed": "un espace de travail",
+      "webhookUnnamed": "un webhook",
       "fallbackTitle": "Nouvelle activité",
       "emailOpen": "Ouvrir",
       "emailNote": "Vous pouvez choisir dans votre profil quelles notifications vous recevez par e-mail.",
@@ -2859,6 +2988,20 @@
         "maker_left": {
           "title": "Une personne qui a créé des clés API a quitté {workspace}",
           "body": "Ces clés fonctionnent encore, et cette personne connaît leurs secrets : {labels}. Remplacez les secrets par précaution."
+        }
+      },
+      "webhook": {
+        "added": {
+          "title": "Un nouveau webhook dans {workspace}",
+          "body": "{actor} a ajouté {label}. Un autre système apprend désormais ce qui se passe dans l’espace de travail. Si personne ne l’a voulu, désactivez-le dans les paramètres."
+        },
+        "moved": {
+          "title": "Un webhook de {workspace} mène ailleurs",
+          "body": "{actor} a changé l’adresse de {label}. Si personne ne l’a voulu, désactivez-le dans les paramètres."
+        },
+        "off": {
+          "title": "Un webhook de {workspace} s’est désactivé",
+          "body": "Plus rien ne part vers {label}, car l’autre système a cessé d’accepter les envois. Quand il fonctionnera de nouveau, réactivez le webhook dans les paramètres."
         }
       },
       "admin": {
@@ -3282,6 +3425,15 @@
       "invalid_input_api_key_permissions": "Choisissez au moins une chose que la clé peut faire.",
       "invalid_input_api_key_days": "Choisissez combien de temps la clé fonctionne.",
       "invalid_input_api_key_credits": "Saisissez un nombre de crédits supérieur à zéro, ou laissez vide pour ne pas fixer de limite.",
+      "invalid_input_url": "Saisissez l’adresse complète, par exemple https://example.com/page.",
+      "invalid_input_not_https": "L’adresse doit commencer par https://.",
+      "invalid_input_credentials": "Retirez le nom d’utilisateur et le mot de passe de l’adresse.",
+      "invalid_input_port": "Ce port n’est pas utilisable. Retirez-le, ou prenez-en un à partir de 1024.",
+      "invalid_input_private_host": "Cette adresse n’est pas accessible depuis Internet. Utilisez une adresse publique, par son nom.",
+      "invalid_input_too_many_webhooks": "Cet espace de travail a déjà le maximum de webhooks. Retirez-en un d’abord.",
+      "invalid_input_events": "Choisissez au moins un événement.",
+      "invalid_input_endpointId": "Ce webhook n’existe plus.",
+      "invalid_input_deliveryId": "Cet envoi n’est plus conservé, il ne peut donc pas être renvoyé.",
       "invalid_input_file": "Ce fichier ne peut pas être conservé. Essayez-en un autre.",
       "invalid_input_over_budget": "C’est plus que ce qu’un forfait autorise en une journée. Réduisez la taille.",
       "invalid_input_oversized": "C’est trop à la fois. Raccourcissez et réessayez.",
@@ -3306,6 +3458,7 @@
       "not_ready_refund_pending_until": "Un remboursement de cette commande est déjà en cours, donc cette demande n’a rien remboursé. Réessayez après le {date}.",
       "not_ready_connected_apps_full": "Vous avez autant d’applications connectées qu’un compte peut en avoir. Déconnectez-en une que vous n’utilisez plus, puis réessayez.",
       "not_ready_environment": "Cette fonctionnalité est désactivée sur ce déploiement.",
+      "not_ready_webhook_off": "Ce webhook est désactivé. Activez-le d’abord.",
       "unavailable": "Cette fonctionnalité n’est pas disponible pour le moment. Réessayez dans un instant.",
       "unavailable_not_configured": "Cette fonctionnalité n’est pas encore configurée sur cette application.",
       "unavailable_test_mode": "Cette application est en mode test et n’envoie d’e-mails qu’à des adresses de test : cette adresse ne peut donc pas recevoir de messages ici.",

@@ -1,0 +1,57 @@
+/*
+ * WebhookSettings's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-webhooks='root'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    color: var(--bk-ink);
+  }
+
+  /* Focus rests here only after the button pressed went (`tabindex="-1"`): a place, not a control. */
+  [data-webhooks='root']:focus,
+  [data-webhooks='message']:focus {
+    outline: none;
+  }
+
+  [data-webhooks='title'] {
+    margin: 0;
+    font-size: 1.15rem;
+    letter-spacing: var(--bk-tracking-heading, -0.01em);
+  }
+
+  [data-webhooks='hint'],
+  [data-webhooks='full'],
+  [data-webhooks='empty'] {
+    margin: 0;
+    max-width: 65ch;
+    color: var(--bk-muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+
+  [data-webhooks='create'] {
+    align-self: flex-start;
+    background: var(--bk-background-accent, var(--bk-accent));
+    border-color: var(--bk-accent);
+    color: var(--bk-on-accent);
+  }
+
+  [data-webhooks='list'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  [data-webhooks='error'] {
+    margin: 0;
+    color: var(--bk-error);
+    font-size: 0.85rem;
+  }
+}

@@ -122,6 +122,16 @@ test('the sweeps wake this deployment, and an app that has none gets no row', as
   expect(await rows('referralSweep')).toMatchObject([{ wake: expect.stringMatching(/;backend:runReferralSweep$/) }])
 })
 
+test('a webhook address tells this deployment when it goes off, and what waited for it is looked at', async () => {
+  const [endpointId] = await put('outgoingEndpoints', { workspaceId: 'workspace-1', url: 'https://acme.com/in', events: [], secret: signingSecret(), notice: STALE })
+  // Copied while the next try was due in an hour: that look is in no copy.
+  await put('outgoingLines', { endpointId: endpointId!, taken: [], failures: 1, wakeAt: Date.now() + 60 * MINUTE })
+  await t.mutation(resumeAfterRestore, {})
+  await settle()
+  expect(await rows('outgoingEndpoints')).toMatchObject([{ notice: expect.stringMatching(/;backend:recordWebhookOff$/) }])
+  expect(await rows('outgoingLines')).toEqual([expect.not.objectContaining({ wakeAt: expect.anything() })])
+})
+
 test('it answers the handle each workflow named has here', async () => {
   // The harness makes a handle for any name, so the `null` of a function that is gone shows only on a deployment.
   const { workflows } = await t.mutation(resumeAfterRestore, { workflows: ['strips:draw'] })

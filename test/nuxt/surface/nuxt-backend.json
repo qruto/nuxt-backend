@@ -66,6 +66,8 @@
       "useAdminReferrals",
       "useWorkspace",
       "useApiKeys",
+      "useWebhooks",
+      "useWebhookDeliveries",
       "usePasskeys",
       "useTwoFactor",
       "useRoomPresence",
@@ -101,6 +103,7 @@
       "useConnectApp",
       "useWorkspaceSettings",
       "useApiKeySettings",
+      "useWebhookSettings",
       "useAcceptInvitation",
       "useAdminUsers",
       "useAdminWorkspaces",
@@ -177,7 +180,8 @@
       "UsageHistory",
       "WithdrawalButton",
       "WorkspaceSettings",
-      "ApiKeySettings"
+      "ApiKeySettings",
+      "WebhookSettings"
     ],
     "parts": [
       "AuthFormHeader",
@@ -220,6 +224,11 @@
       "ApiKeyRow",
       "ApiKeyForm",
       "ApiKeySecret",
+      "WebhookRow",
+      "WebhookForm",
+      "WebhookSecret",
+      "WebhookDeliveries",
+      "WebhookDelivery",
       "AuditLogEvent",
       "PricingPeriodSwitch",
       "PricingCurrencySelect",

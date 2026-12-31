@@ -386,6 +386,18 @@ const ROWS = {
   'backend:declineConnection': OWN,
   'backend:disconnectApp': OWN,
 
+  // An address gets the workspace's data: whoever manages the webhooks says where it goes, in person.
+  'backend:addWebhookEndpoint': { ...STEP_UP, limit: WRITE },
+  'backend:updateWebhookEndpoint': { ...STEP_UP, limit: WRITE },
+  'backend:replaceWebhookSecret': { ...STEP_UP, limit: WRITE },
+  // Turning one off, or removing it, is how a leak is stopped: it waits for no sign-in. Off spends no `write` either; on does.
+  'backend:setWebhookPaused': { ...OWN, limit: WRITE },
+  'backend:removeWebhookEndpoint': OWN,
+  // Each of these only sends to an address somebody approved already.
+  'backend:testWebhookEndpoint': { ...OWN, limit: WRITE },
+  'backend:replayWebhookDelivery': { ...OWN, limit: WRITE },
+  'backend:replayWebhookFailures': { ...OWN, limit: WRITE },
+
   // A person's referrals are theirs. `ensureReferralCode` writes the code the first time it is asked for.
   'backend:ensureReferralCode': { ...OWN, limit: WRITE },
   'backend:claimReferral': { ...OWN, limit: WRITE },

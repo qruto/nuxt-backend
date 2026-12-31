@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import { type DocumentSource, documentHandles, type ThreadSource, threadHandles } from '../ai/handles.js'
 import { RUN_QUEUE } from '../ai/jobs/queue.js'
 import type { AuthorizationComponents } from '../core/authorization.js'
-import { RUN_BILLING_EFFECTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_HOOKS_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION } from '../core/function-names.js'
+import { RECORD_WEBHOOK_OFF_FUNCTION, RUN_BILLING_EFFECTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_HOOKS_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION } from '../core/function-names.js'
 import { packagedBuilders } from '../core/packaged.js'
 
 // What a backup put back needs from the app: function handles, which are
@@ -20,6 +20,7 @@ export type RestoredComponents = AuthorizationComponents & {
         effects: string
         hooks: string
         jobs?: string
+        webhooks?: string
         threads?: Awaited<ReturnType<typeof threadHandles>>
         documents?: Awaited<ReturnType<typeof documentHandles>>
       }, null>
@@ -57,6 +58,7 @@ export function setupRestored(components: RestoredComponents): { api: RestoredAp
     returns: v.object({ workflows: v.array(v.union(v.string(), v.null())) }),
     handler: async (ctx, { workflows = [] }) => {
       const jobs = await orNothing(createFunctionHandle(RUN_QUEUE))
+      const webhooks = await orNothing(handleOf(RECORD_WEBHOOK_OFF_FUNCTION))
       const threads = await orNothing(threadHandles(mounted.agent))
       const documents = await orNothing(documentHandles(mounted.rag))
       await ctx.runMutation(components.backend.restored.renew, {
@@ -65,6 +67,7 @@ export function setupRestored(components: RestoredComponents): { api: RestoredAp
         effects: await handleOf(RUN_BILLING_EFFECTS_FUNCTION),
         hooks: await handleOf(RUN_HOOKS_FUNCTION),
         ...(jobs ? { jobs } : {}),
+        ...(webhooks ? { webhooks } : {}),
         ...(threads ? { threads } : {}),
         ...(documents ? { documents } : {}),
       })

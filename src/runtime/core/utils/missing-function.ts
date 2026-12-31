@@ -13,3 +13,16 @@
 export function missingFunction(name: string, caller: string, key?: string): Error {
   return new Error(`[nuxt-backend] ${caller} needs \`${name}\`, which backend/backend.ts deploys with \`export * from 'nuxt-backend/api'\`${key ? ` and the \`${key}\` key of defineBackend` : ''}. Run \`npx nuxt-backend dev\` once it does, or pass an \`{ api }\` that holds it.`)
 }
+
+/**
+ * How a composable's actions take the function they call: the function, or
+ * the error of {@link missingFunction} when the provided `api` lacks it.
+ *
+ * @internal
+ */
+export function deployed(caller: string, key?: string) {
+  return <T>(call: T | undefined, name: string): T => {
+    if (!call) throw missingFunction(name, caller, key)
+    return call
+  }
+}

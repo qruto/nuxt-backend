@@ -154,6 +154,15 @@ export const COMPONENT_CONTRACT = {
     states: ['ready', 'empty', 'pending', 'error', 'refused'],
     a11y: 'The section is named by its heading. Each key\'s buttons are named after the key they act on. The button that opens a form says whether it is expanded. Focus moves to the form\'s first field, and back to the button once the form closes. Escape closes it too.\n\nThe permissions and the choices about the old secret are groups with a legend, and every field has a visible label. A refused field is `aria-invalid` and described by the refusal, which is an alert. A new secret is a named read-only field that takes focus and selects itself, beside a button that copies it. Where the browser refuses to copy, a polite status says how to do it by hand.\n\nTurning a key off asks first, in a modal dialog that opens on the button that changes nothing. A busy button keeps focus (`aria-disabled`) and says what it waits for. An outcome is a polite status and a failure is an alert, and focus moves there when the button pressed went away. It renders nothing at all for a member who may not manage the keys.',
   },
+  WebhookSettings: {
+    file: 'auth/components/workspaces/WebhookSettings',
+    family: 'webhooks',
+    labels: 'webhooks',
+    slots: ['header', 'webhook'],
+    emits: ['added', 'updated', 'replaced', 'removed', 'error'],
+    states: ['ready', 'empty', 'pending', 'error', 'refused'],
+    a11y: 'The section is named by its heading. Each webhook\'s buttons are named after the webhook they act on. The button that opens a form or the list of what was sent says whether it is expanded. Focus moves to the form\'s first field, and back to the button once the form closes. Escape closes it too.\n\nThe choices about the events and the old secret are groups with a legend, and every field has a visible label. A refused field is `aria-invalid` and described by the refusal, which is an alert. A new secret is a named read-only field that takes focus and selects itself, beside a button that copies it. Where the browser refuses to copy, a polite status says how to do it by hand.\n\nWhat was sent to a webhook is a group named after it. Each delivery\'s buttons are named by its event and its time, and its text scrolls in a frame that the keyboard reaches. A page button that was pressed keeps focus while the page loads.\n\nRemoving a webhook asks first, in a modal dialog that opens on the button that changes nothing. A busy button keeps focus (`aria-disabled`) and says what it waits for. An outcome is a polite status and a failure is an alert, and focus moves there when the button pressed went away. It renders nothing at all for a member who may not manage the webhooks.',
+  },
   PricingTable: {
     file: 'billing/components/PricingTable',
     family: 'pricing',

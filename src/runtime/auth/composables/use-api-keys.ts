@@ -6,7 +6,7 @@ import type { ApiKey, ApiKeyList, ApiKeyOverlap, NewApiKey } from '../../../conv
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
-import { missingFunction } from '../../core/utils/missing-function'
+import { deployed } from '../../core/utils/missing-function'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useSessionGate } from '../../core/utils/session-gate'
 import { combineState } from '../../core/utils/state'
@@ -138,11 +138,7 @@ export function useApiKeys(options: UseApiKeysOptions = {}): UseApiKeysReturn {
   const replaceKey = api.replaceApiKey && useAction(api.replaceApiKey)
   const updateKey = api.updateApiKey && useMutation(api.updateApiKey)
   const revokeKey = api.revokeApiKey && useMutation(api.revokeApiKey)
-  /** The function an action calls, or the refusal that says what the app lacks. */
-  function deployed<T>(call: T | undefined, name: string): T {
-    if (!call) throw missingFunction(name, 'useApiKeys()', 'apiKeys')
-    return call
-  }
+  const call = deployed('useApiKeys()', 'apiKeys')
 
   /** What a read holds for this person: nothing (`empty`) signed out, without the function, and where the server answered `null`. */
   const held = <T, E>(read: { data: ComputedRef<T | null | undefined> }, exists: boolean, empty: E): T | E | undefined => {
@@ -163,13 +159,13 @@ export function useApiKeys(options: UseApiKeysOptions = {}): UseApiKeysReturn {
     isReady: state.isReady,
     isPending: state.isPending,
     error: state.error,
-    create: key => actions.run(async () => await deployed(createKey, 'createApiKey')(key)),
-    replace: replacement => actions.run(async () => await deployed(replaceKey, 'replaceApiKey')(replacement)),
+    create: key => actions.run(async () => await call(createKey, 'createApiKey')(key)),
+    replace: replacement => actions.run(async () => await call(replaceKey, 'replaceApiKey')(replacement)),
     update: change => actions.run(async () => {
-      await deployed(updateKey, 'updateApiKey')(change)
+      await call(updateKey, 'updateApiKey')(change)
     }),
     revoke: id => actions.run(async () => {
-      await deployed(revokeKey, 'revokeApiKey')({ id })
+      await call(revokeKey, 'revokeApiKey')({ id })
     }),
   }
 }

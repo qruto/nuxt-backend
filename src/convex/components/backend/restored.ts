@@ -26,10 +26,11 @@ async function renewRow(ctx: MutationCtx, table: 'billingGiftSweep' | 'referralS
 /**
  * Give every row that keeps a handle the app's own: the sweep of gifts and
  * plan passes, the one of referrals, the billing effects' runner, the job
- * queue, and in the background each chat and each document. What had been
- * scheduled is in no copy, so an erasure that was under way goes on from
- * here, and the queue is looked at now: a job nothing runs any more fails
- * once its time is up, and the ones that wait start. Idempotent.
+ * queue, and in the background each chat, each document and each webhook
+ * address. What had been scheduled is in no copy, so an erasure that was
+ * under way goes on from here, and the queue and the addresses are looked at
+ * now: a job nothing runs any more fails once its time is up, and what waits
+ * starts. Idempotent.
  */
 export const renew = mutation({
   args: {
@@ -43,18 +44,21 @@ export const renew = mutation({
     hooks: v.string(),
     /** `jobs:runQueue`. Left out by an app without a job queue. */
     jobs: v.optional(v.string()),
+    /** `backend:recordWebhookOff`, which tells a workspace that an address went off. */
+    webhooks: v.optional(v.string()),
     /** Left out by an app that mounts no Agent component. */
     threads: v.optional(vThreadHandles),
     /** Left out by an app that mounts no RAG component. */
     documents: v.optional(vDocumentHandles),
   },
   returns: v.null(),
-  handler: async (ctx, { gifts, referrals, effects, hooks, jobs, threads, documents }) => {
+  handler: async (ctx, { gifts, referrals, effects, hooks, jobs, webhooks, threads, documents }) => {
     await renewRow(ctx, 'billingGiftSweep', 'wake', gifts)
     await renewRow(ctx, 'referralSweep', 'wake', referrals)
     await renewRow(ctx, 'billingEffectRunners', 'handle', effects)
     if (threads) await ctx.scheduler.runAfter(0, internal.restored.renewThreads, { handles: threads, cursor: null })
     if (documents) await ctx.scheduler.runAfter(0, internal.restored.renewDocuments, { handles: documents, cursor: null })
+    await ctx.scheduler.runAfter(0, internal.outgoing.resume, { notice: webhooks, cursor: null })
     for (const { _id } of await ctx.db.query('accountErasures').withIndex('failedAt', q => q.eq('failedAt', undefined)).take(PAGE)) {
       await ctx.db.patch('accountErasures', _id, { forward: hooks })
       await ctx.scheduler.runAfter(0, internal.account.sweep, { erasureId: _id })

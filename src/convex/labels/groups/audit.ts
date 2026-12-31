@@ -195,6 +195,14 @@ const AUDIT_LABELS = {
     },
     webhook: {
       replayed: '{actor} replayed a webhook delivery',
+      added: '{actor} added the webhook {label}',
+      moved: '{actor} changed the address of the webhook {label}',
+      updated: '{actor} changed the webhook {label}',
+      secret_replaced: '{actor} replaced the secret of the webhook {label}',
+      paused: '{actor} turned off the webhook {label}',
+      resumed: '{actor} turned on the webhook {label}',
+      removed: '{actor} removed the webhook {label}',
+      off: '{actor} turned off the webhook {label}, which accepted nothing any more',
     },
     account: {
       created: '{actor} signed up',

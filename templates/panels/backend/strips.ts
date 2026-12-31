@@ -326,6 +326,8 @@ export const savePanel = internalMutation({
     }
     await ctx.db.patch('strips', stripId, { panels: [...strip.panels, { imageId, caption }], status: last ? 'ready' : 'queued' })
     if (last) await announceReady(ctx, strip)
+    // The workspace's own systems hear of it too, at the addresses it added.
+    if (last) await backend.webhooks.send(ctx, { workspaceId: strip.workspaceId, type: 'strip.ready', data: { id: stripId, idea: strip.idea } })
   },
 })
 
@@ -450,6 +452,7 @@ export const remove = member.mutation({
     if (await ctx.runQuery(components.backend.reports.isReported, { subject: { table: 'strips', id } })) throw backendError('forbidden', { reason: 'reported' })
     await deleteStrip(ctx, strip)
     await ctx.db.delete('strips', id)
+    await backend.webhooks.send(ctx, { workspaceId: strip.workspaceId, type: 'strip.deleted', data: { id } })
   },
 })
 

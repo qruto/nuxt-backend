@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ApiKeySecretProps } from '../../../parts'
+import IssuedSecret from './IssuedSecret.vue'
 
 /**
  * A new secret of `<ApiKeySettings>`, with a button that copies it: on the
@@ -7,64 +8,15 @@ import type { ApiKeySecretProps } from '../../../parts'
  */
 defineOptions({ name: 'ApiKeySecret' })
 const props = defineProps<ApiKeySecretProps>()
-const { settings } = props
-const { t } = settings.labels
-const { partId, copyState } = settings
-const selectAll = (event: FocusEvent) => (event.target as HTMLInputElement).select()
+const { t } = props.settings.labels
 </script>
 
 <template>
-  <div
-    v-if="settings.issued.value"
-    data-api-keys="secret"
-    role="group"
-    :aria-labelledby="partId('secret-title')"
-  >
-    <h3
-      :id="partId('secret-title')"
-      data-api-keys="secret-title"
-    >
-      {{ t('secretTitle', { name: settings.issued.value.name }) }}
-    </h3>
-    <p
-      :id="partId('secret-hint')"
-      data-api-keys="secret-hint"
-    >
-      {{ t('secretHint') }}
-    </p>
-    <input
-      data-api-keys="secret-value"
-      type="text"
-      readonly
-      autocomplete="off"
-      spellcheck="false"
-      :aria-label="t('secret')"
-      :aria-describedby="partId('secret-hint')"
-      :value="settings.issued.value.secret"
-      @focus="selectAll"
-    >
-    <button
-      data-api-keys="copy"
-      type="button"
-      @click="settings.copy()"
-    >
-      {{ copyState === 'copied' ? t('copied') : t('copy') }}
-    </button>
-    <button
-      data-api-keys="dismiss"
-      type="button"
-      @click="settings.dismiss()"
-    >
-      {{ t('done') }}
-    </button>
-    <p
-      data-api-keys="copy-status"
-      role="status"
-      aria-live="polite"
-    >
-      {{ copyState === 'failed' ? t('copyFailed') : '' }}
-    </p>
-  </div>
+  <IssuedSecret
+    family="api-keys"
+    :settings="settings"
+    :words="{ title: t('secretTitle', { name: settings.issued.value?.name ?? '' }), hint: t('secretHint'), secret: t('secret'), copy: t('copy'), copied: t('copied'), copyFailed: t('copyFailed'), done: t('done') }"
+  />
 </template>
 
 <style src="./ApiKeySecret.css"></style>

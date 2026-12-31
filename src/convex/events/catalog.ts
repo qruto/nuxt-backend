@@ -282,6 +282,64 @@ export const BACKEND_EVENTS = {
     recordedBy: 'A membership\'s end, while a key the member made works',
   },
 
+  // ── Outgoing webhooks ─────────────────────────────────────────────────
+  'webhook.added': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'Another system hears from now on what happens in the workspace: someone added an address to its webhooks. `targetId` is the address, `label` its description, or its host; never the whole URL.',
+    recordedBy: '`backend:addWebhookEndpoint`',
+  },
+  'webhook.moved': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'What an address of the workspace\'s webhooks got goes to another URL from now on.',
+    recordedBy: '`backend:updateWebhookEndpoint`',
+  },
+  'webhook.updated': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'The events or the description of an address changed.',
+    recordedBy: '`backend:updateWebhookEndpoint`',
+  },
+  'webhook.secret_replaced': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'An address got a new signing secret. The old one signs beside it for as long as whoever replaced it chose.',
+    recordedBy: '`backend:replaceWebhookSecret`',
+  },
+  'webhook.paused': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'Someone turned an address off. Nothing is sent to it until it is on again.',
+    recordedBy: '`backend:setWebhookPaused`',
+  },
+  'webhook.resumed': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'Someone turned an address on again.',
+    recordedBy: '`backend:setWebhookPaused`',
+  },
+  'webhook.removed': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'An address was removed, and the log of what was sent to it.',
+    recordedBy: '`backend:removeWebhookEndpoint`',
+  },
+  'webhook.off': {
+    scope: 'workspace',
+    data: { label: STRING, reason: STRING },
+    channels: ['in-app', 'email'],
+    description: 'An address went off by itself: it answered `410` (`gone`), or received nothing for five days (`failing`). Nobody\'s act: the app records it.',
+    recordedBy: 'The try after which it went off',
+  },
+
   // ── Administration ────────────────────────────────────────────────────
   'admin.impersonation_started': {
     scope: 'account',

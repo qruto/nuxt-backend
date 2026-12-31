@@ -44,7 +44,8 @@ import type { RegisteredDataModel } from './core/register.js'
 import { checkPermissions, type PermissionDefinitions, setupPermissions } from './core/permissions.js'
 import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
-import { type BackendWebhooks, setupWebhooks, type WebhooksComponents, type WebhooksOptions } from './webhooks/index.js'
+import { setupOutgoingWebhooks } from './webhooks/functions.js'
+import type { BackendWebhooks, WebhooksComponents, WebhooksOptions } from './webhooks/index.js'
 import { leaveRooms, type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
 import { type BackendSearch, createSearch } from './data/search.js'
 import { type RestoredComponents, setupRestored } from './data/restored.js'
@@ -478,9 +479,6 @@ function collectApis(into: Map<string, ForwardedFunction>, domains: Record<strin
 /** The optional domains: each is built only once its key is in the options. */
 const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence', 'apiKeys', 'agents', 'webhooks'] as const satisfies readonly OptionalDomain[]
 
-/** `backend.webhooks`, once the app names its events. */
-const webhooksOf = (components: WebhooksComponents, options: WebhooksOptions | undefined): BackendWebhooks => options ? setupWebhooks(components, options) : dormant<BackendWebhooks>('webhooks')
-
 /**
  * The app's limits, checked when `backend.ts` is evaluated. The names are
  * plain strings in the types (see {@link defineBackend}), so a definition
@@ -748,6 +746,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const presence = optional('presence', () => setupPresence(components, options.presence))
   const permissions = checkPermissions(options.permissions)
   const apiKeys = apiKeysOf(components, options, { permissions, audit: events, rateLimiter: limiter, credits: configured.has('billing') })
+  const outgoing = optional('webhooks', () => setupOutgoingWebhooks(components, options.webhooks!, { audit: events, rateLimiter: limiter }))
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...accountHooks(hooks, presence) })
   const { questions, rule } = accessParts(options.access)
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
@@ -765,7 +764,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     account,
     access,
     ownerChanged: billing?.ownerChanged,
-    roles: { permissions, billing: sellsToWorkspaces(options.billing), apiKeys: apiKeys !== undefined },
+    roles: { permissions, billing: sellsToWorkspaces(options.billing), apiKeys: apiKeys !== undefined, webhooks: outgoing !== undefined },
     ...authHooks(hooks, endingsOf(presence, agents), apiKeys),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
@@ -786,7 +785,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const forwarded = new Map<string, ForwardedFunction>()
   collect(forwarded, 'auth', { ...authApi, setUserRole })
   collect(forwarded, 'email', emailFunctions(email.api, options.email))
-  collectApis(forwarded, { account, admin, webhooks: webhookLog, notifications, events, access, waitlist, flags, limits: limitReads, permissions: setupPermissions(components, permissions), restored: setupRestored(components), storage, billing, ai, referrals, presence, apiKeys, agents })
+  collectApis(forwarded, { account, admin, webhooks: webhookLog, notifications, events, access, waitlist, flags, limits: limitReads, permissions: setupPermissions(components, permissions), restored: setupRestored(components), storage, billing, ai, referrals, presence, apiKeys, agents, outgoing })
 
   setBackend({
     forwarded,
@@ -839,7 +838,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     access: Object.assign(access, { waitlist }),
     flags,
     storage,
-    webhooks: webhooksOf(components, options.webhooks),
+    webhooks: outgoing?.webhooks ?? dormant<BackendWebhooks>('webhooks'),
     billing: billing ?? dormant<BillingDomain>('billing'),
     ai: ai ? Object.assign(ai, { defineQueue: (queue: JobQueueOptions = {}) => defineJobQueue(components, { ...queue, ai, onJobEnd: hooks['job:ended'] as QueueOptions['onJobEnd'] }) }) : dormant<BackendAi>('ai'),
     referrals: referrals ?? dormant<ReferralsDomain>('referrals'),

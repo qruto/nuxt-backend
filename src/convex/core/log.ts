@@ -62,6 +62,7 @@ export const LOG_CODES = {
   'webhook.log_write_failed': 'A webhook delivery was handled but its row in the delivery log could not be written.',
   'webhook.tracking_failed': 'A verified email delivery event could not update its email\'s status: the route answered 500 and gave up the delivery\'s claim, so the provider sends it again.',
   'webhook.endpoint_off': 'An address of a workspace\'s outgoing webhooks was turned off: it answered 410, or nothing was received there for five days. The line names the address by its id. What waited for it has failed, and `backend.webhooks.replayFailed` sends it again once the address is on.',
+  'webhook.notice_failed': 'An address of a workspace\'s outgoing webhooks went off, and the workspace could not be told: the app\'s own function for it is not deployed. See that `backend/backend.ts` re-exports `nuxt-backend/api`.',
   'webhook.rejected': 'A webhook route refused a delivery before running anything: over the size cap (413), a bad signature (403) or no secret on the backend component (503). Once per isolate for each route and outcome.',
   'billing.provider_failed': 'The billing provider refused a request; the caller sees "Billing is temporarily unavailable".',
   'billing.key_rejected': 'The billing provider answered 401 or 403 to a read a webhook needs: `BILLING_ACCESS_TOKEN` is revoked, expired, or may not read that. The delivery was answered 503 and nothing of it kept, so the provider sends it again.',

@@ -58,20 +58,22 @@ An address as its workspace reads it.
 
 ```ts
 const vWebhookEndpoint: VObject<{
-  off?: 'copied' | 'paused' | 'failing' | 'gone'
+  off?: 'copied' | 'paused' | 'gone' | 'failing'
   description?: string
+  failingSince?: number
   id: string
-  events: string[]
   url: string
+  events: string[]
   createdAt: number
 }, {
   id: VString<string, 'required'>
   url: VString<string, 'required'>
   events: VArray<string[], VString<string, 'required'>, 'required'>
   description: VString<string | undefined, 'optional'>
-  off: VUnion<'copied' | 'paused' | 'failing' | 'gone' | undefined, [VLiteral<'paused', 'required'>, VLiteral<'gone', 'required'>, VLiteral<'failing', 'required'>, VLiteral<'copied', 'required'>], 'optional', never>
+  off: VUnion<'copied' | 'paused' | 'gone' | 'failing' | undefined, [VLiteral<'paused', 'required'>, VLiteral<'gone', 'required'>, VLiteral<'failing', 'required'>, VLiteral<'copied', 'required'>], 'optional', never>
+  failingSince: VFloat64<number | undefined, 'optional'>
   createdAt: VFloat64<number, 'required'>
-}, 'required', 'id' | 'off' | 'description' | 'events' | 'url' | 'createdAt'>
+}, 'required', 'id' | 'off' | 'description' | 'url' | 'events' | 'createdAt' | 'failingSince'>
 ```
 
 ### vWebhookDelivery
@@ -86,8 +88,8 @@ const vWebhookDelivery: VObject<{
   status: 'failed' | 'pending' | 'delivered'
   attempts: { … }[]
   createdAt: number
-  eventId: string
   endpointId: string
+  eventId: string
 }, {
   id: VString<string, 'required'>
   endpointId: VString<string, 'required'>
@@ -97,7 +99,7 @@ const vWebhookDelivery: VObject<{
   createdAt: VFloat64<number, 'required'>
   nextTryAt: VFloat64<number | undefined, 'optional'>
   attempts: VArray<{ … }[], VObject<{ … }, { … }, 'required', 'at' | 'status' | 'duration' | 'result'>, 'required'>
-}, 'required', 'id' | 'type' | 'status' | 'attempts' | 'createdAt' | 'eventId' | 'endpointId' | 'nextTryAt'>
+}, 'required', 'id' | 'type' | 'status' | 'attempts' | 'createdAt' | 'endpointId' | 'eventId' | 'nextTryAt'>
 ```
 
 ## Types

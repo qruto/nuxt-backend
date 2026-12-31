@@ -23,6 +23,7 @@ import connectedApps from './groups/connectedApps.js'
 import pricing from './groups/pricing.js'
 import settings from './groups/settings.js'
 import apiKeys from './groups/apiKeys.js'
+import webhooks from './groups/webhooks.js'
 import history from './groups/history.js'
 import usage from './groups/usage.js'
 import audit from './groups/audit.js'
@@ -88,6 +89,7 @@ export const LABELS = {
   pricing,
   settings,
   apiKeys,
+  webhooks,
   history,
   usage,
   audit,

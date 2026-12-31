@@ -347,6 +347,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorKey: 'Ключ API',
       actorAgent: 'ИИ-помощник',
       workspaceUnnamed: 'без названия',
+      webhookUnnamed: 'без названия',
       fallbackTitle: 'Новые события',
       emailOpen: 'Открыть',
       emailNote: 'Какие уведомления приходят вам на почту, можно выбрать в профиле.',
@@ -424,6 +425,20 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         maker_left: {
           title: 'Из пространства {workspace} ушёл человек, который создавал ключи API',
           body: 'Эти ключи ещё работают, и он знает их секреты: {labels}. Для надёжности замените секреты.',
+        },
+      },
+      webhook: {
+        added: {
+          title: 'Новый вебхук в пространстве {workspace}',
+          body: 'Вебхук: {label}. Теперь другая система узнаёт о том, что происходит в пространстве. Кто добавил: {actor}. Если это сделано по ошибке, выключите его в настройках.',
+        },
+        moved: {
+          title: 'Вебхук в пространстве {workspace} ведёт на другой адрес',
+          body: 'Вебхук: {label}. Кто изменил адрес: {actor}. Если это сделано по ошибке, выключите его в настройках.',
+        },
+        off: {
+          title: 'Вебхук в пространстве {workspace} выключился',
+          body: 'Вебхук: {label}. Ему больше ничего не отправляется, потому что другая система перестала принимать сообщения. Когда она снова заработает, включите вебхук в настройках.',
         },
       },
       admin: {
@@ -964,6 +979,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorKey: 'Ein API-Schlüssel',
       actorAgent: 'Ein KI-Assistent',
       workspaceUnnamed: 'einem Workspace',
+      webhookUnnamed: 'einen Webhook',
       fallbackTitle: 'Neue Aktivität',
       emailOpen: 'Öffnen',
       emailNote: 'In Ihrem Profil legen Sie fest, welche Benachrichtigungen Sie per E-Mail erhalten.',
@@ -1041,6 +1057,20 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         maker_left: {
           title: 'Jemand, der API-Schlüssel erstellt hat, hat {workspace} verlassen',
           body: 'Diese Schlüssel gelten noch, und die Person kennt ihre Geheimnisse: {labels}. Ersetzen Sie die Geheimnisse, um sicherzugehen.',
+        },
+      },
+      webhook: {
+        added: {
+          title: 'Ein neuer Webhook in {workspace}',
+          body: '{actor} hat {label} hinzugefügt. Ein anderes System erfährt jetzt, was im Workspace passiert. War das nicht beabsichtigt, schalten Sie ihn in den Einstellungen aus.',
+        },
+        moved: {
+          title: 'Ein Webhook in {workspace} führt woandershin',
+          body: '{actor} hat die Adresse für {label} geändert. War das nicht beabsichtigt, schalten Sie ihn in den Einstellungen aus.',
+        },
+        off: {
+          title: 'Ein Webhook in {workspace} hat sich ausgeschaltet',
+          body: 'An {label} wird nichts mehr gesendet, weil das andere System nichts mehr annahm. Sobald es wieder funktioniert, schalten Sie den Webhook in den Einstellungen ein.',
         },
       },
       admin: {
@@ -1581,6 +1611,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorKey: 'Una clave de API',
       actorAgent: 'Un asistente de IA',
       workspaceUnnamed: 'un espacio de trabajo',
+      webhookUnnamed: 'un webhook',
       fallbackTitle: 'Nueva actividad',
       emailOpen: 'Abrir',
       emailNote: 'Puedes elegir qué notificaciones te llegan por correo desde tu perfil.',
@@ -1658,6 +1689,20 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         maker_left: {
           title: 'Alguien que creó claves de API dejó {workspace}',
           body: 'Estas claves siguen activas y esa persona conoce sus secretos: {labels}. Cambia los secretos para mayor seguridad.',
+        },
+      },
+      webhook: {
+        added: {
+          title: 'Un nuevo webhook en {workspace}',
+          body: '{actor} añadió {label}. Otro sistema se entera ahora de lo que pasa en el espacio de trabajo. Si nadie quería hacerlo, apágalo en los ajustes.',
+        },
+        moved: {
+          title: 'Un webhook de {workspace} lleva a otro sitio',
+          body: '{actor} cambió la dirección de {label}. Si nadie quería hacerlo, apágalo en los ajustes.',
+        },
+        off: {
+          title: 'Un webhook de {workspace} se apagó',
+          body: 'Ya no se envía nada a {label}, porque el otro sistema dejó de aceptarlo. Cuando ese sistema vuelva a funcionar, enciende el webhook en los ajustes.',
         },
       },
       admin: {
@@ -2198,6 +2243,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorKey: 'Une clé API',
       actorAgent: 'Un assistant IA',
       workspaceUnnamed: 'un espace de travail',
+      webhookUnnamed: 'un webhook',
       fallbackTitle: 'Nouvelle activité',
       emailOpen: 'Ouvrir',
       emailNote: 'Vous pouvez choisir dans votre profil quelles notifications vous recevez par e-mail.',
@@ -2275,6 +2321,20 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         maker_left: {
           title: 'Une personne qui a créé des clés API a quitté {workspace}',
           body: 'Ces clés fonctionnent encore, et cette personne connaît leurs secrets : {labels}. Remplacez les secrets par précaution.',
+        },
+      },
+      webhook: {
+        added: {
+          title: 'Un nouveau webhook dans {workspace}',
+          body: '{actor} a ajouté {label}. Un autre système apprend désormais ce qui se passe dans l’espace de travail. Si personne ne l’a voulu, désactivez-le dans les paramètres.',
+        },
+        moved: {
+          title: 'Un webhook de {workspace} mène ailleurs',
+          body: '{actor} a changé l’adresse de {label}. Si personne ne l’a voulu, désactivez-le dans les paramètres.',
+        },
+        off: {
+          title: 'Un webhook de {workspace} s’est désactivé',
+          body: 'Plus rien ne part vers {label}, car l’autre système a cessé d’accepter les envois. Quand il fonctionnera de nouveau, réactivez le webhook dans les paramètres.',
         },
       },
       admin: {

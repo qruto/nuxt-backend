@@ -144,5 +144,5 @@ Generated from the code, each name linked to its reference:
 
 ## Not included
 
-- **Agents that use your app.** An endpoint for people's own AI agents is on the [roadmap](/docs/start/roadmap#service-app-features). For agents that help you build, see [Build with a coding agent](/docs/start/agents).
+- **Access for people's own assistants.** Claude, ChatGPT and others connect through sign-in: see [AI assistants](/docs/build/auth/accounts/assistants). For agents that help you build, see [Build with a coding agent](/docs/start/agents).
 - **Your prices.** The package records what a call cost you. You decide what to charge for it.
