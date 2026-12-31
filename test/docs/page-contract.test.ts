@@ -226,7 +226,7 @@ describe('API names', () => {
   // The components' own composables, which an app imports from `#backend/headless`.
   const headless = new Set([...read('src/runtime/headless.ts').matchAll(/^export \{([^}]+)\} from/gm)].flatMap(([, names]) => names!.split(',').map(name => name.trim())))
   const known = (name: string) => ours.has(name) || headless.has(name) || base.has(name) || a11y.has(name) || NUXT_NAMES.has(name) || AUTH_CLIENT_HOOKS.has(name)
-  const commands = new Set(['init', 'add', 'open', 'dev', 'check', 'doctor', 'env', 'billing', 'access', 'deploy', 'email', 'analyze', 'eject', 'mcp'])
+  const commands = new Set(['init', 'add', 'open', 'dev', 'check', 'doctor', 'env', 'billing', 'access', 'deploy', 'email', 'analyze', 'eject', 'backup', 'mcp'])
   const checked = handWritten.filter(file => !NAME_EXEMPT.includes(contentRoute(file)))
 
   it('reads both registries', () => {

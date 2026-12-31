@@ -215,9 +215,10 @@ const vGrantCredits = {
    * meanwhile is never missed; a period whose order was taken back whole
    * grants nothing, and one refunded in part grants the month less that
    * part. A period that follows another waits for its order
-   * ({@link awaitsCharge}); `trialOver` says a trial went before it.
+   * ({@link awaitsCharge}); `trialEnd` is when the trial before it ended,
+   * for a subscription that had one.
    */
-  paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number(), trialOver: v.optional(v.boolean()) })),
+  paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number(), trialEnd: v.optional(v.number()) })),
   /**
    * A plan pass's month: the pass (its gift's id) the month is granted
    * for. Read in this same transaction, so a pass that ended meanwhile (a
@@ -538,12 +539,15 @@ type LandingGrant = GrantCreditsArgs & { takenBack: number, basis?: number, allo
  * recorded: one that starts as a paid one or a trial runs out. A provider
  * calls the subscription active from then on, before the charge went
  * through. The first period is active once it is paid, and one that a change
- * started inside a paid one goes on from that payment.
+ * started inside a paid one goes on from that payment. The order of nothing
+ * a trial starts with is no payment: it names the day the trial was to end
+ * on, though the trial was ended before it.
  */
-async function awaitsCharge(ctx: MutationCtx, { subscriptionId, since, trialOver = false }: NonNullable<GrantCreditsArgs['paidBy']>): Promise<boolean> {
+async function awaitsCharge(ctx: MutationCtx, { subscriptionId, since, trialEnd }: NonNullable<GrantCreditsArgs['paidBy']>): Promise<boolean> {
   const orders = ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId)).order('desc')
-  let paidBefore = trialOver
-  for await (const { periodEnd } of orders) {
+  let paidBefore = trialEnd !== undefined
+  for await (const { amount, paidAt, periodEnd } of orders) {
+    if (trialEnd !== undefined && amount === 0 && paidAt < trialEnd) continue
     // The period starts a day after `since`.
     if (periodEnd !== null) return periodEnd <= since + DAY_MS + PERIOD_SLACK_MS
     paidBefore = true

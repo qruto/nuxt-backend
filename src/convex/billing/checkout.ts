@@ -14,6 +14,7 @@ import type { CatalogDiscounts, KeyedDiscount } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import type { CheckoutAsked } from './ledger-events.js'
+import { isHeld } from './reads.js'
 import { campaignMetadata, discountCodeOf, type PurchaseRules, trialPayload } from './purchase.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { CheckoutOptions, CheckoutTrial } from './types/options.js'
@@ -36,7 +37,6 @@ const DISCOUNT_CODE_REFUSALS = { max: 10, windowMs: 60 * 60 * 1000 } as const
  * Statuses of a subscription the entity still holds: a checkout for a
  * second plan beside one of these would bill it twice.
  */
-const HELD_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 /** What a person reads when they try to subscribe again (see {@link createCheckout}). */
 const ALREADY_SUBSCRIBED = 'This account already has a plan. Switch plans instead of subscribing again.'
@@ -143,7 +143,7 @@ export function createCheckoutFunctions(
    */
   const requireNoHeldSubscription = async (ctx: RunWriteCtx, userId: string, productId: string): Promise<void> => {
     if (config.multipleSubscriptions || !await sellsPlan(ctx, productId)) return
-    const held = (await reads.ownSubscriptions(ctx, userId)).filter(subscription => subscription.endedAt == null && HELD_SUBSCRIPTION_STATUSES.has(subscription.status))
+    const held = (await reads.ownSubscriptions(ctx, userId)).filter(isHeld)
     let paid = false
     for (const subscription of held) paid ||= !await isFreeProduct(ctx, subscription.productId)
     if (!paid) return
@@ -212,9 +212,9 @@ export function createCheckoutFunctions(
     catch (error) {
       if (!(error instanceof RefusedOffer)) throw error
       refused = true
-      if (discountCode) throw backendError('invalid_input', { field: 'discountCode' }, '[nuxt-backend] Billing: the provider refused the discount code for this checkout.')
+      if (discountCode) throw backendError('invalid_input', { field: 'discountCode', reason: 'discount_refused' }, '[nuxt-backend] Billing: the provider refused the discount code for this checkout.')
       if (!discount) throw error
-      if (!picked) throw backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] Billing: the provider refused discount '${discount.key}' for this checkout — it has ended, is used up, or this customer redeemed it already.`)
+      if (!picked) throw backendError('invalid_input', { field: 'discount', reason: 'discount_refused' }, `[nuxt-backend] Billing: the provider refused discount '${discount.key}' for this checkout — it has ended, is used up, or this customer redeemed it already.`)
       logBackend('warn', 'billing.checkout_discount_dropped', `The provider refused discount '${discount.key}', which the server picked (checkoutDiscount, or a referral's); the checkout opened at the regular price.`)
       return await adapterCheckout(ctx, entity, options, undefined)
     }

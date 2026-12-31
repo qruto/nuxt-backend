@@ -32,7 +32,7 @@ export function useCanManage(getBilling: BillingAccessQuery | undefined): Comput
  * `BILLING_CAPABILITIES`), `null` until known; and whether it pauses a plan
  * until a date (`pause`, its `pause` capability is `until-date`), `true`
  * until the server says otherwise, as `canManage` is: Stripe pauses
- * nothing, Dodo and Creem pause only until resumed.
+ * nothing, Creem pauses only until resumed.
  */
 export function useBillingAccess(getBilling: BillingAccessQuery | undefined): { canManage: ComputedRef<boolean>, saveOffers: ComputedRef<boolean>, softOptIn: ComputedRef<boolean>, capabilities: ComputedRef<BillingCapabilities | null>, pause: ComputedRef<boolean>, isLoading: ComputedRef<boolean>, isReady: ComputedRef<boolean> } {
   const auth = inject(ConvexAuthStateKey, null)

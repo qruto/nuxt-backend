@@ -38,7 +38,7 @@ const NOTES = {
 const UNITS = { retryAfter: 'ms' }
 
 /** A code's data fields as the table shows them: `field?` when optional, with its unit. */
-function fieldsOf(errorCode) {
+export function fieldsOf(errorCode) {
   return Object.entries(BACKEND_ERRORS[errorCode].data.fields)
     .map(([name, validator]) => `${code(`${name}${validator.isOptional === 'optional' ? '?' : ''}`)}${UNITS[name] ? ` (${UNITS[name]})` : ''}`)
     .join(', ')

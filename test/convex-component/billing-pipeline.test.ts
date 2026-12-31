@@ -437,9 +437,9 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     const provider = 'dodo' as const
     const none = { ...catalog, credits: [] }
     /** The cycle's grant of the month a period starts with. */
-    const month = (period: number, trialOver?: boolean) => t.mutation(api.ledger.grantCredits, {
+    const month = (period: number, trialEnd?: number) => t.mutation(api.ledger.grantCredits, {
       userId: entity, meterId: 'credits', amount: 100, externalId: `cycle:sub_1:pro:${period}`, source: 'plan', rollover: false, cycleStart: period, cycleEnd: period + 30 * DAY,
-      keep: [`cycle:sub_1:pro:${period}`], paidBy: { subscriptionId: 'sub_1', since: period - DAY, ...(trialOver === undefined ? {} : { trialOver }) },
+      keep: [`cycle:sub_1:pro:${period}`], paidBy: { subscriptionId: 'sub_1', since: period - DAY, ...(trialEnd === undefined ? {} : { trialEnd }) },
     })
     /** The subscription in a period from `at`, and the order the one before was paid with, when there was one. */
     const inPeriod = async (at: number, before?: Partial<ProviderOrder>) => {
@@ -451,20 +451,23 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     }
 
     test.each([
-      ['a first period comes at once: it is active once paid', 0, undefined, false, true],
-      ['one a trial went before waits', 7 * DAY, undefined, true, false],
-      ['one the trial\'s own order of nothing ran up to waits', 7 * DAY, { amount: 0, periodEnd: T0 + 7 * DAY }, true, false],
-      ['a renewal waits', YEAR, {}, false, false],
-      ['a renewal that starts moments before the last one ended waits', YEAR - 1000, {}, false, false],
-      ['a renewal of an order that names no period waits', YEAR, { periodStart: null, periodEnd: null }, false, false],
-      ['one a change started inside the paid year comes at once', 40 * DAY, {}, false, true],
-      ['so does one a change started after a trial and its paid year began', 40 * DAY, {}, true, true],
-    ] as const)('%s', async (_, start, before, trialOver, granted) => {
+      ['a first period comes at once: it is active once paid', 0, undefined, undefined, true],
+      ['one a trial went before waits', 7 * DAY, undefined, 7 * DAY, false],
+      ['one the trial\'s own order of nothing ran up to waits', 7 * DAY, { amount: 0, periodEnd: T0 + 7 * DAY }, 7 * DAY, false],
+      ['one that began as the trial was ended early waits, though the trial\'s order of nothing runs on', 7 * DAY, { amount: 0, periodEnd: T0 + 14 * DAY }, 7 * DAY, false],
+      ['one a change started inside a year a discount made free comes at once', 40 * DAY, { amount: 0 }, undefined, true],
+      ['so does one a change started inside a free year that followed a trial', 40 * DAY, { amount: 0, paidAt: T0 + 7 * DAY, periodEnd: T0 + 7 * DAY + YEAR }, 7 * DAY, true],
+      ['a renewal waits', YEAR, {}, undefined, false],
+      ['a renewal that starts moments before the last one ended waits', YEAR - 1000, {}, undefined, false],
+      ['a renewal of an order that names no period waits', YEAR, { periodStart: null, periodEnd: null }, undefined, false],
+      ['one a change started inside the paid year comes at once', 40 * DAY, {}, undefined, true],
+      ['so does one a change started after a trial and its paid year began', 40 * DAY, {}, 7 * DAY, true],
+    ] as const)('%s', async (_, start, before, trialEnd, granted) => {
       await inPeriod(T0 + start, before)
-      expect(await month(T0 + start, trialOver)).toMatchObject({ granted })
+      expect(await month(T0 + start, trialEnd && T0 + trialEnd)).toMatchObject({ granted })
       if (granted) return
       await apply('wh_paid', [paid(order({ id: 'ord_now', productId: 'prod_pro_year', reason: 'subscription_cycle', amount: 12_000, periodStart: T0 + start, periodEnd: T0 + start + YEAR, paidAt: T0 + start, updatedAt: T0 + start }), T0 + start, provider)], { catalog: none, provider })
-      expect(await month(T0 + start, trialOver)).toMatchObject({ granted: true })
+      expect(await month(T0 + start, trialEnd && T0 + trialEnd)).toMatchObject({ granted: true })
     })
   })
 

@@ -14,6 +14,9 @@ import { exifJpeg, jpegSegments } from '../helpers/images'
 // deployment names, is checked there and served from there, while the app
 // holds a storage id like any other. A small one stays in Convex storage.
 
+// Files of 9 to 20 MB are hashed and copied for real, which takes a busy runner that measures coverage more than the default 5 seconds.
+vi.setConfig({ testTimeout: 30_000 })
+
 const DAY = 24 * 60 * 60 * 1000
 const MB = 1024 * 1024
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: unknown }

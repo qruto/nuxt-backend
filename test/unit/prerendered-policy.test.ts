@@ -9,7 +9,7 @@ const runtimeConfig = { app: { cdnURL: '' }, public: {} }
 vi.mock('nuxt/server', () => ({ useRuntimeConfig: () => runtimeConfig }))
 
 const { prerenderedPolicy } = await import('../../src/runtime/server/csp')
-const { default: securityPolicyPlugin, trustPrerenderedScripts } = await import('../../src/runtime/server/security-policy')
+const { default: securityPolicyPlugin, openPrerenderedPages } = await import('../../src/runtime/server/security-policy')
 
 const DEFAULT = ['\'self\'', 'https:', '\'unsafe-inline\'', '\'strict-dynamic\'', '\'nonce-{{nonce}}\'']
 
@@ -23,7 +23,7 @@ function hooksOf(plugin: (app: never) => void) {
 /** The policy nuxt-security writes a prerendered page's headers from, after the plugin ran. */
 function afterRender(contentSecurityPolicy: unknown, ssg: unknown = { hashScripts: true }) {
   const rules = { headers: { contentSecurityPolicy }, ssg }
-  hooksOf(trustPrerenderedScripts).get('render:html')!({}, { event: { context: { security: { rules } } } })
+  hooksOf(openPrerenderedPages).get('render:html')!({}, { event: { context: { security: { rules } } } })
   return rules.headers.contentSecurityPolicy
 }
 
@@ -65,7 +65,43 @@ describe('the policy plugin while the build prerenders', () => {
     expect(afterRender(false)).toBe(false)
   })
 
+  it('asks for nothing over https, hashes or not: the file may be opened on this machine', () => {
+    const policy = { 'script-src': DEFAULT, 'img-src': ['\'self\''], 'upgrade-insecure-requests': true }
+    expect(afterRender(policy)).toEqual({ 'script-src': ['\'self\'', '\'nonce-{{nonce}}\''], 'img-src': ['\'self\''] })
+    expect(afterRender(policy, { hashScripts: false })).toEqual({ 'script-src': DEFAULT, 'img-src': ['\'self\''] })
+  })
+
   it('never touches a page rendered on request', () => {
-    expect([...hooksOf(securityPolicyPlugin).keys()]).toEqual(['nuxt-security:routeRules'])
+    const rules = { headers: { contentSecurityPolicy: { 'script-src': DEFAULT } }, ssg: { hashScripts: true } }
+    hooksOf(securityPolicyPlugin).get('render:html')!({}, { event: { headers: new Headers({ host: 'localhost:3000' }), context: { security: { rules } } } })
+    expect(rules.headers.contentSecurityPolicy['script-src']).toEqual(DEFAULT)
+  })
+})
+
+// Safari obeys `upgrade-insecure-requests` on this machine's own addresses
+// too, and a `nuxt preview` there answers no https: test/e2e/starter.test.ts
+// opens one in WebKit.
+describe('the policy of a page opened on the machine that serves it', () => {
+  /** Whether a page asked for with these headers still sends its requests to https. */
+  function upgrades(headers: Record<string, string>, contentSecurityPolicy: unknown = { 'script-src': DEFAULT, 'upgrade-insecure-requests': true }) {
+    const rules = { headers: { contentSecurityPolicy } }
+    hooksOf(securityPolicyPlugin).get('render:html')!({}, { event: { headers: new Headers(headers), context: { security: { rules } } } })
+    return rules.headers.contentSecurityPolicy
+  }
+
+  it.each(['localhost', 'localhost:3000', 'app.localhost:1355', '127.0.0.1:3000', '127.0.1.1', '[::1]:3000'])('asks for nothing over https at %s', (host) => {
+    expect(upgrades({ host })).toEqual({ 'script-src': DEFAULT })
+  })
+
+  it.each(['acme.test', 'localhost.acme.test', '127.0.0.1.acme.test', '192.168.1.20:3000', ''])('keeps the rule at any other address (%s)', (host) => {
+    expect(upgrades({ host })).toHaveProperty('upgrade-insecure-requests', true)
+  })
+
+  it.each([['x-forwarded-proto', 'https'], ['x-forwarded-for', '203.0.113.9']])('keeps the rule behind a proxy that names itself (%s)', (name, value) => {
+    expect(upgrades({ host: 'localhost:3000', [name]: value })).toHaveProperty('upgrade-insecure-requests', true)
+  })
+
+  it('leaves a policy that is off alone', () => {
+    expect(upgrades({ host: 'localhost:3000' }, false)).toBe(false)
   })
 })

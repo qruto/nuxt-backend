@@ -517,9 +517,10 @@ never see it.
 **What the hooks leave to CI.** A green push is not a promise of a green pipeline. The `test`
 job and the type checks run in CI only (`pnpm gate` runs them locally), and these need CI itself:
 `e2e`, the end-to-end tests (they build the example apps and drive them with
-Playwright, minutes, and upload a screenshot of every module page as the
-`module-page-screenshots` artifact; `pnpm qa:screenshots` takes the same set locally into
-`.qa/module-pages/`), the run of it and of the Linux leg of `test` on the Node floor `engines`
+Playwright, minutes, once each in Chromium, Firefox and WebKit, the engine of Safari, and upload a
+screenshot of every module page as the `module-page-screenshots-<browser>` artifacts;
+`pnpm qa:screenshots` takes the same set locally into `.qa/module-pages/`. `E2E_BROWSER=webkit pnpm test:e2e`
+picks the browser, after `pnpm exec playwright-core install webkit`), the run of it and of the Linux leg of `test` on the Node floor `engines`
 promises, `pack` (the tarball gate,
 real npm and pnpm consumer installs side by side, a strict-pnpm one, a Convex codegen from the
 installed copy, the consumer type check, `npm audit signatures`), `website` (the docs site's
@@ -783,6 +784,8 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Strips by workspace | `/strips` | Olive, then Milo, then Fern | The owner and the member both see Acme's two strips as cards, "Two pigeons open a café" with its three panels and **Ready**, and "The office plant plots a takeover" with three empty frames and **Not ready yet**; the free user sees only "A snail enters a marathon". Opening an Acme strip's address as the free user, or an address with a mistake in it, says "No strip here". |
 | Workspaces | `/settings` | Olive, then Milo | The shell's switcher holds Acme and the owner's other workspaces, and switching changes every page. The owner sees Milo among Acme's members and can invite a sandbox address, which appears as pending; the member sees the members and manages none. |
 | Accept an invitation | `/accept-invitation` | Olive, then Lee | Invite `delivered+leaving@resend.dev` to Acme from the settings page, then open the invitation email's link (Resend's dashboard lists the sent email) signed in as the leaving user: the page names Acme, and accepting adds the account to it. |
+| Join with a link | `/join` | Olive, then Anyone | Make an invite link on Acme's settings page and open it in a private window. Signed out, the page names Acme and offers one link to sign in; after that, one button joins. Opening it again as the same account offers to open Acme. A new link stops the old one at once, which then says that it no longer works. |
+| Hand a workspace over | `/settings` | Olive, then Milo | **Make owner** beside Milo's name asks first. Olive stays on as an admin, Milo gets an email, and Acme's plan and credits stay where they are. Milo can then hand it back. |
 | First run | `/welcome` | Olive, then Fern | Panels' own first run in place of the packaged page: name, workspace and team, then "How did you hear about us?". Fern answered it already, so that question is not asked again. |
 | Profile | `/profile` | Anyone | The packaged profile page: a name change saves and shows in the shell. |
 | Passkeys and sessions | `/security` | Anyone | Passkeys to add, the device sessions with this one marked, and **Sign in with passkeys only** once a passkey is added. |

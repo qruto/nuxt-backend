@@ -108,9 +108,23 @@ Write the whole list, because yours replaces the default one. On these pages the
 
 The package adds one inline script of its own. It reloads the page once when a file of the app is missing after a deploy ([`chunkRecovery`](/docs/reference/configuration/module-options#options)). It has the page's nonce, so the policy needs nothing for it.
 
+### Console output
+
+A production build keeps the `console` calls of your app. The `removeLoggers` option of `nuxt-security` doesn't work with Vite 8, so the package turns it off. To take them out of the browser's code, ask Vite:
+
+```ts [nuxt.config.ts]
+export default defineNuxtConfig({
+  vite: {
+    build: { rolldownOptions: { output: { minify: { compress: { dropConsole: true } } } } },
+  },
+})
+```
+
+This takes out `console.error` too.
+
 ### In development
 
-`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four.
+`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four, with one exception, `upgrade-insecure-requests`: on `localhost`, where `nuxt preview` opens the app, Safari would look for every file of a page on HTTPS. So a page rendered on request leaves the rule out there, and a page the build writes never has it. On an HTTPS page, a browser without the rule still loads an `<img src>`, sound and video over HTTPS, and blocks what else is named over HTTP.
 
 A value you set for the last three is for production. To try one locally, set it under `$development`:
 

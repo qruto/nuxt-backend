@@ -177,7 +177,7 @@ describe('the tests step', () => {
   it('is skipped, and said to be unchecked, without Vitest or without a test', async () => {
     const without = await tests()
     expect(without.errors).toEqual([])
-    expect(without.data).toEqual({ steps: [{ name: 'tests', status: 'skipped', summary: 'Vitest is not installed, so no test ran' }], unchecked: ['Tests: Vitest is not installed, so no test ran.'] })
+    expect(without.data).toEqual({ steps: [{ name: 'tests', status: 'skipped', summary: 'Vitest is not installed, so no test ran (npm install -D vitest convex-test @edge-runtime/vm @nuxt/test-utils @vue/test-utils happy-dom adds what function and page tests need)' }], unchecked: ['Tests: Vitest is not installed, so no test ran (npm install -D vitest convex-test @edge-runtime/vm @nuxt/test-utils @vue/test-utils happy-dom adds what function and page tests need).'] })
     installVitest({ numTotalTests: 0, numPassedTests: 0, testResults: [] })
     expect((await tests()).data.steps[0]).toMatchObject({ status: 'skipped', summary: 'Vitest found no test' })
   })
@@ -240,7 +240,7 @@ describe('the check command', () => {
     expect(schemaErrors(checkSchema, printed)).toEqual([])
     expect(printed).toMatchObject({ ok: false, command: 'check', deployment: { kind: 'none' } })
     expect(printed.data.steps.map(step => step.name)).toEqual(['types', 'tests', 'setup'])
-    expect(printed.data.unchecked).toEqual(['Tests: Vitest is not installed, so no test ran.', expect.stringMatching(/^The deployment: none is configured/) as string])
+    expect(printed.data.unchecked).toEqual(['Tests: Vitest is not installed, so no test ran (npm install -D vitest convex-test @edge-runtime/vm @nuxt/test-utils @vue/test-utils happy-dom adds what function and page tests need).', expect.stringMatching(/^The deployment: none is configured/) as string])
     // One start of the backend, not one for the types and another for the setup.
     expect(printed.next.filter(command => command.startsWith('npx nuxt-backend dev'))).toEqual(['npx nuxt-backend dev --anonymous'])
     expect(process.exitCode).toBe(1)

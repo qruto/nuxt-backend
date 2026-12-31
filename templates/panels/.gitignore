@@ -23,10 +23,9 @@ logs
 .env.*
 !.env.example
 
-# Convex: the local deployment's state, and the codegen `convex dev` writes
-# against the installed package
+# Convex: the local deployment's state. `backend/_generated` is not here: commit
+# it, as a host builds the app from what you commit
 .convex
-backend/_generated
 
 # A lockfile pins one package manager's tree; the template installs with any
 package-lock.json

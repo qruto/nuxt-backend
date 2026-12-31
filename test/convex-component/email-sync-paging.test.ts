@@ -201,9 +201,9 @@ describe('email sync on an account with more than a page of each listing', () =>
   test('reads the sending region of the sender\'s domain on a later page, against EMAIL_REGION', async () => {
     vi.stubEnv('EMAIL_FROM', 'Panels <hello@mail.panels.example>')
     vi.stubEnv('EMAIL_REGION', 'eu-west-1')
-    provider.listed['/domains'] = [...others('domain', 105, index => ({ name: `other-${index}.example`, region: 'us-east-1' })), { id: 'domain_panels', name: 'panels.example', region: 'eu-west-1' }]
+    provider.listed['/domains'] = [...others('domain', 105, index => ({ name: `other-${index}.example`, region: 'us-east-1' })), { id: 'domain_panels', name: 'mail.panels.example', region: 'eu-west-1', status: 'verified' }]
     const report = await t.action(syncRef, {})
-    expect(report.senders).toEqual([{ variable: 'EMAIL_FROM', domain: 'mail.panels.example', region: 'eu-west-1', dmarc: null }])
+    expect(report.senders).toEqual([{ variable: 'EMAIL_FROM', domain: 'mail.panels.example', region: 'eu-west-1', dmarc: null, status: 'verified' }])
     expect(report.region).toEqual({ expected: 'eu-west-1', actual: 'eu-west-1' })
   })
 
@@ -397,6 +397,7 @@ describe('email sync and the provider\'s rate limit', () => {
 describe('email sync and the lifecycle flows', () => {
   beforeEach(() => {
     vi.stubEnv('EMAIL_FROM', 'Panels <hello@mail.panels.example>')
+    provider.listed['/domains'] = [{ id: 'domain_panels', name: 'mail.panels.example', region: 'eu-west-1', status: 'verified' }]
     t = flowsApp()
   })
 

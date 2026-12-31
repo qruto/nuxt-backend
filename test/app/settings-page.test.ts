@@ -82,12 +82,12 @@ async function page(component: object) {
 }
 
 describe('/settings', () => {
-  it('shows the workspaces and the activity alone in an app without billing, and is done loading', async () => {
+  it('shows the workspaces, the members and the activity alone in an app without billing, and is done loading', async () => {
     const { asked } = person('owner')
     const wrapper = await page(without('billing'))
     // Nothing the developer wrote asks for billing: no warning says it is missing.
     expect(missed).toEqual([])
-    expect(wrapper.findAll('section[data-settings]').map(section => section.attributes('data-settings'))).toEqual(['section-workspaces'])
+    expect(wrapper.findAll('section[data-settings]').map(section => section.attributes('data-settings'))).toEqual(['section-workspaces', 'section-members'])
     expect(wrapper.find('[data-settings="root"]').attributes('aria-busy')).toBeUndefined()
     expect(wrapper.find('[data-usage="root"]').exists()).toBe(false)
     expect(wrapper.find('[data-history="root"]').exists()).toBe(false)
@@ -98,7 +98,7 @@ describe('/settings', () => {
   it('leaves the credits and the usage out where the catalog sells none', async () => {
     const { asked } = person('owner', { meters: [] })
     const wrapper = await page(SettingsPage)
-    expect(wrapper.findAll('section[data-settings]').map(section => section.attributes('data-settings'))).toEqual(['section-workspaces', 'section-billing'])
+    expect(wrapper.findAll('section[data-settings]').map(section => section.attributes('data-settings'))).toEqual(['section-workspaces', 'section-members', 'section-billing'])
     expect(wrapper.find('[data-usage="root"]').exists()).toBe(false)
     expect(wrapper.find('[data-history="root"]').exists()).toBe(true)
     expect(asked.has('backend:getCredits')).toBe(true)

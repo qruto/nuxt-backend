@@ -11,6 +11,7 @@ import { notRecipient } from './gift-access.js'
 import { readEnv } from '../core/delivery.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
+import { isHeld } from './reads.js'
 import { trialAddress } from './welcome.js'
 import type { CatalogIds, Gift } from './types/records.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
@@ -34,7 +35,6 @@ export { addMonths }
 const CLAIM_HOLD_MS = 60 * 1000
 
 /** The statuses a subscription holds its plan in. */
-const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 /** A referral reward of free months, as the steps below take it. */
 export interface RewardInput { rewardId: string, userId: string, entityId: string, months: number }
@@ -93,7 +93,7 @@ export function createPasses(
   /** The entity's live paid subscription, if it holds one: a pass goes to an entity on the free plan. */
   const paidSubscription = async (ctx: RunQueryCtx, entityId: string) => {
     for (const subscription of await reads.ownSubscriptions(ctx, entityId)) {
-      if (subscription.endedAt == null && LIVE_STATUSES.has(subscription.status) && !await freePlan.isFreeProduct(ctx, subscription.productId)) return subscription
+      if (isHeld(subscription) && !await freePlan.isFreeProduct(ctx, subscription.productId)) return subscription
     }
     return null
   }

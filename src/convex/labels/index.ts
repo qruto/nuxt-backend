@@ -37,6 +37,7 @@ import pastDue from './groups/pastDue.js'
 import quota from './groups/quota.js'
 import gift from './groups/gift.js'
 import access from './groups/access.js'
+import unavailable from './groups/unavailable.js'
 import waitlist from './groups/waitlist.js'
 import report from './groups/report.js'
 import legal from './groups/legal.js'
@@ -97,6 +98,7 @@ export const LABELS = {
   quota,
   gift,
   access,
+  unavailable,
   waitlist,
   report,
   legal,

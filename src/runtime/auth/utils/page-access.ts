@@ -32,9 +32,9 @@ export interface AccessSubject {
   /** Whether the server calls this session an administrator's own: what the `admin` rule asks. */
   administrator: boolean
   banned: boolean
-  /** The role in the active workspace, or `null` without one. Called only when a rule needs it. */
+  /** The role in the active workspace, or `null` without one. Called only when a rule needs it; throws an `unavailableError` when it can't be read. */
   workspaceRole: () => Promise<string | null>
-  /** Whether the active workspace's plan includes a feature. Called only when a rule needs it. */
+  /** Whether the active workspace's plan includes a feature. Called only when a rule needs it; throws an `unavailableError` when it can't be read. */
   hasFeature: (feature: string) => Promise<boolean>
 }
 
@@ -98,6 +98,16 @@ export function hiddenPageError(fullPath: string): NuxtError {
  */
 export function accessDeniedError(reason: AccessDeniedReason, path: string): NuxtError<AccessDeniedData> {
   return createError<AccessDeniedData>({ status: 403, statusText: 'Forbidden', fatal: true, data: { reason, path } })
+}
+
+/**
+ * The page guard's answer while the backend does not say who the person is
+ * or what they hold: a fatal 503, so the app's error page renders on a
+ * server render and on a navigation in the browser alike. Nothing was
+ * decided about the person, and asking again later may open the page.
+ */
+export function unavailableError(cause: unknown): NuxtError {
+  return createError({ status: 503, statusText: 'Service Unavailable', fatal: true, cause })
 }
 
 /** A same-origin base for reading a path the way a browser would. */

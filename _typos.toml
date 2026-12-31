@@ -66,6 +66,8 @@ COSE = "COSE"
 cose = "cose"
 # `ALPH` — the WebP container's alpha chunk tag (src/convex/ai/provenance/formats.ts).
 ALPH = "ALPH"
+# `Encrypter` — the name of the class in the age-encryption package (src/cli/backup/keys.ts).
+Encrypter = "Encrypter"
 # `Sie` — the German formal "you", named on the translation page.
 Sie = "Sie"
 

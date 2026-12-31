@@ -239,7 +239,19 @@
       "declining": "Wird abgelehnt…",
       "accepted": "Sie sind {workspace} beigetreten.",
       "theWorkspace": "dem Workspace",
-      "declined": "Einladung abgelehnt."
+      "declined": "Einladung abgelehnt.",
+      "join": {
+        "signInFirst": "Sie sind eingeladen, {workspace} beizutreten. Melden Sie sich zuerst an oder erstellen Sie ein Konto.",
+        "signIn": "Weiter zur Anmeldung",
+        "ready": "Sie sind eingeladen, {workspace} beizutreten.",
+        "accept": "Beitreten",
+        "member": "Sie sind bereits in {workspace}.",
+        "open": "Workspace öffnen",
+        "opening": "Wird geöffnet…",
+        "missing": "Dieser Einladungslink funktioniert nicht. Bitten Sie die Person, die ihn geschickt hat, um einen neuen.",
+        "expired": "Dieser Einladungslink ist abgelaufen. Bitten Sie die Person, die ihn geschickt hat, um einen neuen.",
+        "usedUp": "Alle Plätze dieses Einladungslinks sind belegt. Bitten Sie die Person, die ihn geschickt hat, um einen neuen."
+      }
     },
     "pricing": {
       "title": "Preise",
@@ -350,6 +362,64 @@
       "create": "Workspace erstellen",
       "creating": "Wird erstellt…",
       "created": "Workspace „{name}“ erstellt.",
+      "confirmAccept": "Bestätigen",
+      "confirmBack": "Abbrechen",
+      "members": {
+        "title": "Mitglieder",
+        "you": "Sie",
+        "roles": {
+          "owner": "Inhaber",
+          "admin": "Admin",
+          "member": "Mitglied"
+        },
+        "roleOf": "Rolle von {name}",
+        "transferNamed": "Zum Inhaber machen: {name}",
+        "removeNamed": "Entfernen: {name}",
+        "cancelInvitationNamed": "Zurückziehen: Einladung an {email}",
+        "changingRole": "Rolle wird geändert…",
+        "roleChanged": "Neue Rolle von {name}: {role}.",
+        "remove": "Entfernen",
+        "removing": "Wird entfernt…",
+        "removeConfirm": "{name} aus {workspace} entfernen? Der Zugriff endet sofort.",
+        "removed": "{name} wurde entfernt.",
+        "transfer": "Zum Inhaber machen",
+        "transferring": "Wird übergeben…",
+        "transferConfirm": "{name} zum Inhaber von {workspace} machen? Sie bleiben als Admin dabei. Tarif und Guthaben bleiben beim Workspace.",
+        "transferred": "{workspace} gehört jetzt {name}.",
+        "leave": "Verlassen",
+        "leaving": "Wird verlassen…",
+        "leaveConfirm": "{workspace} verlassen? Ihr Zugriff endet sofort.",
+        "left": "Sie haben {workspace} verlassen.",
+        "email": "Per E-Mail einladen",
+        "role": "Rolle",
+        "invite": "Einladung senden",
+        "inviting": "Wird gesendet…",
+        "invited": "Einladung an {email} gesendet.",
+        "invitations": "Einladungen ohne Antwort",
+        "cancelInvitation": "Zurückziehen",
+        "canceling": "Wird zurückgezogen…",
+        "invitationCanceled": "Die Einladung an {email} ist zurückgezogen."
+      },
+      "inviteLink": {
+        "title": "Einladungslink",
+        "intro": "Wer den Link öffnet, kann als Mitglied beitreten. Teilen Sie ihn nur mit Personen, die dabei sein sollen.",
+        "create": "Link erstellen",
+        "creating": "Link wird erstellt…",
+        "created": "Der Link kann geteilt werden.",
+        "label": "Link",
+        "copy": "Link kopieren",
+        "copied": "Kopiert",
+        "copiedHint": "Der Link ist in Ihrer Zwischenablage.",
+        "copyFailed": "Ihr Browser hat den Link nicht kopiert. Markieren Sie ihn und kopieren Sie ihn von Hand.",
+        "state": "{uses} von {places} Plätzen belegt. Gültig bis {date}.",
+        "expired": "Der letzte Link ist abgelaufen.",
+        "usedUp": "Alle Plätze des letzten Links sind belegt.",
+        "replace": "Neuen Link erstellen",
+        "replaceConfirm": "Neuen Link erstellen? Der bisherige funktioniert dann sofort nicht mehr.",
+        "revoke": "Link schließen",
+        "revoking": "Wird geschlossen…",
+        "revoked": "Der Link ist geschlossen."
+      },
       "plan": "Tarif",
       "free": "Kostenlos",
       "unknownPlan": "Unbekannter Tarif",
@@ -543,7 +613,10 @@
           "member_invited": "{actor}: jemanden als {role} zu {workspace} eingeladen",
           "invitation_accepted": "{actor}: {workspace} als {role} beigetreten",
           "member_removed": "{actor}: {subject} aus {workspace} entfernt",
-          "member_role_changed": "{actor}: {subject} in {workspace} zum {role} gemacht"
+          "member_role_changed": "{actor}: {subject} in {workspace} zum {role} gemacht",
+          "invite_link_created": "{actor}: Einladungslink für {workspace} erstellt",
+          "invite_link_revoked": "{actor}: Einladungslink für {workspace} geschlossen",
+          "transferred": "{actor}: {workspace} an {subject} übergeben"
         },
         "admin": {
           "impersonation_started": "{actor}: Handeln für {subject} begonnen",
@@ -1233,7 +1306,7 @@
         "offersHint": "Die Angebote aus dem Kündigungsablauf, zum angegebenen Grund, und ob sie angenommen wurden.",
         "offersEmpty": "Noch keine Halteangebote.",
         "withdrawalsTitle": "Widerrufe",
-        "withdrawalsHint": "Jeder Kauf endete sofort. Die Erstattung für einen Tarif müssen Sie innerhalb von 14 Tagen veranlassen: Der Betrag entspricht den nicht genutzten Credits, wenn die Person beim Kauf zugestimmt hat, für die Nutzung zu zahlen, sonst allem. Die für ein Credit-Paket geht von selbst raus: Senden Sie sie dort selbst, wo es angegeben ist.",
+        "withdrawalsHint": "Jeder Kauf endete sofort, und seine Erstattung geht von selbst raus. Wo die Tabelle Sie bittet, eine zu senden, tun Sie das innerhalb von 14 Tagen: den nicht genutzten Anteil, wenn die Person beim Kauf zugestimmt hat, für die Nutzung zu zahlen, sonst alles.",
         "withdrawalsEmpty": "Keine Widerrufe.",
         "consentsTitle": "Nachweise der Verlängerungszustimmung",
         "consentsHint": "Was jeder Checkout mit Verlängerung angezeigt hat und wer zugestimmt hat, mindestens drei Jahre lang aufbewahrt.",
@@ -1255,8 +1328,8 @@
         },
         "refunds": {
           "manual": "Von Ihnen zu senden",
-          "proposed": "Von Ihnen zu senden: {amount}",
           "due": "{amount} senden",
+          "pending": "Unterwegs",
           "sent": "Gesendet",
           "none": "Nichts fällig"
         },
@@ -1768,6 +1841,11 @@
       "switchAccount": "Mit anderem Konto anmelden",
       "switchingAccount": "Wird abgemeldet…",
       "switchAccountFailed": "Abmelden fehlgeschlagen. Versuchen Sie es erneut."
+    },
+    "unavailable": {
+      "title": "Diese Seite lässt sich gerade nicht laden",
+      "message": "Der Server antwortet nicht. Versuchen Sie es gleich noch einmal.",
+      "retry": "Erneut versuchen"
     },
     "waitlist": {
       "title": "Auf die Warteliste",
@@ -2471,6 +2549,10 @@
         "member_role_changed": {
           "title": "Ihre Rolle in {workspace} hat sich geändert",
           "body": "Ihre Rolle ist jetzt: {role}."
+        },
+        "transferred": {
+          "title": "{workspace} gehört jetzt Ihnen",
+          "body": "Übergeben von {actor}, mit Tarif und Guthaben."
         }
       },
       "admin": {
@@ -2800,6 +2882,10 @@
       "forbidden_flag_off": "Das ist für Sie noch nicht verfügbar.",
       "forbidden_passkey_required": "Speichern Sie einen neuen Passkey, um die Anmeldung abzuschließen.",
       "forbidden_invitation_refused": "Diese Einladung kann nicht gesendet werden.",
+      "forbidden_workspace_refused": "Sie können keinen weiteren Workspace erstellen.",
+      "forbidden_join_refused": "Mit diesem Link können Sie diesem Workspace nicht beitreten.",
+      "forbidden_workspace_full": "Dieser Workspace hat bereits so viele Mitglieder, wie er aufnehmen kann.",
+      "forbidden_invite_links_off": "Einladungslinks sind hier ausgeschaltet.",
       "forbidden_ticket_required": "Für die Registrierung ist derzeit eine Einladung nötig.",
       "forbidden_consent_required": "Akzeptieren Sie die aktualisierten Bedingungen, um fortzufahren.",
       "forbidden_two_factor_required": "Geben Sie den Code aus Ihrer Authenticator-App ein, um die Anmeldung abzuschließen.",
@@ -2833,6 +2919,10 @@
       "invalid_input_invite_expired": "Dieser Einladungscode ist abgelaufen.",
       "invalid_input_invite_used_up": "Dieser Einladungscode ist aufgebraucht.",
       "invalid_input_invite_revoked": "Dieser Einladungscode ist nicht mehr gültig.",
+      "invalid_input_inviteLink": "Dieser Einladungslink funktioniert nicht. Bitten Sie um einen neuen.",
+      "invalid_input_link_expired": "Dieser Einladungslink ist abgelaufen. Bitten Sie um einen neuen.",
+      "invalid_input_link_used_up": "Alle Plätze dieses Einladungslinks sind belegt. Bitten Sie um einen neuen.",
+      "invalid_input_memberId": "Wählen Sie ein anderes Mitglied dieses Workspaces.",
       "invalid_input_twoFactorCode": "Dieser Code stimmt nicht. Prüfen Sie Ihre Authenticator-App und versuchen Sie es erneut.",
       "invalid_input_backup_code": "Dieser Backup-Code stimmt nicht oder wurde bereits verwendet.",
       "invalid_input_two_factor_expired": "Diese Anmeldung hat zu lange gedauert. Beginnen Sie mit einem neuen Anmeldecode von vorn.",
@@ -2850,6 +2940,7 @@
       "invalid_input_no_cancel_scheduled": "Dieser Tarif ist nicht gekündigt, es gibt also nichts rückgängig zu machen.",
       "invalid_input_trial_running": "Dieser Tarif lässt sich während der Testphase nicht wechseln. Wechseln Sie ihn, sobald die Testphase endet.",
       "invalid_input_trial_ended": "Ihre Testphase deckt diesen Wechsel nicht mehr ab, Ihr Tarif ist daher unverändert. Prüfen Sie, was der Wechsel jetzt kostet, und versuchen Sie es dann noch einmal.",
+      "invalid_input_discount_refused": "Dieser Rabatt gilt nicht: Er ist abgelaufen, aufgebraucht oder nicht für diesen Kauf gedacht. Der Kauf zum regulären Preis ist weiterhin möglich.",
       "invalid_input_discount_active": "Dieser Tarif lässt sich nicht wechseln, solange ein Rabatt für ihn gilt.",
       "invalid_input_former_provider": "Diesen Tarif rechnet noch unser früherer Zahlungsanbieter ab. Zum Kündigen oder Ändern nutzen Sie den Link in der Beleg-E-Mail dieses Anbieters.",
       "invalid_input_withdrawal_closed": "Für keinen Kauf läuft noch die Widerrufsfrist, es gibt also nichts zu widerrufen.",
@@ -2875,6 +2966,7 @@
       "not_ready_no_customer": "Noch nichts anzuzeigen – das ist nach Ihrem ersten Kauf verfügbar.",
       "not_ready_no_catalog": "Noch nichts zu kaufen – in dieser App sind keine Tarife oder Pakete eingerichtet.",
       "not_ready_not_paid": "Das ist noch nicht bezahlt. Bis dahin ändert sich nichts.",
+      "not_ready_payment_declined": "Ihre Karte wurde abgelehnt, daher bleibt Ihr Tarif unverändert. Aktualisieren Sie Ihre Karte und versuchen Sie es dann erneut.",
       "not_ready_not_synced": "Noch nichts anzuzeigen – bei diesem Konto sind noch keine Credits angekommen. Öffnen Sie die Abrechnung, um zu aktualisieren, oder holen Sie sich ein Credit-Paket.",
       "not_ready_no_budget": "KI ist in dieser Demo vorerst deaktiviert.",
       "not_ready_sandbox": "Diese App ist eine Demo, daher ist das hier deaktiviert.",
@@ -2890,6 +2982,7 @@
       "unavailable_checkout_paused": "Käufe sind vorerst pausiert. Versuchen Sie es später erneut.",
       "unavailable_not_launched": "Die Tarife starten in Kürze. Noch kann nichts gekauft werden.",
       "unavailable_ai_paused": "KI-Funktionen sind vorerst pausiert. Versuchen Sie es später erneut.",
+      "unavailable_refund_balance_low": "Ihr Guthaben beim Zahlungsanbieter reicht für diese Erstattung nicht aus, daher wurde nichts erstattet. Versuchen Sie es erneut, sobald dort neue Zahlungen eingegangen sind.",
       "unavailable_refund_refused": "Der Zahlungsanbieter hat diese Erstattung abgelehnt, daher hat diese Anfrage nichts erstattet.",
       "unavailable_provider_unsupported": "Der Zahlungsanbieter kann das nicht, es hat sich also nichts geändert.",
       "unavailable_stalled": "Dieser Job reagiert nicht mehr. Ihre Credits wurden erstattet.",
@@ -3081,23 +3174,25 @@
         }
       },
       "withdrawalReceipt": {
-        "subject": "Wir haben Ihren Widerruf für {plan} erhalten",
-        "intro": "Wir haben Ihren Widerruf des Vertrags über {plan} am {at} (UTC) erhalten.",
-        "next": "Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.",
-        "nextPack": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
-        "nextPackOpen": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
+        "subject": "Wir haben Ihren Widerruf für {item} erhalten",
+        "intro": "Wir haben Ihren Widerruf des Vertrags über {item} am {at} (UTC) erhalten.",
+        "plan": "Der Tarif ist beendet. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
+        "planOpen": "Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.",
+        "pack": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
+        "packOpen": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
       },
-      "withdrawalReceived": {
-        "subject": "Erstattung fällig: Widerruf von {plan}",
-        "intro": "Jemand hat den Tarif {plan} am {at} (UTC) widerrufen. Der Tarif und seine Credits sind beendet.",
-        "paid": "Bezahlt wurden {amount}.",
-        "unpaid": "Dazu ist keine Zahlung erfasst. Prüfen Sie es bei Ihrem Zahlungsanbieter.",
-        "unknown": "Was bezahlt und genutzt wurde, ließ sich nicht lesen. Suchen Sie die Zahlung bei Ihrem Zahlungsanbieter.",
-        "used": "Beim Kauf hat die Person zugestimmt, für die Nutzung zu zahlen. Genutzt wurden {used} von {total} Credits, also gehen {amount} zurück.",
-        "agreed": "Beim Kauf hat die Person zugestimmt, für die Nutzung zu zahlen. Der Tarif hat keine Credits zum Zählen: Berechnen Sie den Anteil nach den Tagen, die er lief.",
-        "whole": "Beim Kauf hat die Person nicht zugestimmt, für die Nutzung zu zahlen. Deshalb geht alles zurück: {amount}.",
-        "share": "Behalten Sie einen Anteil für die Nutzung nur, wenn die Person dem beim Kauf zugestimmt hat. Erstatten Sie sonst alles.",
-        "next": "Senden Sie die Erstattung bis {until} bei Ihrem Zahlungsanbieter. Das Abonnement ist {id}."
+      "withdrawalRefundDue": {
+        "subject": "Erstattung fällig: Widerruf von {item}",
+        "intro": "Jemand hat {item} am {at} (UTC) widerrufen. Der Kauf ist beendet, und eine Erstattung müssen Sie noch senden.",
+        "amount": "Der Betrag ist {amount}.",
+        "reasons": {
+          "partial": "Ihr Zahlungsanbieter erstattet nur ganze Bestellungen, und von dieser geht nur ein Teil zurück.",
+          "declined": "Ihr Zahlungsanbieter hat die Erstattung abgelehnt.",
+          "unconfirmed": "Ihr Zahlungsanbieter hat die Erstattung nicht bestätigt. Prüfen Sie dort zuerst, ob sie rausging, und senden Sie nur, was fehlt.",
+          "no_consent": "Die Person hat einen Teil genutzt, beim Kauf aber nicht zugestimmt, für die Nutzung zu zahlen. Deshalb geht alles zurück, was sie bezahlt hat.",
+          "unknown": "Was zurückgeht, ließ sich nicht berechnen. Suchen Sie die Zahlung bei Ihrem Zahlungsanbieter, und behalten Sie einen Anteil für die Nutzung nur, wenn die Person dem beim Kauf zugestimmt hat."
+        },
+        "next": "Senden Sie sie bis {until}. Der Kauf bei Ihrem Zahlungsanbieter ist {id}."
       },
       "purchaseConfirmation": {
         "subject": "Ihr Kauf: {item}",

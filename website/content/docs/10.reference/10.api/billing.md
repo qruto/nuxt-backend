@@ -186,7 +186,7 @@ What a provider's API can do, as values.
 
 ```ts
 interface BillingCapabilities {
-  // `until-date`: a pause always carries the date it ends
+  // `until-date`: from the end of the period paid for until a date
   pause: 'none' | 'until-resumed' | 'until-date'
   refunds: 'partial' | 'none' | 'full' // `partial`: any amount up to the order's
   invoices: 'link' | 'none' | 'pdf' // `link`: a hosted page
@@ -234,9 +234,10 @@ interface BillingProvider {
   customers: {
     find: (entity: ProviderEntity) => Promise<{ … } | null>
     create: (entity: ProviderEntity, idempotencyKey: string) => Promise<{ … }>
+    handOver?: (customerId: string, owner: { … }) => Promise<void>
     delete: (customerId: string) => Promise<void>
     deleteByEntity?: (entityId: string) => Promise<void>
-    known?: (customerId: string) => Promise<boolean>
+    known: (customerId: string) => Promise<boolean>
     emailOf?: (customerId: string) => Promise<string | null>
   }
   // A subscription as the provider holds it now

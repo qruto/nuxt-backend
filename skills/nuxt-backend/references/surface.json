@@ -72,6 +72,7 @@
         "createCheckout",
         "createGiftCheckout",
         "createInvite",
+        "createInviteLink",
         "createPortal",
         "decideAppeal",
         "decideReport",
@@ -115,6 +116,7 @@
         "getFeatures",
         "getFileUrl",
         "getFlags",
+        "getInviteLink",
         "getInvoiceUrl",
         "getMemberTicket",
         "getModerationStatement",
@@ -133,8 +135,10 @@
         "getWaitlistStatus",
         "getWithdrawal",
         "grantConsent",
+        "handOverCustomer",
         "issueMemberTicket",
         "joinWaitlist",
+        "joinWorkspace",
         "leaveRoom",
         "leaveWaitlist",
         "liftSuppression",
@@ -161,6 +165,7 @@
         "planWaitlistWave",
         "previewAnnouncement",
         "previewEmails",
+        "previewInviteLink",
         "publishAnnouncement",
         "receiveNotice",
         "recordSource",
@@ -175,6 +180,7 @@
         "resumeSubscription",
         "resyncEntitlements",
         "revokeInvite",
+        "revokeInviteLink",
         "revokeSession",
         "revokeShareLink",
         "runBillingEffects",
@@ -202,6 +208,7 @@
         "syncEmail",
         "syncEntitlements",
         "syncInbound",
+        "transferWorkspace",
         "uncancelSubscription",
         "unsubscribeAllTopics",
         "unsubscribeByLink",
@@ -236,17 +243,25 @@
         "AdminWorkspaceDetail",
         "AdminWorkspacePage",
         "AuthOptions",
+        "BackendWorkspaces",
         "Consent",
         "ConsentTerms",
         "Consents",
         "CookieChoice",
+        "InviteLink",
+        "InviteLinkOptions",
+        "InviteLinkPreview",
         "Onboarding",
         "SensitiveAction",
         "Session",
         "SignInAlert",
         "WebhookDelivery",
         "WebhookReplay",
-        "WorkspaceOptions"
+        "WorkspaceCreateInput",
+        "WorkspaceInfo",
+        "WorkspaceInviteInput",
+        "WorkspaceOptions",
+        "WorkspacePerson"
       ]
     },
     "nuxt-backend/billing": {
@@ -652,7 +667,8 @@
       "useWaitlist",
       "useWithdrawal",
       "useWorkflowStatus",
-      "useWorkspace"
+      "useWorkspace",
+      "useWorkspaceInviteLink"
     ],
     "components": [
       "AcceptInvitation",
@@ -677,6 +693,7 @@
       "GiftForm",
       "GiftList",
       "HowDidYouHear",
+      "JoinWorkspace",
       "LegalContactPoints",
       "LegalDetail",
       "LegalModeration",
@@ -760,7 +777,9 @@
       "WaitlistShare",
       "WorkspaceBilling",
       "WorkspaceCredits",
+      "WorkspaceInviteLink",
       "WorkspaceList",
+      "WorkspaceMembers",
       "WorkspaceSwitcher"
     ],
     "server": [
@@ -834,6 +853,7 @@
     "useGiftForm",
     "useGiftList",
     "useHowDidYouHear",
+    "useJoinWorkspace",
     "useLegalContactPoints",
     "useLegalDetail",
     "useLegalModeration",
@@ -869,6 +889,7 @@
     "admin": "/admin",
     "gifts": "/gifts",
     "invite": "/invite",
+    "join": "/join",
     "keepAccount": "/account/keep",
     "login": "/login",
     "pricing": "/pricing",
@@ -1002,6 +1023,29 @@
       "--diff",
       "--force",
       "--dry-run",
+      "--json"
+    ],
+    "backup init": [
+      "--cwd",
+      "--files",
+      "--dry-run",
+      "--json"
+    ],
+    "backup create": [
+      "--cwd",
+      "--prod",
+      "--files",
+      "--out",
+      "--dry-run",
+      "--json"
+    ],
+    "backup restore": [
+      "--cwd",
+      "<file>",
+      "--prod",
+      "--no-safety-copy",
+      "--dry-run",
+      "--yes",
       "--json"
     ],
     "deploy": [
@@ -1257,7 +1301,13 @@
       "updateProfile",
       "listSessions",
       "revokeSession",
-      "listSignInAlerts"
+      "listSignInAlerts",
+      "getInviteLink",
+      "createInviteLink",
+      "revokeInviteLink",
+      "previewInviteLink",
+      "joinWorkspace",
+      "transferWorkspace"
     ],
     "billing": [
       "getBilling",
@@ -1269,6 +1319,7 @@
       "getCredits",
       "syncEntitlements",
       "startFreePlan",
+      "handOverCustomer",
       "listGifts",
       "claimGift",
       "resendGift",

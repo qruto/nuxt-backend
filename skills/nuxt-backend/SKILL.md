@@ -60,7 +60,7 @@ Each feature has a task skill in `node_modules/nuxt-backend/skills/<name>/`, and
 - `nuxt-backend-ai`: metered AI actions, streams and the job queue. 14 tasks; reach for `nuxt-backend/ai`, `useAiStream()`.
 - `nuxt-backend-data`: the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations. 15 tasks; reach for `nuxt-backend/server`, `nuxt-backend/data`.
 - `nuxt-backend-ui`: the packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject. 4 tasks; reach for `useLabels()`.
-- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 23 tasks; reach for `nuxt-backend/server`, `nuxt-backend/http`, `nuxt-backend/access`.
+- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, backups, monitoring, flags and kill switches, webhooks and rate limits. 23 tasks; reach for `nuxt-backend/server`, `nuxt-backend/http`, `nuxt-backend/access`.
 <!-- /generated:router -->
 
 This skill's own tasks:
@@ -110,7 +110,9 @@ values in `.env.local`, then run `npx nuxt-backend env push`. Never print or set
 ## The API at a glance
 
 Each import path and its main functions; [references/api.md](references/api.md) has every public
-name, [references/surface.json](references/surface.json) the same as data.
+name, [references/surface.json](references/surface.json) the same as data. Before you call one,
+search [references/backend.md](references/backend.md) for its name: each method of `backend` with its arguments, and
+what each `api.backend` function takes and answers.
 
 <!-- generated:api -->
 - `nuxt-backend`

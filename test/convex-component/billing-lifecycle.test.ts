@@ -6,6 +6,7 @@ import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { internal } from '#hub/component-api'
 import schema from '#hub/component-schema'
 import { ENDED_CONTRACT_RETENTION_MS, MAINTENANCE_TASKS, RENEWAL_CONSENT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
 import { ERASURE_PARTICIPANTS } from '../../src/convex/components/backend/account'
@@ -218,10 +219,14 @@ describe('the Billing tab', () => {
       await t.mutation(m('recordConsent'), { checkoutId: 'co_1', entityId: 'org_1', productId: 'prod_pro', amount: 1000, currency: 'eur', interval: 'month', intervalCount: 1, ...(asked ? { startConsent: '2026-12-29' } : {}) })
       await t.mutation(m('confirmConsent'), { checkoutId: 'co_1', subscriptionId: 'sub_1', at: now })
       await t.mutation(m('recordWithdrawal'), { entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', productId: 'prod_pro', at: now })
-      const settle = () => t.mutation(m('settleWithdrawal'), { ...plan, since: now })
+      const settle = (more: Record<string, unknown> = {}) => t.mutation(m('settleWithdrawal'), { ...plan, since: now, period: { start: now, end: now + 30 * DAY }, currency: 'eur', trial: false, ...more })
       const balance = () => t.run(async ctx => (await ctx.db.query('billingEntitlements').first())!.meters[0]!.balance)
-      return { t, settle, balance }
+      const refund = async () => (await t.query(q('lifecycleConsole'), {}) as { withdrawals: Array<{ refund?: unknown }> }).withdrawals[0]!.refund
+      return { t, settle, balance, refund }
     }
+
+    /** The refund of one order: a share of it, or `whole`, all it still holds. */
+    const owes = (amount: number, whole = false, orderId = 'ord_1') => ({ due: amount, currency: 'eur', orders: [{ orderId, amount, whole }] })
 
     /** The same purchase by someone who had 8 credits besides, free ones unless told otherwise, and spent `spent` in all. */
     const withFree = async (spent: number, grant: Record<string, unknown> = {}) => {
@@ -235,28 +240,27 @@ describe('the Billing tab', () => {
 
     test('takes the credits that roll over too, and answers what the unused ones come to, rounded up, once and again', async () => {
       const { settle, balance } = await bought({ spent: 27 })
-      const settled = { paid: 1000, due: 663, currency: 'eur', credits: { total: 80, used: 27 }, asked: true }
-      expect(await settle()).toEqual(settled)
+      expect(await settle()).toEqual(owes(663))
       expect(await balance()).toBe(0)
-      expect(await settle()).toEqual(settled)
+      expect(await settle()).toEqual(owes(663))
     })
 
     test('counts the credits the buyer had for free as spent first, and leaves what is left of them', async () => {
       const more = await withFree(28)
-      expect(await more.settle()).toMatchObject({ due: 750, credits: { total: 80, used: 20 } })
+      expect(await more.settle()).toMatchObject({ due: 750 })
       expect(await more.balance()).toBe(0)
       const fewer = await withFree(5)
-      expect(await fewer.settle()).toMatchObject({ due: 1000, credits: { total: 80, used: 0 } })
+      expect(await fewer.settle()).toMatchObject({ due: 1000 })
       expect(await fewer.balance()).toBe(3)
     })
 
     test('counts a referral\'s and a gift\'s credits as free, but none that were given back after a spend', async () => {
-      for (const externalId of ['referral:r_1', 'gift:g_1']) expect(await (await withFree(28, { source: 'pack', externalId })).settle()).toMatchObject({ due: 750, credits: { used: 20 } })
+      for (const externalId of ['referral:r_1', 'gift:g_1']) expect(await (await withFree(28, { source: 'pack', externalId })).settle()).toMatchObject({ due: 750 })
       // 28 spent, then 10 of them given back: 8 free ones and 10 of the plan's were used.
       const { t, settle, balance } = await withFree(28)
       await t.mutation(lifecycle<'mutation'>('ledger:grantCredits') as FunctionReference<'mutation'>, { userId: 'org_1', meterId: 'credits', amount: 10, externalId: 'refund:job_1', source: 'grant', rollover: true, unspends: true })
       expect(await balance()).toBe(70)
-      expect(await settle()).toMatchObject({ due: 875, credits: { total: 80, used: 10 } })
+      expect(await settle()).toMatchObject({ due: 875 })
       expect(await balance()).toBe(0)
     })
 
@@ -264,16 +268,16 @@ describe('the Billing tab', () => {
       // 28 spent, 25 of them before the 8 free ones landed; 10 given back leave 18, the free ones untouched.
       const { t, settle, balance } = await withFree(28, { consumedAtGrant: 25 })
       await t.mutation(lifecycle<'mutation'>('ledger:grantCredits') as FunctionReference<'mutation'>, { userId: 'org_1', meterId: 'credits', amount: 10, externalId: 'refund:job_1', source: 'grant', rollover: true, unspends: true })
-      expect(await settle()).toMatchObject({ due: 775, credits: { total: 80, used: 18 } })
+      expect(await settle()).toMatchObject({ due: 775 })
       expect(await balance()).toBe(8)
     })
 
     test('counts a pack\'s credits as spent last, and free ones that landed later for what was used since', async () => {
       const pack = await withFree(28, { source: 'pack', externalId: 'order:stripe:ord_2:credits', orderId: 'ord_2' })
-      expect(await pack.settle()).toMatchObject({ due: 650, credits: { total: 80, used: 28 } })
+      expect(await pack.settle()).toMatchObject({ due: 650 })
       expect(await pack.balance()).toBe(8)
       const later = await withFree(28, { consumedAtGrant: 25 })
-      expect(await later.settle()).toMatchObject({ due: 688, credits: { total: 80, used: 25 } })
+      expect(await later.settle()).toMatchObject({ due: 688 })
       expect(await later.balance()).toBe(5)
     })
 
@@ -287,14 +291,14 @@ describe('the Billing tab', () => {
         await ctx.db.insert('billingCreditGrants', latest)
         await ctx.db.patch(row._id, { meters: [{ meterId: 'credits', balance: 60, consumedUnits: 100, creditedUnits: 160 }] })
       })
-      expect(await settle()).toMatchObject({ due: 750, credits: { total: 80, used: 20 } })
+      expect(await settle()).toMatchObject({ due: 750 })
       expect(await balance()).toBe(0)
     })
 
     test('counts what a running job holds as used, the free credits first', async () => {
       const { t, settle, balance } = await withFree(20)
       await t.run(async ctx => ctx.db.patch((await ctx.db.query('billingEntitlements').first())!._id, { pendingSpends: [{ externalId: 'job', meterId: 'credits', amount: 20, at: Date.now() + 1 }] as never }))
-      expect(await settle()).toMatchObject({ due: 850, credits: { total: 80, used: 12 } })
+      expect(await settle()).toMatchObject({ due: 850 })
       expect(await balance()).toBe(0)
       // Of the 20 held, the plan's 12 are gone; the buyer's own 8 come back if the job gives them up.
       expect(await t.run(async ctx => (await ctx.db.query('billingEntitlements').first())!.pendingSpends)).toEqual([expect.objectContaining({ amount: 20, lapsed: 12 })])
@@ -309,44 +313,109 @@ describe('the Billing tab', () => {
 
     test('counts the months of a yearly plan still to come as not used', async () => {
       const { settle } = await bought({ spent: 80, order: { amount: 12000 }, grant: { externalId: `cycle:sub_1:pro:${Date.now()}` } })
-      expect(await settle()).toEqual({ paid: 12000, due: 11000, currency: 'eur', credits: { total: 960, used: 80 }, asked: true })
+      expect(await settle()).toEqual(owes(11000))
     })
 
-    test('gives everything back to a buyer who saw no box, whatever they used', async () => {
+    test('gives everything back to a buyer who saw no box, by an administrator\'s hand once they used some', async () => {
       const { t, settle, balance } = await bought({ spent: 27, asked: false })
-      expect(await settle()).toEqual({ paid: 1000, due: 1000, currency: 'eur', credits: { total: 80, used: 27 }, asked: false })
+      expect(await settle()).toEqual({ due: 1000, currency: 'eur', orders: [] })
       expect(await balance()).toBe(0)
       expect(await t.query(q('consents'), { entityId: 'org_1' })).toEqual([expect.not.objectContaining({ startConsent: expect.anything() })])
-      expect(await (await bought({ asked: false, grant: { orderId: 'ord_other' }, order: { refundedAmount: 400, status: 'partially_refunded' } })).settle()).toMatchObject({ paid: 600, due: 600, asked: false })
+      expect(await (await bought({ asked: false })).settle()).toEqual(owes(1000, true))
+      expect(await (await bought({ asked: false, grant: { orderId: 'ord_other' }, order: { refundedAmount: 400, status: 'partially_refunded' } })).settle()).toEqual(owes(600, true))
     })
 
     test('takes an earlier refund off what the unused credits come to, and counts none it took back as used', async () => {
       // 40% went back before: of the month still open, 32 credits with it; of the year's months to come, nothing yet.
       const month = await bought({ spent: 27, order: { refundedAmount: 400, status: 'partially_refunded' }, grant: { takenBack: 32 } })
-      expect(await month.settle()).toEqual({ paid: 600, due: 263, currency: 'eur', credits: { total: 80, used: 27 }, asked: true })
+      expect(await month.settle()).toEqual(owes(263))
       const year = await bought({ spent: 80, order: { amount: 12000, refundedAmount: 4800, status: 'partially_refunded' }, grant: { externalId: `cycle:sub_1:pro:${Date.now()}` } })
-      expect(await year.settle()).toEqual({ paid: 7200, due: 6200, currency: 'eur', credits: { total: 960, used: 80 }, asked: true })
+      expect(await year.settle()).toEqual(owes(6200))
     })
 
-    test('proposes nothing where every credit was used, or more was refunded than the unused ones come to', async () => {
-      expect(await (await bought({ spent: 80 })).settle()).toMatchObject({ due: 0, credits: { total: 80, used: 80 } })
-      expect(await (await bought({ spent: 80, order: { refundedAmount: 400, status: 'partially_refunded' } })).settle()).toMatchObject({ paid: 600, due: 0 })
+    test('owes nothing where every credit was used, or more was refunded than the unused ones come to', async () => {
+      const used = await bought({ spent: 80 })
+      expect(await used.settle()).toEqual({ due: 0, currency: 'eur', orders: [] })
+      expect(await used.refund()).toEqual({ amount: 0, currency: 'eur', status: 'none' })
+      expect(await (await bought({ spent: 80, order: { refundedAmount: 400, status: 'partially_refunded' } })).settle()).toEqual({ due: 0, currency: 'eur', orders: [] })
     })
 
-    test('proposes no more than is left to refund, and calls it sent once anything was refunded since', async () => {
-      const { t, settle } = await bought({ order: { refundedAmount: 400, status: 'partially_refunded' } })
-      expect(await settle()).toMatchObject({ paid: 600, due: 600 })
-      const sent = async () => (await t.query(q('lifecycleConsole'), {}) as { withdrawals: Array<{ refund?: unknown }> }).withdrawals[0]!.refund
-      expect(await sent()).toEqual({ due: 600, currency: 'eur', sent: false })
-      await t.run(async ctx => ctx.db.patch((await ctx.db.query('billingOrders').first())!._id, { refundedAmount: 500 }))
-      expect(await sent()).toEqual({ due: 600, currency: 'eur', sent: true })
+    test('says what is left to send, what waits for the provider and what went out', async () => {
+      const { t, settle, refund } = await bought({ order: { refundedAmount: 400, status: 'partially_refunded' } })
+      expect(await settle()).toEqual(owes(600, true))
+      expect(await refund()).toEqual({ amount: 600, currency: 'eur', status: 'open' })
+      const refunded = (refundedAmount: number) => t.run(async ctx => ctx.db.patch((await ctx.db.query('billingOrders').first())!._id, { refundedAmount }))
+      await refunded(500)
+      expect(await refund()).toEqual({ amount: 500, currency: 'eur', status: 'open' })
+      await t.mutation(lifecycle<'mutation'>('records:askRefund') as FunctionReference<'mutation'>, { provider: 'stripe', orderId: 'ord_1', key: 'ask_1', amount: 500, reason: 'withdrawal' })
+      expect(await refund()).toEqual({ amount: 600, currency: 'eur', status: 'pending' })
+      // A cent less than was due: a provider that adds the tax itself rounds it so.
+      await refunded(999)
+      expect(await refund()).toEqual({ amount: 600, currency: 'eur', status: 'sent' })
     })
 
-    test('proposes no amount for a plan without credits, and answers nothing without a payment or a withdrawal', async () => {
-      const bare = await bought({ grant: { orderId: 'ord_other' } })
-      expect(await bare.settle()).toMatchObject({ paid: 1000, due: null, credits: { total: 0, used: 0 } })
+    test('gives back the days still to come of a plan without credits', async () => {
+      const bare = (order: Record<string, unknown> = {}) => bought({ grant: { orderId: 'ord_other' }, order })
+      const start = Date.now()
+      const late = async (plan: Awaited<ReturnType<typeof bare>>, more?: Record<string, unknown>) => {
+        await plan.t.run(async ctx => ctx.db.patch((await ctx.db.query('billingWithdrawals').first())!._id, { at: start + 10 * DAY }))
+        return await plan.settle(more)
+      }
+      // 20 of its 30 days, rounded up; 355 of a year's 365.
+      expect(await late(await bare())).toEqual(owes(667))
+      expect(await late(await bare({ amount: 12000, periodEnd: start + 365 * DAY }))).toEqual(owes(11672))
+      // An order that names no period runs for the subscription's.
+      expect(await late(await bare({ periodStart: null, periodEnd: null }), { period: { start, end: start + 40 * DAY } })).toEqual(owes(750))
+      // Without an end anywhere nobody can say: the administrator's.
+      const endless = await bare({ periodStart: null, periodEnd: null })
+      expect(await late(endless, { period: { start, end: null } })).toEqual({ due: null, currency: 'eur', orders: [] })
+      expect(await endless.refund()).toEqual({ amount: null, currency: 'eur', status: 'open' })
+    })
+
+    test('takes it from the newest order first where two paid for the plan', async () => {
+      const { t, settle } = await bought({ spent: 40 })
+      await t.run(async (ctx) => {
+        const { _id, _creationTime, ...order } = (await ctx.db.query('billingOrders').first())!
+        await ctx.db.insert('billingOrders', { ...order, orderId: 'ord_2', amount: 600, paidAt: order.paidAt + 1, reason: 'subscription_update' })
+      })
+      // Half of the 80 credits the 1600 bought are left.
+      expect(await settle()).toEqual({ due: 800, currency: 'eur', orders: [{ orderId: 'ord_2', amount: 600, whole: true }, { orderId: 'ord_1', amount: 200, whole: false }] })
+    })
+
+    test('owes nothing for a trial, and answers nothing without a payment or a withdrawal', async () => {
+      const trial = await bought({ order: { amount: 0 } })
+      expect(await trial.settle({ trial: true })).toEqual({ due: 0, currency: 'eur', orders: [] })
+      expect(await trial.refund()).toEqual({ amount: 0, currency: 'eur', status: 'none' })
       expect(await (await bought({ order: { amount: 0 } })).settle()).toBeNull()
-      expect(await component().mutation(m('settleWithdrawal'), { ...plan, since: Date.now() })).toBeNull()
+      expect(await component().mutation(m('settleWithdrawal'), { ...plan, since: Date.now(), period: { start: Date.now(), end: null }, currency: 'eur', trial: false })).toBeNull()
+    })
+
+    test('raises an alert from the tenth day while the refund has not arrived, for five days', async () => {
+      const { t, settle } = await bought()
+      await settle()
+      const at = Date.now()
+      const jobs = async (name: string) => (await t.run(ctx => ctx.db.system.query('_scheduled_functions').collect())).filter(job => job.name.includes(name))
+      const checks = async () => (await jobs('checkRefund')).map(job => job.scheduledTime)
+      const raised = async () => (await jobs('raise')).map(job => (job.args[0] as { alert: { key: string, period: string, message: string } }).alert)
+      expect(await checks()).toEqual([at + 10 * DAY])
+      const withdrawalId = await t.run(async ctx => (await ctx.db.query('billingWithdrawals').first())!._id)
+      const check = async (day: number) => {
+        vi.setSystemTime(at + day * DAY)
+        const before = (await checks()).length
+        await t.mutation(internal.subscriptions.checkRefund, { withdrawalId })
+        return (await checks()).length - before
+      }
+      // Each looks again a day later, until the day after it was due.
+      expect(await check(10)).toBe(1)
+      expect(await check(14)).toBe(1)
+      expect(await check(15)).toBe(0)
+      const alerts = await raised()
+      expect(alerts.map(alert => [alert.key, alert.period])).toEqual(['2027-01-15', '2027-01-19', '2027-01-20'].map(day => ['needs_attention:withdrawal_due', day]))
+      expect(alerts[0]!.message).toBe('The refund of a withdrawal has not arrived, and is due by 2027-01-19: the admin console\'s Billing tab lists what is left to send.')
+      // Arrived: nothing to say, and no more looks.
+      await t.run(async ctx => ctx.db.patch((await ctx.db.query('billingOrders').first())!._id, { refundedAmount: 1000 }))
+      expect(await check(11)).toBe(0)
+      expect(await raised()).toHaveLength(3)
     })
   })
 

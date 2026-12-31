@@ -477,6 +477,7 @@ interface Backend {
   search: BackendSearch<GenericDataModel> // Search queries over your own tables
   retention: BackendRetention<GenericDataModel> // Rows of your own tables that age out
   auth: BackendAuth
+  workspaces: BackendWorkspaces // Workspaces, read from your own functions
   account: Account
   admin: Admin
   email: BackendEmail
@@ -493,4 +494,4 @@ interface Backend {
 }
 ```
 
-Uses [`LimitsOptions`](#limitsoptions).
+Uses [`LimitsOptions`](#limitsoptions), [`BackendWorkspaces`](/docs/reference/api/auth#backendworkspaces).

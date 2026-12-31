@@ -144,7 +144,7 @@ describe('defineBackend()', () => {
   })
 
   it('builds every domain from no options', () => {
-    expect(Object.keys(backend).sort()).toEqual(['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'functions', 'limits', 'notifications', 'presence', 'referrals', 'retention', 'search', 'storage', 'webhooks', 'workflows'])
+    expect(Object.keys(backend).sort()).toEqual(['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'functions', 'limits', 'notifications', 'presence', 'referrals', 'retention', 'search', 'storage', 'webhooks', 'workflows', 'workspaces'])
     expect(Object.keys(backend.functions)).toEqual(['user', 'member', 'admin'])
     expect(typeof backend.email.defineSequence).toBe('function')
     expect(typeof backend.access.waitlist.api.joinWaitlist).toBe('function')
@@ -611,7 +611,7 @@ describe('the generated module and its manifest', () => {
       expect(row.returns, row.name).toSatisfy((hash: string | null) => hash === null || /^[0-9a-f]{16}$/.test(hash))
     }
     // `v.any()` hashes like any validator; a function off the package's builder lists no policy.
-    expect(rows.find(row => row.name === 'getAuthUser')).toEqual({ name: 'getAuthUser', domain: 'auth', kind: 'query', visibility: 'public', args: expect.any(String), returns: expect.any(String), policy: { access: 'user' }, spends: null })
+    expect(rows.find(row => row.name === 'getAuthUser')).toEqual({ name: 'getAuthUser', domain: 'auth', kind: 'query', visibility: 'public', args: expect.any(String), returns: expect.any(String), policy: { access: 'user' }, spends: null, takes: '{"type":"object","value":{}}', answers: expect.any(String) })
     expect(rows.find(row => row.name === 'revokeSession')).toMatchObject({ policy: { access: 'user', sensitive: true }, spends: null })
     expect(rows.find(row => row.name === 'updateProfile')?.spends).toBe('write')
     expect(rows.find(row => row.name === 'resyncEntitlements')).toMatchObject({ domain: 'billing', kind: 'action', visibility: 'internal', needs: 'billing' })

@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/api"
-description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 156 more."
+description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 163 more."
 kind: reference
 navigation:
   title: "nuxt-backend/api"
@@ -34,6 +34,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `createCheckout`: a public action of billing, with the `billing` key.
 - `createGiftCheckout`: a public action of billing, with the `billing` key.
 - `createInvite`: a public mutation of access.
+- `createInviteLink`: a public mutation of auth.
 - `createPortal`: a public action of billing, with the `billing` key.
 - `decideAppeal`: a public mutation of admin, with the `admin.reports` key.
 - `decideReport`: a public mutation of admin, with the `admin.reports` key.
@@ -77,6 +78,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `getFeatures`: a public query of billing, with the `billing` key.
 - `getFileUrl`: a public query of storage.
 - `getFlags`: a public query of flags.
+- `getInviteLink`: a public query of auth.
 - `getInvoiceUrl`: a public action of billing, with the `billing` key.
 - `getMemberTicket`: a public query of access, with the `access.memberTickets` key.
 - `getModerationStatement`: a public query of ai, with the `ai` key.
@@ -95,8 +97,10 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `getWaitlistStatus`: a public query of waitlist.
 - `getWithdrawal`: a public query of billing, with the `billing` key.
 - `grantConsent`: a public mutation of account.
+- `handOverCustomer`: an internal action of billing, with the `billing` key.
 - `issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key.
 - `joinWaitlist`: a public action of waitlist.
+- `joinWorkspace`: a public mutation of auth.
 - `leaveRoom`: a public mutation of presence, with the `presence` key.
 - `leaveWaitlist`: a public mutation of waitlist.
 - `liftSuppression`: a public action of email.
@@ -123,6 +127,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `planWaitlistWave`: a public mutation of waitlist.
 - `previewAnnouncement`: a public mutation of email.
 - `previewEmails`: an internal query of email.
+- `previewInviteLink`: a public query of auth.
 - `publishAnnouncement`: a public mutation of email.
 - `receiveNotice`: an internal mutation of admin, with the `admin.reports` key.
 - `recordSource`: a public mutation of events.
@@ -137,6 +142,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `resumeSubscription`: a public action of billing, with the `billing` key.
 - `resyncEntitlements`: an internal action of billing, with the `billing` key.
 - `revokeInvite`: a public mutation of access.
+- `revokeInviteLink`: a public mutation of auth.
 - `revokeSession`: a public mutation of auth.
 - `revokeShareLink`: a public mutation of storage.
 - `runBillingEffects`: an internal action of billing, with the `billing` key.
@@ -164,6 +170,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `syncEmail`: an internal action of email.
 - `syncEntitlements`: a public action of billing, with the `billing` key.
 - `syncInbound`: an internal action of email.
+- `transferWorkspace`: a public mutation of auth.
 - `uncancelSubscription`: a public action of billing, with the `billing` key.
 - `unsubscribeAllTopics`: a public mutation of email.
 - `unsubscribeByLink`: a public mutation of email.

@@ -49,8 +49,7 @@ export interface BillingReads {
   /** Those at the provider the app bills with: the only ones it can change, and the ones the one-plan rule counts. */
   ownSubscriptions: (ctx: RunQueryCtx, entityId: string) => Promise<BillingSubscription[]>
   /**
-   * The one not ended at the provider the app bills with, none for a trial
-   * past its end. One on a product the catalog doesn't name counts as well,
+   * The live one ({@link isHeld}) at the provider the app bills with. One on a product the catalog doesn't name counts as well,
    * whatever it costs now: it bars another checkout, and its buyer has to
    * see it to leave it.
    */
@@ -108,12 +107,15 @@ function subscriptionRead(row: SubscriptionRecord, product: ProductView | null):
 }
 
 /** The statuses a subscription grants its plan in: `incomplete` is one whose first payment never went through. */
-export const LIVE_STATUSES: ReadonlySet<string> = new Set(['active', 'trialing', 'past_due', 'paused'])
+const LIVE_STATUSES: ReadonlySet<string> = new Set(['active', 'trialing', 'past_due', 'paused'])
 
-/** A trial past its end, which the stored row may not have caught up with yet. */
-function trialOver(subscription: { status: string, trialEnd: number | null }, now: number): boolean {
-  return subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now
-}
+/**
+ * Whether a subscription is held: until the provider says that it ended. A
+ * trial past its end is, though the records still call it one: its first
+ * charge can come minutes later (Dodo), and until then the plan is neither
+ * lost nor for sale again.
+ */
+export const isHeld = (subscription: { status: string, endedAt?: number | null }): boolean => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status)
 
 export function createBillingReads(adapter: BillingAdapter, components: BillingComponents): BillingReads {
   const byId = new Map(adapter.products.map(row => [row.id, row]))
@@ -127,11 +129,7 @@ export function createBillingReads(adapter: BillingAdapter, components: BillingC
     subscriptions,
     everySubscription: async (ctx, entityId) => (await rowsOf(ctx, entityId)).map(read),
     ownSubscriptions,
-    current: async (ctx, entityId) => {
-      const now = Date.now()
-      const subscription = (await ownSubscriptions(ctx, entityId)).find(row => row.endedAt == null && LIVE_STATUSES.has(row.status))
-      return !subscription || trialOver(subscription, now) ? null : subscription
-    },
+    current: async (ctx, entityId) => (await ownSubscriptions(ctx, entityId)).find(isHeld) ?? null,
     product: async (_ctx, productId) => byId.get(productId) ?? null,
     products: async (_ctx, options) => [...byId.values()].filter(row => options?.includeArchived || !row.archived),
     customerId: (ctx, entityId) => ctx.runQuery(records.customerOf, { entityId, provider: adapter.name }),

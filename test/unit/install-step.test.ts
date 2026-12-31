@@ -194,6 +194,7 @@ describe('the next steps', () => {
       'Next steps:',
       '  npm run dev                # the first run sets up your Convex dev deployment (log in',
       '                             # when asked) and provisions its env, then runs Convex and Nuxt',
+      '  No Convex account? npx nuxt-backend dev --anonymous runs a local one.',
       '  Sign in at /login: in development, the sign-in code prints in the same terminal.',
     ].join('\n'))
     expect(formatNextSteps({ convexDependency: '^1.48.0', packageManager: 'npm', start: 'npx nuxt-backend dev' }).split('\n').slice(1, 3)).toEqual([

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { setupBilling } from '#hub/billing'
 import { setupReferrals } from '#hub/referrals'
 import { setupEmail } from '#hub/email'
-import { withdrawalEnds } from '../../src/convex/billing/lifecycle'
+import { withdrawalEnds } from '../../src/convex/billing/withdrawal'
 import { codeFromInput, DEFAULT_REFERRAL_HOLD_MS, mailboxOf, MIN_REFERRAL_HOLD_MS, monthKey, newShareCode, normalizeShareCode } from '../../src/convex/billing/referrals/rules'
 
 // What a referral program accepts at setup, and the vocabulary every side

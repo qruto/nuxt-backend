@@ -313,8 +313,8 @@ export const billingSubscriptionFields = {
 /** Why an order was charged (providers/records.ts `OrderReason`). */
 export const vOrderReason = v.union(v.literal('purchase'), v.literal('subscription_create'), v.literal('subscription_cycle'), v.literal('subscription_update'))
 
-/** What a withdrawal owes, a plan's as its unused credits propose it: `due` in the currency's smallest unit, tax included, `null` where only an administrator can say; `before` is what the order, or the plan's orders, had refunded by then. */
-export const vWithdrawalRefund = v.object({ provider: vBillingProvider, credits: v.number(), due: v.union(v.number(), v.null()), currency: v.string(), before: v.number() })
+/** What a withdrawal owes: `due` in the currency's smallest unit, tax included, `null` where only an administrator can say; `before` is what the order, or the plan's orders, had refunded by then. */
+export const vWithdrawalRefund = v.object({ provider: vBillingProvider, due: v.union(v.number(), v.null()), currency: v.string(), before: v.number() })
 
 /** A paid order as the provider reports it. */
 export const billingOrderFields = {
@@ -637,7 +637,7 @@ export const billingTables = {
     subscriptionId: v.optional(v.string()),
     /** Of a credit pack. */
     orderId: v.optional(v.string()),
-    /** What the credits taken back come to: owed for a credit pack, proposed for a plan. */
+    /** What it owes. Absent for a plan with no payment on record. */
     refund: v.optional(vWithdrawalRefund),
     userId: v.string(),
     productId: v.string(),

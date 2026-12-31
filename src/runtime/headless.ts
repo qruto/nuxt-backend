@@ -30,6 +30,8 @@ export { useWorkspaceSettings } from './auth/composables/use-workspace-settings'
 export type { UseWorkspaceSettingsOptions, UseWorkspaceSettingsReturn } from './auth/composables/use-workspace-settings'
 export { useAcceptInvitation } from './auth/composables/use-accept-invitation'
 export type { InvitationState, UseAcceptInvitationOptions, UseAcceptInvitationReturn } from './auth/composables/use-accept-invitation'
+export { useJoinWorkspace } from './auth/composables/use-join-workspace'
+export type { JoinWorkspaceState, UseJoinWorkspaceOptions, UseJoinWorkspaceReturn } from './auth/composables/use-join-workspace'
 export { useAdminUsers, useAdminWorkspaces } from './auth/composables/use-admin-lists'
 export type { BanLength, UseAdminUsersOptions, UseAdminUsersReturn, UseAdminWorkspacesOptions, UseAdminWorkspacesReturn } from './auth/composables/use-admin-lists'
 

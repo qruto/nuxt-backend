@@ -47,6 +47,17 @@ export function packageManagerOf(rootDir: string): PackageManager {
   }
 }
 
+/** The project's lockfile: in `rootDir` or the nearest folder above it, never above the repository's root. Undefined when there is none. */
+export function lockfileOf(rootDir: string): string | undefined {
+  let dir = rootDir
+  for (;;) {
+    const file = LOCKFILES.find(([name]) => existsSync(join(dir, name)))?.[0]
+    if (file) return join(dir, file)
+    if (dir === dirname(dir) || existsSync(join(dir, '.git'))) return undefined
+    dir = dirname(dir)
+  }
+}
+
 /** The app's build script, through the package manager: `pnpm run build`. */
 export function runScript(manager: PackageManager, script: string): string {
   return `${manager} run ${script}`

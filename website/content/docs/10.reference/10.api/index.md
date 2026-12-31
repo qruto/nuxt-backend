@@ -302,8 +302,7 @@ Launch phases, invites and the waitlist, the `access` key of `defineBackend`.
 interface AccessOptions {
   phases?: readonly AccessPhase[] // The phases the app goes through, in order
   domains?: readonly string[] // Domains whose every address signs up in any phase
-  // How many new addresses one account's workspace invitations admit while the app is closed.
-  // Default `10`
+  // How many new addresses one account's workspace invitations. Default `10`
   workspaceInvitations?: number | false
   memberTickets?: MemberTicketsOptions // Member tickets, off by default
   // The waitlist of the `early-access` phase

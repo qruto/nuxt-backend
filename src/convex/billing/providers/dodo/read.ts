@@ -77,6 +77,28 @@ function pendingChangeOf(data: Raw, nextBilling: number | null): ProviderSubscri
   return productId && appliesAt !== null ? { productId, appliesAt } : null
 }
 
+/**
+ * When a pause ends: Dodo's own `resumes_at`, read only from a
+ * subscription that is paused, or set to be at its next billing date
+ * (`pause_at_next_billing_date`: it stays `active` until then). `null` for
+ * a pause made in Dodo's dashboard or portal without a date, which lasts
+ * until a call resumes it.
+ */
+const resumesAtOf = (data: Raw, status: SubscriptionStatus): number | null =>
+  status === 'paused' || (status === 'active' && data.pause_at_next_billing_date === true) ? millis(data.resumes_at) : null
+
+/**
+ * When the period paid for ends: at the next billing date. A pause ends it
+ * the day it starts (`paused_at`): one made at once, in Dodo's dashboard,
+ * keeps the days left for after it, by moving the billing date as far as
+ * the pause was long (docs.dodopayments.com/features/subscription, read 2026-12-31).
+ */
+function periodEndOf(data: Raw, status: SubscriptionStatus, nextBilling: number | null): number | null {
+  if (status === 'ended') return null
+  const paused = status === 'paused' ? millis(data.paused_at) : null
+  return paused !== null && nextBilling !== null ? Math.min(paused, nextBilling) : nextBilling
+}
+
 /** When a subscription that is over ended: when it was cancelled, the end of its term for one that expired, else (it never started) when it was made. */
 const endedAtOf = (data: Raw, createdAt: number, nextBilling: number | null): number => millis(data.cancelled_at) ?? (data.status === 'expired' ? millis(data.expires_at) ?? nextBilling : null) ?? createdAt
 
@@ -111,15 +133,14 @@ export function readDodoSubscription(value: unknown): ProviderSubscription | nul
     ...cancelReasonOf(data.cancellation_feedback),
     startedAt: createdAt,
     currentPeriodStart: (trialing ? null : millis(data.previous_billing_date)) ?? createdAt,
-    currentPeriodEnd: ended ? null : nextBilling,
+    currentPeriodEnd: periodEndOf(data, word, nextBilling),
     trialEnd,
     endedAt: ended ? endedAtOf(data, createdAt, nextBilling) : null,
     // What each renewal charges before tax, in the currency Dodo bills this buyer in.
     amount: num(data.recurring_pre_tax_amount),
     currency: str(data.currency)?.toLowerCase() ?? null,
     pendingChange: ended ? null : pendingChangeOf(data, nextBilling),
-    // A pause has no date: it lasts until a call resumes it.
-    resumesAt: null,
+    resumesAt: resumesAtOf(data, trialing ? 'trialing' : word),
     updatedAt: null,
   }
 }

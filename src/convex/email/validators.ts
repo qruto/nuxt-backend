@@ -93,7 +93,7 @@ export const vEmailSyncReport = v.object({
   key: v.union(v.literal('full'), v.literal('restricted'), v.literal('missing')),
   log: v.array(v.object({
     action: v.union(v.literal('created'), v.literal('updated'), v.literal('exists'), v.literal('would-create'), v.literal('would-update'), v.literal('drift')),
-    kind: v.union(v.literal('topic'), v.literal('segment'), v.literal('property'), v.literal('template'), v.literal('automation')),
+    kind: v.union(v.literal('topic'), v.literal('segment'), v.literal('property'), v.literal('template'), v.literal('automation'), v.literal('domain')),
     key: v.string(),
     id: v.optional(v.string()),
     note: v.optional(v.string()),
@@ -112,6 +112,11 @@ export const vEmailSyncReport = v.object({
     domain: v.string(),
     region: v.union(v.string(), v.null()),
     dmarc: v.union(v.string(), v.null()),
+    status: v.optional(v.string()),
+    dns: v.optional(v.union(
+      v.object({ host: v.string(), links: v.array(v.string()) }),
+      v.object({ records: v.array(v.object({ type: v.string(), name: v.string(), value: v.string(), priority: v.optional(v.number()) })) }),
+    )),
   })),
   region: v.object({ expected: v.union(v.string(), v.null()), actual: v.union(v.string(), v.null()) }),
   topics: v.number(),

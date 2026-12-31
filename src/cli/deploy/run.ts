@@ -24,7 +24,7 @@ import { BUILD_COMMAND, DEPLOY_COMMAND, type DeployHost } from './host'
 export type DeployOutcome = 'done' | 'unchanged' | 'planned' | 'skipped' | 'failed'
 
 export interface DeployStep {
-  id: 'deployment' | 'environment' | 'auth-secret' | 'site-url' | 'billing-token' | 'email-key' | 'protection-secret' | 'dev-inbox' | 'backend' | 'billing-catalog' | 'billing-ids' | 'email-webhook' | 'email-sync' | 'app-env' | 'gate'
+  id: 'deployment' | 'environment' | 'auth-secret' | 'site-url' | 'billing-token' | 'email-key' | 'protection-secret' | 'dev-inbox' | 'backend' | 'billing-catalog' | 'billing-ids' | 'usage-warnings' | 'email-webhook' | 'email-sync' | 'app-env' | 'gate'
   capability: CapabilityName
   title: string
   outcome: DeployOutcome
@@ -73,6 +73,8 @@ export interface DeployDeps {
   emailWebhook: (apiKey: string, url: string, options: { dryRun: boolean }) => Promise<EmailWebhookResult>
   /** Production's own `email sync` (`backend:syncEmail`, with its key): the topics, segments, contact properties and flows. `null` when production has no `backend:syncEmail`. Absent: the step is skipped. */
   emailSync?: (options: { dryRun: boolean }) => Promise<EmailSyncReport | null>
+  /** Convex's warnings on production's usage, each set where production has none. Absent: the step is skipped. */
+  usageWarnings?: (options: { dryRun: boolean }) => Promise<Pick<DeployStep, 'outcome' | 'detail'>>
   /** `doctor --prod`'s findings. */
   doctor: () => Promise<PreflightFinding[]>
   /** Why the host's build would not ship the backend; null when it does or cannot be told. */
@@ -408,6 +410,15 @@ async function catalogIdsStep(state: DeployState, generated: string | null): Pro
     : { ...base, outcome: 'done', detail: `billing sync wrote new ids: pushed the backend again, so production reads them. ${commit}` })
 }
 
+/**
+ * 9b. The warnings on production's usage: Convex emails the team on a day a
+ * loop or a bot runs the bill up. It needs no push, only the deployment.
+ */
+async function usageWarningsStep(state: DeployState): Promise<void> {
+  if (!state.deps.usageWarnings) return
+  record(state, { id: 'usage-warnings', capability: 'monitoring', title: 'The usage warnings', ...await state.deps.usageWarnings({ dryRun: state.options.dryRun }) })
+}
+
 /** Production's `/email/events` endpoint, or null while its HTTP origin is not known. */
 async function emailEndpoint(state: DeployState): Promise<string | null> {
   const url = state.url ?? (state.options.dryRun ? await state.deps.backend.url() : null)
@@ -453,8 +464,9 @@ async function emailWebhookStep(state: DeployState): Promise<void> {
 /**
  * 11. Production's `email sync`: the topics, the accounts' segment, the
  * contact properties and the lifecycle flows `backend/backend.ts` declares,
- * made at the email provider with production's own key, once the backend
- * that declares them is pushed. The webhook is the step before's.
+ * and the domain of each sender, made at the email provider with
+ * production's own key, once the backend that declares them is pushed. The
+ * webhook is the step before's.
  */
 async function emailSyncStep(state: DeployState): Promise<void> {
   const base = { id: 'email-sync', capability: 'email', title: 'The email topics and flows' } as const
@@ -474,9 +486,19 @@ async function emailSyncStep(state: DeployState): Promise<void> {
 function emailSyncOutcome(report: EmailSyncReport | null, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
   if (!report) return { outcome: 'skipped', detail: 'production has no syncEmail function: the backend it holds predates it (npx nuxt-backend doctor --fix, then deploy)' }
   if (report.key !== 'full') return { outcome: 'failed', detail: report.key === 'missing' ? 'EMAIL_API_KEY is not set on production' : 'EMAIL_API_KEY may only send: topics, segments and flows need a full-access key' }
-  const changed = report.log.filter(entry => entry.action !== 'exists').map(entry => `${entry.kind} ${entry.key}`)
-  if (dryRun) return { outcome: 'planned', detail: changed.length ? `would make ${changed.join(', ')}` : 'nothing to change' }
-  return changed.length ? { outcome: 'done', detail: `made ${changed.join(', ')}` } : { outcome: 'unchanged', detail: `${report.topics} topic${report.topics === 1 ? '' : 's'}, every one in place` }
+  const changed = report.log.filter(entry => entry.action !== 'exists' && entry.action !== 'drift').map(entry => `${entry.kind} ${entry.key}`)
+  // What the provider would not take, then what waits for the domain's owner.
+  const waiting = [...report.log.filter(entry => entry.action === 'drift').map(entry => `. ${entry.kind} ${entry.key}: ${entry.note}`), unverifiedDomains(report)].join('')
+  if (dryRun) return { outcome: 'planned', detail: `${changed.length ? `would make ${changed.join(', ')}` : 'nothing to change'}${waiting}` }
+  return changed.length ? { outcome: 'done', detail: `made ${changed.join(', ')}${waiting}` } : { outcome: 'unchanged', detail: `${report.topics} topic${report.topics === 1 ? '' : 's'}, every one in place${waiting}` }
+}
+
+/** What the owner still does for each sender's domain that is not verified: nothing is sent from it until then. */
+function unverifiedDomains({ senders }: EmailSyncReport): string {
+  const waiting = new Map(senders.flatMap(({ domain, dns }) => dns ? [[domain, dns] as const] : []))
+  return [...waiting].map(([domain, dns]) => 'links' in dns
+    ? `. ${domain} is not verified yet: open this link and approve its DNS records at ${dns.host}: ${dns.links.join(' ')}`
+    : `. ${domain} is not verified yet: npx nuxt-backend email sync --prod --yes prints the DNS records to add`).join('')
 }
 
 async function hostValues(state: DeployState): Promise<Array<{ name: string, value: () => Promise<string> }>> {
@@ -559,7 +581,8 @@ function deployErrors({ errors, stopped }: DeployState): Failure[] {
 /**
  * Take production from nothing to a passing `doctor --prod`: link or create
  * the deployment, push its env, push the backend, sync the billing catalog
- * (and push again when that wrote new ids), register both webhooks, write the app's env into its host, then run the
+ * (and push again when that wrote new ids), set the warnings on its usage,
+ * register both webhooks, write the app's env into its host, then run the
  * gate. A step that needs what another could not get is skipped and says
  * so; the next run picks it up.
  */
@@ -573,6 +596,7 @@ export async function runDeploy(options: DeployOptions, deps: DeployDeps): Promi
     for (const step of ENV_STEPS) await step(state)
     await backendStep(state)
     await catalogIdsStep(state, await billingStep(state))
+    await usageWarningsStep(state)
     await emailWebhookStep(state)
     await emailSyncStep(state)
     await appEnvStep(state)

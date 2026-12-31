@@ -93,3 +93,7 @@ website/.nuxtrc
 examples/*/.nuxtrc
 templates/*/.nuxtrc
 test/fixtures/**/.nuxtrc
+
+# The starter's codegen is written against the package's source here. A copy
+# of the starter commits its own.
+templates/*/backend/_generated

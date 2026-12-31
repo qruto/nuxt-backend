@@ -81,10 +81,12 @@
       "isPhotoFile",
       "PhotoPrepError",
       "useUsage",
-      "useWorkflowStatus"
+      "useWorkflowStatus",
+      "useWorkspaceInviteLink"
     ],
     "headless": [
       "useAuthForm",
+      "useJoinWorkspace",
       "useReauthenticateDialog",
       "useConsentPrompt",
       "useOnboardingFlow",
@@ -123,6 +125,7 @@
     ],
     "components": [
       "AcceptInvitation",
+      "JoinWorkspace",
       "WaitlistForm",
       "AppShell",
       "OnboardingFlow",
@@ -200,6 +203,7 @@
       "SecurityAlerts",
       "AccountExport",
       "AccountDeletion",
+      "WorkspaceInviteLink",
       "WorkspaceList",
       "WorkspaceBilling",
       "WorkspaceCredits",
@@ -224,6 +228,7 @@
       "AdminWorkspacesTable",
       "AdminWorkspaceDrawer",
       "AccountMenu",
+      "WorkspaceMembers",
       "WorkspaceSwitcher",
       "OnboardingProfile",
       "OnboardingWorkspace",

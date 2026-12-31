@@ -39,6 +39,8 @@
     // A Convex Auth app the CLI tests copy: on an auth the module does not run, never
     // built here (its codegen is ignored).
     "test/fixtures/convex-auth",
+    // One backend file for a copy of templates/panels, whose codegen it imports (scripts/measure-load.mjs).
+    "test/fixtures/load",
     // A local scan workspace (SECURITY.md), never part of the build.
     ".deepsec"
   ]

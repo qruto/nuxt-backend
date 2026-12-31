@@ -18,6 +18,7 @@ rules:
       # Scorecard learns the syntax, and revisit if a `pull_request_target`
       # trigger is ever added.
       - ci.yml
+      - load.yml
       - preview.yml
       - weekly.yml
   use-trusted-publishing:

@@ -499,6 +499,21 @@ describe('doctor\'s moderation providers', () => {
     expect((await providersFinding()).message).toContain('caught as `S4` by a classifier that reads images (Llama Guard 4), and otherwise only as `sexual`')
   })
 
+  it('asks for no key of a provider the backend names inside a condition, which may be off', async () => {
+    deployed.names = 'AUTH_SECRET\nSITE_URL\n'
+    const keyFinding = async () => (await runDoctorChecks(rootDir, { prod: false, only: ['ai'] })).find(found => found.id === 'deployment-content-safety-key')!
+    const provider = `contentSafety: { provider: 'azure', region: 'francecentral' }`
+    for (const moderation of [`{ model: guard, ...(settings.images && { ${provider} }), log: { ttl: 30 } }`, `{ ...(settings.images ? { ${provider} } : {}) }`, `{ ...(settings.images ? {} : { ${provider} }) }`]) {
+      app({ deployment: 'dev:happy-otter-123', backend: withProviders(moderation) })
+      expect(await keyFinding(), moderation).toMatchObject({ status: 'pass', message: expect.stringContaining('azure-content-safety inside a condition') })
+    }
+    // A spread or a condition beside the provider is not around it.
+    for (const moderation of [`{ ...shared, ${provider} }`, `{ block: on ? strict : loose, ...(on && { log }), ${provider} }`]) {
+      app({ deployment: 'dev:happy-otter-123', backend: withProviders(moderation) })
+      expect((await keyFinding()).status, moderation).toBe('warn')
+    }
+  })
+
   it('says when the backend compares images with no known-abuse list, and warns of nothing: it has none to turn on', async () => {
     deployed.names = 'AUTH_SECRET\nSITE_URL\nCONTENT_SAFETY_ENDPOINT\nCONTENT_SAFETY_KEY\n'
     app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' } }`) })

@@ -31,6 +31,8 @@ export let RUN_GIFT_SWEEP_FUNCTION = 'billing:runGiftSweep'
  * while effects are due.
  */
 export let RUN_BILLING_EFFECTS_FUNCTION = 'billing:runBillingEffects'
+/** The provider customer's part of a workspace's change of owner: the transfer queues it. */
+export let HAND_OVER_CUSTOMER_FUNCTION = 'billing:handOverCustomer'
 /** The referral sweep: the component's cron wakes it when a hold has ended. */
 export let RUN_REFERRAL_SWEEP_FUNCTION = 'referrals:runReferralSweep'
 /**
@@ -77,6 +79,7 @@ export function nameFunctionsUnderBackend(): void {
   RESYNC_ENTITLEMENTS_FUNCTION = underBackend(RESYNC_ENTITLEMENTS_FUNCTION)
   RUN_GIFT_SWEEP_FUNCTION = underBackend(RUN_GIFT_SWEEP_FUNCTION)
   RUN_BILLING_EFFECTS_FUNCTION = underBackend(RUN_BILLING_EFFECTS_FUNCTION)
+  HAND_OVER_CUSTOMER_FUNCTION = underBackend(HAND_OVER_CUSTOMER_FUNCTION)
   RUN_REFERRAL_SWEEP_FUNCTION = underBackend(RUN_REFERRAL_SWEEP_FUNCTION)
   ERASE_ACCOUNT_FUNCTION = underBackend(ERASE_ACCOUNT_FUNCTION)
   SEND_SEQUENCE_EMAIL_FUNCTION = underBackend(SEND_SEQUENCE_EMAIL_FUNCTION)

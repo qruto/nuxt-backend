@@ -35,7 +35,7 @@ A skill is a short guide an agent reads before it works. The agent always reads 
 | `nuxt-backend-ai` | Metered AI actions, streams and the job queue |
 | `nuxt-backend-data` | The function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations |
 | `nuxt-backend-ui` | The packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject |
-| `nuxt-backend-ship` | Provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits |
+| `nuxt-backend-ship` | Provider setup, tests, deploying, production checks, backups, monitoring, flags and kill switches, webhooks and rate limits |
 
 <!-- /generated:agent-skills -->
 

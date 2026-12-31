@@ -5,12 +5,14 @@ import { v } from 'convex/values'
 import { backendError } from '../core/errors.js'
 import { vAuthUser, vSignInAlert } from './validators.js'
 import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
-import type { AuthBuildOptions, AuthIntegrations, AuthSetupComponents, Session, SetupAuthOptions, SignInAlert } from './types.js'
+import type { AuthBuildOptions, AuthIntegrations, AuthSetupComponents, OwnerChanged, Session, SetupAuthOptions, SignInAlert } from './types.js'
 import { buildAuthOptions } from './better-auth-options.js'
 import { type BackendPaths, resolveBackendPaths } from '../core/paths.js'
 import { componentAdapterRefs, createAuthComponent, resolveIntegrations } from './component.js'
 import { deletionGuardsOf, entityListenersOf } from './entities.js'
 import { identitySessionId } from './identity.js'
+import type { AuthRuntime } from './runtime.js'
+import { assertInviteLinkOptions, workspaceFunctions } from './workspace-functions.js'
 import { userSessions } from './sessions.js'
 
 /** The app's paths: the `paths` of the generated `config.generated.ts`. */
@@ -22,7 +24,13 @@ export { storesLastSignInCookie } from './plugins.js'
 // through it. The public types live in types.ts and are re-exported in
 // declaration order; the rest of the implementation sits next to this file,
 // one responsibility per module.
+export type { BackendWorkspaces, WorkspaceInfo, WorkspacePerson } from './workspace-functions.js'
 export type {
+  InviteLink,
+  InviteLinkOptions,
+  InviteLinkPreview,
+  WorkspaceCreateInput,
+  WorkspaceInviteInput,
   WorkspaceOptions,
   SetupAuthOptions,
   AuthSetupComponents,
@@ -63,8 +71,10 @@ function authApi<DM extends GenericDataModel>(
   components: AuthSetupComponents,
   options: AuthBuildOptions<DM>,
   createAuth: AuthFactory<DM>,
+  runtime: Omit<AuthRuntime<DM>, 'ctx'>,
   keepPath?: string,
   rateLimiter?: PackagedRateLimiter,
+  ownerChanged?: OwnerChanged,
 ) {
   const authComponent = createAuthComponent<DM>(components.backend)
   const adapter = componentAdapterRefs(components)
@@ -198,11 +208,12 @@ function authApi<DM extends GenericDataModel>(
     listSessions,
     revokeSession,
     listSignInAlerts,
+    ...workspaceFunctions({ components, fn, options: options.workspaces, runtime, ownerChanged }),
   }
 }
 
 /** The `workspaces` options the auth domain reads; the organization plugin's own options pass through none. */
-const WORKSPACE_KEYS = new Set(['invitationExpiresIn', 'canInvite'])
+const WORKSPACE_KEYS = new Set(['invitationExpiresIn', 'inviteLink', 'canCreate', 'canInvite'])
 
 /** The shortest `invitationExpiresIn`: an hour. A length meant in seconds falls under it. */
 const MIN_INVITATION_TTL = 60 * 60 * 1000
@@ -230,12 +241,13 @@ function assertWorkspaceOptions(workspaces: unknown): void {
   if (invitationExpiresIn !== undefined && !(Number.isFinite(invitationExpiresIn) && invitationExpiresIn >= MIN_INVITATION_TTL)) {
     throw new TypeError(`[nuxt-backend] defineBackend({ auth }): \`workspaces.invitationExpiresIn\` is a number of milliseconds, an hour at least, not ${invitationExpiresIn}: \`7 * DAY\`, with \`DAY\` from 'nuxt-backend/server'.`)
   }
+  assertInviteLinkOptions((workspaces as { inviteLink?: unknown }).inviteLink)
   const unknown = Object.keys(workspaces).filter(key => !WORKSPACE_KEYS.has(key))
   if (unknown.length === 0) return
   const hints = unknown.map(key => WORKSPACE_REPLACEMENTS[key] ? `\`${key}\` (${WORKSPACE_REPLACEMENTS[key]})` : `\`${key}\``)
   throw new TypeError(
     `[nuxt-backend] defineBackend({ auth }): \`workspaces\` does not take ${hints.join(', ')}. It reads ${[...WORKSPACE_KEYS].join(', ')}; `
-    + 'refuse an invitation with `canInvite`, and react to workspace changes with the `\'workspace:created\'`, `\'workspace:deleted\'`, `\'member:added\'` and `\'member:removed\'` hooks.',
+    + 'refuse a new workspace with `canCreate` and an invitation with `canInvite`, and react to workspace changes with the `\'workspace:created\'`, `\'workspace:deleted\'`, `\'member:added\'` and `\'member:removed\'` hooks.',
   )
 }
 
@@ -284,7 +296,7 @@ export function setupAuth<
   options: SetupAuthOptions<DM>,
 ): AuthInstance<DM> & ReturnType<typeof authApi<DM>> {
   assertSetupOptions(options)
-  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onWorkspaceCreated: _onWorkspaceCreated, onWorkspaceDeleted: _onWorkspaceDeleted, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, access, ...buildOptions } = options
+  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onWorkspaceCreated: _onWorkspaceCreated, onWorkspaceDeleted: _onWorkspaceDeleted, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, ownerChanged: _ownerChanged, access, ...buildOptions } = options
   const authComponent = createAuthComponent<DM>(components.backend)
   const runtime = { ...resolveIntegrations(components, integrationsOf(options)), ...(access ? { access: access.gate } : {}), paths: resolveBackendPaths(options.paths) }
 
@@ -298,6 +310,6 @@ export function setupAuth<
   return {
     authComponent,
     createAuth,
-    ...authApi(components, buildOptions, createAuth, options.account?.keepPath, options.rateLimiter as PackagedRateLimiter | undefined),
+    ...authApi(components, buildOptions, createAuth, runtime, options.account?.keepPath, options.rateLimiter as PackagedRateLimiter | undefined, options.ownerChanged),
   }
 }

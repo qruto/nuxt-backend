@@ -115,7 +115,7 @@ Where the command checks an item, its finding is named. The rest is yours.
 - [ ] The catalog is at the provider's live account, and the new `billing.generated.ts` is committed and deployed ([Go live](/docs/build/billing/setup#go-live)).
 - [ ] You bought something with a real card, and refunded it.
 - [ ] Your refund policy and terms are online.
-- [ ] If you sell to consumers in the EU, the [withdrawal button](/docs/ship/compliance/subscriptions#show-the-withdrawal-button) is on, and you know who sends the refunds.
+- [ ] If you sell to consumers in the EU, the [withdrawal button](/docs/ship/compliance/subscriptions#show-the-withdrawal-button) is on, and `notify` names who hears about [a refund to send](/docs/ship/compliance/subscriptions#when-a-refund-is-yours-to-send).
 - [ ] The [consent box](/docs/ship/compliance/subscriptions#credit-packs) for credit packs is on, and says what fits what you sell: credits or digital content.
 
 #### Webhooks
@@ -141,8 +141,9 @@ Where the command checks an item, its finding is named. The rest is yours.
 
 - [ ] Errors arrive in [Sentry](/docs/operate/monitoring#set-up-sentry), from the browser, your server and the backend (`deployment-monitoring-dsn`, `monitoring-app`).
 - [ ] An uptime service calls `/api/backend/health` ([The health endpoint](/docs/operate/monitoring#the-health-endpoint)).
+- [ ] Convex's [usage warnings](/docs/operate/monitoring#convex-usage) reach someone who reads them (`monitoring-usage-alerts`).
 - [ ] You know who may [pause](/docs/operate/flags#kill-switches) sign-ups, checkout or AI.
-- [ ] You have a [backup](/docs/operate/runbooks#back-up-restore-and-roll-back), and you restored one once.
+- [ ] An encrypted [backup](/docs/operate/runbooks#back-up-every-week) is made every week, its private key is in your password manager, and you [restored one](/docs/operate/runbooks#try-a-restore) once.
 
 #### The app
 

@@ -17,6 +17,7 @@ ships inside the package, so it describes exactly the version in `node_modules`.
 | `useLoginFlow()` | The login flow behind `<AuthForm>`, for markup of your own. |
 | `useEmailChange()` | The email change behind `<ProfileSettings>`, with a code sent to the current address and one to the new address. |
 | `useWorkspace()` | The person's workspaces: the list, the switch, the members, and invitations to send, accept, decline and cancel. |
+| `useWorkspaceInviteLink()` | The active workspace's invite link, for its owners and admins. |
 | `useSearch()` | Reactive, debounced full-text search. |
 | `useBilling()` | The person's subscription, live, with checkout, the portal and every change to the plan. |
 | `useFeatures()` | The features the person's plan includes, live, to decide what the page shows. |
@@ -98,8 +99,9 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
 | `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts. |
 | `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
-| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the plan and the credits. |
+| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the members, the plan and the credits. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
+| `useJoinWorkspace()` | `<JoinWorkspace>` without its markup: the workspace an invite link leads to, the way to sign in, and joining it. |
 | `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, and the account open in the drawer. |
 | `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
 | `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the credit packs, and what each card's button does. |
@@ -141,8 +143,9 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<ActivationChecklist>` | A checklist of the first tasks that lead to value, for a page of your app. |
 | `<HowDidYouHear>` | Asks one optional question after sign-up, "How did you hear about us?", with a Skip button. |
 | `<AccountData>` | The account's data rights: download everything the app keeps about it, or delete it. |
-| `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the plan (`WorkspaceBilling`) and tops up credits (`WorkspaceCredits`). |
+| `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
 | `<AcceptInvitation>` | Where an invited person accepts or declines a workspace invitation. |
+| `<JoinWorkspace>` | What a workspace's invite link opens (`/join#<token>`). |
 | `<AuditLog>` | The activity trail as a list, one page at a time. |
 | `<PricingTable>` | A complete pricing table with plans, credit packs and checkout, rendered on the server. |
 | `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a credit pack, for the caller's billing entity. |
@@ -179,7 +182,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 
 - Nitro auto-imports, in server code: `backendAuth`.
 - Route middleware:  sends a signed-out visitor to sign in.
-- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule.
+- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule. While the backend doesn't answer, everyone gets a 503.
 
 ## Pages
 
@@ -190,6 +193,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 | `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). |
 | `gifts` | `/gifts` | The gifts a person sent and received, with resend, change, cancel and claim (private). |
 | `invite` | `/invite` | The page an access link opens (public, kept out of search indexes). |
+| `join` | `/join` | Where a workspace's invite link lands (public, kept out of search indexes): it says which workspace the link leads to, sends a signed-out person to sign in, and joins on a press. |
 | `keepAccount` | `/account/keep` | The page the "keep my account" link of a scheduled deletion opens (public, kept out of search indexes). |
 | `login` | `/login` | The sign-in page (public, kept out of search indexes), and where the page guard sends a signed-out visitor. |
 | `pricing` | `/pricing` | The pricing page (public). |
@@ -262,6 +266,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `createCheckout` | `backend:createCheckout`: a public action of billing, with the `billing` key. |
 | `createGiftCheckout` | `backend:createGiftCheckout`: a public action of billing, with the `billing` key. |
 | `createInvite` | `backend:createInvite`: a public mutation of access. |
+| `createInviteLink` | `backend:createInviteLink`: a public mutation of auth. |
 | `createPortal` | `backend:createPortal`: a public action of billing, with the `billing` key. |
 | `decideAppeal` | `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. |
 | `decideReport` | `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. |
@@ -305,6 +310,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getFeatures` | `backend:getFeatures`: a public query of billing, with the `billing` key. |
 | `getFileUrl` | `backend:getFileUrl`: a public query of storage. |
 | `getFlags` | `backend:getFlags`: a public query of flags. |
+| `getInviteLink` | `backend:getInviteLink`: a public query of auth. |
 | `getInvoiceUrl` | `backend:getInvoiceUrl`: a public action of billing, with the `billing` key. |
 | `getMemberTicket` | `backend:getMemberTicket`: a public query of access, with the `access.memberTickets` key. |
 | `getModerationStatement` | `backend:getModerationStatement`: a public query of ai, with the `ai` key. |
@@ -323,8 +329,10 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getWaitlistStatus` | `backend:getWaitlistStatus`: a public query of waitlist. |
 | `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
 | `grantConsent` | `backend:grantConsent`: a public mutation of account. |
+| `handOverCustomer` | `backend:handOverCustomer`: an internal action of billing, with the `billing` key. |
 | `issueMemberTicket` | `backend:issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key. |
 | `joinWaitlist` | `backend:joinWaitlist`: a public action of waitlist. |
+| `joinWorkspace` | `backend:joinWorkspace`: a public mutation of auth. |
 | `leaveRoom` | `backend:leaveRoom`: a public mutation of presence, with the `presence` key. |
 | `leaveWaitlist` | `backend:leaveWaitlist`: a public mutation of waitlist. |
 | `liftSuppression` | `backend:liftSuppression`: a public action of email. |
@@ -351,6 +359,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `planWaitlistWave` | `backend:planWaitlistWave`: a public mutation of waitlist. |
 | `previewAnnouncement` | `backend:previewAnnouncement`: a public mutation of email. |
 | `previewEmails` | `backend:previewEmails`: an internal query of email. |
+| `previewInviteLink` | `backend:previewInviteLink`: a public query of auth. |
 | `publishAnnouncement` | `backend:publishAnnouncement`: a public mutation of email. |
 | `receiveNotice` | `backend:receiveNotice`: an internal mutation of admin, with the `admin.reports` key. |
 | `recordSource` | `backend:recordSource`: a public mutation of events. |
@@ -365,6 +374,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `resumeSubscription` | `backend:resumeSubscription`: a public action of billing, with the `billing` key. |
 | `resyncEntitlements` | `backend:resyncEntitlements`: an internal action of billing, with the `billing` key. |
 | `revokeInvite` | `backend:revokeInvite`: a public mutation of access. |
+| `revokeInviteLink` | `backend:revokeInviteLink`: a public mutation of auth. |
 | `revokeSession` | `backend:revokeSession`: a public mutation of auth. |
 | `revokeShareLink` | `backend:revokeShareLink`: a public mutation of storage. |
 | `runBillingEffects` | `backend:runBillingEffects`: an internal action of billing, with the `billing` key. |
@@ -392,6 +402,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `syncEmail` | `backend:syncEmail`: an internal action of email. |
 | `syncEntitlements` | `backend:syncEntitlements`: a public action of billing, with the `billing` key. |
 | `syncInbound` | `backend:syncInbound`: an internal action of email. |
+| `transferWorkspace` | `backend:transferWorkspace`: a public mutation of auth. |
 | `uncancelSubscription` | `backend:uncancelSubscription`: a public action of billing, with the `billing` key. |
 | `unsubscribeAllTopics` | `backend:unsubscribeAllTopics`: a public mutation of email. |
 | `unsubscribeByLink` | `backend:unsubscribeByLink`: a public mutation of email. |
@@ -412,7 +423,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 |---|---|
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/billing`
 
@@ -672,9 +683,9 @@ Read every billing entity's entitlements again from the billing provider into th
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `failed` or `planned`.
+`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `unknown`, `failed` or `planned`. `unknown` means the provider does not know its customer, and its records stay as they were.
 
-A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`) and the totals at the end (`billing.resync_done`).
+A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`), each one whose customer the provider does not know (`billing.resync_unknown`) and the totals at the end (`billing.resync_done`).
 
 ### `npx nuxt-backend access admit`
 
@@ -693,7 +704,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 
 ### `npx nuxt-backend email sync`
 
-Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing its signing secret where the deployment has none), read each sender's region and DMARC, and sync the support inbox.
+Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing its signing secret where the deployment has none), add each sender's domain and print the link that adds its DNS records, and sync the support inbox.
 
 - `--cwd`: Project directory
 - `--prod`: Sync production's email account and write the production deployment
@@ -702,7 +713,7 @@ Create the email topics, the accounts' segment and the contact properties the `e
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. `inbound` is the support inbox, or `null`.
+`--json`: the envelope, whose `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders: [{ variable, domain, status?, region, dmarc, dns? }], region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. A sender's `dns` is what verifies its domain, until it is verified: `{ host, links }` to open, or `{ records }` to add by hand. `inbound` is the support inbox, or `null`.
 
 ### `npx nuxt-backend email inbox`
 
@@ -729,14 +740,52 @@ Copy a part's, a page's or an email's packaged source into the app, stamped with
 
 `--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`. With `--diff`, it is `[{ target, file, from, to, changes, removed?, diff? }]`.
 
+### `npx nuxt-backend backup init`
+
+Set up a weekly copy: write a GitHub Actions workflow that exports production, encrypts it and keeps it for five weeks, with a key pair. The private key goes to .env.local alone. Safe to run again.
+
+- `--cwd`: Project directory
+- `--files`: Copy the files people uploaded too, each week
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ files, key }`. `files` lists the files it wrote. `key` is `created`, `found` or `elsewhere`: where the private key is, never its value.
+
+### `npx nuxt-backend backup create`
+
+Make one encrypted copy of a deployment's data: export it, check it, and encrypt it for the keys in backup.pub. It never leaves an unencrypted one.
+
+- `--cwd`: Project directory
+- `--prod`: Copy the production deployment
+- `--files`: Copy the files people uploaded too
+- `--out`: The file to write; backup-<deployment>-<date>-<time>.zip.age without it
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ file, bytes, files, keys }`. `file` is the encrypted copy, `files` says whether uploads are in it, and `keys` counts the public keys it is encrypted for.
+
+### `npx nuxt-backend backup restore`
+
+Put a copy back in place of everything a deployment holds: open it, check it, copy what is there now, then import. --dry-run opens and checks it, and changes nothing.
+
+- `--cwd`: Project directory
+- `<file>`: The encrypted copy
+- `--prod`: Restore the production deployment
+- `--no-safety-copy`: First make an encrypted copy of what the deployment holds now
+- `--dry-run`: Open and check the copy, say what it holds, and change nothing
+- `--yes`: Confirm the write to production: everything it holds is replaced with what the copy holds
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ tables: [{ name, rows }], files, safetyCopy, returned }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back.
+
 ### `npx nuxt-backend deploy`
 
-Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, register both webhooks, write the app's env into the Vercel project, then run doctor --prod. Safe to run again.
+Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, set warnings on its usage, register both webhooks, write the app's env into the Vercel project, then run doctor --prod. Safe to run again.
 
 - `--cwd`: Project directory
 - `--dry-run`: Print every step it would take, and change nothing
 - `--sandbox`: A demo or staging app: set BACKEND_ENVIRONMENT=sandbox instead of production, and sync to the providers' test modes
-- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on a new preview, put its env there first
+- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on production, then set warnings on its usage, and on a new preview put its env there first
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
 `--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`. `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`. `doctor` is `{ pass, warn, fail, failing }` or null. Values never appear.
@@ -776,19 +825,21 @@ Run the developer MCP server for your coding agent over stdio: doctor, the capab
 
 A refusal is a `ConvexError` with one of these codes; `getBackendError(error)` reads it.
 
-| Code | Status | Meaning |
-|---|---|---|
-| `unauthenticated` | 401 | Nobody is signed in, or the session is gone. |
-| `forbidden` | 403 | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
-| `reauthentication_required` | 403 | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
-| `no_workspace` | 409 | The call needs an active workspace and there is none. |
-| `rate_limited` | 429 | A named limit is spent; `retryAfter` is in milliseconds. The job queue's budget (`limit: 'jobBudget'`) also names the `plans` on sale whose tier would fit the job now, in pricing order. |
-| `insufficient_credits` | 402 | The balance can't cover the spend. |
-| `feature_required` | 402 | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, in pricing order (none when no plan on sale includes it). |
-| `quota_exceeded` | 402 | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
-| `invalid_input` | 400 | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; one whose arguments are too large is `oversized` on `args`, both in bytes; a step's model refusing the content is `content_blocked` on `prompt`. |
-| `not_ready` | 409 | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a sandbox deployment whose AI domain sets no `spendLimit`). An order's refund that waits for another one is `refund_pending`, the one that does pass: at `until`, in epoch ms, at the latest; without one, once the provider settles a refund it holds as pending. |
-| `unavailable` | 503 | A service can't serve the call; `service` and `reason` say which and why. Only `provider_refused` may pass on a retry; the others need the deployment fixed, but a kill switch's (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`, `checkout` or `ai`), which an administrator turns off, billing's `not_launched` (a production deployment with no provider token or production catalog yet), which launching it ends, and its `refund_refused` (the provider declined this refund request, which refunded nothing more: a balance short of it, which passes once it is topped up, or a payment refunded already, still being refunded, past its window, disputed, or one whose refund failed before (Stripe takes no other); the server error names which, by the provider's code, and what to settle there: a gift refund that failed at once has no code, and its error points to the refund on the payment in the provider's dashboard). Nothing throws service `backend` with reason `unexpected`: it is how a composable's `error` reads a failure without a code (a crash, an app's own error), and says nothing about whether a service is down. |
+A `?` marks a field that can be left out; `backendError(code, data)` refuses with one from your own function.
+
+| Code | Status | Data | Meaning |
+|---|---|---|---|
+| `unauthenticated` | 401 | `message?` | Nobody is signed in, or the session is gone. |
+| `forbidden` | 403 | `reason`, `message?`, `phase?`, `invite?`, `kind?`, `until?`, `waitlist?` | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
+| `reauthentication_required` | 403 | `message?` | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
+| `no_workspace` | 409 | `message?` | The call needs an active workspace and there is none. |
+| `rate_limited` | 429 | `retryAfter?` (ms), `limit?`, `plans?`, `message?` | A named limit is spent; `retryAfter` is in milliseconds. The job queue's budget (`limit: 'jobBudget'`) also names the `plans` on sale whose tier would fit the job now, in pricing order. |
+| `insufficient_credits` | 402 | `meter?`, `balance`, `need`, `message?` | The balance can't cover the spend. |
+| `feature_required` | 402 | `feature`, `plans`, `message?` | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, in pricing order (none when no plan on sale includes it). |
+| `quota_exceeded` | 402 | `quota`, `limit`, `used`, `amount`, `plans`, `message?` | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
+| `invalid_input` | 400 | `field`, `reason?`, `need?`, `units?`, `message?` | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; one whose arguments are too large is `oversized` on `args`, both in bytes; a step's model refusing the content is `content_blocked` on `prompt`. |
+| `not_ready` | 409 | `reason`, `until?`, `message?` | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, `payment_declined`, and `no_budget`: AI on a sandbox deployment whose AI domain sets no `spendLimit`). An order's refund that waits for another one is `refund_pending`, the one that does pass: at `until`, in epoch ms, at the latest; without one, once the provider settles a refund it holds as pending. |
+| `unavailable` | 503 | `service`, `reason`, `message?` | A service can't serve the call; `service` and `reason` say which and why. Only `provider_refused` may pass on a retry; the others need the deployment fixed, but a kill switch's (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`, `checkout` or `ai`), which an administrator turns off, billing's `not_launched` (a production deployment with no provider token or production catalog yet), which launching it ends, its `refund_balance_low` (your balance at the provider doesn't cover an administrator's refund, which passes once it does) and its `refund_refused` (the provider declined this refund request, which refunded nothing more: a payment refunded already, still being refunded, past its window, disputed, or one whose refund failed before (Stripe takes no other); the server error names which, by the provider's code, and what to settle there: a gift refund that failed at once has no code, and its error points to the refund on the payment in the provider's dashboard). Nothing throws service `backend` with reason `unexpected`: it is how a composable's `error` reads a failure without a code (a crash, an app's own error), and says nothing about whether a service is down. |
 
 ## Capabilities
 
@@ -974,10 +1025,11 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 ## Packaged functions
 
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
+[backend.md](backend.md) has what each public one takes and answers, and the methods of `backend`.
 Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentUser`; `api.backend.getBilling`, not `api.billing.getSubscription`; `api.backend.getCredits`, not `api.billing.getBalance`.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
-- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
+- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `handOverCustomer`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
 - email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `sendSequenceEmail`, `sweepSequence`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `runDelivery`

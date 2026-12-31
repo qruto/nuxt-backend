@@ -32,6 +32,7 @@
   /* A field's label holds its text and the field, side by side, wrapping on a narrow screen. */
   [data-admin='label'] {
     display: inline-flex;
+    min-width: 0;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 0.6rem;

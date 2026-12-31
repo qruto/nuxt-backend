@@ -139,8 +139,10 @@ export interface MockBackend {
   /**
    * Forget every mock: this one, any made after it, and the session the auth
    * layer cached. The next read answers from a fresh signed-out mock until a
-   * test makes its own. `afterEach(() => mockBackend().reset())` does it
-   * after each test of a file, whichever mock the test made.
+   * test makes its own, and the next `mountSuspended(App, { route })` visits
+   * its page anew, page guard and all, even the page the last test ended on.
+   * `afterEach(() => mockBackend().reset())` does it after each test of a
+   * file, whichever mock the test made.
    */
   reset: () => void
   /**
@@ -191,6 +193,8 @@ interface Registry {
   activated: Set<(mock: MockBackend) => void>
   /** Run on a reset: the aliased modules drop what they cached (the session token). */
   reset: Set<() => void>
+  /** Run on {@link MockBackend.reset} alone, which ends a test: a mock made halfway through one leaves the page where it is. */
+  ended: Set<() => void>
   /** What the aliased modules provide, under the base module's keys; set once they load. */
   provides?: () => Record<symbol, unknown>
 }
@@ -201,6 +205,7 @@ export const registry: Registry = {
   fallback: undefined,
   activated: new Set(),
   reset: new Set(),
+  ended: new Set(),
 }
 
 /** A function or method name as the mock keys it. */
@@ -301,11 +306,12 @@ export function mockBackend(init: MockBackendOptions = {}): MockBackend {
   return mock
 }
 
-/** {@link MockBackend.reset}: the active mock, the signed-out fallback and the session token the auth layer cached. */
+/** {@link MockBackend.reset}: the active mock, the signed-out fallback, the session token the auth layer cached and the page the test ended on. */
 function reset(): void {
   registry.active.value = undefined
   registry.fallback = undefined
   for (const hook of registry.reset) hook()
+  for (const hook of registry.ended) hook()
 }
 
 /** {@link MockBackend.provides}. */

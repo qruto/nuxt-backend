@@ -108,6 +108,7 @@ for (const required of [
   // skill's SKILL.md is required below, from the registry.
   'skills/nuxt-backend/SKILL.md',
   'skills/nuxt-backend/references/api.md',
+  'skills/nuxt-backend/references/backend.md',
   'skills/nuxt-backend/references/surface.json',
   // Every skill src/guidance/skills.ts names: the core and each task skill,
   // with the API file of each one that owns names.

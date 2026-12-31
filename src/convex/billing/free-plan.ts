@@ -1,10 +1,10 @@
-import { createFunctionHandle, type FunctionReference, makeFunctionReference, type Scheduler } from 'convex/server'
+import { createFunctionHandle, type DefaultFunctionArgs, type FunctionReference, makeFunctionReference, type Scheduler } from 'convex/server'
 import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
 import type { BillingContext } from './context.js'
 import type { BillingCustomers, Caller } from './customers.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingEntity, EntityProfile } from './types/setup.js'
-import type { BillingSubscription } from './reads.js'
+import { type BillingSubscription, isHeld } from './reads.js'
 
 // The free plan, the app's own: no subscription at the provider. Every
 // billing entity starts it when it is created, through a queue so a
@@ -12,7 +12,6 @@ import type { BillingSubscription } from './reads.js'
 // a cycle of grants in the ledger, its features the catalog's.
 
 /** Statuses of a subscription the entity still holds. */
-const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 /** Entities the backfill reads per page. */
 const BACKFILL_PAGE = 100
@@ -43,7 +42,7 @@ interface AdapterPage { page: Array<{ _id?: string, id?: string }>, isDone: bool
 export interface EntityPage { ids: string[], isDone: boolean, continueCursor: string }
 
 /** A function of the backend's, run by name for one billing entity or one page of them. */
-export type EntityFunction = FunctionReference<'action', 'internal', { entityId?: string, kind?: CreatedEntityKind, cursor?: string, personalOf?: string }>
+type EntityFunction = FunctionReference<'action', 'internal', { entityId?: string, kind?: CreatedEntityKind, cursor?: string, personalOf?: string }>
 
 /**
  * One page of every existing billing entity, workspaces or users as
@@ -72,17 +71,13 @@ export function createFreePlan(
   const reference = makeFunctionReference<'action', StartArgs>(START_FREE_PLAN_FUNCTION) as unknown as EntityFunction
   // The same function, for an entity's welcome credits (`{ entityId, welcome }`).
   const welcomeReference = makeFunctionReference<'action', StartArgs>(START_FREE_PLAN_FUNCTION) as unknown as FunctionReference<'action', 'internal', StartArgs>
-  /** Run `fn` on the component's queue (`planStarts`), which retries one that failed. */
-  const onQueue = async <Args extends StartArgs>(ctx: RunWriteCtx, fn: FunctionReference<'action', 'internal', Args>, args: Args): Promise<void> => {
+  /** Run one of billing's own actions soon, on the component's queue (`planStarts`), which retries one that failed. */
+  const later = async <Args extends DefaultFunctionArgs>(ctx: RunWriteCtx, fn: FunctionReference<'action', 'internal', Args>, args: Args): Promise<void> => {
     await ctx.runMutation(components.backend.planStarts.enqueue as FunctionReference<'mutation', 'internal'>, { start: await createFunctionHandle(fn), args })
   }
-  /**
-   * Queue `fn` for one billing entity. `created`: the entity was just made,
-   * as this kind, `personalOf` the account it is the personal workspace of.
-   */
-  const enqueue = async (ctx: QueueCtx, fn: EntityFunction, entityId: string, created?: CreatedEntityKind, personalOf?: string): Promise<void> => {
-    await onQueue(ctx, fn, { entityId, ...(created ? { kind: created } : {}), ...(personalOf ? { personalOf } : {}) })
-  }
+  /** Queue one entity's start. `created`: the entity was just made, as this kind, `personalOf` the account it is the personal workspace of. */
+  const enqueue = (ctx: QueueCtx, entityId: string, created?: CreatedEntityKind, personalOf?: string): Promise<void> =>
+    later(ctx, reference, { entityId, ...(created ? { kind: created } : {}), ...(personalOf ? { personalOf } : {}) })
   const billedKind: CreatedEntityKind = billTo === 'user' ? 'user' : 'workspace'
   /** What the free plan's start runs: the credit cycle, the welcome credits. */
   const hooks: {
@@ -113,8 +108,7 @@ export function createFreePlan(
 
   /** The entity's subscriptions it still holds, as the records list them. */
   const liveSubscriptions = async (ctx: RunQueryCtx, userId: string): Promise<BillingSubscription[]> =>
-    (await reads.subscriptions(ctx, userId))
-      .filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
+    (await reads.subscriptions(ctx, userId)).filter(isHeld)
 
   /** Whether the entity holds a paid plan now, its trial included. */
   const paysForPlan = async (ctx: RunQueryCtx, userId: string): Promise<boolean> => {
@@ -124,13 +118,8 @@ export function createFreePlan(
     return false
   }
 
-  /**
-   * Queue the welcome credits for one entity. Each run is the same grant
-   * under the same key, so a retry never grants twice.
-   */
-  const queueWelcome = async (ctx: QueueCtx, entityId: string): Promise<void> => {
-    await onQueue(ctx, welcomeReference, { entityId, welcome: true })
-  }
+  /** Queue the welcome credits for one entity. Each run is the same grant under the same key, so a retry never grants twice. */
+  const queueWelcome = (ctx: QueueCtx, entityId: string): Promise<void> => later(ctx, welcomeReference, { entityId, welcome: true })
 
   /**
    * Run one entity's welcome grant now: what a queued
@@ -148,7 +137,7 @@ export function createFreePlan(
    * throws for the caller's sake beyond the queue's own write.
    */
   const queue = async (ctx: QueueCtx, entityId: string): Promise<void> => {
-    if (freePlan) await enqueue(ctx, reference, entityId)
+    if (freePlan) await enqueue(ctx, entityId)
   }
 
   /**
@@ -230,7 +219,7 @@ export function createFreePlan(
 
   /** A new entity the auth layer made: queued as its creation's start when it is the kind billing bills. */
   const entityCreated = async (ctx: QueueCtx, entity: { kind: CreatedEntityKind, id: string, personalOf?: string }): Promise<void> => {
-    if (freePlan && entity.kind === billedKind) await enqueue(ctx, reference, entity.id, entity.kind, entity.personalOf)
+    if (freePlan && entity.kind === billedKind) await enqueue(ctx, entity.id, entity.kind, entity.personalOf)
   }
 
   /**
@@ -247,7 +236,7 @@ export function createFreePlan(
     return null
   }
 
-  return { isFreeProduct, queue, enqueue, queueWelcome, welcome, start, backfill, restartAfterRevoke, entityCreated, deletionRefusal, hooks }
+  return { isFreeProduct, later, queue, queueWelcome, welcome, start, backfill, restartAfterRevoke, entityCreated, deletionRefusal, hooks }
 }
 
 /** The free plan of one billing instance. */

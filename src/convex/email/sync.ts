@@ -1,6 +1,7 @@
 import type { FunctionReference, GenericActionCtx, GenericDataModel, RegisteredAction } from 'convex/server'
 import { v } from 'convex/values'
 import type { Resend, Topic } from 'resend'
+import { type EmailDomainDns, type SenderDomain, syncSenderDomain } from './domains.js'
 import { type EmailTopic, type EmailTopics, type ResolvedCaps, topicVersion } from './preferences/rules.js'
 import { senderDomain } from './posture.js'
 import { emailProvider } from './provider.js'
@@ -14,8 +15,9 @@ import { flowAutomationName, type FlowSettings, flowTemplateAlias, type Lifecycl
 // accounts and the contact properties `contactProperties` declares are made
 // at the provider (or found by name and brought up to date), their ids kept
 // on the deployment; the webhook is pointed at every event the package
-// reads; and the senders' domains are read for their region and DMARC. It
-// never deletes anything, and changes nothing that is right already.
+// reads; and the senders' domains are added where the account lacks them,
+// with what verifies each, and read for their region and DMARC. It never
+// deletes anything, and changes nothing that is right already.
 
 /** The events the deployment's webhook must send: delivery status, clicks for the sunset rule, and every change of a contact (its topics, an unsubscribe from everything) or suppression, a send it dropped for one included. */
 export const REQUIRED_EMAIL_WEBHOOK_EVENTS = [
@@ -49,7 +51,7 @@ export type EmailSyncAction = 'created' | 'updated' | 'exists' | 'would-create' 
 /** One step of the sync, as the CLI's log shows it. */
 export interface EmailSyncLogEntry {
   action: EmailSyncAction
-  kind: 'topic' | 'segment' | 'property' | 'template' | 'automation'
+  kind: 'topic' | 'segment' | 'property' | 'template' | 'automation' | 'domain'
   key: string
   id?: string
   note?: string
@@ -84,8 +86,14 @@ export interface EmailSyncReport {
     changed?: 'enabled' | 'would-enable' | 'secret-rotated' | 'would-rotate' | 'secret-read' | 'would-read-secret'
     secret?: string
   }
-  /** Each sender's domain, its sending region and DMARC policy (`null`: none found). */
-  senders: Array<{ variable: 'EMAIL_FROM' | 'EMAIL_MARKETING_FROM', domain: string, region: string | null, dmarc: string | null }>
+  /**
+   * Each sender's domain, its sending region and DMARC policy (`null`: none
+   * found), and its `status` at the provider: `verified`, `absent` when the
+   * account does not have it, or the step it is at. The status is left out for
+   * the provider's own test domain, and when the domains could not be read.
+   * `dns` is what verifies the domain, until it is.
+   */
+  senders: Array<{ variable: 'EMAIL_FROM' | 'EMAIL_MARKETING_FROM', domain: string, region: string | null, dmarc: string | null, status?: string, dns?: EmailDomainDns }>
   /** `EMAIL_REGION` against the transactional sender's domain. */
   region: { expected: string | null, actual: string | null }
   /** How many topics the email domain declares, and whether the brand has a postal address. */
@@ -535,16 +543,21 @@ async function flowSettings(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQu
   }
 }
 
-/** Each sender's domain: its sending region at the provider, and its DMARC policy. */
-async function readSenders(resend: Resend, fetcher: typeof fetch): Promise<EmailSyncReport['senders']> {
-  const domains = await listAll(options => resend.domains.list(options))
+/** Each sender's domain: found or added at the provider, once for two senders that share it, with its sending region and its DMARC policy. */
+async function syncSenders(run: SyncRun, fetcher: typeof fetch): Promise<EmailSyncReport['senders']> {
+  const { data: held } = await listAll(options => run.resend.domains.list(options))
+  const synced = new Map<string, SenderDomain>()
   const senders: EmailSyncReport['senders'] = []
   for (const variable of ['EMAIL_FROM', 'EMAIL_MARKETING_FROM'] as const) {
     const value = readEnv(variable)
     const domain = value ? senderDomain(value) : null
     if (!domain) continue
-    const known = domains.data?.find(entry => entry.name === domain || domain.endsWith(`.${entry.name}`))
-    senders.push({ variable, domain, region: known?.region ?? null, dmarc: await readDmarc(domain, fetcher) })
+    if (!synced.has(domain)) {
+      const { entry, domain: state } = await syncSenderDomain({ resend: run.resend, dryRun: run.dryRun, held, region: readEnv('EMAIL_REGION') }, domain)
+      if (entry) run.log.push(entry)
+      synced.set(domain, state)
+    }
+    senders.push({ variable, domain, dmarc: await readDmarc(domain, fetcher), ...synced.get(domain)! })
   }
   return senders
 }
@@ -618,7 +631,7 @@ export async function syncEmail(
   // Every flow's template and automation exists now (a refusal threw above), so a flow kept here starts something.
   if (!dryRun) Object.assign(report.flows, { unsynced: await flows.keep(), retired: [] })
   if (url) report.webhook = await syncWebhook(run, url)
-  report.senders = await readSenders(resend, fetcher)
+  report.senders = await syncSenders(run, fetcher)
   report.region.actual = report.senders.find(sender => sender.variable === 'EMAIL_FROM')?.region ?? null
   return { ...report, key: 'full' }
 }

@@ -1,4 +1,4 @@
-import { defineNuxtRouteMiddleware, useNuxtApp, useRequestEvent, useRequestFetch, useRuntimeConfig } from '#imports'
+import { defineNuxtRouteMiddleware, useNuxtApp, useRequestEvent, useRequestFetch, useRequestHeaders, useRuntimeConfig } from '#imports'
 import { pageAccessRules, samePagePath, signInPath } from '../auth/utils/page-rules'
 import { authRoute } from '../core/utils/auth-route'
 
@@ -11,7 +11,8 @@ import { authRoute } from '../core/utils/auth-route'
  *
  * On a server render it decides from the request, so a signed-in person
  * without access gets a 403 response; hydrating that render does not ask
- * again. A navigation in the browser decides from the session there.
+ * again. A navigation in the browser decides from the session there. While
+ * the backend does not answer, both give a 503.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
   const rules = pageAccessRules(to)
@@ -29,6 +30,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     loginPath: signInPath(backend?.pages),
     authRoute: authRoute(runtimeConfig),
     event: import.meta.server ? useRequestEvent() : undefined,
+    cookie: import.meta.server ? useRequestHeaders(['cookie']).cookie : undefined,
     fetch: useRequestFetch() as (url: string) => Promise<unknown>,
   }
   const { guardPage } = await import('../auth/utils/page-guard')

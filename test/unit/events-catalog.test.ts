@@ -29,6 +29,7 @@ const RESERVED: Record<string, string> = {
 const WRITE_POINTS = [
   'src/convex/auth/audit.ts',
   'src/convex/auth/devices.ts',
+  'src/convex/auth/workspace-functions.ts',
   'src/convex/auth/admin/webhooks.ts',
   'src/convex/core/authorization.ts',
   'src/convex/flags/index.ts',
@@ -48,6 +49,7 @@ const WRITE_POINTS = [
   'src/convex/billing/gifts.ts',
   'src/convex/billing/passes.ts',
   'src/convex/billing/lifecycle.ts',
+  'src/convex/billing/withdrawal.ts',
   'src/convex/ai/balance.ts',
   'src/convex/ai/jobs/api.ts',
   'src/convex/email/index.ts',

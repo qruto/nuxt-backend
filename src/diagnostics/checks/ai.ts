@@ -19,11 +19,16 @@ const CONVEX_GATEWAY_PROVIDER = '@convex-dev/ai-sdk-provider'
 const keyFix = (flag: string): string => flag ? GATEWAY_KEY_FIX.prod : GATEWAY_KEY_FIX.dev
 
 /** Whether routes may send some model through the Convex AI Gateway: ones doctor cannot read may. */
-export const routesNameConvex = (routes: Readonly<Record<string, readonly NamedGateway[]>> | 'unread' | undefined): boolean =>
+const routesNameConvex = (routes: Readonly<Record<string, readonly NamedGateway[]>> | 'unread' | undefined): boolean =>
   routes === 'unread' || Object.values(routes ?? {}).some(order => order.includes('convex'))
 
 /** Whether an order may send calls through the Convex AI Gateway: the default one, one doctor cannot read, or one that names it. */
-export const namesConvex = (order: readonly NamedGateway[] | 'unread' | undefined): boolean => order === undefined || order === 'unread' || order.includes('convex')
+const namesConvex = (order: readonly NamedGateway[] | 'unread' | undefined): boolean => order === undefined || order === 'unread' || order.includes('convex')
+
+/** Whether the app's model calls may go through the Convex AI Gateway, which bills the Convex team in dollars. */
+export function usesConvexGateway(rootDir: string): boolean {
+  return convexGatewayProviderInstalled(rootDir) && (namesConvex(chosenGateways(rootDir)) || routesNameConvex(chosenRoutes(rootDir)))
+}
 
 /** The spending limit the Convex AI Gateway counts against, and how to set it. */
 const SPENDING_LIMIT = 'Cap its spend with `npx convex deployment usage-limits set` (the `aiGatewayCostDollars` limit).'
@@ -297,13 +302,16 @@ export function isModerationKey(name: string): boolean {
 /**
  * A moderation provider's key, once the backend names a provider that reads
  * it: without it, the provider refuses every check, and the content it would
- * check is refused as unchecked.
+ * check is refused as unchecked. One named inside a condition may be off, so
+ * its missing key is said and nothing is asked for.
  */
 export function moderationKeyFinding(name: string, providers: readonly NamedModerationProvider[], deployed: readonly string[], { prod }: { prod: boolean }): PreflightFinding {
   const id = deploymentEnvId(name)
-  const readers = providers.filter(provider => provider.env.includes(name)).map(provider => provider.id)
+  const reading = providers.filter(provider => provider.env.includes(name))
+  const readers = reading.map(provider => provider.id)
   if (readers.length === 0) return finding(id, 'pass', `${name} is not needed: no backend file names a moderation provider that reads it.`)
   if (deployed.includes(name)) return finding(id, 'pass', `${name} is set on the deployment: ${listed(readers)} can check content.`)
+  if (reading.every(provider => provider.conditional)) return finding(id, 'pass', `The backend names ${listed(readers)} inside a condition doctor does not read, and ${name} is not set on the deployment: set it before the condition turns the provider on, as without it every check is refused.`)
   return finding(
     id,
     'warn',

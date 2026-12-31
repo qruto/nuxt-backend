@@ -7,10 +7,10 @@ import type { BackendError } from '../../core/utils/backend-error'
  * The EU withdrawal button (Consumer Rights Directive Art. 11a, from
  * 2026-06-19), for a plan or credit pack inside its withdrawal period. The
  * person confirms, choosing one purchase if they have several, and the
- * server emails a receipt with the date and time. A plan ends at once, for
- * an administrator to refund, while a pack's unused credits are refunded, or
- * wait in the admin console's Billing tab when they can't be. It renders
- * nothing outside the period, for a member who manages no billing, or while
+ * server emails a receipt with the date and time. The purchase ends at once,
+ * its unused credits leave the balance, and the refund goes out by itself, or
+ * waits in the admin console's Billing tab when it can't. It renders nothing
+ * outside the period, for a member who manages no billing, or while
  * `billing.lifecycle.withdrawal` is off. To write your own markup, use
  * `useWithdrawalButton`.
  *

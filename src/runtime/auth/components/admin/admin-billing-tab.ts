@@ -10,11 +10,10 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Billing tab's state, headless: `AdminBilling.vue` renders it. The
 // billing lifecycle's records an administrator answers for: the save offers
-// the cancel flow made and whether each was taken, the EU withdrawals (a
-// plan's refund is the administrator's to send, a credit pack's where it did
-// not go out by itself), and the renewal consent proofs
-// California's automatic renewal law asks a seller to keep, all of them or
-// one billing entity's.
+// the cancel flow made and whether each was taken, the EU withdrawals (with
+// the refunds that did not go out by themselves, the administrator's to
+// send), and the renewal consent proofs California's automatic renewal law
+// asks a seller to keep, all of them or one billing entity's.
 
 /** The billing function the tab reads, `backend/backend.ts` deploys. */
 interface BillingAdminRefs {
@@ -51,14 +50,13 @@ export function useBillingTab() {
       ? t('billing.offers.downgrade', { plan: row.plan ?? '' })
       : t('billing.offers.discount', { discount: row.discount ?? '' })
   const reasonText = (reason: string) => valueLabel(reasons, 'cancelFlow', 'reasons', reason)
-  /** What is left to do for a withdrawal's refund: a plan's is the administrator's to say, with a proposal where its credits make one, and so is a pack's without an amount. */
-  const refundState = ({ refund, subscriptionId }: WithdrawalRow): 'manual' | 'proposed' | 'due' | 'sent' | 'none' => {
-    if (refund?.sent) return refund.due === 0 && subscriptionId === null ? 'none' : 'sent'
-    if (refund?.due == null) return 'manual'
-    return subscriptionId === null ? 'due' : 'proposed'
+  /** What is left to do for a withdrawal's refund: an open one is the administrator's to send, `due` where its amount is known. */
+  const refundState = ({ refund }: WithdrawalRow): 'manual' | 'due' | 'pending' | 'sent' | 'none' => {
+    if (refund && refund.status !== 'open') return refund.status
+    return refund?.amount == null ? 'manual' : 'due'
   }
   const refundText = (row: WithdrawalRow) =>
-    t(`billing.refunds.${refundState(row)}`, { amount: row.refund?.due != null ? formatMoney(row.refund.due, row.refund.currency, locale.value) : '' })
+    t(`billing.refunds.${refundState(row)}`, { amount: row.refund?.amount != null ? formatMoney(row.refund.amount, row.refund.currency, locale.value) : '' })
   /** A consent's price as the checkout showed it: "€9.00 every month". */
   const priceText = (row: ConsentRow) => {
     const interval = ['day', 'week', 'month', 'year'].includes(row.interval) ? row.interval : 'month'

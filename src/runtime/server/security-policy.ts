@@ -1,22 +1,61 @@
 import { useRuntimeConfig } from 'nuxt/server'
 import { runtimeUrls } from './backend-url'
-import { allowPackageSources, appPolicy, type DeploymentUrls, pointAtDeployment, type PolicyExceptions, prerenderedPolicy, type RenderNitroApp, type SecurityNitroApp, urlOrigin } from './csp'
+import { allowPackageSources, appPolicy, type DeploymentUrls, pointAtDeployment, type PolicyExceptions, prerenderedPolicy, type RenderedEvent, type RenderNitroApp, type SecurityNitroApp, urlOrigin } from './csp'
 
 /**
- * Gives each page rendered at build time a policy its own scripts can start
- * under (`prerenderedPolicy`). On `render:html`, which runs before
- * nuxt-security adds the hashes and writes the policy in three places, all
- * from these rules: the header, the page's `<meta>`, and the headers the host
- * serves the file with. With `ssg.hashScripts: false` there is no hash to
- * trust in its place, so the policy stays.
+ * The policy nuxt-security is about to write for the page, or `null` when it
+ * writes none. Read on `render:html`, which runs before nuxt-security adds the
+ * hashes or the nonce and writes the policy wherever the page carries one.
  */
-export function trustPrerenderedScripts(nitroApp: RenderNitroApp): void {
+function policyOf(event: RenderedEvent): Record<string, unknown> | null {
+  const headers = event.context.security?.rules?.headers
+  const policy = headers ? headers.contentSecurityPolicy : null
+  return typeof policy === 'object' && policy !== null ? policy as Record<string, unknown> : null
+}
+
+/**
+ * Gives each page rendered at build time a policy it can start under, in all
+ * three places nuxt-security writes it: the header, the page's `<meta>`, and
+ * the headers the host serves the file with.
+ *
+ * - `upgrade-insecure-requests` is left out: the file can't tell where it will
+ *   be opened, and Safari would not start it on this machine
+ *   ({@link openOnThisMachine}). On an https page a browser asks for
+ *   an `<img src>`, sound and video over https by itself, and blocks what else
+ *   is named over http.
+ * - Its own scripts are trusted (`prerenderedPolicy`). With
+ *   `ssg.hashScripts: false` there is no hash to trust in place of
+ *   `'strict-dynamic'`, so the script sources stay.
+ */
+export function openPrerenderedPages(nitroApp: RenderNitroApp): void {
   const assets = urlOrigin((useRuntimeConfig() as { app?: { cdnURL?: string } }).app?.cdnURL)
   nitroApp.hooks.hook('render:html', (_html, { event }) => {
+    const policy = policyOf(event)
     const rules = event.context.security?.rules
-    if (!rules?.headers || !rules.ssg || !rules.ssg.hashScripts) return
-    const policy = rules.headers.contentSecurityPolicy
-    if (typeof policy === 'object' && policy !== null) rules.headers.contentSecurityPolicy = prerenderedPolicy(policy as Record<string, unknown>, assets)
+    if (!policy || !rules?.headers) return
+    const { 'upgrade-insecure-requests': _upgrade, ...kept } = policy
+    rules.headers.contentSecurityPolicy = rules.ssg && rules.ssg.hashScripts ? prerenderedPolicy(kept, assets) : kept
+  })
+}
+
+/** A `Host` header that names this machine: `localhost`, a `.localhost` name, or a loopback address, with any port. */
+const THIS_MACHINE = /^(?:(?:[\w-]+\.)*localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?$/i
+
+/**
+ * Lets a production build open on the machine it runs on (`nuxt preview`).
+ * `upgrade-insecure-requests` sends every file of the page to `https://`,
+ * where nothing answers. Chrome and Firefox leave this machine's own
+ * addresses out of that; Safari does not, so its page had no styles and
+ * never started. The rule is left out of a page asked for over plain http at
+ * such an address, with no proxy in front: nobody but this machine gets there.
+ */
+function openOnThisMachine(nitroApp: RenderNitroApp): void {
+  nitroApp.hooks.hook('render:html', (_html, { event }) => {
+    const policy = policyOf(event)
+    if (!policy) return
+    const { headers: asked } = event
+    if (asked.has('x-forwarded-proto') || asked.has('x-forwarded-for') || !THIS_MACHINE.test(asked.get('host') ?? '')) return
+    delete policy['upgrade-insecure-requests']
   })
 }
 
@@ -26,13 +65,17 @@ export function trustPrerenderedScripts(nitroApp: RenderNitroApp): void {
  * load (`allowPackageSources`). The module adds it once every module has set
  * up, so it runs after the base module's plugin and finds `connect-src`
  * narrowed to the build's deployment; one the server's env names instead
- * takes its place (`pointAtDeployment`). While the build prerenders, it also drops `'strict-dynamic'`
- * from the pages it writes ({@link trustPrerenderedScripts}); a page rendered
- * on request keeps it, beside its nonce. `nuxt/server` is its only server
- * import, so the same file runs on Nitro 2 and Nitro 3.
+ * takes its place (`pointAtDeployment`). A page the build writes gets a policy
+ * it can start under wherever it is opened ({@link openPrerenderedPages}); one
+ * rendered on request keeps `'strict-dynamic'`, beside its nonce, and opens on
+ * this machine over plain http in every browser ({@link openOnThisMachine}).
+ * `nuxt/server` is its only server import, so the same file runs on Nitro 2 and
+ * Nitro 3.
  */
 export default function securityPolicyPlugin(nitroApp: SecurityNitroApp): void {
-  if (import.meta.prerender) trustPrerenderedScripts(nitroApp as unknown as RenderNitroApp)
+  const renders = nitroApp as unknown as RenderNitroApp
+  if (import.meta.prerender) openPrerenderedPages(renders)
+  else openOnThisMachine(renders)
   nitroApp.hooks.hook('nuxt-security:routeRules', (rules) => {
     const csp = appPolicy(rules)
     if (!csp) return

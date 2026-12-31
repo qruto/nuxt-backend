@@ -46,6 +46,9 @@ function readReport(file: string): VitestReport | null {
   }
 }
 
+/** What a test project needs: Vitest, with what runs functions (the first three) and pages (the rest). */
+const TEST_PACKAGES = 'vitest convex-test @edge-runtime/vm @nuxt/test-utils @vue/test-utils happy-dom'
+
 const skipped = (reason: string): StepResult => ({ name: 'tests', status: 'skipped', summary: reason, errors: [], unchecked: [`Tests: ${reason}.`] })
 
 /** A run without a failure. A test marked to be skipped, or still to be written, did not run: it is counted as unchecked. */
@@ -60,7 +63,7 @@ function passedStep(report: VitestReport | null): StepResult {
 /** Run the app's Vitest tests once. Skipped in an app without Vitest, and in one where no test ran. */
 export async function checkTests(rootDir: string): Promise<StepResult> {
   const cli = projectBin(rootDir, 'vitest')
-  if (!cli) return skipped('Vitest is not installed, so no test ran')
+  if (!cli) return skipped(`Vitest is not installed, so no test ran (npm install -D ${TEST_PACKAGES} adds what function and page tests need)`)
   const dir = mkdtempSync(join(tmpdir(), 'nuxt-backend-check-'))
   try {
     const file = join(dir, 'vitest.json')

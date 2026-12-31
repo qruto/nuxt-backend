@@ -6,9 +6,15 @@ export interface SecurityNitroApp {
   hooks: { hook: (name: 'nuxt-security:routeRules', run: (rules: Record<string, unknown>) => void) => unknown }
 }
 
-/** The same app while it renders a page: Nuxt's hook, with the rules nuxt-security keeps on the request. */
+/** The request a page is rendered for, with the rules nuxt-security keeps on it. */
+export interface RenderedEvent {
+  headers: Headers
+  context: { security?: { rules?: RequestRules } }
+}
+
+/** The same app while it renders a page: Nuxt's hook. */
 export interface RenderNitroApp {
-  hooks: { hook: (name: 'render:html', run: (html: unknown, context: { event: { context: { security?: { rules?: RequestRules } } } }) => void) => unknown }
+  hooks: { hook: (name: 'render:html', run: (html: unknown, context: { event: RenderedEvent }) => void) => unknown }
 }
 
 /** The app-wide policy nuxt-security holds in its `/**` rule; `null` when the app turned it off or wrote none. */

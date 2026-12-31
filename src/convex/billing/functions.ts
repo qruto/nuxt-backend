@@ -5,9 +5,11 @@ import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import { benefitKindOf, type BillingEntitlements } from './entitlements.js'
 import { currentGrants } from './grants.js'
+import type { HandOver } from './hand-over.js'
 import type { BillingHistory } from './history.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { heldPass } from './passes.js'
+import { isHeld } from './reads.js'
 import type { BillingQuotas } from './quotas.js'
 import type { BillingRevenue } from './revenue.js'
 import { REVENUE_INTERVALS } from './types/revenue.js'
@@ -35,7 +37,6 @@ const vSaveOffer = v.union(
 )
 
 /** Statuses that count as a live entitlement for the current-subscription reads. */
-const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 /** Who may call billing's functions, as their policies say: the entity's billing read by anyone in it, changed by its managers in person. */
 const READ = { access: 'user', entity: 'read' } as const
@@ -55,6 +56,8 @@ export function createBillingFunctions(
   { getRevenue }: BillingRevenue,
   /** Read a returned checkout from the provider, and apply its order once it is paid (ledger-events.ts). */
   finishCheckout: (ctx: RunWriteCtx, entityId: string, key: string, callerId?: string) => Promise<void>,
+  /** Put a workspace's owner on its customer at the provider (hand-over.ts). */
+  handOver: (ctx: RunWriteCtx, handOver: HandOver) => Promise<void>,
 ) {
   /**
    * Subscription rows marked `free: true` when on a free plan's product
@@ -110,9 +113,8 @@ export function createBillingFunctions(
   /**
    * The entity's live subscriptions, the current one first, each with its
    * plan change, resume date and free-plan mark joined on; a plan pass read
-   * as one where no subscription runs. In single-subscription mode the one
-   * not ended (none for a trial past its end); with `multipleSubscriptions`
-   * every live one. `paused` counts as live, so a paused plan never reads
+   * as one where no subscription runs. In single-subscription mode the
+   * current one; with `multipleSubscriptions` every live one. `paused` counts as live, so a paused plan never reads
    * as the free plan.
    */
   const liveSubscriptions = async (ctx: GenericQueryCtx<GenericDataModel>, userId: string): Promise<HeldSubscription[]> => {
@@ -121,13 +123,7 @@ export function createBillingFunctions(
       if (current) return markFree(ctx, await withChanges(ctx, [current]))
     }
     else {
-      const now = Date.now()
-      // The records lag the trial-end transition: a trial past its end is
-      // not live here either, so both modes agree on what is subscribed.
-      const live = (await reads.ownSubscriptions(ctx, userId)).filter(subscription =>
-        subscription.endedAt == null
-        && LIVE_SUBSCRIPTION_STATUSES.has(subscription.status)
-        && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now))
+      const live = (await reads.ownSubscriptions(ctx, userId)).filter(isHeld)
       if (live.length > 0) return markFree(ctx, await withChanges(ctx, live))
     }
     const pass = await passSubscription(ctx, userId)
@@ -143,7 +139,7 @@ export function createBillingFunctions(
   const formerPlan = async (ctx: GenericQueryCtx<GenericDataModel>, entityId: string): Promise<FormerPlan | null> => {
     const now = Date.now()
     for (const row of await reads.subscriptions(ctx, entityId)) {
-      if (row.provider === adapter.name || row.endedAt != null || !LIVE_SUBSCRIPTION_STATUSES.has(row.status) || row.amount === 0) continue
+      if (row.provider === adapter.name || !isHeld(row) || row.amount === 0) continue
       const endsAt = row.cancelAtPeriodEnd ? row.currentPeriodEnd : null
       const plan = adapter.planAt(row.provider, row.productId)
       if ((endsAt !== null && endsAt <= now) || (plan !== null && plan === catalogIds?.free)) continue
@@ -312,6 +308,17 @@ export function createBillingFunctions(
       // `welcome`: the entity's welcome credits alone, queued after its first start.
       if (entityId !== undefined) return welcome ? await freePlan.welcome(ctx, entityId) : await freePlan.start(ctx, entityId, kind, personalOf)
       await freePlan.backfill(ctx as unknown as QueueCtx, cursor ?? null)
+      return null
+    },
+  })
+
+  // A workspace's transfer queues this: the provider's customer follows the owner. Internal.
+  const handOverCustomer = fn.action('handOverCustomer', {
+    policy: { access: 'internal' },
+    args: { entityId: v.string(), from: v.string() },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+      await handOver(ctx, args)
       return null
     },
   })
@@ -533,6 +540,7 @@ export function createBillingFunctions(
     getAdminBilling,
     syncEntitlements,
     startFreePlan,
+    handOverCustomer,
     changePlan,
     cancelSubscriptionFn,
     getCancelFlow,

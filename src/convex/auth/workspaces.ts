@@ -1,8 +1,9 @@
 import type { organization } from 'better-auth/plugins'
 import type { GenericDataModel } from 'convex/server'
 import type { Workspace } from '../core/authorization.js'
-import type { WorkspaceOptions } from './types.js'
+import type { CanSignInVerdict, WorkspaceOptions } from './types.js'
 import { APIError } from 'better-auth/api'
+import { WORKSPACE_MEMBERS_MAX } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
 import { announceEntity, deletionRefusal } from './entities.js'
 import { authRefusal, withRefusals } from './refusals.js'
@@ -204,6 +205,13 @@ export async function checkSlug<DM extends GenericDataModel>(runtime: AuthRuntim
   if (typeof slug === 'string') await acceptedSlug(runtime, slug)
 }
 
+/** What a guard of the app's (`canCreate`, `canInvite`) refuses with: its message, if it wrote one; `null` for a yes. */
+export function guardRefusal(verdict: CanSignInVerdict): { message?: string } | null {
+  if (verdict === true) return null
+  const message = typeof verdict === 'object' && verdict !== null && typeof verdict.message === 'string' && verdict.message ? verdict.message : undefined
+  return message ? { message } : {}
+}
+
 /**
  * The organization plugin's options, from the package's own workspace
  * options: no upstream option passes through. The hooks run with the
@@ -217,20 +225,26 @@ export function organizationOptions<DM extends GenericDataModel>(
   sendInvitationEmail: OrganizationOptions['sendInvitationEmail'] | undefined,
 ): OrganizationOptions {
   const ctx = asMutationCtx(runtime?.ctx)
-  const { invitationExpiresIn, canInvite } = workspaces ?? {}
+  const { invitationExpiresIn, canCreate, canInvite } = workspaces ?? {}
   const { onMemberAdded, onMemberRemoved } = runtime ?? {}
   const memberAdded = onMemberAdded && ctx
     ? async ({ member, organization }: { member: PluginMember, organization: PluginOrganization }) => onMemberAdded(ctx, { workspace: workspaceOf(organization), userId: member.userId, role: member.role })
     : undefined
   return {
+    // The plugin's own limits are 100 of each, and the first is how many members its reads return too.
+    membershipLimit: WORKSPACE_MEMBERS_MAX,
+    invitationLimit: WORKSPACE_MEMBERS_MAX,
     // The plugin counts in seconds.
     ...(invitationExpiresIn === undefined ? {} : { invitationExpiresIn: Math.round(invitationExpiresIn / 1000) }),
     ...(sendInvitationEmail ? { sendInvitationEmail } : {}),
     organizationHooks: withRefusals({
       // One form for every slug, and none another workspace has or had: mail to it may still come (components/backend/slugs.ts).
-      beforeCreateOrganization: async ({ organization }) => organization.slug
-        ? { data: { ...organization, slug: await acceptedSlug(runtime, organization.slug) } }
-        : undefined,
+      beforeCreateOrganization: async ({ organization, user }) => {
+        const slug = organization.slug && await acceptedSlug(runtime, organization.slug)
+        const refused = canCreate && ctx ? guardRefusal(await canCreate(ctx, { userId: user.id, email: user.email.toLowerCase(), name: organization.name ?? '', slug: slug ?? '' })) : null
+        if (refused) throw authRefusal('forbidden', { reason: 'workspace_refused', ...refused })
+        return slug ? { data: { ...organization, slug } } : undefined
+      },
       beforeUpdateOrganization: async ({ organization, member }) => organization.slug
         ? { data: { ...organization, slug: await acceptedSlug(runtime, organization.slug, member.organizationId) } }
         : undefined,
@@ -251,16 +265,20 @@ export function organizationOptions<DM extends GenericDataModel>(
       ...(canInvite && ctx
         ? {
             beforeCreateInvitation: async ({ invitation }) => {
-              const verdict = await canInvite(ctx, { email: invitation.email.toLowerCase(), role: invitation.role, workspaceId: invitation.organizationId, inviterId: invitation.inviterId })
-              if (verdict === true) return
-              const message = typeof verdict === 'object' && verdict !== null && typeof verdict.message === 'string' && verdict.message ? verdict.message : undefined
-              throw authRefusal('forbidden', { reason: 'invitation_refused', ...(message ? { message } : {}) })
+              const refused = guardRefusal(await canInvite(ctx, { via: 'email', email: invitation.email.toLowerCase(), role: invitation.role, workspaceId: invitation.organizationId, inviterId: invitation.inviterId }))
+              if (refused) throw authRefusal('forbidden', { reason: 'invitation_refused', ...refused })
             },
           }
         : {}),
       ...(memberAdded ? { afterAddMember: memberAdded, afterAcceptInvitation: memberAdded } : {}),
-      ...(onMemberRemoved && ctx
-        ? { afterRemoveMember: async ({ member, organization }) => onMemberRemoved(ctx, { workspace: workspaceOf(organization), userId: member.userId, role: member.role }) }
+      ...(ctx
+        ? {
+            afterRemoveMember: async ({ member, organization }) => {
+              // Whoever was taken out may still hold the invite link: it closes with their membership.
+              await runtime?.closeInviteLink?.(ctx, organization.id)
+              await onMemberRemoved?.(ctx, { workspace: workspaceOf(organization), userId: member.userId, role: member.role })
+            },
+          }
         : {}),
     }),
   }

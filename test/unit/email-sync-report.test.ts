@@ -126,6 +126,27 @@ describe('email sync at a terminal', () => {
       '  drift         region    EMAIL_REGION is us-east-1, and the sending domain sends from eu-west-1: set EMAIL_REGION=eu-west-1.',
     ])
   })
+
+  it('says how to verify a sender\'s domain, once for two senders that share it: the link to open, or the records to add', () => {
+    const domain = (dns?: EmailSyncReport['senders'][number]['dns'], status = 'pending') => emailSyncLines(report({
+      topics: 1,
+      senders: (['EMAIL_FROM', 'EMAIL_MARKETING_FROM'] as const).map(variable => ({ variable, domain: 'mail.panels.example', region: 'eu-west-1', dmarc: 'none', status, ...(dns ? { dns } : {}) })),
+    })).slice(1)
+    const senders = (status: string) => ['EMAIL_FROM', 'EMAIL_MARKETING_FROM'].map(variable => `  ·             sender    ${variable} mail.panels.example: ${status}, region eu-west-1, DMARC p=none`)
+    expect(domain({ host: 'Cloudflare', links: ['https://dns.example/apply'] })).toEqual([
+      ...senders('pending'),
+      '  todo          domain    mail.panels.example: open this link and approve its DNS records at Cloudflare: https://dns.example/apply',
+    ])
+    expect(domain({ records: [{ type: 'TXT', name: 'resend._domainkey.mail', value: 'p=MIG' }, { type: 'MX', name: 'send.mail', value: 'feedback-smtp.example', priority: 10 }] }, 'partially_verified')).toEqual([
+      ...senders('partially verified'),
+      '  todo          domain    mail.panels.example: add these DNS records where you manage it:',
+      '                          TXT   resend._domainkey.mail  p=MIG',
+      '                          MX    send.mail  feedback-smtp.example  (priority 10)',
+    ])
+    expect(domain(undefined, 'verified')).toEqual(senders('verified'))
+    // Every record is there, and the provider is still checking.
+    expect(domain({ records: [] })).toEqual(senders('pending'))
+  })
 })
 
 describe('doctor\'s email findings', () => {

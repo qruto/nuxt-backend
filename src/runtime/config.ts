@@ -356,6 +356,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'labels.quota',
   'labels.gift',
   'labels.access',
+  'labels.unavailable',
   'labels.waitlist',
   'labels.report',
   'labels.legal',

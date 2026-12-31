@@ -21,6 +21,7 @@ import {
   type InviteStatus,
   newInviteCode,
   newLinkToken,
+  rederived,
 } from './tickets.js'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { ACCESS_INVITATION_FUNCTION } from '../core/function-names.js'
@@ -285,8 +286,8 @@ export interface SetupAccessOptions {
   /** Domains whose every address signs up in any phase (the part after `@`, matched exactly): your own team's. */
   domains?: readonly string[]
   /**
-   * How many new addresses one account's workspace invitations admit while
-   * the app is closed. An account that a member brought in admits nobody by
+   * How many new addresses one account's workspace invitations, by email and
+   * by link, admit while the app is closed. An account that a member brought in admits nobody by
    * its own (unless `memberTickets.chain`), so one admitted account can't
    * open the phase to a chain of others. `false`: a workspace invitation is no ticket.
    * Default `10`.
@@ -332,6 +333,8 @@ export interface SetupAccessOptions {
   email?: AccessEmail
   /** The app's referral program, read as a sign-up is admitted: each friend a member's ticket admits is claimed as the member's referral. `undefined` with none. */
   referrals?: () => Pick<ReferralsDomain, 'claimFor'> | undefined
+  /** `false` where `auth.workspaces.inviteLink` is: a link made before is no ticket either. */
+  workspaceLinks?: boolean
   /** The paths the Nuxt module writes to `config.generated.ts`: an invitation email links to the sign-in page and the privacy policy there. */
   paths?: Partial<BackendPaths>
   /**
@@ -380,8 +383,8 @@ interface AccessRefs {
   access: {
     getPhase: FunctionReference<'query', 'internal', Record<string, never>, string | null>
     setPhase: FunctionReference<'mutation', 'internal', { phase: string }, string | null>
-    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind, member?: boolean } | null }>
-    redeem: FunctionReference<'mutation', 'internal', { email: string, unproven?: boolean, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { ticket: string, label?: string } | { refused: InviteStatus }>
+    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean, links?: boolean }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind, member?: boolean, workspace?: boolean } | null }>
+    redeem: FunctionReference<'mutation', 'internal', { email: string, unproven?: boolean, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean, links?: boolean }, { ticket: string, label?: string } | { refused: InviteStatus }>
     recordTicket: FunctionReference<'mutation', 'internal', { email: string, ticket: string }, null>
     attachUser: FunctionReference<'mutation', 'internal', { email: string, userId: string }, { ticket: string, label?: string } | null>
     createInvite: FunctionReference<'mutation', 'internal', { kind: InviteKind, tokenHash: string, label: string, maxUses: number, expiresAt?: number, createdBy?: string, keyVersion?: number, holder?: string }, string>
@@ -449,6 +452,13 @@ function checkLimits(input: { maxUses: number, expiresAt?: number, kind: InviteK
 /** The tickets a sign-up records as they come: an address's own, and a code's or link's. */
 const TICKETS: readonly AccessTicket[] = ['invite-code', 'access-link', 'member-ticket', 'invitation', 'waitlist', 'workspace-invitation', 'gift', 'domain', 'administrator']
 const asTicket = (kind: string): AccessTicket => (TICKETS.includes(kind as AccessTicket) ? kind as AccessTicket : 'invitation')
+
+/** What a valid code or link admits a new address as. */
+function codeTicket(invite: { kind?: InviteKind, member?: boolean, workspace?: boolean } | null): AccessTicket {
+  if (invite?.workspace) return 'workspace-invitation'
+  if (invite?.member) return 'member-ticket'
+  return invite?.kind === 'link' ? 'access-link' : 'invite-code'
+}
 
 /** The label a member's ticket keeps, and the ledger with it: `member:<userId>`, its member, until they are erased. */
 const memberLabel = (holder: string) => `${MEMBER_COHORT}:${holder}`
@@ -535,13 +545,14 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
    * The program as a code's check and a sign-up meet it now, for the
    * component to check a member's ticket and a workspace invitation
    * against: no `members` while it is off or the app runs none, so a
-   * member's link admits nobody. Asks `enabled` only when a code was given.
+   * member's link admits nobody. `links: false` where the app turned the
+   * invite links of its workspaces off. Asks `enabled` only when a code was given.
    */
-  const membersNow = async (ctx: Pick<AccessCtx, 'runQuery'>, tokenHash: string | null): Promise<{ tokenHash?: string, members?: boolean, chain?: boolean }> => {
+  const membersNow = async (ctx: Pick<AccessCtx, 'runQuery'>, tokenHash: string | null): Promise<{ tokenHash?: string, members?: boolean, chain?: boolean, links?: boolean }> => {
     const chain = program?.chain ? { chain: true } : {}
     if (!tokenHash) return chain
     const members = program !== undefined && (!program.enabled || await program.enabled(ctx as AccessCtx))
-    return { tokenHash, members, ...chain }
+    return { tokenHash, members, ...chain, ...(options.workspaceLinks === false ? { links: false } : {}) }
   }
 
   /**
@@ -705,7 +716,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       const invite = code ? (read.invite?.status ?? 'unknown') : null
       if (!unproven && inDomains(address, domains)) return { phase: current, ticket: 'domain', invite }
       const held = read.ticket ? asTicket(read.ticket.kind) : null
-      const ticket = held ?? (invite === 'valid' ? (read.invite?.member ? 'member-ticket' : read.invite?.kind === 'link' ? 'access-link' : 'invite-code') : null)
+      const ticket = held ?? (invite === 'valid' ? codeTicket(read.invite) : null)
       return { phase: current, ticket, invite }
     },
     redeem: async (ctx, { email, code, ticket, unproven }) => {
@@ -750,7 +761,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       }
       const tokenHash = await lookupHash(ctx, code)
       if (!tokenHash) return { status: 'unknown' }
-      const read = await ctx.runQuery(refs.access.admission, await membersNow(ctx, tokenHash))
+      const read = await ctx.runQuery(refs.access.admission, { ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
       return { status: read.invite?.status ?? 'unknown' }
     },
   })
@@ -821,15 +832,9 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
    * hash.
    */
   const memberTicketsApi = ({ uses, lifetime, enabled, chain }: MemberProgram): MemberTicketsApi => {
-    /** The ticket's token, found again: derived under a live secret, checked against the hash its row keeps under any live one. */
-    const tokenOf = async (holder: string, row: { tokenHash: string, expiresAt: number }): Promise<string | null> => {
-      const live = secrets()
-      for (const candidate of live) {
-        const token = await memberTicketToken(candidate, holder, row.expiresAt)
-        for (const key of live) if (await inviteHash(key, token) === row.tokenHash) return token
-      }
-      return null
-    }
+    /** The ticket's token, found again. */
+    const tokenOf = (holder: string, row: { tokenHash: string, expiresAt: number }): Promise<string | null> =>
+      rederived(secrets(), value => memberTicketToken(value, holder, row.expiresAt), row.tokenHash)
 
     type TicketRow = { tokenHash: string, maxUses: number, uses: number, expiresAt: number }
     /**

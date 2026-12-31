@@ -31,7 +31,7 @@ import type { LabelGroup } from '#hub/labels'
 export type ContractState
   = | 'ready' | 'loading' | 'empty' | 'error' | 'pending' | 'refused'
     | 'request-code' | 'verify-code' | 'passkey-offer' | 'recover' | 'waitlisted' | 'invite-code' | 'age' | 'two-factor' | 'undeliverable' | 'storage'
-    | 'accepted' | 'declined' | 'missing' | 'answered' | 'confirm-current'
+    | 'accepted' | 'declined' | 'missing' | 'joined' | 'member' | 'closed' | 'answered' | 'confirm-current'
     | 'trialing' | 'past-due' | 'paused' | 'canceling' | 'changing' | 'confirm-cancel'
     | 'yearly' | 'currencies' | 'promotion' | 'scheduled' | 'soon'
     | 'uploading' | 'claiming' | 'done' | 'sent'
@@ -116,6 +116,15 @@ export const COMPONENT_CONTRACT = {
     emits: ['accepted', 'declined', 'error'],
     states: ['loading', 'ready', 'pending', 'accepted', 'declined', 'missing', 'error'],
     a11y: 'Every message is a live region: an outcome is a polite status, and a dead link or a failure is an alert. The wrapper is `aria-busy` while the invitation loads and while an answer is on its way. The answering button says so and keeps focus (`aria-disabled`). Once answered, focus moves to the outcome.',
+  },
+  JoinWorkspace: {
+    file: 'auth/components/workspaces/JoinWorkspace',
+    family: 'invitation',
+    labels: 'invitation',
+    slots: ['loading', 'ready', 'joined', 'member', 'closed', 'error'],
+    emits: ['joined', 'error'],
+    states: ['loading', 'ready', 'refused', 'pending', 'joined', 'member', 'closed', 'error'],
+    a11y: 'One message says where the link leads and what came of joining. It is a polite status, or an alert for a link that lets nobody in. A failure is an alert beside it, and the button that tries again stays. A signed-out person gets one real link, to sign in. The component is `aria-busy` while the link is read and while joining. The busy button says so and keeps focus (`aria-disabled`). Once joined, focus moves to the sentence that says it.',
   },
   PricingTable: {
     file: 'billing/components/PricingTable',
@@ -258,10 +267,10 @@ export const COMPONENT_CONTRACT = {
     file: 'auth/components/workspaces/WorkspaceSettings',
     family: 'settings',
     labels: 'settings',
-    slots: ['workspaces', 'workspace', 'create', 'billing', 'credits', 'footer'],
-    emits: ['workspace-created', 'workspace-switched', 'plan-canceled', 'plan-uncanceled', 'plan-resumed', 'change-canceled', 'plan-changed', 'plan-paused', 'topped-up', 'error'],
+    slots: ['workspaces', 'workspace', 'create', 'members', 'billing', 'credits', 'footer'],
+    emits: ['workspace-created', 'workspace-switched', 'member-invited', 'workspace-transferred', 'workspace-left', 'plan-canceled', 'plan-uncanceled', 'plan-resumed', 'change-canceled', 'plan-changed', 'plan-paused', 'topped-up', 'error'],
     states: ['ready', 'loading', 'pending', 'error', 'refused', 'trialing', 'past-due', 'paused', 'canceling', 'changing', 'confirm-cancel'],
-    a11y: 'Each workspace row is named by its name and slug, which also describe its switch button. The active row is `aria-current`. In the default rows (not a `workspace` slot of yours), it takes focus once the person\'s switch to it is done. The create field has a visible label.\n\nThe plan\'s state is words (a trial, a failed payment, a pause, a cancellation or a change and its date), never colour alone. "Cancel plan" says whether it is expanded, and opens one group named by its heading. The group says what ends when, and has one button, which cancels. Escape or the same button closes it and keeps focus there.\n\n"Change plan" and "Pause plan" say whether they are expanded, and each opens one group named by its heading. The switch is a select inside its label, then a group named by its question. That group says the price, when the switch happens and how the period settles, with "Confirm switch" and "Not now". The pause says in words what it does, and has its lengths as radios under a legend, with "Confirm pause" and "Not now". Escape closes either and gives focus back to its button.\n\nOnce a cancellation, a switch or a pause went through, focus moves to the plan\'s state. A busy button keeps focus. A status announces what it waits for, the outcome, that the plan or the credits load, and that a purchase is being finished. A failure is an alert.',
+    a11y: 'Each workspace row is named by its name and slug, which also describe its switch button. The active row is `aria-current`. In the default rows (not a `workspace` slot of yours), it takes focus once the person\'s switch to it is done. The create field has a visible label.\n\nEach member\'s role select, removal and "Make owner" are named with who they are about. Taking someone out, handing the workspace over, leaving it and replacing a working invite link ask first, in a modal dialog named by its question, which gives focus back. The invite link is a labelled read-only field, described by how many joined and until when it works. Copying it is a status, or an alert where the browser refuses.\n\nThe plan\'s state is words (a trial, a failed payment, a pause, a cancellation or a change and its date), never colour alone. "Cancel plan" says whether it is expanded, and opens one group named by its heading. The group says what ends when, and has one button, which cancels. Escape or the same button closes it and keeps focus there.\n\n"Change plan" and "Pause plan" say whether they are expanded, and each opens one group named by its heading. The switch is a select inside its label, then a group named by its question. That group says the price, when the switch happens and how the period settles, with "Confirm switch" and "Not now". The pause says in words what it does, and has its lengths as radios under a legend, with "Confirm pause" and "Not now". Escape closes either and gives focus back to its button.\n\nOnce a cancellation, a switch or a pause went through, focus moves to the plan\'s state. A busy button keeps focus. A status announces what it waits for, the outcome, that the plan or the credits load, and that a purchase is being finished. A failure is an alert.',
   },
   Gate: {
     file: 'shell/components/Gate',

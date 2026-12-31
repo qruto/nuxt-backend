@@ -91,6 +91,7 @@ describe('eject', () => {
       admin: 'app/pages/admin.vue',
       gifts: 'app/pages/gifts.vue',
       invite: 'app/pages/invite.vue',
+      join: 'app/pages/join.vue',
       keepAccount: 'app/pages/account/keep.vue',
       login: 'app/pages/login.vue',
       pricing: 'app/pages/pricing.vue',

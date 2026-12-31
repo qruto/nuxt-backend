@@ -42,6 +42,7 @@ import type * as monitoring from "../monitoring.js";
 import type * as notifications from "../notifications.js";
 import type * as onboarding from "../onboarding.js";
 import type * as parties from "../parties.js";
+import type * as people from "../people.js";
 import type * as pipeline from "../pipeline.js";
 import type * as planStarts from "../planStarts.js";
 import type * as posture from "../posture.js";
@@ -65,6 +66,7 @@ import type * as webhooks from "../webhooks.js";
 import type * as workflow_event from "../workflow/event.js";
 import type * as workflow_journal from "../workflow/journal.js";
 import type * as workflow_workflow from "../workflow/workflow.js";
+import type * as workspaces from "../workspaces.js";
 
 import type {
   ApiFromModules,
@@ -108,6 +110,7 @@ const fullApi: ApiFromModules<{
   notifications: typeof notifications;
   onboarding: typeof onboarding;
   parties: typeof parties;
+  people: typeof people;
   pipeline: typeof pipeline;
   planStarts: typeof planStarts;
   posture: typeof posture;
@@ -131,6 +134,7 @@ const fullApi: ApiFromModules<{
   "workflow/event": typeof workflow_event;
   "workflow/journal": typeof workflow_journal;
   "workflow/workflow": typeof workflow_workflow;
+  workspaces: typeof workspaces;
 }> = anyApi as any;
 
 /**
