@@ -31,7 +31,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { spawnConvex } from '../convex-cli'
 import { noDeploymentMessage, reachesHost } from '../convex-hosts'
 import { REQUIRED_DEPLOYMENT_ENV } from '../convex/core/env-registry'
-import { configuredDeployment, forgetEnvProvisioned, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, type EnvPushRunResult, type SelectedDeployment } from '../env-push'
+import { configuredDeployment, forgetLocalMarkers, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, type EnvPushRunResult, type SelectedDeployment } from '../env-push'
 import { deriveDeploymentUrls, isLocalDeploymentId, lostLocalData } from '../deployment'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
@@ -222,15 +222,15 @@ type Attached = { deployment: string, created: boolean } | null | typeof INTERRU
 
 /** Set a deployment up with `convex dev --once`: the login and project prompts happen there. */
 async function setUpDeployment(rootDir: string, env: NodeJS.ProcessEnv, steps: DevSteps): Promise<Attached> {
+  // Before and not after: this process may end with its terminal, and the next one finds a deployment it takes for an old one.
+  forgetLocalMarkers(rootDir)
   // On a new deployment this push fails on the env it has not been given
   // yet. That is expected: the deployment exists and CONVEX_DEPLOYMENT is in
   // .env.local by then, which is all this step is for.
   const code = await steps.convex(['dev', '--once', '--typecheck', 'disable'], env)
-  const deployment = configuredDeployment(rootDir)
-  // Before the ways out below: the run after this one finds the deployment configured, and would believe an older one's marker.
-  if (deployment !== null) forgetEnvProvisioned(rootDir, deployment)
   // Asked to stop: provisioning and starting now would undo that.
   if (code === INTERRUPTED) return INTERRUPTED
+  const deployment = configuredDeployment(rootDir)
   if (!await localBackendStopped(rootDir, deployment)) return INTERRUPTED
   return deployment === null ? null : { deployment, created: true }
 }
