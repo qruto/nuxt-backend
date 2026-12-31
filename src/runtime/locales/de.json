@@ -2269,10 +2269,6 @@
           "processes": "Die Texte und Bilder, bei denen die erste Prüfung unsicher war, um sie erneut zu prüfen.",
           "location": "USA, sofern das OpenAI-Projekt der App seine Daten nicht anderswo speichert."
         },
-        "knownAbuse": {
-          "processes": "Die Bilder, die der Dienst mit einer Liste bekannter Darstellungen sexuellen Kindesmissbrauchs abgleicht.",
-          "location": "Kanada."
-        },
         "monitoring": {
           "processes": "Fehlerberichte und Cron-Check-ins, bereinigt um Adressen, Namen und Zugangsdaten, höchstens mit der ID eines Kontos; eine maskierte Sitzungsaufzeichnung nur, nachdem die Person sie erlaubt hat.",
           "location": "Die USA oder die EU, je nachdem, wo die Organisation erstellt wurde."

@@ -432,6 +432,7 @@
         "KnowledgeDocument",
         "KnowledgeOptions",
         "KnowledgePassage",
+        "KnownAbuseProvider",
         "MeteredActionOptions",
         "MeteredContext",
         "MeteredCost",
@@ -1182,7 +1183,6 @@
     "deployment-content-safety-endpoint": "ai",
     "deployment-content-safety-key": "ai",
     "deployment-second-opinion-key": "ai",
-    "deployment-known-abuse-key": "ai",
     "deployment-ai-gateway-api-key": "ai",
     "deployment-provenance-private-key": "ai",
     "deployment-provenance-certificate": "ai",
@@ -1241,8 +1241,7 @@
       "PROVENANCE_CERTIFICATE",
       "CONTENT_SAFETY_ENDPOINT",
       "CONTENT_SAFETY_KEY",
-      "SECOND_OPINION_KEY",
-      "KNOWN_ABUSE_KEY"
+      "SECOND_OPINION_KEY"
     ],
     "protection": [
       "PROTECTION_PROOF_SECRET",
@@ -1274,7 +1273,6 @@
     "CONTENT_SAFETY_ENDPOINT": "optional",
     "CONTENT_SAFETY_KEY": "optional",
     "SECOND_OPINION_KEY": "optional",
-    "KNOWN_ABUSE_KEY": "optional",
     "PROVENANCE_PRIVATE_KEY": "optional",
     "PROVENANCE_CERTIFICATE": "optional",
     "PUSH_PUBLIC_KEY": "optional",

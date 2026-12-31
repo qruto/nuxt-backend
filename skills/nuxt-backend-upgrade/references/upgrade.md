@@ -20,6 +20,12 @@ An app on `0.6` or earlier moves to `0.7.2` first, by the
 After it, run `npx nuxt-backend doctor`, and `npx nuxt-backend init --agents` to refresh the app's
 agent files and skills.
 
+## [A known-abuse list is your own](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-known-abuse-list-is-your-own)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `knownAbuse: { provider: 'arachnid-shield' }` | `knownAbuse with a match of your own` | removed | pass `{ kind: 'known-abuse', id, env, match }`; `KNOWN_ABUSE_KEY` is read by nothing |
+
 ## [An upload belongs to the person who sent it](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-upload-belongs-to-the-person-who-sent-it)
 
 | Was | Now | Change | Note |

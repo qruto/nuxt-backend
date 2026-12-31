@@ -7,7 +7,7 @@ import type { RecordCost } from './costs.js'
 import { upstreamErrorOf } from './job-errors.js'
 import { DEFAULT_MODERATION_MODEL } from './model-id.js'
 import { convexGatewayModel, FALLBACK_NAME, loadSdk, meteredModel, modelIdOf, type ModelCall, modelRefusal, type ModelRoute, type ModelRouting, noticeConvexGateway, requireModelId, routeModel } from './models.js'
-import { askProvider, type ContentSafety, type KnownAbuse, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
+import { askKnownAbuse, askProvider, type ContentSafety, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
 import { quoted } from './quoting.js'
 import { type CategoryScore, classifierReading, combineReadings, flaggedCategories, inGrayBand, llamaGuardCategory, llamaGuardCode, MODERATION_CATEGORIES, type ModerationCategory, type ProviderReading, requireThresholds, thresholdsFor } from './moderation-taxonomy.js'
 
@@ -167,12 +167,13 @@ export interface ModerationOptions {
   secondOpinion?: SecondOpinion
   /**
    * A known-abuse hash match, run on every image before any other provider
-   * sees it: `{ provider: 'arachnid-shield' }`, which reads
-   * `KNOWN_ABUSE_KEY`, or one of your own. A match blocks the content whatever
+   * sees it. The package ships no list, so it is one of your own, such as a
+   * call to Microsoft's PhotoDNA. Azure AI Content Safety rates an image and
+   * never matches one. A match blocks the content whatever
    * `block` says, escalates it with the CSAM playbook, sends the image
    * nowhere else, and records its SHA-256, never the image.
    */
-  knownAbuse?: KnownAbuse
+  knownAbuse?: KnownAbuseProvider
   /**
    * The score, from 0 to 1, at or above which a shared category flags.
    * The defaults suit an app that takes no sexual content (`sexual` 0.3,
@@ -522,9 +523,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
  */
 async function matchKnownAbuse(provider: KnownAbuseProvider, images: readonly ModerationImage[]): Promise<(Omit<Moderation, 'blocked' | 'escalate'> & { hash: string }) | undefined> {
   for (const image of images) {
-    const { matched, code } = await provider.match(image, runtimeEnv())
-    // Only a plain `false` clears an image: an answer that says neither is none.
-    if (typeof matched !== 'boolean') throw providerRefused(provider.id, 'did not say whether the image matched')
+    const { matched, code } = await askKnownAbuse(provider, image, runtimeEnv())
     if (!matched) continue
     return {
       flagged: true,

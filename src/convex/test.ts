@@ -267,7 +267,6 @@ const DEPLOYMENT_ENV = {
   CONTENT_SAFETY_ENDPOINT: 'https://content-safety.test',
   CONTENT_SAFETY_KEY: 'test-content-safety-key',
   SECOND_OPINION_KEY: 'test-second-opinion-key',
-  KNOWN_ABUSE_KEY: 'test:test-known-abuse-key',
 } as const
 
 /** Set each deployment variable the test file left unset, in `process.env` as the functions read it. */

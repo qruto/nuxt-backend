@@ -127,12 +127,6 @@ export const SUBPROCESSORS = {
     location: 'The US, unless the app\'s OpenAI project keeps its data elsewhere.',
     agreement: 'https://openai.com/policies/data-processing-addendum/',
   },
-  knownAbuse: {
-    capability: 'ai',
-    name: 'Canadian Centre for Child Protection (Project Arachnid Shield)',
-    processes: 'The images it compares with a list of known child sexual abuse material.',
-    location: 'Canada.',
-  },
   monitoring: {
     capability: 'monitoring',
     name: 'Sentry',
@@ -160,12 +154,11 @@ export const SUBPROCESSOR_SETUP: Readonly<Record<SubprocessorKey, string>> = {
   aiGateway: '`defineBackend({ ai: { gateway } })`: the Convex AI Gateway on a paid Convex plan, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`; list the one, or both, your order names',
   contentSafety: '`defineBackend({ ai: { moderation: { contentSafety: { provider: \'azure\' } } } })`',
   secondOpinion: '`defineBackend({ ai: { moderation: { secondOpinion: { provider: \'openai\' } } } })`',
-  knownAbuse: '`defineBackend({ ai: { moderation: { knownAbuse: { provider: \'arachnid-shield\' } } } })`',
   monitoring: '`MONITORING_DSN`',
 }
 
 /** The processors that check content, by the `ai.moderation` key that names each. */
-const MODERATION_PROCESSORS = ['contentSafety', 'secondOpinion', 'knownAbuse'] as const satisfies readonly SubprocessorKey[]
+const MODERATION_PROCESSORS = ['contentSafety', 'secondOpinion'] as const satisfies readonly SubprocessorKey[]
 
 /** A processor that checks content. */
 type ModerationProcessorKey = (typeof MODERATION_PROCESSORS)[number]

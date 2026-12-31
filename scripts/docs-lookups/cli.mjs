@@ -349,9 +349,9 @@ export const FINDING_DOCS = {
     fix: 'Name an [image provider](/docs/build/ai/content-safety/providers) in `defineBackend({ ai: { moderation: { contentSafety } } })`, or a classifier that reads images and that a host in the region serves, in `defineBackend({ ai: { moderation: { model } } })`. See [Content safety](/docs/build/ai/content-safety).',
   },
   'ai-moderation-providers': {
-    checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azure`, `openai`, `arachnid-shield`, or one of the app\'s own): a backend that checks images has a known-abuse match; and, where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
-    why: 'Without a known-abuse match, an upload of known child sexual abuse material reaches the other providers. A resource outside the EU processes images there.',
-    fix: 'Add `knownAbuse: { provider: \'arachnid-shield\' }`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
+    checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azure`, `openai`, or one of the app\'s own): where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
+    why: 'A resource outside the EU processes images there. The finding also says when images are compared with no list of known child sexual abuse material: the package ships none.',
+    fix: 'Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-content-safety-endpoint': {
     checks: '`CONTENT_SAFETY_ENDPOINT` is set on the deployment, once a backend file names `azure` for `contentSafety` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
@@ -367,11 +367,6 @@ export const FINDING_DOCS = {
     checks: '`SECOND_OPINION_KEY` is set on the deployment, once a backend file names `openai` for `secondOpinion` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `SECOND_OPINION_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
-  },
-  'deployment-known-abuse-key': {
-    checks: '`KNOWN_ABUSE_KEY` is set on the deployment, once a backend file names `arachnid-shield` for `knownAbuse` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
-    why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
-    fix: 'Add `KNOWN_ABUSE_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-ai-gateway-api-key': {
     checks: 'A route for every `provider/model` id a backend file names (in a `model` option or a `ctx.model()` call, as a string), through the order `defineBackend({ ai: { gateway } })` names as a literal (the default order when it names none). With no model named, nothing needs one. In the default order, on Convex Cloud with `@convex-dev/ai-sdk-provider` installed, the Convex AI Gateway answers on a paid plan, so `AI_GATEWAY_API_KEY` is optional there. `gateway: \'vercel\'` needs the key everywhere; `gateway: \'convex\'` never reads it, and warns without the provider package, on an anonymous local deployment, and on a self-hosted one; a local deployment linked to a project passes, on that team\'s plan. An order it cannot read as a literal (a variable, the shorthand `{ gateway }`, an empty list, spread options, two `defineBackend` calls that differ) warns that the route is not checked. An id built at run time is not read.',

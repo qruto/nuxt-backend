@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/ai"
-description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 49 more."
+description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 50 more."
 kind: reference
 navigation:
   title: "nuxt-backend/ai"
@@ -590,6 +590,21 @@ interface ModerationProvider {
 
 Uses [`ModerationCategory`](#moderationcategory).
 
+### KnownAbuseProvider
+
+A known-abuse hash match of the app's own.
+
+```ts
+interface KnownAbuseProvider {
+  kind: 'known-abuse'
+  id: string
+  env: readonly string[] // The deployment env names it needs
+  region?: string
+  // Compare one image with the list
+  match: (image: ModerationImage, env: ProviderEnv) => Promise<{ … }>
+}
+```
+
 ### ModerationCategory
 
 A category every moderation provider maps onto.
@@ -703,7 +718,7 @@ interface ModerationOptions {
   // A provider asked only when a score sits just under its threshold
   secondOpinion?: SecondOpinion
   // A known-abuse hash match, run on every image before any other provider sees it
-  knownAbuse?: KnownAbuse
+  knownAbuse?: KnownAbuseProvider
   // The score, from 0 to 1, at or above which a shared category flags
   thresholds?: Partial<Record<ModerationCategory, number>>
   // Your moderation policy's version, named in every statement of reasons
@@ -719,7 +734,7 @@ interface ModerationOptions {
 }
 ```
 
-Uses [`ModerationCategory`](#moderationcategory).
+Uses [`KnownAbuseProvider`](#knownabuseprovider), [`ModerationCategory`](#moderationcategory).
 
 ### TokenPriceTable
 

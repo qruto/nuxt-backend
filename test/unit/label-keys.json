@@ -1816,8 +1816,6 @@
   "legal.processors.contentSafety.location": [],
   "legal.processors.secondOpinion.processes": [],
   "legal.processors.secondOpinion.location": [],
-  "legal.processors.knownAbuse.processes": [],
-  "legal.processors.knownAbuse.location": [],
   "legal.processors.monitoring.processes": [],
   "legal.processors.monitoring.location": [],
   "legal.storageName": [],

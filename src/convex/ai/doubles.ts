@@ -1,6 +1,6 @@
 import type { EmbeddingModel, ImageModel, LanguageModel } from 'ai'
 import type { SpeechModelObject, TranscriptionModelObject, VideoModelObject } from './media.js'
-import type { ProviderRequest } from './moderation-providers.js'
+import type { ModerationImage, ProviderRequest } from './moderation-providers.js'
 
 /**
  * The doubles `nuxt-backend/test` installs, kept in one place: a model for
@@ -32,6 +32,8 @@ export interface TestDoubles {
   transcription?: (id: string) => TranscriptionModelObject
   /** A moderation provider's answer to a request, as its JSON. */
   moderation?: (provider: string, request: ProviderRequest) => unknown
+  /** Whether an image is on the app's known-abuse list (`moderation.knownAbuse`). */
+  knownAbuse?: (image: ModerationImage) => boolean
 }
 
 const DOUBLES = Symbol.for('nuxt-backend.testDoubles')

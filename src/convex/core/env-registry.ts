@@ -189,14 +189,6 @@ export const BACKEND_ENV = {
     values: 'an OpenAI API key, for its free moderation endpoint (`omni-moderation-latest`), asked only when a score sits just under its threshold',
     findings: ['deployment-second-opinion-key'],
   },
-  KNOWN_ABUSE_KEY: {
-    side: 'deployment',
-    dotenv: true,
-    whenFlagged: true,
-    without: 'Arachnid Shield refuses every check, so every image the app moderates is refused as unchecked',
-    values: 'your Project Arachnid Shield credentials, as `username:password`: the account the Canadian Centre for Child Protection gives a vetted organization',
-    findings: ['deployment-known-abuse-key'],
-  },
   PROVENANCE_PRIVATE_KEY: {
     side: 'deployment',
     whenFlagged: true,

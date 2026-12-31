@@ -1,5 +1,5 @@
 import { base64 } from '../core/base64.js'
-import { backendError } from '../core/errors.js'
+import { backendError, getBackendError } from '../core/errors.js'
 import { testDoubles } from './doubles.js'
 import { type CategoryScore, combineReadings, type ModerationCategory, type ProviderReading } from './moderation-taxonomy.js'
 
@@ -55,13 +55,19 @@ export interface ModerationProvider {
   check: (input: ProviderInput, env: ProviderEnv) => Promise<ProviderReading>
 }
 
-/** A known-abuse hash match: whether an image is on a list of known abuse material. */
+/**
+ * A known-abuse hash match of the app's own (`moderation.knownAbuse`):
+ * whether an image is on a list of known child sexual abuse material. The
+ * package ships none, as every list asks for an account of a vetted
+ * organization, such as Microsoft's PhotoDNA.
+ */
 export interface KnownAbuseProvider {
   readonly kind: 'known-abuse'
   readonly id: string
+  /** The deployment env names it needs. */
   readonly env: readonly string[]
   readonly region?: string
-  /** Match one image's bytes against the list: its hash, kept as evidence, and whether it matched. */
+  /** Compare one image with the list: whether it matched, and the list's own code for the match. The image is refused as unchecked when it throws, or answers neither. */
   match: (image: ModerationImage, env: ProviderEnv) => Promise<{ matched: boolean, code?: string }>
 }
 
@@ -121,13 +127,32 @@ function scoreIn(provider: string, what: string, value: unknown): number {
   return value
 }
 
+/** A provider's answer, any error of its own read as none: the content is refused as unchecked. */
+async function answered<Answer>(provider: string, ask: () => Promise<Answer>): Promise<Answer> {
+  try {
+    return await ask()
+  }
+  catch (error) {
+    throw getBackendError(error) ? error : providerRefused(provider, `failed (${error instanceof Error ? error.message : String(error)})`)
+  }
+}
+
+/** Match an image against the app's list. In a test, the test kit answers: `fixtures.knownAbuse` in the image's bytes is a match. */
+export async function askKnownAbuse(provider: KnownAbuseProvider, image: ModerationImage, env: Env): Promise<{ matched: boolean, code?: string }> {
+  const fake = testDoubles().knownAbuse
+  const answer = fake ? { matched: fake(image) } : await answered(provider.id, () => provider.match(image, env))
+  // Only a plain `false` clears an image: an answer that says neither is none.
+  if (typeof answer?.matched !== 'boolean') throw providerRefused(provider.id, 'did not say whether the image matched')
+  return answer
+}
+
 /**
  * Ask a provider, the package's own or the app's, and hold its answer to
  * {@link scoreIn}: a score that is no number compares as neither over nor
  * under a threshold, and would hide what another provider found.
  */
 export async function askProvider(provider: ModerationProvider, input: ProviderInput, env: Env): Promise<ProviderReading> {
-  const reading = await provider.check(input, env)
+  const reading = await answered(provider.id, () => provider.check(input, env))
   for (const [category, value] of Object.entries(reading.scores)) {
     if (value.supported) scoreIn(provider.id, category, value.score)
   }
@@ -368,44 +393,6 @@ export function openaiModeration(): ModerationProvider {
   }
 }
 
-// ── Project Arachnid Shield ──────────────────────────────────────────────
-
-/**
- * Project Arachnid Shield (the Canadian Centre for Child Protection): a
- * match of an image's hashes against known child sexual abuse material,
- * free once your organization is vetted. Run as `knownAbuse`, on every
- * image before any other provider sees it. A match blocks the content,
- * sends the image nowhere else, escalates it with the CSAM playbook, and
- * keeps the image's SHA-256 as evidence, never the image. Reads
- * `KNOWN_ABUSE_KEY`, as `username:password`.
- *
- * Built against Shield's published API: `POST /v1/media/` with the raw
- * bytes and basic auth, answering a `classification` of `no-known-match`,
- * `csam` or `harmful-abusive-material`; any other answer, or none, refuses
- * the content as unchecked. Not yet checked against a live account.
- */
-export function arachnidShield(): KnownAbuseProvider {
-  const id = 'arachnid-shield'
-  return {
-    kind: 'known-abuse',
-    id,
-    env: ['KNOWN_ABUSE_KEY'],
-    match: async (image, env) => {
-      const credentials = envOf(env, 'KNOWN_ABUSE_KEY', id)
-      const answer = await send(id, {
-        url: 'https://shield.projectarachnid.com/v1/media/',
-        headers: { 'authorization': `Basic ${btoa(credentials)}`, 'content-type': image.mediaType },
-        body: image.bytes,
-      }) as { classification?: unknown } | null
-      // Only an explicit no-match clears an image: a missing or unknown classification is no answer.
-      const classification = answer?.classification
-      if (classification === 'no-known-match') return { matched: false }
-      if (classification === 'csam' || classification === 'harmful-abusive-material') return { matched: true, code: classification }
-      throw providerRefused(id, `answered no classification it knows (${typeof classification === 'string' ? classification : 'none'})`)
-    },
-  }
-}
-
 // ── The providers by name ────────────────────────────────────────────────
 
 /** The provider that checks images: Azure AI Content Safety on your own resource, or one of your own. */
@@ -413,9 +400,6 @@ export type ContentSafety = AzureContentSafetyOptions | ModerationProvider
 
 /** The provider asked in the gray band: OpenAI's moderation endpoint, or one of your own. */
 export type SecondOpinion = { provider: 'openai' } | ModerationProvider
-
-/** The hash match run on every image first: Project Arachnid Shield, or one of your own. */
-export type KnownAbuse = { provider: 'arachnid-shield' } | KnownAbuseProvider
 
 /** The providers a moderation config names, built. */
 export interface ModerationProviders {
@@ -429,13 +413,19 @@ function unknownProvider(key: string, provider: unknown, served: string): never 
   throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation: { ${key} } } }): no provider ${JSON.stringify(provider)}. Name \`provider: '${served}'\`, or pass a provider of your own.`)
 }
 
+/** The app's hash match, refused at deploy when it is none: from a file that is not type-checked, it would clear no image. */
+function matcherOf(knownAbuse: KnownAbuseProvider): KnownAbuseProvider {
+  if (typeof knownAbuse.match === 'function') return knownAbuse
+  throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation: { knownAbuse } } }): the package ships no known-abuse list, so ${JSON.stringify(knownAbuse)} is no provider. Pass one of your own, with a \`match\` function.`)
+}
+
 /** Build the providers `moderation` names; one of the app's own is taken as it is. */
-export function moderationProvidersOf(config: { contentSafety?: ContentSafety | readonly ContentSafety[], secondOpinion?: SecondOpinion, knownAbuse?: KnownAbuse } | undefined): ModerationProviders {
+export function moderationProvidersOf(config: { contentSafety?: ContentSafety | readonly ContentSafety[], secondOpinion?: SecondOpinion, knownAbuse?: KnownAbuseProvider } | undefined): ModerationProviders {
   const { contentSafety = [], secondOpinion, knownAbuse } = config ?? {}
   const listed = (Array.isArray(contentSafety) ? contentSafety : [contentSafety]) as readonly ContentSafety[]
   return {
     contentSafety: listed.map(entry => 'check' in entry ? entry : entry.provider === 'azure' ? azureContentSafety(entry) : unknownProvider('contentSafety', (entry as { provider?: unknown }).provider, 'azure')),
     ...(secondOpinion && { secondOpinion: 'check' in secondOpinion ? secondOpinion : secondOpinion.provider === 'openai' ? openaiModeration() : unknownProvider('secondOpinion', (secondOpinion as { provider?: unknown }).provider, 'openai') }),
-    ...(knownAbuse && { knownAbuse: 'match' in knownAbuse ? knownAbuse : knownAbuse.provider === 'arachnid-shield' ? arachnidShield() : unknownProvider('knownAbuse', (knownAbuse as { provider?: unknown }).provider, 'arachnid-shield') }),
+    ...(knownAbuse && { knownAbuse: matcherOf(knownAbuse) }),
   }
 }

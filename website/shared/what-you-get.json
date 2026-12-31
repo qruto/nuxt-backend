@@ -33,10 +33,6 @@
           "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
-          "name": "KNOWN_ABUSE_KEY",
-          "to": "/docs/reference/configuration/environment-variables#the-registry"
-        },
-        {
           "name": "PROVENANCE_PRIVATE_KEY",
           "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
@@ -1168,10 +1164,6 @@
           "to": "/docs/reference/cli/diagnostics#deployment-second-opinion-key"
         },
         {
-          "name": "deployment-known-abuse-key",
-          "to": "/docs/reference/cli/diagnostics#deployment-known-abuse-key"
-        },
-        {
           "name": "deployment-ai-gateway-api-key",
           "to": "/docs/reference/cli/diagnostics#deployment-ai-gateway-api-key"
         },
@@ -1740,9 +1732,9 @@
       "kind": "Environment variables",
       "items": [
         {
-          "name": "28 in all",
+          "name": "27 in all",
           "to": "/docs/reference/configuration/environment-variables#the-registry",
-          "label": "28 in all: environment variables"
+          "label": "27 in all: environment variables"
         }
       ]
     },
@@ -1750,9 +1742,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "120 in all",
+          "name": "119 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "120 in all: findings"
+          "label": "119 in all: findings"
         }
       ]
     }

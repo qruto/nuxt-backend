@@ -459,7 +459,7 @@ Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `Em
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
 | `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |
 
-Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `AiSpeechModel`, `AiTranscriptionModel`, `AiVideoModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `AiSpeechModel`, `AiTranscriptionModel`, `AiVideoModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `KnownAbuseProvider`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
 ### `nuxt-backend/data`
 
@@ -851,7 +851,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `billing` | Plans with monthly and yearly prices, prepaid credits, a server-rendered pricing page, feature gates, gifts and the customer portal, from a catalog in code. | `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN`, `BILLING_WEBHOOK_SECRET` |
 | `email` | Transactional and marketing mail from one template registry, with delivery tracking and the dev inbox. | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_MARKETING_FROM`, `EMAIL_REGION`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_DEV_INBOX` |
 | `notifications` | An in-app inbox for every event the backend records about a person and for events of your own, live and in each person's language, with the unread count and marking read; the kinds that allow it by email, and as web push to each device a person allowed, under their channel choices. | `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` |
-| `ai` | Metered model calls and streams: each call reserves prepaid credits, runs the model by its provider/model id, then settles at the cost it reports. | `AI_GATEWAY_API_KEY`, `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE`, `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY`, `SECOND_OPINION_KEY`, `KNOWN_ABUSE_KEY` |
+| `ai` | Metered model calls and streams: each call reserves prepaid credits, runs the model by its provider/model id, then settles at the cost it reports. | `AI_GATEWAY_API_KEY`, `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE`, `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY`, `SECOND_OPINION_KEY` |
 | `protection` | Bot checks on the requests that send a sign-in code or create an account, and on the calls of your own that verifyHuman guards. | `PROTECTION_PROOF_SECRET`, `PROTECTION_CLIENT_IP_HEADER`, `PROTECTION_CHALLENGE_SECRET_KEY`, `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` |
 | `monitoring` | Error reports from the browser, the Nuxt server and the backend's actions, cron check-ins, and a health endpoint for uptime checks. | `MONITORING_DSN` |
 | `flags` | Feature flags read inside queries and mutations, targeted by account, workspace, plan or a stable percentage, and the kill switches that pause sign-ups, checkout and AI or put up a maintenance banner. |  |
@@ -960,7 +960,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `deployment-content-safety-endpoint` | ai | Deployment CONTENT_SAFETY_ENDPOINT |
 | `deployment-content-safety-key` | ai | Deployment CONTENT_SAFETY_KEY |
 | `deployment-second-opinion-key` | ai | Deployment SECOND_OPINION_KEY |
-| `deployment-known-abuse-key` | ai | Deployment KNOWN_ABUSE_KEY |
 | `deployment-ai-gateway-api-key` | ai | Deployment AI_GATEWAY_API_KEY |
 | `deployment-provenance-private-key` | ai | Deployment PROVENANCE_PRIVATE_KEY |
 | `deployment-provenance-certificate` | ai | Deployment PROVENANCE_CERTIFICATE |
@@ -1005,7 +1004,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | Azure AI Content Safety refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
 | `SECOND_OPINION_KEY` | ai | deployment | optional | the second opinion refuses every check it is asked for, so a score in the gray band is refused as unchecked |
-| `KNOWN_ABUSE_KEY` | ai | deployment | optional | Arachnid Shield refuses every check, so every image the app moderates is refused as unchecked |
 | `PROVENANCE_PRIVATE_KEY` | ai | deployment | optional | generated images are stored with the IPTC source type and no signed C2PA manifest (`ai.provenance_unsigned`); `doctor --prod` fails once the backend turns provenance on |
 | `PROVENANCE_CERTIFICATE` | ai | deployment | optional | as without PROVENANCE_PRIVATE_KEY: the two sign together |
 | `PUSH_PUBLIC_KEY` | notifications | deployment | optional | the in-app inbox and email notifications work, but web push does not: `getPushConfig` answers no key, so `usePushSubscription` reads unsupported |

@@ -2269,10 +2269,6 @@
           "processes": "Les textes et les images sur lesquels la première vérification avait un doute, pour les vérifier à nouveau.",
           "location": "États-Unis, sauf si le projet OpenAI de l’application conserve ses données ailleurs."
         },
-        "knownAbuse": {
-          "processes": "Les images qu’il compare à une liste de contenus pédocriminels connus.",
-          "location": "Canada."
-        },
         "monitoring": {
           "processes": "Les rapports d’erreurs et les signaux de tâches cron, débarrassés des adresses, des noms et des identifiants de connexion, avec au plus l’identifiant d’un compte ; un replay de session masqué uniquement après autorisation de la personne.",
           "location": "Les États-Unis ou l’UE, selon le lieu de création de l’organisation."

@@ -4,4 +4,5 @@
  * entries' `section`.
  */
 
+export const KNOWN_ABUSE_LIST = 'A known-abuse list is your own'
 export const UPLOAD_SENDER = 'An upload belongs to the person who sent it'

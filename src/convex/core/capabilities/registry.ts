@@ -107,7 +107,7 @@ export const CAPABILITIES = {
       { name: 'Vercel AI Gateway', gives: 'one key for every provider\'s models, and the cost of each call; defineBackend({ ai: { gateway } }) picks between the two' },
     ],
     development: 'the models themselves, through the Convex AI Gateway or a Vercel AI Gateway key, and credits from the billing sandbox',
-    env: ['AI_GATEWAY_API_KEY', 'PROVENANCE_PRIVATE_KEY', 'PROVENANCE_CERTIFICATE', 'CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY', 'SECOND_OPINION_KEY', 'KNOWN_ABUSE_KEY'],
+    env: ['AI_GATEWAY_API_KEY', 'PROVENANCE_PRIVATE_KEY', 'PROVENANCE_CERTIFICATE', 'CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY', 'SECOND_OPINION_KEY'],
     findings: ['ai'],
     docs: '/docs/build/ai',
     devtools: 'billing',
