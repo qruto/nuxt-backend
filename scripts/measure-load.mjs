@@ -76,6 +76,8 @@ async function serveApp({ url, siteUrl }) {
  */
 function watchFunctions({ url, adminKey }) {
   const entries = []
+  /** Every line logged: an HTTP action's come before its own record. */
+  const lines = []
   let last = Date.now()
   let stopped = false
   const poll = async () => {
@@ -85,6 +87,7 @@ function watchFunctions({ url, adminKey }) {
         const response = await local(`${url}/api/stream_function_logs?cursor=${cursor}`, { headers: { Authorization: `Convex ${adminKey}` } })
         const answer = await response.json()
         cursor = answer.newCursor
+        lines.push(...answer.entries.flatMap(entry => entry.logLines ?? []).map(line => JSON.stringify(line)))
         const done = answer.entries.filter(entry => entry.kind === 'Completion' && !entry.identifier.startsWith('_system'))
         if (done.length > 0) last = Date.now()
         entries.push(...done)
@@ -102,6 +105,7 @@ function watchFunctions({ url, adminKey }) {
   }
   return {
     entries,
+    lines,
     settle,
     /** Run a step and take what ran for it, the work it scheduled included. The component's crons are left out. */
     async during(step) {
@@ -273,17 +277,15 @@ async function rushes(record, address, people) {
 /** The sign-in code the deployment logged for an address: with no email key, that is where a development code goes. */
 async function codeFor(record, email, from) {
   for (let tries = 0; tries < 60; tries++) {
-    for (const entry of record.entries.slice(from)) {
-      const code = JSON.stringify(entry.logLines).split(`for ${email}: `)[1]?.match(/^\d{6}/)?.[0]
-      if (code) return code
-    }
+    const code = record.lines.slice(from).map(line => line.split(`for ${email}: `)[1]?.match(/^\d{6}/)?.[0]).find(Boolean)
+    if (code) return code
     await sleep(250)
   }
   throw new Error(`no code was logged for ${email}`)
 }
 
 async function signIn(record, page, email) {
-  const from = record.entries.length
+  const from = record.lines.length
   await page.getByRole('button', { name: 'Continue with email code' }).click()
   await page.getByLabel('Email').fill(email)
   await page.getByRole('button', { name: 'Email me a code' }).click()
