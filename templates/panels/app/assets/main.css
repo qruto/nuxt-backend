@@ -42,6 +42,7 @@
     --bk-surface: var(--raised);
     --bk-shadow: var(--card-shadow);
     --bk-background-control: var(--key);
+    --bk-background-overlay: var(--raised);
     --bk-shadow-control: var(--key-shadow);
     --bk-shadow-control-hover: 0 0 0 1px var(--bk-accent), var(--key-shadow);
     --bk-shadow-control-active: var(--pressed-shadow);
