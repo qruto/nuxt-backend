@@ -186,9 +186,10 @@ describe('getCustomerState', () => {
     expect(polar).toEqual([])
   })
 
-  it('leaves a subscription out once it ended, or its trial is over', async () => {
-    const ctx = makeCtx({ customer: 'cus_1', subscriptions: [proSubscription({ status: 'ended', endedAt: Date.now() - 1000 }), proSubscription({ subscriptionId: 'sub_2', status: 'trialing', trialEnd: Date.now() - 1000 })] })
-    expect((await billing.getCustomerState(ctx as never, { userId: 'u1' })).activeProductIds).toEqual([])
+  it('leaves a subscription out once it ended, and keeps a trial past its end until the provider says what became of it', async () => {
+    const stateOf = async (subscription: Record<string, unknown>) => (await billing.getCustomerState(makeCtx({ customer: 'cus_1', subscriptions: [proSubscription(subscription)] }) as never, { userId: 'u1' })).activeProductIds
+    expect(await stateOf({ status: 'ended', endedAt: Date.now() - 1000 })).toEqual([])
+    expect(await stateOf({ status: 'trialing', trialEnd: Date.now() - 1000 })).toEqual([proSubscription({}).productId])
   })
 
   it('returns an empty state when the records link no provider customer to the entity', async () => {

@@ -8,6 +8,7 @@ import { currentGrants } from './grants.js'
 import type { BillingHistory } from './history.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { heldPass } from './passes.js'
+import { isHeld } from './reads.js'
 import type { BillingQuotas } from './quotas.js'
 import type { BillingRevenue } from './revenue.js'
 import { REVENUE_INTERVALS } from './types/revenue.js'
@@ -35,7 +36,6 @@ const vSaveOffer = v.union(
 )
 
 /** Statuses that count as a live entitlement for the current-subscription reads. */
-const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 /** Who may call billing's functions, as their policies say: the entity's billing read by anyone in it, changed by its managers in person. */
 const READ = { access: 'user', entity: 'read' } as const
@@ -110,9 +110,8 @@ export function createBillingFunctions(
   /**
    * The entity's live subscriptions, the current one first, each with its
    * plan change, resume date and free-plan mark joined on; a plan pass read
-   * as one where no subscription runs. In single-subscription mode the one
-   * not ended (none for a trial past its end); with `multipleSubscriptions`
-   * every live one. `paused` counts as live, so a paused plan never reads
+   * as one where no subscription runs. In single-subscription mode the
+   * current one; with `multipleSubscriptions` every live one. `paused` counts as live, so a paused plan never reads
    * as the free plan.
    */
   const liveSubscriptions = async (ctx: GenericQueryCtx<GenericDataModel>, userId: string): Promise<HeldSubscription[]> => {
@@ -121,13 +120,7 @@ export function createBillingFunctions(
       if (current) return markFree(ctx, await withChanges(ctx, [current]))
     }
     else {
-      const now = Date.now()
-      // The records lag the trial-end transition: a trial past its end is
-      // not live here either, so both modes agree on what is subscribed.
-      const live = (await reads.ownSubscriptions(ctx, userId)).filter(subscription =>
-        subscription.endedAt == null
-        && LIVE_SUBSCRIPTION_STATUSES.has(subscription.status)
-        && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now))
+      const live = (await reads.ownSubscriptions(ctx, userId)).filter(isHeld)
       if (live.length > 0) return markFree(ctx, await withChanges(ctx, live))
     }
     const pass = await passSubscription(ctx, userId)
@@ -143,7 +136,7 @@ export function createBillingFunctions(
   const formerPlan = async (ctx: GenericQueryCtx<GenericDataModel>, entityId: string): Promise<FormerPlan | null> => {
     const now = Date.now()
     for (const row of await reads.subscriptions(ctx, entityId)) {
-      if (row.provider === adapter.name || row.endedAt != null || !LIVE_SUBSCRIPTION_STATUSES.has(row.status) || row.amount === 0) continue
+      if (row.provider === adapter.name || !isHeld(row) || row.amount === 0) continue
       const endsAt = row.cancelAtPeriodEnd ? row.currentPeriodEnd : null
       const plan = adapter.planAt(row.provider, row.productId)
       if ((endsAt !== null && endsAt <= now) || (plan !== null && plan === catalogIds?.free)) continue

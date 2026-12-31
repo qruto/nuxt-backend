@@ -5,7 +5,7 @@ import type { BillingContext } from './context.js'
 import type { BillingCustomers, Caller } from './customers.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingEntity, EntityProfile } from './types/setup.js'
-import type { BillingSubscription } from './reads.js'
+import { type BillingSubscription, isHeld } from './reads.js'
 
 // The free plan, the app's own: no subscription at the provider. Every
 // billing entity starts it when it is created, through the workpool so a
@@ -13,7 +13,6 @@ import type { BillingSubscription } from './reads.js'
 // a cycle of grants in the ledger, its features the catalog's.
 
 /** Statuses of a subscription the entity still holds. */
-const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 /** Entities the backfill reads per page. */
 const BACKFILL_PAGE = 100
@@ -125,8 +124,7 @@ export function createFreePlan(
 
   /** The entity's subscriptions it still holds, as the records list them. */
   const liveSubscriptions = async (ctx: RunQueryCtx, userId: string): Promise<BillingSubscription[]> =>
-    (await reads.subscriptions(ctx, userId))
-      .filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
+    (await reads.subscriptions(ctx, userId)).filter(isHeld)
 
   /** Whether the entity holds a paid plan now, its trial included. */
   const paysForPlan = async (ctx: RunQueryCtx, userId: string): Promise<boolean> => {

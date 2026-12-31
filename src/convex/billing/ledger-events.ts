@@ -23,7 +23,7 @@ import type { ProviderOrder, Refund, ProviderSubscription } from './providers/re
 import { BillingHttpError } from './providers/types.js'
 import type { createRefunds } from './refunds.js'
 import type { RewardOrders } from './referral-orders.js'
-import { type BillingSubscription, LIVE_STATUSES } from './reads.js'
+import { type BillingSubscription, isHeld } from './reads.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { BillingEvent, BillingEventHook } from './types/setup.js'
 
@@ -177,7 +177,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
 
   /** Whether another plan of the entity's runs at the provider the app sells through, the free one aside. */
   const holdsAnother = async (ctx: RunWriteCtx, { entityId, subscriptionId }: PendingEffect): Promise<boolean> =>
-    (await reads.ownSubscriptions(ctx, entityId)).some(other => other.id !== subscriptionId && other.productId !== freePlan?.productId && other.endedAt === null && LIVE_STATUSES.has(other.status))
+    (await reads.ownSubscriptions(ctx, entityId)).some(other => other.id !== subscriptionId && other.productId !== freePlan?.productId && isHeld(other))
 
   /**
    * Whether an effect's news is not so: a late one's that is {@link OVERTAKEN},
