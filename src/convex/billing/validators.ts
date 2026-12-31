@@ -332,10 +332,10 @@ export const vWithdrawal = v.union(
 )
 
 /** What the cancel page sends (`CancellationRequest`). */
-export const cancellationRequestArgs = {
+export const vCancellationRequest = v.object({
   ...cancellationFields,
   human: v.optional(v.union(v.string(), v.null())),
-}
+})
 
 export const vAdminBilling = v.object({
   saveOffers: v.array(v.object({
