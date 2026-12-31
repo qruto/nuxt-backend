@@ -231,7 +231,8 @@ export default defineAppConfig({
       // plate of the same colour with its file's name.
       // The screen is positioned and comes after its copy button, so the button is lifted over it.
       // While the button shows its tick it cannot be pressed.
-      pre: { slots: { base: 'lcd lcd-page [--lcd-r:var(--r)] text-(--lcd-ink)', header: 'code-plate', filename: 'wrap-anywhere', copy: 'z-1 has-[[class*=copy-check]]:pointer-events-none' } },
+      // A long line is not broken: the block scrolls (`lcd-page`).
+      pre: { slots: { base: 'lcd lcd-page whitespace-pre [--lcd-r:var(--r)] text-(--lcd-ink)', header: 'code-plate', filename: 'wrap-anywhere', copy: 'z-1 has-[[class*=copy-check]]:pointer-events-none' } },
       codeGroup: { slots: { list: 'code-plate', indicator: 'slot slot-xs' } },
       // A step's number is a digit on a small screen of its own.
       steps: {

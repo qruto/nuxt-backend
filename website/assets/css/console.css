@@ -778,19 +778,63 @@
   }
 }
 
-/* A screen that is read line by line: code, a prompt. It is a screen like any
-   other, in a narrow socket: green glass by day, lit from above and deeper at its
-   foot, and paler than the first screen's, because it is read for longer. Its
-   pixels are drawn on it, the lines of a matrix both ways. */
+/* How far a block of code can still be scrolled each way: 1 while there is more
+   past that edge. */
+@property --more-start {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --more-end {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes more-start { to { --more-start: 1; } }
+@keyframes more-end { from { --more-end: 1; } }
+
+/* A screen that is read line by line: code, a prompt. It has no socket: one
+   line of its own shade round it, light along its top and a wall a pixel high
+   under its foot. Green glass by day, lit from above and deeper at its foot, and
+   paler than the first screen's, because it is read for longer. Its pixels are
+   drawn on it, the lines of a matrix both ways.
+   A long line runs past the edge and the glass scrolls sideways, never the page.
+   What lies over a screen would scroll away with the text, so the lines of the
+   pixels are in the glass itself, under the letters, and so is the shade at an
+   edge with more code behind it. */
 @utility lcd-page {
-  --lcd-rim: 3px;
-  --lcd-face:
-    linear-gradient(90deg, light-dark(rgb(0 90 40 / 0.035), transparent) 1px, transparent 1px) 0 0 / 3px 100% padding-box,
-    var(--lcd-page);
-  --lcd-relief:
-    inset 0 0 0 1px light-dark(color-mix(in srgb, var(--shade) 34%, transparent), var(--line)),
-    inset 0 2px 0 light-dark(var(--pale), color-mix(in srgb, var(--glint) 14%, transparent));
+  --tuck: light-dark(color-mix(in srgb, var(--shade) 30%, transparent), rgb(0 5 2 / 0.50));
+  --lcd-rim: 1px;
+  --lcd-edge: linear-gradient(var(--frame) 0 0);
+  --lcd-frame: var(--frame-foot);
+  --lcd-relief: inset 0 1px 0 var(--lit);
   --lcd-cast: 0 0 0 transparent;
+  --lcd-face:
+    linear-gradient(90deg, color-mix(in srgb, var(--tuck) calc(var(--more-start) * 100%), transparent), transparent 0.625rem) padding-box,
+    linear-gradient(270deg, color-mix(in srgb, var(--tuck) calc(var(--more-end) * 100%), transparent), transparent 0.625rem) padding-box,
+    var(--lcd-page);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--tone) 40%, transparent) transparent;
+
+  /* A block that fits has no timeline, and no shade. The time says nothing here,
+     but it has to be there: the build writes a missing one as 0s, and an
+     animation of no length is over before the scroll begins. */
+  @supports (animation-timeline: scroll(self inline)) {
+    animation: more-start 1ms linear both, more-end 1ms linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 1.5rem, calc(100% - 1.5rem) 100%;
+  }
+
+  &::after { content: none; }
+
+  /* Every line is as wide as the longest, so a marked one is lit to its end. */
+  & > code {
+    display: block;
+    width: max-content;
+    min-width: 100%;
+  }
 }
 
 /* A screen with no bezel, for one that runs from edge to edge: lit along its

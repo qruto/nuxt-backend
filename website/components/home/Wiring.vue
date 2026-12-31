@@ -86,7 +86,7 @@ watch(at, light, { flush: 'post' })
       >
         <div
           ref="code"
-          class="lines grid min-w-0 rounded-(--lcd-r) lg:[--bottom:var(--corner)] lg:[--end:var(--joint)] max-sm:[&_button]:hidden [&_.code-plate]:hidden [&_[data-wire]]:cursor-pointer [&_pre]:h-full [&_pre]:rounded-[inherit]! [&_pre]:[--lcd-rim:0px]! [&_pre]:px-2! [&_pre]:py-6! [&_pre]:text-xs [&_pre]:leading-[2] sm:[&_pre]:px-6! sm:[&_pre]:py-9! sm:[&_pre]:text-sm sm:[&_pre]:leading-[2.3] lg:[&_pre]:leading-[3.1] xl:[&_pre]:text-base max-sm:[&_.line:is(:nth-child(-n+3),:nth-child(odd))]:hidden [&>div]:my-0! [&>div]:h-full [&>div]:rounded-[inherit]"
+          class="lines grid min-w-0 grid-cols-[minmax(0,1fr)] rounded-(--lcd-r) lg:[--bottom:var(--corner)] lg:[--end:var(--joint)] max-sm:[&_button]:hidden [&_.code-plate]:hidden [&_[data-wire]]:cursor-pointer [&_pre]:h-full [&_pre]:rounded-[inherit]! [&_pre]:[--lcd-rim:0px]! [&_pre]:px-2! [&_pre]:py-6! [&_pre]:text-xs [&_pre]:leading-[2] sm:[&_pre]:px-6! sm:[&_pre]:py-9! sm:[&_pre]:text-sm sm:[&_pre]:leading-[2.3] lg:[&_pre]:leading-[3.1] xl:[&_pre]:text-[15px] max-sm:[&_.line:is(:nth-child(-n+3),:nth-child(odd))]:hidden [&>div]:my-0! [&>div]:h-full [&>div]:rounded-[inherit]"
           @click="pick"
         >
           <slot />

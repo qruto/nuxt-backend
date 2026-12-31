@@ -70,7 +70,8 @@ shines. What carries it differs:
   `--*-bloom` of a signal, a brighter colour than the lamp's, because light
   shows on a pale page only as colour. Code, which is read line by line in
   colours of its own, takes `lcd-page`: the same lit green by day, a few tones
-  paler, in a narrower bezel, with the lines of its pixels drawn both ways.
+  paler, with the lines of its pixels drawn both ways. It has no bezel: one line
+  round it, and a wall a pixel high under its foot.
 
 Every neutral has the green's hue. At night it is at almost no chroma, so the
 metal reads as one material with the screens. By day a grey beside green glass
@@ -235,8 +236,25 @@ rewrites the table):
 | `--lcd-warn` (display-p3) | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 4.76:1 | 7.72:1 | 4.5:1 |
 <!-- contrast:end -->
 
-The code inks (`shiki-themes.ts`) are measured against their well in the same
-test.
+The code inks (`shiki-themes.ts`) are measured in the same test, against their
+well and against the glass of a block at its lightest and at its foot.
+
+### Code
+
+Yellow is for the language's own words, green for values, and the metal's inks
+for the rest: names, functions, punctuation, comments. Red is left for what is
+wrong: an invalid token, a deleted line.
+
+| Ink | Is | Light | Dark |
+| --- | --- | --- | --- |
+| yellow | keywords, tags | `#786700` | `#facc15` |
+| green | strings | `#01662c` | `#4ade80` |
+| green, a step lighter | numbers, `true`, `undefined` | `#00733a` | `#86efac` |
+
+**By day the yellow of code is a gold, not the signal's orange.** `--warn` on
+green glass is the one warm thing on a cool page, and a keyword in it reads as a
+warning. The gold is as light as 4.5:1 allows, and bold: a thin stroke of it goes
+brown. At night it is the lit signal, in the text's own weight.
 
 ### Rules
 
@@ -303,6 +321,11 @@ missing.
   `stamp` part, so a label never gets hand-rolled tracking.
 - Inline code may break anywhere: Martian Mono is wide enough that a long name
   would push a phone page sideways.
+- **A line of a code block never breaks**: broken, it reads as two lines. The
+  block scrolls sideways, and the page doesn't. An edge with more code behind it
+  has a short shade, and a block that scrolls takes the focus, for the arrow keys
+  (`plugins/code-scroll.client.ts`: Safari doesn't give it by itself). Where the
+  copy button lies on the code, the line fades out before it.
 
 ---
 
@@ -315,7 +338,7 @@ of what it does:
 | --- | --- | --- |
 | **−1** a well | what a reader fills or has chosen, and what a value sits in: `slot`, `field`, the chosen row | a deeper tint of the very face it is cut in, shade under its top edge, a lit lip below |
 | **0** the ground | the page, a place to go | nothing |
-| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, its floor in the shade of the screen's own colour: darkest for a few pixels under its upper wall, even below that, with a crisp dark edge over it and a lit lip under it. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
+| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, its floor in the shade of the screen's own colour: darkest for a few pixels under its upper wall, even below that, with a crisp dark edge over it and a lit lip under it. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket; nor has a block of code, which stands in the middle of a text: it has a 1px `--frame`, round its filename plate too, and a 1px wall under its foot |
 | **2** a key | what a reader presses: `k`, `cap`, the keys of a list | a 1px wall under its face, whatever its size; a key as large as a card (`keycap`) and a maker's `cap` stand on 2px |
 
 **A material has six colours, and a level has one recipe.** What a part is made
@@ -508,7 +531,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `tab` | a tab standing on the well it fills. The open one is one piece with the well: one floor, one rim, and a curve where the two meet. It is a radio's label, so it takes the arrow keys and answers before the page is alive | on what holds both, `tabbed` (a floor nothing shows through, so the two can overlap); `--tab-h`, `--tab-px`, `--tab-fs` |
 | `led` | an LED: a dome lit from above, a thin ring of its own colour, deeper, and no halo | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat: a 3px tube, white along its middle and deeper at both walls. Every lit line of the chrome is one, and each lies on an edge: beside the section in the contents, under an h2, at the edge of a callout | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
-| `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (code: a paler green glass by day, with its pixels drawn), `lcd-mark` (the house mark: a matrix as small as a key, a pixel to a unit of the chest), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-bare` (no socket, edge to edge: the homepage's last block) |
+| `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (code: a paler green glass by day, with its pixels drawn, in one thin line; it scrolls sideways), `lcd-mark` (the house mark: a matrix as small as a key, a pixel to a unit of the chest), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-bare` (no socket, edge to edge: the homepage's last block) |
 | `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around them and `--split` (half of it) between them. The corners where they meet are `--joint`; pieces side by side say which side meets (`--top`, `--end`, `--bottom`, `--start`). A hue is set on it, and a signal on it and on the glass | — |
 | `lcd-row` | one line of the LCD | — |
 | `dots` | the unlit dots of a matrix display, `--dot` apart | — |

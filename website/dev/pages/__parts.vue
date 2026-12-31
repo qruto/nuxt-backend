@@ -465,10 +465,11 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             </p>
           </div>
         </div>
-        <div class="lcd lcd-page p-5">
-          <p class="text-sm text-(--lcd-ink)">
-            A screen read line by line: code, a prompt.
-          </p>
+        <div>
+          <div class="code-plate px-4 py-2 text-sm">
+            a-file.ts
+          </div>
+          <pre class="lcd lcd-page [--lcd-r:0_0_var(--r)_var(--r)] px-4 py-3 text-sm text-(--lcd-ink)"><code>A screen read line by line: code, a prompt. A line that is too long for it goes on past the edge, and the screen scrolls sideways.</code></pre>
         </div>
         <Mark class="lcd-mark" />
         <div class="search-screen lcd menu">

@@ -352,13 +352,24 @@ a, button, summary, [role="button"], label { touch-action: manipulation; }
 
 /* The copy button is absolutely positioned at the block's top-right corner
    with no gutter reserved for it, and below `lg` it is permanently visible
-   (Nuxt UI only fades it in on hover from `lg` up). On a phone it therefore
-   landed ON the first line of code — over `--prod` in
-   `npx nuxt-backend doctor --prod`, for one. Reserve its lane instead: on a
-   block WITH a filename the button sits on the plate, so the plate takes the
-   inset; on a block without one it sits on the code, so the `pre` does. */
+   (Nuxt UI only fades it in on hover from `lg` up). On a block WITH a filename,
+   or in a group of them, the button sits on the plate, so the plate takes the
+   inset. On a block without one it would lie on the first line of code, over
+   `--prod` in `npx nuxt-backend doctor --prod`, for one. So that block keeps a
+   lane for it: the last letters scroll clear of it, and the glass lies over the
+   text there once more, so a longer line runs out before the button and not
+   under it. */
 div.code-plate { padding-right: 3.25rem; }
-div:not(:has(> .code-plate)) > pre.lcd-page { padding-right: 3.25rem; }
+div:not(:has(> .code-plate), .code-plate ~ *) > pre.lcd-page { padding-right: 3.25rem; }
+div:has(> pre.lcd-page):not(:has(> .code-plate), .code-plate ~ *)::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: calc(var(--r) - 1px);
+  background: var(--lcd-page);
+  mask: linear-gradient(270deg, #000 2.75rem, transparent 4rem);
+  pointer-events: none;
+}
 
 /* The docs assistant's field over a page. Docus's AssistantFloatingInput
    takes no styling from outside (test/docs/docus-copies.test.ts pins its

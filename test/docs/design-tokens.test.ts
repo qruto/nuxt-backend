@@ -61,8 +61,21 @@ describe('code', () => {
 
   // The button is laid over the block: the glass has to be the class app.css looks for.
   it('keeps its first line clear of the copy button', () => {
-    const glass = /^div:not\(:has\(> \.code-plate\)\) > pre\.([\w-]+) \{ padding-right/m.exec(read('website/app.css'))?.[1]
+    const glass = /^div:not\(:has\(> \.code-plate\), \.code-plate ~ \*\) > pre\.([\w-]+) \{ padding-right/m.exec(read('website/app.css'))?.[1]
     expect(glass).toBeDefined()
     expect(read('website/app.config.ts')).toMatch(new RegExp(`\\bpre: \\{ slots: \\{ base: '[^']*\\b${glass}\\b[^']*', header: 'code-plate'`))
+  })
+
+  it('is in the inks design.md lists', () => {
+    const doc = designDoc()
+    for (const role of ['word', 'ok', 'okAlt'] as const) {
+      expect(doc).toContain(`| \`${codeInk.light[role]}\` | \`${codeInk.dark[role]}\` |`)
+    }
+  })
+
+  // Nuxt UI breaks a long line, and the glass is what scrolls instead.
+  it('scrolls a long line and never breaks it', () => {
+    expect(read('website/app.config.ts')).toMatch(/\bpre: \{ slots: \{ base: 'lcd lcd-page whitespace-pre /)
+    expect(/@utility lcd-page \{[^&]*\n {2}overflow-x: auto;/.exec(read('website/assets/css/console.css'))).not.toBeNull()
   })
 })

@@ -116,13 +116,18 @@
   --lcd-page-lit:    light-dark(#e9fff0, var(--lcd-lit));
   --lcd-page-ground: light-dark(#d2fddf, var(--lcd-ground));
   --lcd-page-foot:   light-dark(#bffbd1, var(--lcd-foot));
-  --lcd-page: linear-gradient(180deg, var(--lcd-page-lit), var(--lcd-page-ground) min(45%, var(--fall)), var(--lcd-page-foot));
+  --lcd-page-glass: linear-gradient(180deg, var(--lcd-page-lit), var(--lcd-page-ground) min(45%, var(--fall)), var(--lcd-page-foot));
   /* The glass of a menu, which opens out of a white key: near-white by day. */
   --lcd-sheet-lit:  light-dark(#ffffff, var(--lcd-lit));
   --lcd-sheet-foot: light-dark(#f0fcf3, var(--lcd-foot));
   --lcd-sheet: linear-gradient(180deg, var(--lcd-sheet-lit), light-dark(var(--lcd-sheet-lit), var(--lcd-ground)) min(45%, var(--fall)), var(--lcd-sheet-foot));
   --lcd-sheen:  light-dark(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05));
   --lcd-scan:   light-dark(rgb(0 90 40 / 0.045), rgb(2 12 7 / 0.20));
+  /* That glass with the lines of its pixels drawn on it, both ways by day. */
+  --lcd-page:
+    linear-gradient(0deg, var(--lcd-scan) 1px, transparent 1px) 0 0 / 100% 3px padding-box,
+    linear-gradient(90deg, light-dark(rgb(0 90 40 / 0.035), transparent) 1px, transparent 1px) 0 0 / 3px 100% padding-box,
+    var(--lcd-page-glass);
   --lcd-bezel:  light-dark(#8fdcab, #203328);
   --lcd-ok:     light-dark(#015e28, #4ade80);
   --lcd-warn:   light-dark(#a03c00, #facc15);
@@ -506,6 +511,10 @@
   --go-wall: light-dark(color-mix(in oklab, var(--tone) 74%, #04120a), color-mix(in oklab, var(--tone) 56%, #04120a));
   --go-ink: light-dark(color-mix(in oklab, var(--light) 8%, #fff), color-mix(in oklab, var(--tone) 16%, #04120a));
   --go-rim: light-dark(color-mix(in srgb, color-mix(in oklab, var(--light) 62%, #fff) 52%, transparent), rgb(255 255 255 / 0.46));
+  /* The one line round a screen with no socket, a block of code and its plate:
+     a pixel of the glass's own shade, and under its foot the wall it stands on. */
+  --frame: light-dark(color-mix(in oklab, var(--shade) 62%, #fff), color-mix(in oklab, var(--light) 30%, #14211a));
+  --frame-foot: 0 1px 0 var(--key-wall);
   /* The socket a screen stands in: a cut in the page, its floor in the shade of
      the screen's own colour, darkest for a few pixels under its upper wall and
      even below that. The edge over it is dark, and the lip under it catches the
