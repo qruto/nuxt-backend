@@ -346,7 +346,7 @@
       "bestValue": "Best value",
       "oneTime": "One-time payment",
       "includesPlan": "Everything in {plan}, with nothing to renew",
-      "endsSubscription": "Your subscription ends with the period you paid for.",
+      "endsSubscription": "Your current subscription won't renew.",
       "buy": "Buy",
       "signInToBuy": "Sign in to buy",
       "owned": "Yours for good",

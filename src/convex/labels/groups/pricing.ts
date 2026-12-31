@@ -56,7 +56,7 @@ const PRICING_LABELS = {
   oneTime: 'One-time payment',
   includesPlan: 'Everything in {plan}, with nothing to renew',
   // To a subscriber of the plan it holds: what happens to the subscription.
-  endsSubscription: 'Your subscription ends with the period you paid for.',
+  endsSubscription: 'Your current subscription won\'t renew.',
   buy: 'Buy',
   signInToBuy: 'Sign in to buy',
   // In place of the button of a plan or a pack the workspace owns for good.

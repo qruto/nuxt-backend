@@ -346,7 +346,7 @@
       "bestValue": "Meilleure offre",
       "oneTime": "Paiement unique",
       "includesPlan": "Tout ce qu’inclut {plan}, sans renouvellement",
-      "endsSubscription": "Votre abonnement prend fin avec la période déjà payée.",
+      "endsSubscription": "Votre abonnement actuel ne sera pas renouvelé.",
       "buy": "Acheter",
       "signInToBuy": "Se connecter pour acheter",
       "owned": "À vous pour toujours",
