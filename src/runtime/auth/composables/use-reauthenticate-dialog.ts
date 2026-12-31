@@ -23,8 +23,9 @@ export interface UseReauthenticateDialogReturn extends UseReauthenticationReturn
 
 /**
  * `<ReauthenticateDialog>` without its markup: `useReauthentication` as the
- * dialog runs it, open only in the one dialog whose turn it is, with
- * whether this browser can use a passkey and the dialog's words.
+ * dialog runs it, with the dialog's words. Of several dialogs on a page,
+ * only the one whose turn it is opens. It also says whether this browser can
+ * use a passkey.
  *
  * @example
  * ```ts

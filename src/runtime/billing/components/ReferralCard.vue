@@ -7,15 +7,13 @@ import { useApiNamespace } from '../../core/utils/namespace'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
- * A person's referral link, with copy and share buttons and the disclosure of
- * the reward: the link is `/r/<code>` on this site, made the first time
- * the card is read. The share text says what both sides get, as endorsement
- * rules ask; pass `shareText` to say it your own way (keep the incentive in
- * it). Beneath, the friends the link brought by state, and the person's
- * choice to carry their code on the pages they share. Nothing renders for a
- * signed-out visitor, nor in an app whose `defineBackend` has no
- * `referrals` key. Words come from the `referral` labels;
- * `useReferrals()` is its logic, for a card of your own.
+ * A person's referral link, with copy and share buttons and what the reward
+ * is. The link is `/r/<code>` on this site, made the first time the card is
+ * read, and the share text says what both sides get, as endorsement rules
+ * ask. Below it are the friends the link brought, by state, and the person's
+ * choice to add their code to the pages they share. It renders nothing for a
+ * signed-out visitor, or in an app whose `defineBackend` has no `referrals`
+ * key. To write your own markup, use `useReferrals`.
  *
  * @example
  * ```vue
@@ -24,7 +22,7 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
  */
 defineOptions({ name: 'ReferralCard' })
 const props = withDefaults(defineProps<{
-  /** The text shared beside the link. Default: what both sides get, from the `referral` labels. */
+  /** The text shared beside the link. Default: what both sides get, from the `referral` labels. Keep the incentive in a text of your own. */
   shareText?: string
   /** Copy for this card, over `appConfig.backend.labels.referral` and the translations. */
   labels?: LabelOverrides<BackendLabels['referral']>

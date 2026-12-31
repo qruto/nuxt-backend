@@ -249,8 +249,8 @@ describe('getBackendError', () => {
 
   it('says what to do per reason where the code\'s own label would mislead', () => {
     const label = (data: Record<string, string>) => getBackendError(new ConvexError(data))!.message
-    expect(label({ code: 'not_ready', reason: 'no_customer' })).toBe('Nothing to show yet — this opens after your first purchase.')
-    expect(label({ code: 'not_ready', reason: 'not_synced' })).toMatch(/^Nothing to show yet — /)
+    expect(label({ code: 'not_ready', reason: 'no_customer' })).toBe('Nothing to show yet. This opens after your first purchase.')
+    expect(label({ code: 'not_ready', reason: 'not_synced' })).toMatch(/^Nothing to show yet\. /)
     expect(label({ code: 'not_ready', reason: 'something_new' })).toBe('Nothing to show yet.')
     // Only a provider's refusal may pass on a retry.
     expect(label({ code: 'unavailable', service: 'billing', reason: 'provider_refused' })).toMatch(/Try again/)

@@ -138,12 +138,12 @@ function reloadAs(options: AdminListOptions, heard: () => void): void {
 
 /**
  * `<AdminUsers>` without its markup: every account a page at a time, the
- * search, the account open in the drawer, and what an administrator does
- * to it (its role, a ban, its sessions, acting as it), one at a time,
- * behind a recent sign-in where it needs one. That sign-in is asked for
- * through `<ReauthenticateDialog>`, which `<AppShell>` brings. Without either
- * on the page, an action that needs one rejects at once with
- * `reauthentication_required`.
+ * search, and the account open in the drawer. An administrator changes its
+ * role, bans it, ends its sessions or acts as it, one action at a time.
+ *
+ * An action that needs a recent sign-in asks for it through
+ * `<ReauthenticateDialog>`, which `<AppShell>` brings. Without either on the
+ * page, it rejects at once with `reauthentication_required`.
  *
  * @example
  * ```ts

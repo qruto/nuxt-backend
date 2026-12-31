@@ -48,7 +48,7 @@ describe('packaged templates', () => {
       expect(message.text).toContain('123456')
     }
     expect(PACKAGED_EMAIL_TEMPLATES.welcome({ email: 'a@b.com', name: 'Ada' }, context).text)
-      .toBe('Welcome, Ada! Your account is ready — thanks for joining us.\n\n— Sent by app.example.com')
+      .toBe('Welcome, Ada! Your account is ready. Thanks for joining us.\n\n— Sent by app.example.com')
     expect(PACKAGED_EMAIL_TEMPLATES.welcome({ email: 'a@b.com', name: '' }, context).text).toMatch(/^Welcome! /)
   })
 
@@ -142,7 +142,7 @@ describe('the footer', () => {
   it('names the host alone when there is no brand name, and nothing without a site', () => {
     expect(welcome('https://app.example.com').text).toMatch(/\n\n— Sent by app\.example\.com$/)
     const bare = welcome('')
-    expect(bare.text).toBe('Welcome, Ada! Your account is ready — thanks for joining us.')
+    expect(bare.text).toBe('Welcome, Ada! Your account is ready. Thanks for joining us.')
     expect(bare.html).not.toContain('<a ')
   })
 })

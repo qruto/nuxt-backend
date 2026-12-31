@@ -29,11 +29,11 @@ export interface CatalogCreditGrant {
 }
 
 /**
- * What a meter counts, as the packaged labels name it: its word for each
- * plural category of the language (`Intl.PluralRules`), `one` and
- * `other` at least — `{ one: 'page', other: 'pages' }`. A language with
- * more forms names them too (`few` and `many` in Russian); a category it
- * leaves out reads as `other`, and a heading as `other` with a capital.
+ * What a meter counts, as the packaged labels name it: its word for each plural
+ * category of the language (`Intl.PluralRules`), `one` and `other` at least,
+ * such as `{ one: 'page', other: 'pages' }`. A language with more forms names
+ * them too (`few` and `many` in Russian); a category it leaves out reads as
+ * `other`, and a heading as `other` with a capital.
  */
 export interface MeterUnit {
   one: string
@@ -47,9 +47,9 @@ export interface MeterUnit {
 /** A usage meter, keyed by the event name spends use (`spendCredits({ meter })`). */
 export interface CatalogMeter {
   /**
-   * How events aggregate: `'sum'` (default) sums `property` across events —
-   * multi-credit spends in one event; `'count'` counts events (1 credit per
-   * event, not refundable).
+   * How events aggregate: `'sum'` (default) adds up `property` across events,
+   * and `'count'` counts 1 credit per event. With `'sum'` one event can spend
+   * several credits. A spend on a `'count'` meter is not refundable.
    */
   aggregation?: 'sum' | 'count'
   /** The metadata property summed by `'sum'` meters. Default `'amount'`. */
@@ -126,8 +126,8 @@ export function providerTrialOf(trial: CatalogTrial | undefined): { interval: 'd
 }
 
 /**
- * A metered price billed on top of the plan's fixed price — pay-as-you-go
- * overage, charged at the end of each cycle for what the meter recorded.
+ * A metered price billed on top of the plan's fixed price, for pay-as-you-go
+ * overage. It is charged at the end of each cycle for what the meter recorded.
  *
  * This is the *other* way to sell a meter: `credits` prepays an allowance the
  * credit ledger grants per cycle, `usage` bills what is spent past it. A
@@ -141,7 +141,7 @@ export interface CatalogUsagePrice {
   meter: string
   /**
    * Price per unit in cents. Pass a string for sub-cent precision (up to 12
-   * decimal places) — a number would lose it.
+   * decimal places), since a number would lose it.
    */
   unitAmount: number | string
   /** Never charge more than this many cents per cycle, however much is used. */
@@ -149,8 +149,8 @@ export interface CatalogUsagePrice {
 }
 
 /**
- * A field the checkout collects and stores on the order/subscription — the
- * answers ride along to the provider dashboard and the webhook payloads.
+ * A field the checkout collects and stores on the order or subscription. The
+ * answers also reach the provider dashboard and the webhook payloads.
  */
 export interface CatalogCustomField {
   /** Input type. `'select'` needs {@link CatalogCustomField.options}. */
@@ -221,7 +221,7 @@ export type CatalogCurrencyPrices = Record<string, CatalogPlanPrices>
 export type CatalogPackPrices = Record<string, number>
 
 /**
- * A plan's credit grant, given every billing cycle — a month on the monthly
+ * A plan's credit grant, given every billing cycle: a month on the monthly
  * price, a year on the yearly one. `units` as a number is the monthly
  * allowance, and the yearly product grants twelve times it once a year;
  * `{ month, year }` sets each cycle's grant yourself.
@@ -281,25 +281,25 @@ export interface CatalogPlan {
    */
   trial?: CatalogTrial
   /**
-   * Grant the plan's credits a month at a time on its yearly price too: the
+   * Grant the plan's credits a month at a time on its yearly price too. The
    * price is charged once a year, and the credit ledger grants a month of
-   * credits at each month of it. The plan stays a yearly one, so a
-   * cancellation takes effect when the paid year ends. On Polar,
-   * `billing sync` also sets the yearly product's own meter cycle as it
-   * creates the product, so `usage` is invoiced every month; Polar never
-   * changes a product's meter cycle afterwards.
+   * credits at each month of it. The plan stays a yearly one, so a cancellation
+   * takes effect when the paid year ends. On Polar, `billing sync` also sets
+   * the yearly product's own meter cycle as it creates the product, so `usage`
+   * is invoiced every month; Polar never changes a product's meter cycle
+   * afterwards.
    */
   meterCycle?: 'month'
   /** Metered prices charged on top of the fixed price (pay-as-you-go overage), every cycle. */
   usage?: CatalogUsagePrice[]
   /**
-   * Make the plan giftable as a pass, for these lengths: someone buys it once
-   * and a workspace on the free plan holds it for that long, with no card and
-   * no renewal. The pass is the backend's own record, with no subscription
-   * at the provider. What the buyer pays for is a private one-time product
-   * per length, which `billing sync` makes (the months at the monthly price,
-   * 12 at the yearly one when the plan has it) and which carries none of the
-   * plan's benefits; on Creem it makes none. Needs a free plan to return to.
+   * Make the plan giftable as a pass, bought once for one of these lengths. A
+   * workspace on the free plan then holds it for that long, with no card and no
+   * renewal. The pass is the backend's own record, with no subscription at the
+   * provider. What the buyer pays for is a private one-time product per length,
+   * which `billing sync` makes (the months at the monthly price, 12 at the
+   * yearly one when the plan has it) and which carries none of the plan's
+   * benefits; on Creem it makes none. Needs a free plan to return to.
    *
    * @experimental
    */
@@ -309,11 +309,10 @@ export interface CatalogPlan {
   /** Checkout field keys (from {@link Catalog.customFields}) to collect. */
   customFields?: string[]
   /**
-   * Retire the plan: `billing sync` archives its products, so nobody new
-   * can check out or switch to it, while everyone subscribed keeps it,
-   * renews on it and can switch away. Keep a retired plan in the catalog —
-   * its ids stay in the generated map, so a subscriber's plan still reads
-   * back by its key.
+   * Retire the plan: `billing sync` archives its products, so nobody new can
+   * check out or switch to it, while everyone subscribed keeps it, renews on it
+   * and can switch away. Keep a retired plan in the catalog: its ids stay in
+   * the generated map, so a subscriber's plan still reads back by its key.
    */
   retired?: boolean
   /**
@@ -348,11 +347,11 @@ export interface CatalogPack {
 }
 
 /**
- * A feature benefit, gated by its key: in a function with
- * the `feature: key` field or `backend.billing.requireFeature(ctx, key)`, in
- * the UI with `useFeatures().has(key)` and `<Gate feature>`. Pushed
- * as the provider's native feature-flag benefit; the catalog key rides along
- * in the benefit metadata, which is what every gate matches on.
+ * A feature benefit, gated by its key: in a function with the `feature: key`
+ * field or `backend.billing.requireFeature(ctx, key)`, in the UI with
+ * `useFeatures().has(key)` and `<Gate feature>`. Pushed as the provider's
+ * native feature-flag benefit; the catalog key is in the benefit metadata,
+ * which is what every gate matches on.
  */
 export interface CatalogFeature {
   description: string
@@ -388,13 +387,13 @@ export function grantsFeature(benefit: FeatureBenefit, feature: string): boolean
 }
 
 /**
- * A quota: how many of a thing a billing entity may hold at once — projects,
- * boards, sites — counted where the thing is made and given back where it
- * is removed. It never resets on a billing period: an allowance per period
- * is what credits and meters are for. Each plan says how many it allows
- * ({@link CatalogPlan.quotas}); one it does not name allows none. Never
- * people: a quota on members, seats, users, teammates, collaborators,
- * guests or people is refused, since a plan here is never priced per seat.
+ * A quota: how many of a thing (projects, boards, sites) a billing entity may
+ * hold at once. It is counted where the thing is made and given back where it
+ * is removed. It never resets on a billing period: an allowance per period is
+ * what credits and meters are for. Each plan says how many it allows
+ * ({@link CatalogPlan.quotas}); one it does not name allows none. Never people:
+ * a quota on members, seats, users, teammates, collaborators, guests or people
+ * is refused, since a plan here is never priced per seat.
  *
  * @experimental
  */

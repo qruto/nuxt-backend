@@ -335,7 +335,7 @@ describe('the referral link\'s page', () => {
     await flushPromises()
     expect(state(used)).toBe('ignored')
     expect(part(used, 'landing-status').attributes('role')).toBe('status')
-    expect(part(used, 'landing-status').text()).toBe('This invitation could not be used, and you can go on without it.')
+    expect(part(used, 'landing-status').text()).toBe('This invitation couldn\'t be used. You can go on without it.')
     expect(part(used, 'landing-continue').exists()).toBe(true)
   })
 
@@ -347,7 +347,7 @@ describe('the referral link\'s page', () => {
     await flushPromises()
     expect(state(wrapper)).toBe('ignored')
     expect(part(wrapper, 'landing-status').attributes('role')).toBe('alert')
-    expect(part(wrapper, 'landing-status').text()).not.toBe('This invitation could not be used, and you can go on without it.')
+    expect(part(wrapper, 'landing-status').text()).not.toBe('This invitation couldn\'t be used. You can go on without it.')
   })
 
   it('claims once on its own when the sign-in it sent the visitor to returns here', async () => {

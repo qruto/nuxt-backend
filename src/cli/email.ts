@@ -293,7 +293,7 @@ export async function runEmailSyncCommand(rootDir: string, options: EmailSyncCom
 export const emailSync = withContract('email sync', {
   sideEffects: ['writes provider accounts', 'writes the dev deployment'],
   byFlag: { '--prod --yes': ['writes provider accounts', 'writes production'] },
-  data: '`{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`: `webhook.secret` is `stored`, `not-stored` or `none`, never the value, and `inbound` the support inbox, or `null`',
+  data: '`{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. `inbound` is the support inbox, or `null`',
   exitCodes: {
     3: '`EMAIL_API_KEY` is not set on the deployment, or may only send',
   },

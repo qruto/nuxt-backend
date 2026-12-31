@@ -92,16 +92,16 @@ function normalizePage<Item>(result: BillingPage<Item> | Item[] | null | undefin
 }
 
 /**
- * The reactive paging both provider-history composables need — `useOrders`
- * and `useUsage` differ only in what they fetch. The packaged functions page
- * by cursor, so it keeps where each page read so far starts; a function that
- * answers no cursor is asked by page number, and its totals are taken as said.
+ * The reactive paging behind `useOrders` and `useUsage`, which differ only
+ * in what they fetch. The packaged functions page by cursor, so it keeps
+ * where each page read so far starts. A function that answers no cursor is
+ * asked by page number, and its totals are taken as said.
  *
- * Loads run in the browser only (they need a Convex client and the signed-in
- * identity), never reject — a failure lands in `error` as `failureOf` reads
- * it, so a permanently mounted history panel cannot break a page — and stay
- * put when `fetchPage` is `null`, which is how an undeployed backend
- * function degrades. Must be called during component setup.
+ * Loads run in the browser only, because they need a Convex client and the
+ * signed-in identity. They never reject: a failure shows in `error` as
+ * `failureOf` reads it, so a permanently mounted history panel cannot break
+ * a page. They stay put when `fetchPage` is `null`, which is how an
+ * undeployed backend function degrades. Call it during component setup.
  */
 export function createProviderPager<Item>(
   fetchPage: PageFetcher<Item> | null,

@@ -114,13 +114,16 @@ export interface UseGiftFormReturn {
 }
 
 /**
- * The gift form without its markup: a credit pack or a plan pass with its
- * length (the lengths the plan is gifted for, at their live prices), the
- * recipient, a note and a delivery day, and the send, which signs a
+ * `<GiftForm>` without its markup: what to give, who receives it and when,
+ * and the checkout that pays for it. The gift is a credit pack, or a plan
+ * pass for one of the lengths the plan is gifted for, at its live price. The
+ * form takes the recipient, a note and a delivery day. Sending signs a
  * visitor in and brings them back, then opens the purchaser's checkout
- * over `useGifts().send`. The purchaser comes back with `?sent=1`, read as
- * `sent`, or as `failed` when the provider says the payment did not go
- * through. What `<GiftForm>` renders, and the packaged `/gifts` page shows.
+ * through `useGifts().send`.
+ *
+ * The purchaser comes back with `?sent=1`, read as `sent`, or as `failed`
+ * when the provider says the payment did not go through. The packaged
+ * `/gifts` page shows the form.
  *
  * @experimental
  *

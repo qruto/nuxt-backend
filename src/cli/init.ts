@@ -90,7 +90,7 @@ function readByInit(rootDir: string): string[] {
 
 export const init = withContract('init', {
   sideEffects: ['writes project files'],
-  data: '`{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency }`, or with `--agents` `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`, where `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names, and `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null',
+  data: '`{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency }`. With `--agents`, it is `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`. `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names. `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null',
   exitCodes: {
     0: 'done: every file written, or already in place',
     1: 'a file could not be written, or AGENTS.md was left alone: its nuxt-backend markers don\'t pair up',

@@ -9,22 +9,24 @@ import { provideReauthenticateDialogContext, type ReauthenticateDialogSlots } fr
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
- * "Confirm it's you": the dialog a sensitive action opens when the server
- * refuses it as `reauthentication_required`. The person signs in again
- * with a passkey, or with a code emailed to the account's own address (then
- * the authenticator app's code, for an account with one), and the action runs once more (`useReauthentication().withReauthentication`).
- * The code request passes the bot check as the sign-in form's does: when
- * the challenge asks for a click, its widget shows inside this dialog,
- * where the person can reach it.
+ * The "Confirm it's you" dialog, which opens when the server refuses an
+ * action with `reauthentication_required`. The person signs in again with a
+ * passkey or a code emailed to the account's own address, then the
+ * authenticator app's code if the account has one. The action then runs once
+ * more (`useReauthentication().withReauthentication`). When the bot check on
+ * the code request asks for a click, its widget shows inside the dialog,
+ * where the person can reach it. Mount the dialog yourself only in a layout
+ * without `<AppShell>`, or to give it slots or labels of your own.
  *
- * A native modal `<dialog>`: it takes focus on its first control, keeps it
- * inside, closes on Escape or "Cancel" (what waits then rejects with the
- * refusal), and gives focus back to the control that had it. `<AppShell>`
- * brings it when an action first needs it, and the packaged settings
- * components and the admin console carry their own: mount one yourself only
- * in a layout without `<AppShell>`, or to give it slots or labels of your
- * own. Of every one on the page only one opens, yours before the shell's.
- * The logic is `useReauthenticateDialog`, so markup of your own can do the same.
+ * It's a native modal `<dialog>`. It takes focus on its first control, keeps
+ * it inside, closes on Escape or "Cancel", and gives focus back to the
+ * control that had it. When it's canceled, what waits rejects with the
+ * refusal.
+ *
+ * `<AppShell>` renders it when an action first needs it, and the packaged
+ * settings components and the admin console render their own. Only one of
+ * them opens at a time, yours before the shell's. To write your own markup,
+ * use `useReauthenticateDialog`.
  *
  * @example
  * ```vue

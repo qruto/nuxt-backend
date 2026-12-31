@@ -25,7 +25,7 @@ const AUTH_LABELS = {
   verify: 'Verify',
   verifying: 'Verifying…',
   back: 'Back',
-  passkeyOffer: 'Save a passkey on this device to sign in instantly next time.',
+  passkeyOffer: 'Save a passkey on this device, and sign in without a code next time.',
   // After a recovery: the passkey can't be skipped.
   passkeyRequired: 'Save a new passkey on this device to finish signing in.',
   // Shown once, after a recovery used the old one.

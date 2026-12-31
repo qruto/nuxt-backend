@@ -7,22 +7,22 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { focusDropped, holdsFocus, returnFocus } from '../../core/utils/focus-return'
 
 /**
- * Join the waitlist: the address, your questions, the launch-news box
- * (unticked), then the sign-in code that proves the address, then the
- * person's place, a link to share and a way to leave. It runs the steps of
- * `useWaitlist()` and renders one slot per step (`join`, `verify`,
- * `status`), each given that object, around the parts `WaitlistJoin`,
- * `WaitlistCode` and `WaitlistPlace` (which renders `WaitlistShare`), each
- * replaced everywhere by a same-named component of the app's. A friend's
- * link the visitor came through is shown beside the form, and can be
- * dropped.
- * The logic is `useWaitlist`, so markup of your own can do the same.
+ * The form a person joins the waitlist with, from their address to their
+ * place in line. It asks for the address, your questions and an unticked
+ * launch-news box, then for the sign-in code that proves the address. After
+ * that it shows the person's place, a link to share and a way to leave. A
+ * friend's link the visitor came through shows beside the form, and they can
+ * drop it. Each step (`join`, `verify`, `status`) has a slot that receives
+ * `useWaitlist()`, which is also the logic for markup of your own.
+ *
+ * It's built from the parts `WaitlistJoin`, `WaitlistCode` and
+ * `WaitlistPlace` (which renders `WaitlistShare`). A component of yours with
+ * the same name replaces one everywhere.
  *
  * The same steps run on the sign-in page, where a new address in early
- * access lands on `<AuthForm>`'s `waitlisted` step. The `/waitlist` page
- * renders this form in early access, and follows a place by its status
- * link. Semantic markup with
- * `data-waitlist` attributes for styling.
+ * access gets `<AuthForm>`'s `waitlisted` step. The `/waitlist` page renders
+ * this form in early access, and follows a place by its status link. Style
+ * it by its `data-waitlist` attributes.
  *
  * @example
  * ```vue
