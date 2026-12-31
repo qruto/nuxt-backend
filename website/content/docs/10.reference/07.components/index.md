@@ -104,6 +104,7 @@ This table is generated from the rows that the contract tests check. It gives ea
 | `<AcceptInvitation>` | `data-invitation` | `invitation` | `loading`, `ready`, `accepted`, `declined`, `missing`, `error` | `accepted`, `declined`, `error` | loading, ready, pending, accepted, declined, missing, error |
 | `<JoinWorkspace>` | `data-invitation` | `invitation` | `loading`, `ready`, `joined`, `member`, `closed`, `error` | `joined`, `error` | loading, ready, refused, pending, joined, member, closed, error |
 | `<ApiKeySettings>` | `data-api-keys` | `apiKeys` | `header`, `key` | `created`, `updated`, `replaced`, `revoked`, `error` | ready, empty, pending, error, refused |
+| `<WebhookSettings>` | `data-webhooks` | `webhooks` | `header`, `webhook` | `added`, `updated`, `replaced`, `removed`, `error` | ready, empty, pending, error, refused |
 | `<PricingTable>` | `data-pricing` | `pricing` | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `lifetime`, `packs`, `pack`, `portal`, `error`, `footer` | `update:interval`, `checkout-opened`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` | loading, empty, soon, ready, yearly, currencies, promotion, lifetime, pending, confirm-cancel, error, refused |
 | `<BillingCheckoutLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
 | `<BillingPortalLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
@@ -168,6 +169,7 @@ Each component has a section on its family's page: the page that renders it, its
 | [`<AcceptInvitation>`](/docs/reference/components/workspaces#acceptinvitation) | Workspaces and admin | Where an invited person accepts or declines a workspace invitation. |
 | [`<JoinWorkspace>`](/docs/reference/components/workspaces#joinworkspace) | Workspaces and admin | What a workspace's invite link opens (`/join#<token>`). |
 | [`<ApiKeySettings>`](/docs/reference/components/workspaces#apikeysettings) | Workspaces and admin | The active workspace's API keys, for whoever manages them: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off. |
+| [`<WebhookSettings>`](/docs/reference/components/workspaces#webhooksettings) | Workspaces and admin | The active workspace's webhooks, for whoever manages them: which other systems hear what happens in the app, how each one stands, what was sent to it, and the forms that add one, change it and give it a new secret. |
 | [`<AuditLog>`](/docs/reference/components/workspaces#auditlog) | Workspaces and admin | The activity trail as a list, one page at a time. |
 | [`<PricingTable>`](/docs/reference/components/billing#pricingtable) | Billing | A complete pricing table with plans, packs and checkout, rendered on the server. |
 | [`<BillingCheckoutLink>`](/docs/reference/components/billing#billingcheckoutlink) | Billing | A link that opens a checkout for a plan or a pack, for the caller's billing entity. |

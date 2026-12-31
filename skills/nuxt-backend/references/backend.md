@@ -222,6 +222,20 @@ The public functions `export * from 'nuxt-backend/api'` deploys, as `api.backend
 - action `uncancelSubscription({ subscriptionId?: string }): null`
 - action `withdraw({ subscriptionId?: string, orderId?: string }): { withdrawnAt: number }`
 
+### outgoing
+
+- mutation `addWebhookEndpoint({ url: string, events?: string[], description?: string }): { id: string, secret: string }`, with the `webhooks` key
+- query `getWebhookDelivery({ id: string }): { id: string, endpointId: string, eventId: string, type: string, status: 'pending' | 'delivered' | 'failed', createdAt: number, nextTryAt?: number, attempts: { at: number, duration: number, result: 'ok' | 'status' | 'redirect' | 'gone' | 'timeout' | 'unreachable' | 'refused_address' | 'unresolved' | 'interrupted', status?: number }[], body: string } | null`, with the `webhooks` key
+- query `listWebhookDeliveries({ endpointId: string, status?: 'pending' | 'delivered' | 'failed', paginationOpts: PaginationOptions }): { page: { id: string, endpointId: string, eventId: string, type: string, status: 'pending' | 'delivered' | 'failed', createdAt: number, nextTryAt?: number, attempts: { at: number, duration: number, result: 'ok' | 'status' | 'redirect' | 'gone' | 'timeout' | 'unreachable' | 'refused_address' | 'unresolved' | 'interrupted', status?: number }[] }[], continueCursor: string, isDone: boolean, splitCursor?: string | null, pageStatus?: 'SplitRecommended' | 'SplitRequired' | null } | null`, with the `webhooks` key
+- query `listWebhookEndpoints(): { endpoints: { id: string, url: string, events: string[], description?: string, off?: 'paused' | 'gone' | 'failing' | 'copied', failingSince?: number, createdAt: number }[], events: { type: string, label: string }[], max: number } | null`, with the `webhooks` key
+- mutation `removeWebhookEndpoint({ id: string }): null`, with the `webhooks` key
+- mutation `replaceWebhookSecret({ id: string, overlap: 'none' | 'day' | 'week' }): { id: string, secret: string }`, with the `webhooks` key
+- mutation `replayWebhookDelivery({ id: string }): null`, with the `webhooks` key
+- mutation `replayWebhookFailures({ endpointId: string }): null`, with the `webhooks` key
+- mutation `setWebhookPaused({ id: string, paused: boolean }): null`, with the `webhooks` key
+- mutation `testWebhookEndpoint({ id: string }): { deliveryId: string }`, with the `webhooks` key
+- mutation `updateWebhookEndpoint({ id: string, url?: string, events?: string[], description?: string | null }): null`, with the `webhooks` key
+
 ### access
 
 - mutation `admitEmails({ emails: string[], label?: string, email?: boolean }): { admitted: string[], skipped: { email: string, reason: 'malformed' | 'reserved' | 'account' | 'unsubscribed' }[] }`

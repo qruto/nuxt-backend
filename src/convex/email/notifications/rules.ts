@@ -75,6 +75,9 @@ const BILLING_ENTITY = { audience: 'entity', page: 'settings' } as const
 /** A key opens the workspace to a program: whoever manages the keys hears of one, whoever made it, themselves included. */
 const WORKSPACE_KEY = { audience: 'entity', permission: 'api-keys:manage', page: 'settings', transactional: true } as const
 
+/** What happens in the workspace goes to another system, or stops to: whoever manages its webhooks hears of it, themselves included. */
+const WORKSPACE_WEBHOOK = { audience: 'entity', permission: 'webhooks:manage', page: 'settings', transactional: true } as const
+
 /**
  * The package's kinds that notify in the app, by event type. A kind of the
  * catalog that declares `in-app` has a row here, and a later unit that adds
@@ -99,6 +102,9 @@ export const NOTIFICATION_KINDS = {
   'api_key.revoked': WORKSPACE_KEY,
   'api_key.ending': WORKSPACE_KEY,
   'api_key.maker_left': WORKSPACE_KEY,
+  'webhook.added': WORKSPACE_WEBHOOK,
+  'webhook.moved': WORKSPACE_WEBHOOK,
+  'webhook.off': WORKSPACE_WEBHOOK,
   'admin.role_changed': { audience: 'subject', page: 'profile' },
   'billing.plan_changed': { ...BILLING_ENTITY, skipSelf: true },
   'billing.subscription_created': BILLING_ENTITY,

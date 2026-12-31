@@ -109,9 +109,9 @@ export function scaffoldProducts() {
 
 /**
  * config.generated.ts: the options an app turns on beside the generated
- * config, each of which builds functions of its own: AI, presence, API keys, a referral program,
- * content reports, the contact form, launch phases with invitations, and
- * people's AI assistants.
+ * config, each of which builds functions of its own: AI, presence, API keys, outgoing
+ * webhooks, a referral program, content reports, the contact form, launch phases
+ * with invitations, and people's AI assistants.
  */
 export function scaffoldConfig({ config }: { config: object }) {
   return {
@@ -122,6 +122,7 @@ export function scaffoldConfig({ config }: { config: object }) {
       permissions: { 'strips:read': 'Read comic strips' },
       apiKeys: {},
       agents: {},
+      webhooks: { events: { 'strip.finished': 'A strip is ready' } },
       referrals: { rewards: { referrer: { pack: 'credits500' } } },
       access: { phases: ['early-access', 'invite-only', 'public'], memberTickets: {} },
       email: { contact: {} },

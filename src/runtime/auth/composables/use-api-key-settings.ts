@@ -1,15 +1,14 @@
-import { computed, onScopeDispose, reactive, ref, shallowRef, toValue, useId, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, reactive, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { backendError } from '../../../convex/core/errors.js'
 import { useCredits } from '../../billing/composables/use-credits'
 import { useMeterUnit } from '../../billing/utils/meter-unit'
 import { type BackendLabels, type LabelOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
-import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { type ConfirmFn, type Confirmation, useConfirmation } from '../../core/utils/confirmation'
 import { formatDate, formatNumber } from '../../core/utils/format'
 import { useApiNamespace, withoutWarning } from '../../core/utils/namespace'
-import { useReaderKey } from '../../core/utils/reader'
-import { type SettingsMessage, useSettingsMessage } from '../utils/settings-message'
+import { type IssuedSecret, useSecretSettings } from '../utils/secret-settings'
+import type { SettingsMessage } from '../utils/settings-message'
 import { type ApiKey, type ApiKeyOverlap, useApiKeys, type UseApiKeysReturn } from './use-api-keys'
 import { useReauthentication } from './use-reauthentication'
 
@@ -33,11 +32,7 @@ export type ApiKeyForm = { kind: 'create', key: null } | { kind: 'edit' | 'repla
 export type ApiKeyField = 'name' | 'permissions' | 'days' | 'monthlyCredits'
 
 /** A secret the page shows, until the person closes it. */
-export interface IssuedApiKey {
-  id: string
-  name: string
-  secret: string
-}
+export type IssuedApiKey = IssuedSecret
 
 export interface UseApiKeySettingsOptions {
   /** Confirm turning a key off; return `false` to abort. Default: the question waits in `confirmation`, for a dialog to answer. */
@@ -129,9 +124,7 @@ const ENDS = [30, 90, YEAR]
 /** The end a new key starts with. */
 const DEFAULT_END = 90
 const OVERLAPS: readonly ApiKeyOverlap[] = ['none', 'day', 'week']
-const FIELDS: readonly string[] = ['name', 'permissions', 'days', 'monthlyCredits'] satisfies ApiKeyField[]
-/** How long "Copied" stands. */
-const COPIED_MS = 3000
+const FIELDS: readonly ApiKeyField[] = ['name', 'permissions', 'days', 'monthlyCredits']
 
 /**
  * `<ApiKeySettings>` without its markup: the workspace's keys, the one form
@@ -155,47 +148,28 @@ export function useApiKeySettings(options: UseApiKeySettingsOptions = {}): UseAp
   const { withReauthentication } = useReauthentication()
   const labels = useLabels('apiKeys', () => toValue(options.labels))
   const { t, locale } = labels
-  const { note, message } = useSettingsMessage()
   const confirmation = useConfirmation(() => options.confirm)
-  const actions = useActions()
   const words = useMeterUnit()
   // What the app's meter counts, for the cap. An app without billing has none, and no cap either.
   const credits = useApiNamespace('billing') && withoutWarning('billing', () => useCredits())
   const word = (count?: number) => words.word(credits?.unit.value, count)
-  const uid = useId()
 
-  const opened = shallowRef<{ kind: ApiKeyForm['kind'], id: string | null } | null>(null)
   const draft = reactive<ApiKeyDraft>({ name: '', permissions: [], days: DEFAULT_END, monthlyCredits: '', overlap: 'week' })
-  const pendingAction = ref<string | null>(null)
-  const issued = shallowRef<IssuedApiKey | null>(null)
-  const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
-  let copiedTimer: ReturnType<typeof setTimeout> | undefined
-
   const isWorking = (key: ApiKey) => key.status === 'active' || key.status === 'stopped'
-  const form = computed<ApiKeyForm | null>(() => {
-    const { kind, id } = opened.value ?? {}
-    if (!kind) return null
-    if (kind === 'create') return { kind, key: null }
-    const key = apiKeys.keys.value?.find(one => one.id === id)
-    return key && isWorking(key) ? { kind, key } : null
+  const settings = useSecretSettings<ApiKey, ApiKeyField>({
+    entry: (id) => {
+      const key = apiKeys.keys.value?.find(one => one.id === id)
+      return key && isWorking(key) ? key : undefined
+    },
+    fill: key => Object.assign(draft, { name: key?.name ?? '', permissions: [...(key?.permissions ?? [])], days: endFor(key), monthlyCredits: key?.monthlyCredits ?? '', overlap: key?.status === 'stopped' ? 'none' : 'week' } satisfies ApiKeyDraft),
+    fields: FIELDS,
+    errorMessage: failure => labels.errorMessage(failure),
+    onError: failure => options.onError?.(failure),
   })
-
-  const cancel = () => {
-    opened.value = null
-    actions.clear()
-  }
-  const dismiss = () => {
-    issued.value = null
-    copyState.value = 'idle'
-    clearTimeout(copiedTimer)
-  }
-  onScopeDispose(dismiss)
-  // A secret, and a form half filled in, belong to one account and one workspace.
-  const reader = useReaderKey()
-  watch(reader, () => {
-    dismiss()
-    cancel()
-    note.value = null
+  const { toggle, act, issue, issued, note, pendingAction } = settings
+  const form = computed<ApiKeyForm | null>(() => {
+    const open = settings.form.value
+    return open && (open.entry ? { kind: open.kind, key: open.entry } : { kind: open.kind, key: null })
   })
 
   const ends = computed<(number | null)[]>(() => {
@@ -206,46 +180,6 @@ export function useApiKeySettings(options: UseApiKeySettingsOptions = {}): UseAp
   })
   /** The end a form opens with: none for a key that has none, else the usual one, or the longest there is. */
   const endFor = (key: ApiKey | null) => (key && key.expiresAt === null && ends.value.includes(null) ? null : ends.value.includes(DEFAULT_END) ? DEFAULT_END : ends.value.at(-1) ?? null)
-
-  /** Open a form with what its key holds; the one that is open closes instead. */
-  function toggle(kind: ApiKeyForm['kind'], key: ApiKey | null): void {
-    if (pendingAction.value) return
-    const same = form.value?.kind === kind && form.value.key?.id === key?.id
-    cancel()
-    note.value = null
-    if (same) return
-    Object.assign(draft, { name: key?.name ?? '', permissions: [...(key?.permissions ?? [])], days: endFor(key), monthlyCredits: key?.monthlyCredits ?? '', overlap: key?.status === 'stopped' ? 'none' : 'week' } satisfies ApiKeyDraft)
-    opened.value = { kind, id: key?.id ?? null }
-  }
-
-  /** Run one action, one at a time: a second press does nothing, and a failure stays in `error`. */
-  async function act(name: string, action: () => Promise<void>): Promise<boolean> {
-    if (pendingAction.value) return false
-    pendingAction.value = name
-    note.value = null
-    const done = await actions.attempt(async () => {
-      await action()
-      return true
-    })
-    pendingAction.value = null
-    const failure = actions.error.value
-    if (failure && !done) {
-      if (!form.value) note.value = { ok: false, text: () => labels.errorMessage(failure) }
-      options.onError?.(failure)
-    }
-    return done === true
-  }
-
-  /** Show a secret, unless another account or workspace has the page by now. */
-  async function issue(name: string, make: () => Promise<{ id: string, secret: string }>): Promise<string> {
-    const askedFor = reader.value
-    const made = await withReauthentication(make)
-    if (reader.value === askedFor) {
-      dismiss()
-      issued.value = { ...made, name }
-    }
-    return made.id
-  }
 
   /** What each form sends. */
   const senders = {
@@ -268,19 +202,14 @@ export function useApiKeySettings(options: UseApiKeySettingsOptions = {}): UseAp
     },
   }
 
-  async function submit(): Promise<boolean> {
-    const open = form.value
-    if (!open) return false
-    return act('submit', async () => {
-      // Said before the person is asked to sign in again: the server would refuse both after it.
-      if (open.kind !== 'replace') {
-        if (!draft.name.trim()) throw backendError('invalid_input', { field: 'name', reason: 'api_key_name' })
-        if (draft.permissions.length === 0) throw backendError('invalid_input', { field: 'permissions', reason: 'api_key_permissions' })
-      }
-      await (open.key ? senders[open.kind](open.key) : senders.create())
-      opened.value = null
-    })
-  }
+  const submit = () => settings.submit(async ({ kind, entry }) => {
+    // Said before the person is asked to sign in again: the server would refuse both after it.
+    if (kind !== 'replace') {
+      if (!draft.name.trim()) throw backendError('invalid_input', { field: 'name', reason: 'api_key_name' })
+      if (draft.permissions.length === 0) throw backendError('invalid_input', { field: 'permissions', reason: 'api_key_permissions' })
+    }
+    await (entry ? senders[kind](entry) : senders.create())
+  })
 
   async function revoke(key: ApiKey): Promise<boolean> {
     if (pendingAction.value || confirmation.question.value) return false
@@ -289,24 +218,9 @@ export function useApiKeySettings(options: UseApiKeySettingsOptions = {}): UseAp
       await apiKeys.revoke(key.id)
       note.value = { ok: true, text: () => t('revoked', { name: key.name }) }
       // Its secret opens nothing any more.
-      if (issued.value?.id === key.id) dismiss()
+      if (issued.value?.id === key.id) settings.dismiss()
       options.onRevoked?.(key.id)
     })
-  }
-
-  async function copy(): Promise<boolean> {
-    if (!issued.value) return false
-    clearTimeout(copiedTimer)
-    try {
-      await navigator.clipboard.writeText(issued.value.secret)
-      copyState.value = 'copied'
-      copiedTimer = setTimeout(() => (copyState.value = 'idle'), COPIED_MS)
-      return true
-    }
-    catch {
-      copyState.value = 'failed'
-      return false
-    }
   }
 
   const isBeyond = (permission: string) => !apiKeys.assignable.value.includes(permission)
@@ -339,13 +253,13 @@ export function useApiKeySettings(options: UseApiKeySettingsOptions = {}): UseAp
     startCreate: () => toggle('create', null),
     startEdit: key => toggle('edit', key),
     startReplace: key => toggle('replace', key),
-    cancel,
+    cancel: settings.cancel,
     submit,
     revoke,
-    issued: computed(() => issued.value),
-    copy,
-    copyState: computed(() => copyState.value),
-    dismiss,
+    issued,
+    copy: settings.copy,
+    copyState: settings.copyState,
+    dismiss: settings.dismiss,
     isFull: computed(() => (apiKeys.keys.value ?? []).filter(isWorking).length >= (apiKeys.max.value ?? Infinity)),
     permissionChoices,
     canReplace: key => !key.permissions.some(isBeyond),
@@ -371,15 +285,12 @@ export function useApiKeySettings(options: UseApiKeySettingsOptions = {}): UseAp
     confirmation,
     isLoading: apiKeys.isLoading,
     isReady: apiKeys.isReady,
-    isPending: computed(() => pendingAction.value !== null),
+    isPending: settings.isPending,
     pendingAction,
-    message,
-    error: computed(() => actions.error.value ?? apiKeys.error.value),
-    invalidField: computed(() => {
-      const field = actions.error.value?.code === 'invalid_input' ? actions.error.value.data.field : null
-      return typeof field === 'string' && FIELDS.includes(field) ? field as ApiKeyField : null
-    }),
-    partId: part => `${uid}-${part}`,
+    message: settings.message,
+    error: computed(() => settings.failure.value ?? apiKeys.error.value),
+    invalidField: settings.invalidField,
+    partId: settings.partId,
     labels,
   }
 }

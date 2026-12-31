@@ -51,7 +51,7 @@ describe('createFunctions tiers', () => {
 
     const seen = await invoke(workspace, 'query', ctx, c =>
       (c as { workspace: { id: string, role: string } }).workspace)
-    expect(seen).toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'owner', permissions: ['billing:manage', 'members:manage', 'roles:manage', 'api-keys:manage', 'workspace:manage', 'workspace:activity', 'workspace:transfer'] })
+    expect(seen).toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'owner', permissions: ['billing:manage', 'members:manage', 'roles:manage', 'api-keys:manage', 'webhooks:manage', 'workspace:manage', 'workspace:activity', 'workspace:transfer'] })
     // The account, the session, the membership and the workspace.
     expect(ctx.runQuery).toHaveBeenCalledTimes(4)
 

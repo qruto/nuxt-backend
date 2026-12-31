@@ -3,6 +3,7 @@
   "capabilities": 12,
   "functions": {
     "billing": 30,
+    "outgoing": 11,
     "access": 9,
     "waitlist": 10,
     "admin": 13,

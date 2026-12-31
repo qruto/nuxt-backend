@@ -15,6 +15,20 @@
       "needs": "billing"
     },
     {
+      "name": "addWebhookEndpoint",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "d91dc49c14f46e76",
+      "returns": "771ba7d85a28bfd4",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "recentSignIn": true
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "admitApiKey",
       "domain": "apiKeys",
       "kind": "mutation",
@@ -1088,6 +1102,19 @@
       }
     },
     {
+      "name": "getWebhookDelivery",
+      "domain": "outgoing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "4e5f53238da084e1",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage"
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "getWithdrawal",
       "domain": "billing",
       "kind": "query",
@@ -1429,6 +1456,32 @@
       "needs": "billing"
     },
     {
+      "name": "listWebhookDeliveries",
+      "domain": "outgoing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "f9b102cde2f1c109",
+      "returns": "42cfba00e443d19c",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage"
+      },
+      "needs": "webhooks"
+    },
+    {
+      "name": "listWebhookEndpoints",
+      "domain": "outgoing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "cdeae9ff3f3781bd",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage"
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "listWorkspaceActivity",
       "domain": "events",
       "kind": "query",
@@ -1584,6 +1637,18 @@
       }
     },
     {
+      "name": "recordWebhookOff",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "e05df23e0a11fee0",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "refundOrder",
       "domain": "billing",
       "kind": "action",
@@ -1609,6 +1674,20 @@
       "needs": "apiKeys"
     },
     {
+      "name": "removeWebhookEndpoint",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "replaceApiKey",
       "domain": "apiKeys",
       "kind": "action",
@@ -1623,6 +1702,20 @@
       "needs": "apiKeys"
     },
     {
+      "name": "replaceWebhookSecret",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "45b297e8852c3185",
+      "returns": "771ba7d85a28bfd4",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "recentSignIn": true
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "replayWebhook",
       "domain": "webhooks",
       "kind": "action",
@@ -1633,6 +1726,34 @@
         "access": "admin",
         "recentSignIn": true
       }
+    },
+    {
+      "name": "replayWebhookDelivery",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
+    },
+    {
+      "name": "replayWebhookFailures",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "93b80e5a18f66051",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
     },
     {
       "name": "replyToInbox",
@@ -1999,6 +2120,20 @@
       }
     },
     {
+      "name": "setWebhookPaused",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "b1334b86dbc43aa9",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "startFreePlan",
       "domain": "billing",
       "kind": "action",
@@ -2104,6 +2239,20 @@
       }
     },
     {
+      "name": "testWebhookEndpoint",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "323a2f2d58851a94",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "transferWorkspace",
       "domain": "auth",
       "kind": "mutation",
@@ -2189,6 +2338,20 @@
       "policy": {
         "access": "user"
       }
+    },
+    {
+      "name": "updateWebhookEndpoint",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "80df11c67b8379ba",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "recentSignIn": true
+      },
+      "needs": "webhooks"
     },
     {
       "name": "updateWorkspaceRole",

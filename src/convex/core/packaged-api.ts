@@ -17,6 +17,7 @@ import type { Audit } from '../events/index.js'
 import type { Flags } from '../flags/index.js'
 import type { FlagDefinitions } from '../flags/rules.js'
 import type { ApiKeysApi } from '../keys/index.js'
+import type { OutgoingWebhooksApi } from '../webhooks/functions.js'
 import type { createFunctions } from './functions.js'
 import type { LimitsApi } from './limits.js'
 import type { PermissionsApi } from './permissions.js'
@@ -30,4 +31,4 @@ export type PackagedApi
     & Pick<ReturnType<typeof createFunctions<GenericDataModel>>, 'setUserRole'>
     & Account['api'] & Admin['api'] & ReportsApi & WebhookLog['api'] & Email['api'] & Notifications['api'] & Audit['api']
     & AccessApi & MemberTicketsApi & Waitlist['api'] & Flags<FlagDefinitions>['api'] & LimitsApi & PermissionsApi & Storage<GenericDataModel>['api']
-    & BillingDomain['api'] & Ai['api'] & ReferralsDomain['api'] & BackendPresence['api'] & ApiKeysApi & AgentsApi
+    & BillingDomain['api'] & Ai['api'] & ReferralsDomain['api'] & BackendPresence['api'] & ApiKeysApi & AgentsApi & OutgoingWebhooksApi

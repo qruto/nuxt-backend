@@ -417,6 +417,17 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:replaceApiKey': owned => ({ id: owned.optIn!.apiKeyId, overlap: 'none', days: 1 }),
   'backend:updateApiKey': owned => ({ id: owned.optIn!.apiKeyId, name: 'Probed' }),
   'backend:revokeApiKey': owned => ({ id: owned.optIn!.apiKeyId }),
+  'backend:addWebhookEndpoint': () => ({ url: 'https://hooks.example.com/probe' }),
+  'backend:updateWebhookEndpoint': owned => ({ id: owned.optIn!.webhookId, description: 'Probed' }),
+  'backend:replaceWebhookSecret': owned => ({ id: owned.optIn!.webhookId, overlap: 'none' }),
+  // On, which spends `write`; off spends nothing.
+  'backend:setWebhookPaused': owned => ({ id: owned.optIn!.webhookId, paused: false }),
+  'backend:removeWebhookEndpoint': owned => ({ id: owned.optIn!.webhookId }),
+  'backend:testWebhookEndpoint': owned => ({ id: owned.optIn!.webhookId }),
+  'backend:listWebhookDeliveries': owned => ({ endpointId: owned.optIn!.webhookId, paginationOpts: { numItems: 5, cursor: null } }),
+  'backend:getWebhookDelivery': owned => ({ id: owned.optIn!.webhookDeliveryId }),
+  'backend:replayWebhookDelivery': owned => ({ id: owned.optIn!.webhookDeliveryId }),
+  'backend:replayWebhookFailures': owned => ({ endpointId: owned.optIn!.webhookId }),
   'backend:claimReferral': () => ({ code: 'NOPE' }),
   'backend:getReferralPreview': owned => ({ code: owned.optIn!.referralCode }),
   'backend:setReferralSharing': () => ({ share: true }),
@@ -457,7 +468,7 @@ const INPUT_FIELDS: Record<InputRule, readonly string[]> = {
  * answered as no such id (`invalid_input` on that field), so the answer never
  * tells which ids exist: `revokeSession` does.
  */
-const OWNED_FIELDS = ['requestId', 'sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId', 'file']
+const OWNED_FIELDS = ['requestId', 'sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId', 'file', 'endpointId', 'deliveryId']
 
 /** The `forbidden` reasons that refuse a caller for each rule a probe breaks. */
 const RULE_REASONS: Record<string, readonly string[]> = {
@@ -704,6 +715,9 @@ interface OptInOwned {
   connectRequestId: string
   /** A working API key of the principal's workspace. */
   apiKeyId: string
+  /** An address of the workspace's webhooks, and what was sent to it. */
+  webhookId: string
+  webhookDeliveryId: string
 }
 
 const APPEAL_TOKEN = 'probe-appeal-token-hidden-0001'
@@ -713,7 +727,7 @@ const internalRef = (path: string) => makeFunctionReference<'mutation'>(path) as
 
 /** The principal's things the opt-in functions act on. */
 async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Owned> {
-  const { reports, storage, waitlist, referrals, moderation, apiKeys, agents } = components.backend!
+  const { reports, storage, waitlist, referrals, moderation, apiKeys, agents, outgoing } = components.backend!
   const [stripId, hiddenId, appealedId] = await Promise.all([0, 1, 2].map(() => run<string>(t, internalRef('probe:seedStrip'), { authorId: principal.userId })))
   const subject = (id: string) => ({ table: 'strips', id })
   for (const id of [stripId!, hiddenId!, appealedId!]) await run(t, reports!.fileReport!, { subject: subject(id), reporterId: 'reporter_probe', reason: 'abuse' })
@@ -734,7 +748,9 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   const connectRequestId = await run<string>(t, agents!.request!, { userId: principal.userId, app: { id: 'https://assistant.example/client.json', name: 'Assistant', host: 'assistant.example' }, redirectUri: 'https://assistant.example/callback', codeChallenge: 'probe', permissions: ['strips:read'] })
   const flags = await t.query(moderation!.list! as unknown as FunctionReference<'query', 'internal'>, { paginationOpts: { numItems: 1, cursor: null } }) as { page: Array<{ id: string }> }
   const apiKeyId = await run<string>(t, apiKeys!.create!, { workspaceId: owned.workspaceId, name: 'Probe', permissions: ['strips:read'], createdBy: principal.userId, secret: { hash: 'probe', start: 'app_test_prob', end: 'e' }, maxLive: 5 })
-  return { ...owned, optIn: { apiKeyId, stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id, connectRequestId } }
+  const { endpoint: { id: webhookId } } = await run<{ endpoint: { id: string } }>(t, outgoing!.addEndpoint!, { workspaceId: owned.workspaceId, url: 'https://hooks.example.com/in', events: [] })
+  const { deliveryId: webhookDeliveryId } = await run<{ deliveryId: string }>(t, outgoing!.sendTest!, { workspaceId: owned.workspaceId, endpointId: webhookId, body: '{}' })
+  return { ...owned, optIn: { webhookId, webhookDeliveryId, apiKeyId, stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id, connectRequestId } }
 }
 
 const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }

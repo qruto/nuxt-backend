@@ -84,6 +84,7 @@ export const GATES = [
   { needs: 'presence', options: { presence: {} } },
   { needs: 'apiKeys', options: { permissions: { 'things:read': 'Read things' }, apiKeys: {} } },
   { needs: 'agents', options: { agents: {} } },
+  { needs: 'webhooks', options: { webhooks: { events: { 'thing.made': 'A thing was made' } } } },
   { needs: 'admin.reports', options: { admin: { reports: { describe: async () => null, hide: async () => {} } } } },
   { needs: 'access.memberTickets', options: { access: { memberTickets: {} } } },
   { needs: 'email.contact', options: { email: { contact: {} } } },

@@ -6740,6 +6740,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           description?: string;
           events: Array<string>;
+          notice?: string;
           url: string;
           workspaceId: string;
         },
@@ -6748,6 +6749,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             createdAt: number;
             description?: string;
             events: Array<string>;
+            failingSince?: number;
             id: string;
             off?: "paused" | "gone" | "failing" | "copied";
             url: string;
@@ -6843,6 +6845,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           createdAt: number;
           description?: string;
           events: Array<string>;
+          failingSince?: number;
           id: string;
           off?: "paused" | "gone" | "failing" | "copied";
           url: string;
@@ -6898,6 +6901,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           description?: string | null;
           endpointId: string;
           events?: Array<string>;
+          notice?: string;
           paused?: boolean;
           url?: string;
           workspaceId: string;
@@ -6906,6 +6910,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           createdAt: number;
           description?: string;
           events: Array<string>;
+          failingSince?: number;
           id: string;
           off?: "paused" | "gone" | "failing" | "copied";
           url: string;

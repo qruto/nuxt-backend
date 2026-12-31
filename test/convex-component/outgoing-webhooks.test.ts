@@ -263,8 +263,9 @@ describe('an address', () => {
       t.mutation(api.outgoing.rotateSecret, { ...other, overlapMs: 0 }),
       t.mutation(api.outgoing.sendTest, { ...other, body: '{}' }),
       t.mutation(api.outgoing.replayFailed, { ...other, since: 0 }),
-      t.query(api.outgoing.listDeliveries, { ...other, paginationOpts: { numItems: 5, cursor: null } }),
     ]) expect(await refusal(call)).toMatchObject({ field: 'endpointId', reason: 'unknown' })
+    // A log of an address that is not there, or no longer, is empty: a page may read it once more as the address goes.
+    expect(await t.query(api.outgoing.listDeliveries, { ...other, paginationOpts: { numItems: 5, cursor: null } })).toMatchObject({ page: [], isDone: true })
     expect(await refusal(t.mutation(api.outgoing.replay, { workspaceId: 'w2', deliveryId: delivery!.id }))).toMatchObject({ field: 'deliveryId', reason: 'unknown' })
     expect(await t.query(api.outgoing.getDelivery, { workspaceId: 'w2', deliveryId: delivery!.id })).toBeNull()
     expect(await t.query(api.outgoing.getDelivery, { workspaceId: 'w1', deliveryId: delivery!.id })).toMatchObject({ body: '{"type":"strip.finished","data":{"id":"s1"}}' })
@@ -273,7 +274,7 @@ describe('an address', () => {
 
   test('there are twenty of them at most', async () => {
     for (let i = 0; i < WEBHOOK_ENDPOINTS_MAX; i++) await add(`https://h${i}.acme.com/in`)
-    expect(await refusal(add('https://more.acme.com/in'))).toMatchObject({ field: 'url', reason: 'too_many' })
+    expect(await refusal(add('https://more.acme.com/in'))).toMatchObject({ field: 'url', reason: 'too_many_webhooks' })
     await add('https://more.acme.com/in', { workspaceId: 'w2' })
   })
 
@@ -353,6 +354,8 @@ describe('an address', () => {
     expect(received).toMatchObject([{ url: 'https://a.acme.com/in', id: waiting!.eventId }])
 
     vi.stubEnv('BACKEND_ENVIRONMENT', 'development')
+    // A form saved with the address as it was gives this deployment nothing to call.
+    expect(await t.mutation(api.outgoing.updateEndpoint, { ...at, url: 'https://a.acme.com/in', description: 'Ours' })).toMatchObject({ off: 'copied', description: 'Ours' })
     expect((await t.mutation(api.outgoing.updateEndpoint, { ...at, paused: false })).off).toBeUndefined()
     await send()
     await pass(2 * SECOND)
@@ -368,6 +371,38 @@ describe('an address', () => {
     expect(await log(endpoint.id)).toMatchObject([{ status: 'failed', attempts: [{ result: 'gone', status: 410 }] }])
     expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).toMatch(/webhook\.endpoint_off/)
     expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).not.toContain('acme.com')
+  })
+
+  test('that went off by itself is on again at another URL, and one somebody turned off is not', async () => {
+    const { endpoint } = await add('https://gone.acme.com/in')
+    const at = { workspaceId: 'w1', endpointId: endpoint.id }
+    answers['gone.acme.com'] = () => 410
+    await send()
+    await pass(5 * SECOND)
+    expect(await t.mutation(api.outgoing.updateEndpoint, { ...at, url: 'https://gone.acme.com/in' })).toMatchObject({ off: 'gone' })
+    expect((await t.mutation(api.outgoing.updateEndpoint, { ...at, url: 'https://new.acme.com/in' })).off).toBeUndefined()
+    await send()
+    await pass(2 * SECOND)
+    expect(received.at(-1)).toMatchObject({ url: 'https://new.acme.com/in' })
+    await t.mutation(api.outgoing.updateEndpoint, { ...at, paused: true })
+    expect(await t.mutation(api.outgoing.updateEndpoint, { ...at, url: 'https://newer.acme.com/in' })).toMatchObject({ off: 'paused' })
+  })
+
+  test('says since when it received nothing, once that is no blip', async () => {
+    const { endpoint } = await add('https://down.acme.com/in')
+    answers['down.acme.com'] = () => 500
+    const start = Date.now()
+    const failingSince = async () => (await t.query(api.outgoing.listEndpoints, { workspaceId: 'w1' }))[0]!.failingSince
+    await send()
+    await pass(2 * SECOND)
+    expect(await log(endpoint.id)).toMatchObject([{ attempts: [{ result: 'status', status: 500 }] }])
+    expect(await failingSince()).toBeUndefined()
+    await pass(4 * HOUR, 30 * SECOND)
+    expect(await failingSince()).toBeGreaterThanOrEqual(start)
+    expect(await failingSince()).toBeLessThan(start + 5 * SECOND)
+    answers['down.acme.com'] = () => 200
+    await pass(DAY, 10 * MINUTE)
+    expect(await failingSince()).toBeUndefined()
   })
 
   test('one that received nothing for five days is turned off, and what waits for it is given up', async () => {

@@ -70,12 +70,12 @@ const stub = await startConvexStub({
 // The page guard: a page the starter does not ship, mounted behind one rule
 // of each kind: /members-only (`role: 'admin'`), /subscribers-only
 // (`feature: 'priority-support'`, which the admin's plan includes),
-// /owners-only (`workspace: 'owner'`) and /console (`admin: true`, hidden),
+// /owners-only (`permission: 'workspace:transfer'`) and /console (`admin: true`, hidden),
 // which the support account passes: an administrator by the auth server's
 // word, as with `adminRoles: ['support']`. The starter has no error.vue, so
 // the module's own error page renders the 403 with <AccessDenied>. A session
 // cookie names who is signed in, and the stub answers the token, the
-// session, the active workspace's member and the plan's features for it;
+// session, what they may do in the active workspace and the plan's features for it;
 // every other request stays signed out, as the rest of this file expects.
 // The session `outage` meets a backend that answers with failures of its own.
 const GUARDED_PAGE = fileURLToPath(new URL('../fixtures/access/members-only.vue', import.meta.url))
@@ -117,7 +117,7 @@ stub
   // Both belong to the one workspace: the switcher lists it.
   .on('backend:getWorkspaces', (_args, call) => {
     const role = subjectOf(call.token) === 'user_admin' ? 'owner' : 'member'
-    return { workspaces: [{ id: 'org_1', name: 'Acme', slug: 'acme', logo: null, createdAt: 0, role }], current: { id: 'org_1', members: [], invitations: [] }, received: [] }
+    return { workspaces: [{ id: 'org_1', name: 'Acme', slug: 'acme', logo: null, createdAt: 0, role, roleName: null, permissions: role === 'owner' ? ['workspace:transfer'] : [] }], current: { id: 'org_1', members: [], invitations: [] }, received: [] }
   })
   // The browser reports its time zone after a sign-in, for the email sending rules.
   .on('backend:recordTimeZone', () => null)
@@ -170,7 +170,7 @@ await setup({
         pages.push(
           { name: 'members-only', path: '/members-only', file: GUARDED_PAGE, meta: { auth: { role: 'admin' } } },
           { name: 'subscribers-only', path: '/subscribers-only', file: GUARDED_PAGE, meta: { auth: { feature: 'priority-support' } } },
-          { name: 'owners-only', path: '/owners-only', file: GUARDED_PAGE, meta: { auth: { workspace: 'owner' } } },
+          { name: 'owners-only', path: '/owners-only', file: GUARDED_PAGE, meta: { auth: { permission: 'workspace:transfer' } } },
           { name: 'console', path: '/console', file: GUARDED_PAGE, meta: { auth: { admin: true, hidden: true } } },
           { name: 'sensitive', path: '/sensitive', file: SENSITIVE_PAGE, meta: { auth: true } },
         )
@@ -376,7 +376,7 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
 
   it.each([
     { page: '/subscribers-only', rule: 'a plan feature, read from the deployment as the person', workspace: false },
-    { page: '/owners-only', rule: 'a workspace role, read from the auth route with the request\'s cookies', workspace: true },
+    { page: '/owners-only', rule: 'what only a workspace\'s owner may do, read from the deployment as the person', workspace: true },
   ])('decides $rule on a server render', async ({ page, workspace }) => {
     const refused = await fetch(page, { headers: { cookie: 'better-auth.session_token=member', accept: 'text/html' } })
     expect(refused.status).toBe(403)

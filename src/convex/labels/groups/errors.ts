@@ -115,6 +115,16 @@ const ERROR_LABELS = {
   invalid_input_api_key_permissions: 'Choose at least one thing the key may do.',
   invalid_input_api_key_days: 'Choose how long the key works.',
   invalid_input_api_key_credits: 'Enter a number of credits above zero, or leave it empty for no cap.',
+  // A webhook: its address, what it hears, and one that is gone.
+  invalid_input_url: 'Enter the whole address, such as https://example.com/page.',
+  invalid_input_not_https: 'The address has to start with https://.',
+  invalid_input_credentials: 'Leave the user name and the password out of the address.',
+  invalid_input_port: 'That port can\'t be used. Leave it out, or use one from 1024 up.',
+  invalid_input_private_host: 'That address can\'t be reached from the internet. Use a public one, by its name.',
+  invalid_input_too_many_webhooks: 'This workspace has as many webhooks as it can. Remove one first.',
+  invalid_input_events: 'Choose at least one event.',
+  invalid_input_endpointId: 'That webhook is gone.',
+  invalid_input_deliveryId: 'That is no longer kept, so it can\'t be sent again.',
   // A file storage refused: `invalid_input` on `file`, and why.
   invalid_input_file: 'That file can\'t be kept. Try another one.',
   // A job the queue refused: bigger than any budget, more input than a job carries, or content a model refused.
@@ -148,6 +158,7 @@ const ERROR_LABELS = {
   not_ready_refund_pending_until: 'A refund of this order is on its way, so this request refunded nothing. Try again after {date}.',
   not_ready_connected_apps_full: 'You have as many connected apps as an account can. Disconnect one you no longer use, then try again.',
   not_ready_environment: 'This is turned off on this deployment.',
+  not_ready_webhook_off: 'This webhook is off. Turn it on first.',
   // A provider's refusal may pass on a retry; the other reasons need the deployment fixed.
   unavailable: 'This isn\'t available right now. Try again shortly.',
   unavailable_not_configured: 'This isn\'t set up on this app yet.',

@@ -441,6 +441,48 @@
   },
   {
     "addComponent": {
+      "name": "WebhookSettings",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/WebhookSettings.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WebhookRow",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/WebhookRow.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WebhookForm",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/WebhookForm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WebhookSecret",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/WebhookSecret.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WebhookDeliveries",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/WebhookDeliveries.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WebhookDelivery",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/WebhookDelivery.vue"
+    }
+  },
+  {
+    "addComponent": {
       "name": "AuditLog",
       "export": "default",
       "filePath": "<src>/runtime/events/components/AuditLog.vue"
@@ -873,6 +915,18 @@
     "addImports": {
       "name": "useApiKeys",
       "from": "<src>/runtime/auth/composables/use-api-keys"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWebhooks",
+      "from": "<src>/runtime/auth/composables/use-webhooks"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWebhookDeliveries",
+      "from": "<src>/runtime/auth/composables/use-webhook-deliveries"
     }
   },
   {

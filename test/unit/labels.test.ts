@@ -27,7 +27,7 @@ function sampleParams(message: string): Record<string, string | number> {
 
 describe('the label registry', () => {
   it('holds every group a packaged component renders', () => {
-    expect(Object.keys(LABELS).sort()).toEqual(['access', 'account', 'activation', 'admin', 'ai', 'announcement', 'apiKeys', 'audit', 'auth', 'connect', 'connectedApps', 'connection', 'consent', 'contact', 'credits', 'deletion', 'email', 'errors', 'feedback', 'gift', 'history', 'impersonation', 'invitation', 'legal', 'maintenance', 'notifications', 'onboarding', 'preferences', 'pricing', 'profile', 'quota', 'reauthenticate', 'report', 'security', 'settings', 'shell', 'source', 'unavailable', 'upgrade', 'upload', 'usage', 'waitlist', 'cancelFlow', 'withdrawal', 'pastDue', 'referral'].sort())
+    expect(Object.keys(LABELS).sort()).toEqual(['access', 'account', 'activation', 'admin', 'ai', 'announcement', 'apiKeys', 'audit', 'auth', 'cancelFlow', 'connect', 'connectedApps', 'connection', 'consent', 'contact', 'credits', 'deletion', 'email', 'errors', 'feedback', 'gift', 'history', 'impersonation', 'invitation', 'legal', 'maintenance', 'notifications', 'onboarding', 'pastDue', 'preferences', 'pricing', 'profile', 'quota', 'reauthenticate', 'referral', 'report', 'security', 'settings', 'shell', 'source', 'unavailable', 'upgrade', 'upload', 'usage', 'waitlist', 'webhooks', 'withdrawal'])
 
     expect(all.length).toBeGreaterThan(200)
   })

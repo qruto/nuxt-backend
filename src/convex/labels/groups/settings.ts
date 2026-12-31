@@ -91,6 +91,7 @@ const SETTINGS_LABELS = {
       members: 'Invite people, and change or remove members',
       roles: 'Add and change roles',
       apiKeys: 'Make, change and turn off API keys',
+      webhooks: 'Choose which other systems hear what happens here',
       workspace: 'Change the name and the address of the workspace',
       activity: 'See what happened in the workspace',
     },

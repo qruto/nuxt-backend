@@ -106,6 +106,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'components/backend/account.ts row.removeNamespace': { idle: 'never', ends: 'once, for a workspace\'s knowledge erased' },
   'components/backend/ai.ts older.remove': { idle: 'never', ends: 'once, for a document replaced' },
   'components/backend/planStarts.ts start': { idle: 'never', ends: 'once, for an entity\'s free plan, its welcome credits or a workspace\'s change of owner' },
+  'components/backend/outgoing.ts endpoint.notice': { idle: 'never', ends: 'once, for a webhook address that went off by itself' },
   'components/backend/trail.ts forward': { idle: 'never', ends: 'once, for an event' },
   'components/backend/email.ts job': { idle: 'never', ends: 'once, for a cleanup asked for' },
   'components/backend/gifts.ts row.wake': { idle: 'never', ends: 'once, by the hourly sweep that found a task due' },

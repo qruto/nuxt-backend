@@ -110,6 +110,19 @@ The `storage` key of `defineBackend` changes that: `maxSize`, `accept`, `stripMe
   built in. Owners and admins manage keys on `/settings` (`<ApiKeySettings>`, `useApiKeys`).
 - Once customers call it, only add to a version. A breaking change is a new file, `backend/v2.ts`.
 
+## Webhooks to a customer's system
+
+- Name the events in `defineBackend`: `webhooks: { events: { 'strip.finished': { label: 'A comic strip is
+  ready', data: v.object({ id: v.string() }) } } }`. Then call `backend.webhooks.send(ctx, { workspaceId,
+  type, data })` in the mutation where it happens.
+- Don't `fetch` an address a person typed: `send` signs, retries for three days, logs and refuses
+  private networks. An address starts with `https://` and is public, so `localhost` can't be one.
+- Whoever holds `webhooks:manage` (owners and admins) adds addresses on `/settings`, sees what was sent
+  and sends it again. The section is `<WebhookSettings>`; for a page of your own, use `useWebhooks` and
+  `useWebhookDeliveries`. The signing secret is answered once.
+- `backend.webhooks` in your own functions checks nobody: put `permission: 'webhooks:manage'` on the
+  `member` builder and pass `ctx.workspace.id`.
+
 ## Search, counts and background work
 
 Several of these are Convex components the app mounts itself: install it, delete the first line
@@ -139,11 +152,6 @@ Several of these are Convex components the app mounts itself: install it, delete
 - The same expensive call again: `@convex-dev/action-cache`. The arguments are the whole key: put the
   person's id among them when the result is theirs.
 - Migrations: `@convex-dev/migrations`. Dry-run first.
-- Webhooks to a customer's system: name the events in the `webhooks: { events }` key of `defineBackend`,
-  then `backend.webhooks.send(ctx, { workspaceId, type, data })` in the mutation where it happens. Don't
-  `fetch` an address a person typed: `send` signs, retries, logs and refuses private networks.
-  `backend.webhooks` checks nobody: wrap `addEndpoint` and the others in `member` functions with
-  `permission: 'workspace:manage'`, and pass `ctx.workspace.id`. `addEndpoint` alone returns the secret: show it once.
 - The package cleans its own tables. Don't write crons for them.
 
 ## Tasks
@@ -166,7 +174,7 @@ Several of these are Convex components the app mounts itself: install it, delete
 - [Convex](https://nuxt-backend.dev/docs/build/data/convex): Set up Convex, the service that runs your database and functions: the account, the region, development and production, the keys, adding a component, and what it costs.
 - [Write an endpoint](https://nuxt-backend.dev/docs/build/data/api/endpoints): Declare what a program can call with an API key: take input from the address and the body, change data once, charge credits, start long work, refuse a call, and add a version.
 - [Describe your API](https://nuxt-backend.dev/docs/build/data/api/description): Your API writes its own description, an OpenAPI file at /api/v1/openapi.json. Show it as a documentation page, make a client library from it, or keep it private.
-- [Send webhooks](https://nuxt-backend.dev/docs/build/data/api/webhooks): Tell a customer's own systems what happened in your app. Name your events, let a workspace add an address, and send: each event is signed, tried again for three days, and kept in a log. Reach for `nuxt-backend/events`.
+- [Send webhooks](https://nuxt-backend.dev/docs/build/data/api/webhooks): Tell a customer's own systems what happened in your app. Name your events and send them. Each workspace adds its addresses on its settings page, and sees what was sent. Reach for `nuxt-backend/events`.
 - [Let other programs in](https://nuxt-backend.dev/docs/build/data/api): Give a workspace API keys, so its own scripts and tools can read and change its data. You list what a key may call, and the workspace's admins make the keys on the settings page.
 <!-- /generated:tasks -->
 

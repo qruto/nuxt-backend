@@ -105,6 +105,8 @@ const COMPOSABLE_NAMES = [
   'useMemberTicket',
   'useAdminAccess',
   'useWaitlist',
+  'useWebhookDeliveries',
+  'useWebhooks',
   'useAdminWaitlist',
   'getBackendError',
   'formatMoney',

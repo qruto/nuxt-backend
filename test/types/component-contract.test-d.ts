@@ -27,6 +27,7 @@ import type { NotificationInboxSlots } from '../../src/runtime/email/components/
 import type { UploadFieldSlots } from '../../src/runtime/data/components/upload-field'
 import type { AiLabelSlots } from '../../src/runtime/ai/components/ai-label'
 import type { ApiKeySettingsSlots } from '../../src/runtime/auth/components/workspaces/api-key-settings'
+import type { WebhookSettingsSlots } from '../../src/runtime/auth/components/workspaces/webhook-settings'
 import type { AcceptInvitationSlots } from '../../src/runtime/auth/components/workspaces/accept-invitation'
 import type { AuditLogSlots } from '../../src/runtime/events/components/audit-log'
 import type { JoinWorkspaceSlots } from '../../src/runtime/auth/components/workspaces/join-workspace'
@@ -47,6 +48,7 @@ interface Slots {
   AcceptInvitation: AcceptInvitationSlots
   JoinWorkspace: JoinWorkspaceSlots
   ApiKeySettings: ApiKeySettingsSlots
+  WebhookSettings: WebhookSettingsSlots
   PricingTable: PricingTableSlots
   BillingCheckoutLink: BillingLinkSlots
   BillingPortalLink: BillingLinkSlots

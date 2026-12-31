@@ -86,8 +86,8 @@ describe('the notification kinds', () => {
   })
 
   it('word every billing kind both ways in every language: about a workspace, and about the person\'s own account', () => {
-    // An API key belongs to a workspace, whoever pays.
-    const entityKinds = Object.entries(NOTIFICATION_KINDS).filter(([type, kind]) => kind.audience === 'entity' && !type.startsWith('api_key.')).map(([type]) => type)
+    // An API key and a webhook belong to a workspace, whoever pays.
+    const entityKinds = Object.entries(NOTIFICATION_KINDS).filter(([type, kind]) => kind.audience === 'entity' && !type.startsWith('api_key.') && !type.startsWith('webhook.')).map(([type]) => type)
     const languages: Array<[string, unknown]> = [['en', LABELS.notifications], ...TRANSLATED_LOCALES.map(locale => [locale, (LABEL_TRANSLATIONS[locale] as Record<string, unknown>).notifications] as [string, unknown])]
     const yours: string[] = []
     for (const [language, words] of languages) {

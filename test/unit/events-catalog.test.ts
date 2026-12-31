@@ -56,6 +56,7 @@ const WRITE_POINTS = [
   'src/convex/ai/jobs/api.ts',
   'src/convex/agents/oauth.ts',
   'src/convex/agents/index.ts',
+  'src/convex/webhooks/functions.ts',
   'src/convex/email/index.ts',
   'src/convex/email/suppressions.ts',
   'src/convex/email/announcements/index.ts',

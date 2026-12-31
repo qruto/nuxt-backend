@@ -12,9 +12,9 @@ import { billingRead } from '../helpers/billing-reads'
 import { prepareStarterVariant } from './helpers/example-app'
 
 // Every page the module mounts, photographed: the production build of
-// `templates/starter`, with `billing`, `apiKeys` and `agents` turned on in
-// `backend.ts` so the pricing page has plans to show, the settings page keys,
-// and the pages for AI assistants exist, against a stub deployment, signed in for the pages
+// `templates/starter`, with `billing`, `apiKeys`, `webhooks` and `agents`
+// turned on in `backend.ts` so the pricing page has plans to show, the settings
+// page keys and webhooks, and the pages for AI assistants exist, against a stub deployment, signed in for the pages
 // behind the auth middleware, at a phone and a desktop width, in the light
 // and the dark scheme. The screenshots land in `.qa/module-pages/<engine>/` (CI uploads them
 // as the `module-page-screenshots-<engine>` artifacts), so a pull request that changes
@@ -147,6 +147,14 @@ const stub = await startConvexStub({
       maxDays: 365,
       credits: true,
     }),
+    'backend:listWebhookEndpoints': () => ({
+      endpoints: [
+        { id: 'webhook_1', url: 'https://hooks.acme.com/invoices', description: 'Accounting', events: [], createdAt: Date.parse('2026-06-01') },
+        { id: 'webhook_2', url: 'https://acme.example/news', events: ['invoice.paid'], failingSince: Date.parse('2026-12-30'), createdAt: Date.parse('2026-07-01') },
+      ],
+      events: [{ type: 'invoice.created', label: 'An invoice is created' }, { type: 'invoice.paid', label: 'An invoice is paid' }],
+      max: 20,
+    }),
     // Anything else a page subscribes to answers empty rather than failing.
     '*': () => null,
   },
@@ -163,7 +171,7 @@ stub
   .route('GET /api/auth/list-sessions', () => ({ body: [SESSION] }))
   .route('GET /api/auth/organization/get-invitation', () => ({ body: { id: 'inv_1', organizationName: 'Acme', inviterEmail: 'grace@example.com', role: 'member', status: 'pending' } }))
 
-const app = prepareStarterVariant('screenshots', `billing: { catalog: {} }, permissions: { 'invoices:read': 'Read invoices', 'invoices:write': 'Create and change invoices' }, apiKeys: {}, agents: {}`)
+const app = prepareStarterVariant('screenshots', `billing: { catalog: {} }, permissions: { 'invoices:read': 'Read invoices', 'invoices:write': 'Create and change invoices' }, apiKeys: {}, webhooks: { events: { 'invoice.created': 'An invoice is created', 'invoice.paid': 'An invoice is paid' } }, agents: {}`)
 const rootDir = app.rootDir
 
 afterAll(async () => {

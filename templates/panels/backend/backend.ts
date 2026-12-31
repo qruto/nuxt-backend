@@ -166,6 +166,14 @@ export const backend = defineBackend({
   agents: {
     instructions: 'Panels turns an idea into a comic strip of three panels. A strip belongs to a workspace, and drawing one costs credits.',
   },
+  // What a workspace's other systems can hear about, at an address its owner
+  // adds under Settings, Webhooks. strips.ts sends both.
+  webhooks: {
+    events: {
+      'strip.ready': { label: 'A strip is ready', data: v.object({ id: v.string(), idea: v.string() }) },
+      'strip.deleted': { label: 'Someone deleted a strip', data: v.object({ id: v.string() }) },
+    },
+  },
   // Photos only, up to 8 MB, 200 files and 500 MB a workspace, stripped of
   // their EXIF and GPS data.
   storage: {

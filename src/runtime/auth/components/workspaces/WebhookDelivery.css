@@ -1,0 +1,102 @@
+/*
+ * WebhookDelivery's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-webhook-log='delivery'] {
+    display: grid;
+    gap: 0.3rem;
+    min-width: 0;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--bk-edge);
+  }
+
+  [data-webhook-log='delivery']:last-child {
+    border-bottom: 0;
+  }
+
+  [data-webhook-log='delivery-head'],
+  [data-webhook-log='delivery-detail'] {
+    margin: 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  [data-webhook-log='delivery-head'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.6rem;
+  }
+
+  [data-webhook-log='delivery-event'] {
+    font-weight: 600;
+  }
+
+  [data-webhook-log='delivery-status'],
+  [data-webhook-log='delivery-date'],
+  [data-webhook-log='delivery-detail'] {
+    color: var(--bk-muted);
+    font-size: 0.8rem;
+  }
+
+  [data-webhook-log='delivery'][data-status='delivered'] [data-webhook-log='delivery-status'] {
+    color: var(--bk-ok);
+  }
+
+  [data-webhook-log='delivery'][data-status='failed'] [data-webhook-log='delivery-status'] {
+    color: var(--bk-error);
+  }
+
+  [data-webhook-log='delivery-actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  [data-webhook-log='delivery-actions'] :where(button) {
+    padding: 0.25rem 0.55rem;
+    font-size: 0.76rem;
+  }
+
+  [data-webhook-log='delivery-details'] {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+    margin-top: 0.3rem;
+  }
+
+  [data-webhook-log='details-title'] {
+    margin: 0;
+    font-size: 0.8rem;
+  }
+
+  [data-webhook-log='no-tries'],
+  [data-webhook-log='tries'] {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.6;
+  }
+
+  [data-webhook-log='tries'] {
+    padding-inline-start: 1.2rem;
+  }
+
+  [data-webhook-log='body'] {
+    max-height: 18rem;
+    margin: 0;
+    overflow: auto;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--bk-edge);
+    border-radius: var(--bk-radius-control);
+    font-family: ui-monospace, monospace;
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+
+  [data-webhook-log='body']:focus-visible {
+    outline: 2px solid var(--bk-accent);
+    outline-offset: 2px;
+  }
+}

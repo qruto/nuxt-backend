@@ -158,10 +158,10 @@ describe('the Start tab', () => {
     expect(DOCS_CAPABILITIES.slice(0, 12).map(({ id }) => id)).toEqual(APP_CAPABILITY_IDS)
   })
 
-  it('names each service-app feature the release defers, and the upstream holds, on the Roadmap', () => {
+  it('names the upstream holds, and no feature that waits, on the Roadmap', () => {
     const page = read(contentFile('/docs/start/roadmap'))
-    for (const feature of ['A settings page for webhook addresses']) expect(page, feature).toContain(`\n| ${feature} |`)
-    expect(page).toContain('**Nuxt 5.**')
+    expect(page).not.toContain('| Feature |')
+    expect(page).toContain('\n| Nuxt 5 |')
     // Gone with the Polar SDK: billing calls Polar over fetch.
     expect(page).not.toContain('Polar SDK')
   })

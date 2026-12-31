@@ -496,6 +496,7 @@
           "members": "Invite people, and change or remove members",
           "roles": "Add and change roles",
           "apiKeys": "Make, change and turn off API keys",
+          "webhooks": "Choose which other systems hear what happens here",
           "workspace": "Change the name and the address of the workspace",
           "activity": "See what happened in the workspace"
         },
@@ -700,6 +701,125 @@
       "confirmAccept": "Turn off",
       "confirmCancel": "Cancel"
     },
+    "webhooks": {
+      "title": "Webhooks",
+      "hint": "A webhook tells another system what happens in this workspace as soon as it happens, such as your accounting or your own website.",
+      "empty": "No webhooks yet.",
+      "create": "New webhook",
+      "full": "This workspace has all the webhooks it can ({max}). Remove one to add another.",
+      "createTitle": "New webhook",
+      "editTitle": "Change “{name}”",
+      "url": "Address",
+      "urlHint": "Where the other system listens. It starts with https:// and can be reached from the internet.",
+      "description": "Name",
+      "descriptionHint": "What listens there, such as “Accounting”. You can leave it empty.",
+      "events": "What it hears about",
+      "everyEvent": "Everything, and whatever the app adds later",
+      "someEvents": "Only what you choose",
+      "add": "Add webhook",
+      "adding": "Adding the webhook…",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "“{name}” is saved.",
+      "cancel": "Cancel",
+      "replaceTitle": "New secret for “{name}”",
+      "replaceHint": "Put the new secret wherever the other system keeps the old one.",
+      "oldSecret": "The old secret",
+      "overlaps": {
+        "none": "Stops now, because someone else may have it",
+        "day": "Works for one more day",
+        "week": "Works for one more week"
+      },
+      "replaceSubmit": "Make new secret",
+      "replacing": "Making the secret…",
+      "secretTitle": "The secret of “{name}”",
+      "secretHint": "Copy it now into the other system, which uses it to check that a message really comes from here. It is shown once.",
+      "secret": "Secret",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Your browser didn't allow copying. Select the secret and copy it yourself.",
+      "done": "Done",
+      "statuses": {
+        "on": "On",
+        "struggling": "Not answering",
+        "paused": "Off",
+        "gone": "Off",
+        "failing": "Off",
+        "copied": "Off here"
+      },
+      "statusHints": {
+        "struggling": "It has accepted nothing since {date}. After five days of that, it turns off by itself.",
+        "gone": "The other system answered that nothing listens at this address any more, so the webhook turned off. Change the address or turn it on again.",
+        "failing": "It accepted nothing for five days, so it turned off. Turn it on once the other system works again.",
+        "copied": "This is a copy of the app, and nothing goes from it to an address added in the original. Turn it on to send from here too."
+      },
+      "edit": "Change",
+      "editNamed": "Change webhook {name}",
+      "replace": "New secret",
+      "replaceNamed": "New secret for webhook {name}",
+      "test": "Send a test",
+      "testNamed": "Send a test to webhook {name}",
+      "testing": "Sending…",
+      "tested": "A test is on its way to “{name}”. See below how it went.",
+      "turnOff": "Turn off",
+      "turnOffNamed": "Turn off webhook {name}",
+      "turningOff": "Turning off…",
+      "turnedOff": "“{name}” is off.",
+      "turnOn": "Turn on",
+      "turnOnNamed": "Turn on webhook {name}",
+      "turningOn": "Turning on…",
+      "turnedOn": "“{name}” is on.",
+      "remove": "Remove",
+      "removeNamed": "Remove webhook {name}",
+      "removing": "Removing…",
+      "removeConfirm": "Remove “{name}”? It hears nothing more, and the list of what was sent to it goes too.",
+      "removed": "“{name}” is removed.",
+      "confirmAccept": "Remove",
+      "confirmCancel": "Cancel",
+      "log": "What was sent",
+      "logNamed": "What was sent to webhook {name}",
+      "logLoading": "Loading what was sent…",
+      "logEmpty": "Nothing was sent in the last 30 days.",
+      "logEmptyFailed": "Nothing failed in the last 30 days.",
+      "filter": "Show",
+      "filters": {
+        "all": "Everything",
+        "failed": "Only what failed"
+      },
+      "testEvent": "A test",
+      "deliveryStatuses": {
+        "pending": "On its way",
+        "delivered": "Accepted",
+        "failed": "Failed"
+      },
+      "nextTry": "next try {date}",
+      "details": "Details",
+      "detailsNamed": "Details of {event}, {date}",
+      "tries": "Tries",
+      "noTries": "Not tried yet.",
+      "results": {
+        "ok": "accepted ({status})",
+        "status": "refused ({status})",
+        "redirect": "sent on to another address ({status}), which is not followed",
+        "gone": "nothing listens there any more (410)",
+        "timeout": "no answer in 15 seconds",
+        "unreachable": "could not be reached",
+        "refused_address": "the address isn't public",
+        "unresolved": "the address wasn't found",
+        "interrupted": "cut short here, so it may have arrived"
+      },
+      "body": "What was sent",
+      "bodyLoading": "Loading…",
+      "resend": "Send again",
+      "resendNamed": "Send again {event}, {date}",
+      "resending": "Sending…",
+      "resent": "It is on its way again.",
+      "resendFailed": "Send all that failed again",
+      "resentFailed": "All that failed is on its way again.",
+      "newer": "Newer",
+      "older": "Older",
+      "pageLoading": "Loading…"
+    },
     "history": {
       "title": "Payments",
       "invoice": "Invoice",
@@ -903,7 +1023,15 @@
           "suppression_lifted": "{actor} lifted an email suppression"
         },
         "webhook": {
-          "replayed": "{actor} replayed a webhook delivery"
+          "replayed": "{actor} replayed a webhook delivery",
+          "added": "{actor} added the webhook {label}",
+          "moved": "{actor} changed the address of the webhook {label}",
+          "updated": "{actor} changed the webhook {label}",
+          "secret_replaced": "{actor} replaced the secret of the webhook {label}",
+          "paused": "{actor} turned off the webhook {label}",
+          "resumed": "{actor} turned on the webhook {label}",
+          "removed": "{actor} removed the webhook {label}",
+          "off": "{actor} turned off the webhook {label}, which accepted nothing any more"
         },
         "account": {
           "created": "{actor} signed up",
@@ -2728,6 +2856,7 @@
       "actorKey": "An API key",
       "actorAgent": "An AI assistant",
       "workspaceUnnamed": "a workspace",
+      "webhookUnnamed": "a webhook",
       "fallbackTitle": "New activity",
       "emailOpen": "Open",
       "emailNote": "You can choose which notifications reach you by email on your profile.",
@@ -2805,6 +2934,20 @@
         "maker_left": {
           "title": "Someone who made API keys left {workspace}",
           "body": "These keys still work, and that person knows their secrets: {labels}. Replace the secrets to be safe."
+        }
+      },
+      "webhook": {
+        "added": {
+          "title": "A new webhook in {workspace}",
+          "body": "{actor} added {label}. Another system now hears what happens in the workspace. If nobody meant to, turn it off in the settings."
+        },
+        "moved": {
+          "title": "A webhook in {workspace} leads somewhere else",
+          "body": "{actor} changed the address of {label}. If nobody meant to, turn it off in the settings."
+        },
+        "off": {
+          "title": "A webhook in {workspace} turned off",
+          "body": "Nothing goes to {label} any more, because the other system stopped accepting it. Once that system works again, turn the webhook on in the settings."
         }
       },
       "admin": {
@@ -3216,6 +3359,15 @@
       "invalid_input_api_key_permissions": "Choose at least one thing the key may do.",
       "invalid_input_api_key_days": "Choose how long the key works.",
       "invalid_input_api_key_credits": "Enter a number of credits above zero, or leave it empty for no cap.",
+      "invalid_input_url": "Enter the whole address, such as https://example.com/page.",
+      "invalid_input_not_https": "The address has to start with https://.",
+      "invalid_input_credentials": "Leave the user name and the password out of the address.",
+      "invalid_input_port": "That port can't be used. Leave it out, or use one from 1024 up.",
+      "invalid_input_private_host": "That address can't be reached from the internet. Use a public one, by its name.",
+      "invalid_input_too_many_webhooks": "This workspace has as many webhooks as it can. Remove one first.",
+      "invalid_input_events": "Choose at least one event.",
+      "invalid_input_endpointId": "That webhook is gone.",
+      "invalid_input_deliveryId": "That is no longer kept, so it can't be sent again.",
       "invalid_input_file": "That file can't be kept. Try another one.",
       "invalid_input_over_budget": "This is bigger than any plan allows in a day. Make it smaller.",
       "invalid_input_oversized": "This is too much at once. Shorten it and try again.",
@@ -3240,6 +3392,7 @@
       "not_ready_refund_pending_until": "A refund of this order is on its way, so this request refunded nothing. Try again after {date}.",
       "not_ready_connected_apps_full": "You have as many connected apps as an account can. Disconnect one you no longer use, then try again.",
       "not_ready_environment": "This is turned off on this deployment.",
+      "not_ready_webhook_off": "This webhook is off. Turn it on first.",
       "unavailable": "This isn't available right now. Try again shortly.",
       "unavailable_not_configured": "This isn't set up on this app yet.",
       "unavailable_test_mode": "This app is in test mode and only emails test addresses, so this address can't receive mail here.",

@@ -98,7 +98,8 @@ In Nitro, `backendAuth(event)` runs Convex calls as the signed-in user.
   `defineBackend({ permissions: { 'strips:publish': 'Publish strips' } })`: admins and owners have it, or
   everyone with `{ label, role: 'member' }`. Ask with `permission:` on `member`, `auth: { permission }` on a page,
   `<Gate permission>` and `usePermissions().can()`. The package's own are `billing:manage`, `members:manage`,
-  `roles:manage`, `api-keys:manage`, `workspace:manage`, `workspace:activity` and the owner's `workspace:transfer`.
+  `roles:manage`, `api-keys:manage`, `webhooks:manage`, `workspace:manage`, `workspace:activity` and the
+  owner's `workspace:transfer`.
 - Owners and admins make roles from those permissions at `/settings`, or with `useWorkspaceRoles()`; nobody
   gives more than their own role holds: https://nuxt-backend.dev/docs/build/auth/access/roles.
 - An invitation by email lands on `/accept-invitation` (`<AcceptInvitation>`). One link for a whole

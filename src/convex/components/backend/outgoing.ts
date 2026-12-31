@@ -1,5 +1,5 @@
 import { vOnCompleteArgs, Workpool } from '@convex-dev/workpool'
-import { paginationOptsValidator, paginationResultValidator } from 'convex/server'
+import { type FunctionHandle, paginationOptsValidator, paginationResultValidator } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import { components, internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
@@ -10,7 +10,7 @@ import { logBackend } from '../../core/log.js'
 import { isLoopbackUrl } from '../../core/loopback.js'
 import { publicUrlProblem } from '../../core/public-url.js'
 import { clip } from '../../core/text.js'
-import { batchFor, healthAfter, newWebhookSecret, nextTry, vWebhookAttempt, vWebhookDelivery, vWebhookDeliveryStatus, vWebhookEndpoint, vWebhookResult, WEBHOOK_ATTEMPTS_KEPT, WEBHOOK_BODY_MAX, WEBHOOK_ENDPOINTS_MAX, WEBHOOK_FAILING_MAX_MS, WEBHOOK_LOG_RETENTION_MS, WEBHOOK_SECRET_OVERLAP_MAX_MS, WEBHOOK_TEST_EVENT, type WebhookHealth } from '../../webhooks/rules.js'
+import { batchFor, healthAfter, newWebhookSecret, nextTry, vWebhookAttempt, vWebhookDelivery, vWebhookDeliveryStatus, vWebhookEndpoint, vWebhookResult, WEBHOOK_ATTEMPTS_KEPT, WEBHOOK_BODY_MAX, WEBHOOK_ENDPOINTS_MAX, WEBHOOK_FAILING_MAX_MS, WEBHOOK_LOG_RETENTION_MS, WEBHOOK_SECRET_OVERLAP_MAX_MS, WEBHOOK_STRUGGLING_AFTER, WEBHOOK_TEST_EVENT, type WebhookHealth, webhookName } from '../../webhooks/rules.js'
 
 /**
  * Outgoing webhooks: the component's half of `backend.webhooks`. A workspace
@@ -77,11 +77,17 @@ function checkUrl(url: string): void {
 /** A description as it is kept: `undefined` for an empty one. */
 const describedAs = (description: string | null | undefined) => (description?.trim() ? clip(description.trim(), DESCRIPTION_MAX) : undefined)
 
-/** A workspace's own address, or the refusal. */
-async function endpointOf(ctx: QueryCtx, workspaceId: string, endpointId: string): Promise<Endpoint> {
+/** A workspace's own address, or `null`. */
+async function ownEndpoint(ctx: QueryCtx, workspaceId: string, endpointId: string): Promise<Endpoint | null> {
   const id = ctx.db.normalizeId('outgoingEndpoints', endpointId)
   const endpoint = id ? await ctx.db.get('outgoingEndpoints', id) : null
-  if (endpoint?.workspaceId !== workspaceId) throw backendError('invalid_input', { field: 'endpointId', reason: 'unknown' }, '[nuxt-backend] webhooks: the workspace has no address with this id.')
+  return endpoint?.workspaceId === workspaceId ? endpoint : null
+}
+
+/** A workspace's own address, or the refusal. */
+async function endpointOf(ctx: QueryCtx, workspaceId: string, endpointId: string): Promise<Endpoint> {
+  const endpoint = await ownEndpoint(ctx, workspaceId, endpointId)
+  if (!endpoint) throw backendError('invalid_input', { field: 'endpointId', reason: 'unknown' }, '[nuxt-backend] webhooks: the workspace has no address with this id.')
   return endpoint
 }
 
@@ -98,10 +104,19 @@ const endpointsOf = (ctx: QueryCtx, workspaceId: string) => ctx.db.query('outgoi
 const lineOf = (ctx: QueryCtx, endpointId: Id<'outgoingEndpoints'>) => ctx.db.query('outgoingLines').withIndex('endpointId', q => q.eq('endpointId', endpointId)).unique()
 
 /** An address as its workspace reads it: never its secret. */
-function readEndpoint(endpoint: Endpoint): Infer<typeof vWebhookEndpoint> {
+async function readEndpoint(ctx: QueryCtx, endpoint: Endpoint): Promise<Infer<typeof vWebhookEndpoint>> {
   const { _id, _creationTime, url, events, description } = endpoint
   const off = offOf(endpoint)
-  return { id: _id, url, events, ...(description ? { description } : {}), ...(off ? { off } : {}), createdAt: _creationTime }
+  const { failures = 0, failingSince } = off ? {} : await lineOf(ctx, _id) ?? {}
+  return {
+    id: _id,
+    url,
+    events,
+    ...(description ? { description } : {}),
+    ...(off ? { off } : {}),
+    ...(failingSince !== undefined && failures >= WEBHOOK_STRUGGLING_AFTER ? { failingSince } : {}),
+    createdAt: _creationTime,
+  }
 }
 
 /** A delivery as the log reads it. */
@@ -111,17 +126,17 @@ function readDelivery({ _id, _creationTime, endpointId, eventId, type, status, n
 
 /** Add an address. Its signing secret is in the answer, and nowhere after it. */
 export const addEndpoint = mutation({
-  args: { workspaceId: v.string(), url: v.string(), events: v.array(v.string()), description: v.optional(v.string()) },
+  args: { workspaceId: v.string(), url: v.string(), events: v.array(v.string()), description: v.optional(v.string()), notice: v.optional(v.string()) },
   returns: v.object({ endpoint: vWebhookEndpoint, secret: v.string() }),
-  handler: async (ctx, { workspaceId, url, events, description }) => {
+  handler: async (ctx, { workspaceId, url, events, description, notice }) => {
     checkUrl(url)
     const taken = await endpointsOf(ctx, workspaceId)
-    if (taken.length >= WEBHOOK_ENDPOINTS_MAX) throw backendError('invalid_input', { field: 'url', reason: 'too_many' }, `[nuxt-backend] webhooks: a workspace has at most ${WEBHOOK_ENDPOINTS_MAX} addresses.`)
+    if (taken.length >= WEBHOOK_ENDPOINTS_MAX) throw backendError('invalid_input', { field: 'url', reason: 'too_many_webhooks' }, `[nuxt-backend] webhooks: a workspace has at most ${WEBHOOK_ENDPOINTS_MAX} addresses.`)
     const secret = newWebhookSecret()
     const note = describedAs(description)
-    const id = await ctx.db.insert('outgoingEndpoints', { workspaceId, url, events: [...new Set(events)], ...(note ? { description: note } : {}), secret, live: givenHere() })
+    const id = await ctx.db.insert('outgoingEndpoints', { workspaceId, url, events: [...new Set(events)], ...(note ? { description: note } : {}), secret, live: givenHere(), notice })
     await ctx.db.insert('outgoingLines', { endpointId: id, taken: [], failures: 0 })
-    return { endpoint: readEndpoint((await ctx.db.get('outgoingEndpoints', id))!), secret }
+    return { endpoint: await readEndpoint(ctx, (await ctx.db.get('outgoingEndpoints', id))!), secret }
   },
 })
 
@@ -129,37 +144,44 @@ export const addEndpoint = mutation({
 export const listEndpoints = query({
   args: { workspaceId: v.string() },
   returns: v.array(vWebhookEndpoint),
-  handler: async (ctx, { workspaceId }) => (await endpointsOf(ctx, workspaceId)).map(readEndpoint),
+  handler: async (ctx, { workspaceId }) => Promise.all((await endpointsOf(ctx, workspaceId)).map(endpoint => readEndpoint(ctx, endpoint))),
 })
+
+/** Another server, or the old one said to be mended: its failures say nothing any more, and what waits goes out. */
+async function startOver(ctx: MutationCtx, endpointId: Id<'outgoingEndpoints'>): Promise<void> {
+  const line = await lineOf(ctx, endpointId)
+  if (line) await ctx.db.patch('outgoingLines', line._id, { failures: 0, failingSince: undefined, lastFailureAt: undefined, holdUntil: undefined })
+  await ctx.scheduler.runAfter(0, internal.outgoing.wake, { endpointIds: [endpointId] })
+}
 
 /**
  * Change an address, what it listens to or its description (`null` clears
  * it), or turn it off and on again with `paused`. Turning it on forgets how
  * it failed; what waited for it when it went off has been given up, and is
- * sent again with `replayFailed`. One that came with a copy of production's
- * data is this deployment's own from then on, or once its URL is changed.
+ * sent again with `replayFailed`. One that went off by itself is on again
+ * once its URL is changed: that says nothing of the new one. One that came
+ * with a copy of production's data is this deployment's own once it is turned
+ * on or its URL is changed.
  */
 export const updateEndpoint = mutation({
-  args: { workspaceId: v.string(), endpointId: v.string(), url: v.optional(v.string()), events: v.optional(v.array(v.string())), description: v.optional(v.union(v.string(), v.null())), paused: v.optional(v.boolean()) },
+  args: { workspaceId: v.string(), endpointId: v.string(), url: v.optional(v.string()), events: v.optional(v.array(v.string())), description: v.optional(v.union(v.string(), v.null())), paused: v.optional(v.boolean()), notice: v.optional(v.string()) },
   returns: vWebhookEndpoint,
-  handler: async (ctx, { workspaceId, endpointId, url, events, description, paused }) => {
+  handler: async (ctx, { workspaceId, endpointId, url, events, description, paused, notice }) => {
     const endpoint = await endpointOf(ctx, workspaceId, endpointId)
-    if (url !== undefined) checkUrl(url)
+    const moved = url !== undefined && url !== endpoint.url
+    if (moved) checkUrl(url)
+    const turnsOn = paused === false || (moved && !paused && endpoint.off !== 'paused')
     await ctx.db.patch('outgoingEndpoints', endpoint._id, {
-      ...(url === undefined ? {} : { url }),
-      ...(url !== undefined || paused === false ? { live: givenHere() } : {}),
+      ...(moved ? { url } : {}),
+      ...(moved || turnsOn ? { live: givenHere() } : {}),
       ...(events ? { events: [...new Set(events)] } : {}),
       ...(description === undefined ? {} : { description: describedAs(description) }),
-      ...(paused === false ? { off: undefined } : {}),
+      ...(turnsOn ? { off: undefined } : {}),
+      ...(notice ? { notice } : {}),
     })
     if (paused && !endpoint.off) await turnOff(ctx, endpoint, 'paused')
-    // Another server, or the old one said to be mended: its failures say nothing any more.
-    if (paused === false || (url !== undefined && url !== endpoint.url)) {
-      const line = await lineOf(ctx, endpoint._id)
-      if (line) await ctx.db.patch('outgoingLines', line._id, { failures: 0, failingSince: undefined, lastFailureAt: undefined, holdUntil: undefined })
-      await ctx.scheduler.runAfter(0, internal.outgoing.wake, { endpointIds: [endpoint._id] })
-    }
-    return readEndpoint((await ctx.db.get('outgoingEndpoints', endpoint._id))!)
+    if (moved || turnsOn) await startOver(ctx, endpoint._id)
+    return readEndpoint(ctx, (await ctx.db.get('outgoingEndpoints', endpoint._id))!)
   },
 })
 
@@ -266,12 +288,13 @@ function refuseOff(endpoint: Endpoint): void {
   if (offOf(endpoint)) throw backendError('not_ready', { reason: 'webhook_off' }, '[nuxt-backend] webhooks: the address is off. Turn it on first (`updateEndpoint` with `paused: false`).')
 }
 
-/** The deliveries to one address, newest first, all of them or those of one status. */
+/** The deliveries to one address, newest first, all of them or those of one status. An address the workspace does not have, or no longer has, was sent nothing: a page that shows its log as it goes reads that, not a refusal. */
 export const listDeliveries = query({
   args: { workspaceId: v.string(), endpointId: v.string(), status: v.optional(vWebhookDeliveryStatus), paginationOpts: paginationOptsValidator },
   returns: paginationResultValidator(vWebhookDelivery),
   handler: async (ctx, { workspaceId, endpointId, status, paginationOpts }) => {
-    const { _id } = await endpointOf(ctx, workspaceId, endpointId)
+    const _id = (await ownEndpoint(ctx, workspaceId, endpointId))?._id
+    if (!_id) return { page: [], isDone: true, continueCursor: '' }
     const rows = ctx.db.query('outgoingDeliveries')
     const range = status
       ? rows.withIndex('endpointId_status', q => q.eq('endpointId', _id).eq('status', status))
@@ -458,6 +481,17 @@ function offAfter(answers: Answer[], { failingSince }: WebhookHealth, now: numbe
   return failingSince !== undefined && now - failingSince >= WEBHOOK_FAILING_MAX_MS ? 'failing' : undefined
 }
 
+/** Have the app tell the workspace that an address went off by itself. One that can't be told is logged, and off all the same. */
+async function tellOff(ctx: MutationCtx, endpoint: Endpoint, reason: 'gone' | 'failing'): Promise<void> {
+  if (!endpoint.notice) return
+  try {
+    await ctx.scheduler.runAfter(0, endpoint.notice as FunctionHandle<'mutation'>, { workspaceId: endpoint.workspaceId, endpointId: endpoint._id, name: webhookName(endpoint), reason })
+  }
+  catch (error) {
+    logBackend('warn', 'webhook.notice_failed', `The webhook address ${endpoint._id} went off, and its workspace was not told.`, error)
+  }
+}
+
 /** A round came back, or was lost on the way: the log, the address's health, and the line's next step. */
 export const settled = internalMutation({
   args: vOnCompleteArgs(v.object({ endpointId: v.id('outgoingEndpoints') })),
@@ -473,6 +507,7 @@ export const settled = internalMutation({
     if (off) {
       logBackend('warn', 'webhook.endpoint_off', `The webhook address ${endpointId} was turned off: ${off === 'gone' ? 'it answered 410' : 'nothing was received for five days'}.`)
       await turnOff(ctx, endpoint, off)
+      await tellOff(ctx, endpoint, off)
     }
     const { failures, failingSince, lastFailureAt, holdUntil } = health
     await advance(ctx, line, { queuedAt: undefined, taken: [], failures, failingSince, lastFailureAt, holdUntil })

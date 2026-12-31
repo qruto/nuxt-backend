@@ -51,6 +51,8 @@ export const signIn: readonly Composable[] = [
   { name: 'useWorkspaceRoles', from: './runtime/auth/composables/use-workspace-roles' },
   { name: 'usePermissions', from: './runtime/auth/composables/use-permissions' },
   { name: 'useApiKeys', from: './runtime/auth/composables/use-api-keys' },
+  { name: 'useWebhooks', from: './runtime/auth/composables/use-webhooks' },
+  { name: 'useWebhookDeliveries', from: './runtime/auth/composables/use-webhook-deliveries' },
 ]
 
 /** Passkeys and the second factor. */

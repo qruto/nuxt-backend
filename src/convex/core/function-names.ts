@@ -64,6 +64,9 @@ export let ADMIT_API_KEY_FUNCTION = 'apiKeys:admitApiKey'
 /** The function a key's end is reminded of through, scheduled when the key gets it. */
 export let REMIND_API_KEY_FUNCTION = 'apiKeys:remindOfApiKey'
 
+/** The function a workspace hears through that an address of its webhooks went off: the component calls it by its handle. */
+export let RECORD_WEBHOOK_OFF_FUNCTION = 'outgoing:recordWebhookOff'
+
 /* eslint-enable import/no-mutable-exports */
 
 /** Where the app exports a function the package calls by name, for a message about one that is missing: the star of `backend/backend.ts`. */
@@ -99,4 +102,5 @@ export function nameFunctionsUnderBackend(): void {
   STORE_API_KEY_FUNCTION = underBackend(STORE_API_KEY_FUNCTION)
   ADMIT_API_KEY_FUNCTION = underBackend(ADMIT_API_KEY_FUNCTION)
   REMIND_API_KEY_FUNCTION = underBackend(REMIND_API_KEY_FUNCTION)
+  RECORD_WEBHOOK_OFF_FUNCTION = underBackend(RECORD_WEBHOOK_OFF_FUNCTION)
 }
