@@ -158,19 +158,21 @@
   --k-seam: transparent;
   --k-face: transparent;
   --k-face-down: var(--sink) border-box;
-  --k-face-lit: var(--key-face);
+  --k-face-lit: var(--key-face) border-box;
   --k-shadow: 0 0 #0000, 0 0 #0000, 0 0 #0000;
   --k-shadow-down: var(--slot);
   --k-leak: 0 0 #0000, 0 0 #0000;
 
+  /* One line round it, on its own border: a second one, or a shaded foot inside
+     the first, is a double edge. */
   &:focus-visible {
     --k-ink: var(--ink);
-    --k-shadow: var(--raised), 0 0 0 1px var(--line);
+    --k-seam: var(--plate-line);
   }
   @media (hover: hover) {
     &:hover {
       --k-ink: var(--ink);
-      --k-shadow: var(--raised), 0 0 0 1px var(--line);
+      --k-seam: var(--plate-line);
     }
   }
   &[data-state='open'] {
@@ -197,7 +199,7 @@
   @media (hover: hover) {
     &:hover {
       --up-face: var(--key-face);
-      --up-shadow: var(--raised), 0 0 0 1px var(--line);
+      --up-shadow: 0 0 #0000, 0 0 #0000, inset 0 0 0 1px var(--plate-line);
     }
   }
 }
@@ -734,40 +736,56 @@
   --lcd-cast: 0 0 56px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 10%, transparent));
 }
 
-/* The house mark: a screen so small that its glass is all there is. One line
-   runs round it, and it has no socket, no scan line and no shade by day. A unit
-   of the chest is two pixels, or three of a dense screen's, so its edges are
-   whole pixels and the glass is clear on every side of it. */
+/* The house mark: the first screen of the site, as small as a key. It has that
+   screen's frame and its glass, and the glass is a matrix: a pixel of it is a
+   unit of the chest, and the thin lines between the pixels run over the lit ones
+   and the unlit ones alike, so the chest is something the screen shows. A unit is
+   two pixels, or three of a dense screen's, so every edge is a whole one. */
 @utility lcd-mark {
+  --cell: 2px;
+  --gap-px: 1px;
   --lcd-r: var(--r-sm);
-  --lcd-rim: 0px;
-  --lcd-scan: transparent;
-  --lcd-sheen: transparent;
-  --lcd-frame: 0 0 #0000;
+  --lcd-rim: 1px;
+  --lcd-face: linear-gradient(180deg, light-dark(#d6ffe0, var(--lcd-lit)), light-dark(#a5fbbd, var(--lcd-ground)) 5px, light-dark(#7df3a0, var(--lcd-foot)));
+  --lcd-edge: linear-gradient(light-dark(#35bf66, color-mix(in oklab, var(--light) 34%, #0a1810)) 0 0);
+  --lcd-frame: 0 1px 0 light-dark(color-mix(in oklab, var(--light) 34%, #fff), rgb(200 255 220 / 0.10));
   --lcd-cast: 0 0 #0000;
-  --lcd-relief: inset 0 0 0 1px light-dark(color-mix(in oklab, var(--shade) 80%, #fff), var(--line));
+  --lcd-relief: inset 0 1px 0 light-dark(var(--pale), color-mix(in srgb, var(--glint) 30%, transparent));
+
+  @media (resolution >= 1.5dppx) { --cell: 1.5px; --gap-px: 0.5px; --lcd-rim: 2px; }
+  @media (resolution >= 2.5dppx) { --cell: calc(5px / 3); --gap-px: calc(1px / 3); --lcd-rim: 2px; }
 
   & > svg {
-    width: 32px;
-    height: 32px;
+    width: calc(var(--cell) * 16);
+    height: calc(var(--cell) * 16);
     overflow: visible;
+  }
 
-    @media (resolution >= 1.5dppx) { width: 24px; height: 24px; }
-    @media (resolution >= 2.5dppx) { width: calc(80px / 3); height: calc(80px / 3); }
+  /* The matrix starts where the chest does: in the middle of the glass. */
+  &::after {
+    --mesh: light-dark(rgb(222 255 231 / 0.42), rgb(3 14 8 / 0.42));
+    background:
+      linear-gradient(90deg, var(--mesh) var(--gap-px), transparent 0),
+      linear-gradient(180deg, var(--mesh) var(--gap-px), transparent 0);
+    background-position: calc(50% + var(--cell) / 2) calc(50% + var(--cell) / 2);
+    background-size: var(--cell) var(--cell);
+
+    @media (resolution < 1.5dppx) { display: none; }
   }
 }
 
-/* A screen that is read line by line (code, a menu, the search): by day its
-   glass is near-white, so a long read never sits on colour. */
+/* A screen that is read line by line: code, a prompt. It is a screen like any
+   other, in a narrow socket: green glass by day, lit from above and deeper at its
+   foot, and paler than the first screen's, because it is read for longer. Its
+   pixels are drawn on it, the lines of a matrix both ways. */
 @utility lcd-page {
-  --lcd-face: var(--lcd-page);
-  /* A thin frame is one colour all round: the socket's shade, which lies under
-     its upper wall, would fill the whole of its top edge. */
-  --lcd-edge: linear-gradient(light-dark(color-mix(in oklab, var(--shade) 40%, color-mix(in oklab, var(--light) 74%, #fff)), color-mix(in oklab, var(--light) 8%, #030604)) 0 0);
-  --lcd-scan: light-dark(transparent, rgb(0 0 0 / 0.20));
+  --lcd-rim: 3px;
+  --lcd-face:
+    linear-gradient(90deg, light-dark(rgb(0 90 40 / 0.035), transparent) 1px, transparent 1px) 0 0 / 3px 100%,
+    var(--lcd-page);
   --lcd-relief:
-    inset 0 1px 0 var(--lit),
-    inset 0 0 0 1px light-dark(rgb(0 104 48 / 0.14), var(--line));
+    inset 0 0 0 1px light-dark(color-mix(in srgb, var(--shade) 34%, transparent), var(--line)),
+    inset 0 2px 0 light-dark(var(--pale), color-mix(in srgb, var(--glint) 14%, transparent));
   --lcd-cast: 0 0 0 transparent;
 }
 
@@ -795,7 +813,7 @@
   /* It opens from a white key or a field of the header, so by day its glass is
      the near-white one that is read line by line: a green sheet out of a white
      key is another part. */
-  --lcd-face: var(--lcd-page);
+  --lcd-face: var(--lcd-sheet);
   --lcd-scan: light-dark(transparent, rgb(2 12 7 / 0.20));
   /* The row of the page the reader is on: a tint of the glass. */
   --ui-bg-elevated: color-mix(in srgb, var(--light) 16%, transparent);
@@ -825,6 +843,22 @@
     &:nth-child(4) { animation-delay: 0.09s; }
     &:nth-child(5) { animation-delay: 0.12s; }
     &:nth-child(n + 6) { animation-delay: 0.15s; }
+  }
+}
+
+/* The search's dialog is the header's field, opened out: its top line is the
+   field, a well of green glass with its matrix, and what it finds is under it on
+   the glass of a menu. */
+@utility search-screen {
+  display: flex;
+  flex-direction: column;
+
+  & .search-line {
+    background:
+      linear-gradient(90deg, light-dark(rgb(0 90 40 / 0.04), rgb(2 12 7 / 0.20)) 1px, transparent 1px) 0 0 / 3px 100%,
+      linear-gradient(0deg, light-dark(rgb(0 90 40 / 0.05), rgb(2 12 7 / 0.20)) 1px, transparent 1px) 0 0 / 100% 3px,
+      linear-gradient(180deg, light-dark(#c9f8d7, #0b130e), light-dark(#d8fbe2, #0f1913));
+    box-shadow: inset 0 2px 0 var(--dent), 0 1px 0 var(--cut);
   }
 }
 

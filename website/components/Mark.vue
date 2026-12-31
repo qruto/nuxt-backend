@@ -3,8 +3,9 @@ import { MARK_SHAPE, MARK_SIZE } from '~~/shared/mark'
 
 /**
  * The house mark (shared/mark.ts) on a small screen of its own: the chest in
- * the glyphs' colour, on the glass every screen of the site has, so it is lit
- * at night and dark green on green glass by day (`lcd-mark`). Drawn inline, so
+ * the glyphs' colour, a picture on a matrix whose pixels show (`lcd-mark`), so
+ * it is lit at night and dark green on green glass by day. Its glow stays short
+ * of the lock, which is dark. Drawn inline, so
  * a page downloads nothing for it, and decorative: the wordmark beside it
  * names the product.
  */
@@ -15,7 +16,7 @@ import { MARK_SHAPE, MARK_SIZE } from '~~/shared/mark'
     <svg
       xmlns="http://www.w3.org/2000/svg"
       :viewBox="`0 0 ${MARK_SIZE} ${MARK_SIZE}`"
-      class="[filter:drop-shadow(0_0_3px_light-dark(transparent,var(--ok-bloom)))]"
+      class="[filter:drop-shadow(0_0_1.5px_light-dark(transparent,color-mix(in_srgb,var(--ok-bloom)_55%,transparent)))]"
       shape-rendering="crispEdges"
       aria-hidden="true"
     >

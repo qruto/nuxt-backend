@@ -69,7 +69,8 @@ shines. What carries it differs:
   in a deeper green bezel, with dark green glyphs. What glows by day is the
   `--*-bloom` of a signal, a brighter colour than the lamp's, because light
   shows on a pale page only as colour. Code, which is read line by line in
-  colours of its own, takes `lcd-page`: near-white glass by day.
+  colours of its own, takes `lcd-page`: the same lit green by day, a few tones
+  paler, in a narrower bezel, with the lines of its pixels drawn both ways.
 
 Every neutral has the green's hue. At night it is at almost no chroma, so the
 metal reads as one material with the screens. By day a grey beside green glass
@@ -359,7 +360,8 @@ middle. A recipe writes `min(45%, var(--fall))`.
 
 **Every block has a thin frame, of its own colour.** One pixel of `--line` round
 a plate, a key and a screen, a step deeper than the face: the block then ends
-where it ends on any ground. The light on it is not a second frame. A screen's
+where it ends on any ground. The light on it is not a second frame, and what comes up under a pointer
+(`k-flat`, `place`) has that one line (`--plate-line`) and no shaded foot inside it. A screen's
 top edge is its palest tint and dies away down its sides, because the light
 comes from above. A sheet that floats over the page, a menu or a drawer, has one
 even frame all round.
@@ -506,7 +508,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `tab` | a tab standing on the well it fills. The open one is one piece with the well: one floor, one rim, and a curve where the two meet. It is a radio's label, so it takes the arrow keys and answers before the page is alive | on what holds both, `tabbed` (a floor nothing shows through, so the two can overlap); `--tab-h`, `--tab-px`, `--tab-fs` |
 | `led` | an LED: a dome lit from above, a thin ring of its own colour, deeper, and no halo | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat: a 3px tube, white along its middle and deeper at both walls. Every lit line of the chrome is one, and each lies on an edge: beside the section in the contents, under an h2, at the edge of a callout | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
-| `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (code: near-white glass by day), `lcd-mark` (the house mark: glass and one line round it), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-bare` (no socket, edge to edge: the homepage's last block) |
+| `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (code: a paler green glass by day, with its pixels drawn), `lcd-mark` (the house mark: a matrix as small as a key, a pixel to a unit of the chest), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-bare` (no socket, edge to edge: the homepage's last block) |
 | `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around them and `--split` (half of it) between them. The corners where they meet are `--joint`; pieces side by side say which side meets (`--top`, `--end`, `--bottom`, `--start`). A hue is set on it, and a signal on it and on the glass | — |
 | `lcd-row` | one line of the LCD | — |
 | `dots` | the unlit dots of a matrix display, `--dot` apart | — |
@@ -672,7 +674,7 @@ overrides where Nuxt UI has a slot:
 | `prose.callout` | `carved`, a `strip` at its edge lit in its own signal |
 | `prose.card` · `contentSurround.link` | `plaque` |
 | `contentToc.trigger` · `.indicatorActive` | a title's ink · a `strip` beside the part on screen |
-| `dropdownMenu.content` · the search palette | `lcd menu`, near-white glass by day |
+| `dropdownMenu.content` · the search palette | `lcd menu`, near-white glass by day. The search is `search-screen` too: its top line is the header's field, a well of green glass |
 | `error` | the number an `lcd`, the title `emb`, the way home `k k-go` |
 | `contentNavigation` · `navigationMenu` (the docs' tabs) | `place`, the reader's own `place-at` (a group's name is in a title's ink, drawn by the sidebar) |
 | `footer.root` | `seam` |
@@ -688,12 +690,16 @@ Where a slot is not enough, the site shadows the Docus component
   The search is what a reader fills, so it is a **well**, and the only one in the
   bar (`<SearchField>`). It holds a prompt lettered as the titles are, with a block
   for a cursor, and the prompt types a few words one could ask for: twice as the
-  page opens, and for as long as a pointer rests on it. The lens and the shortcut
-  are lettered on it, with no key or cap inside the well. A phone has room for the
+  page opens, and for as long as a pointer rests on it. The lens is
+  lettered on it, and at its end stands a small key (`k-cap`) with what opens the
+  search: `⌘K`, then `/`, turning with each word the prompt types. The dialog's own
+  prompt types the same words. A phone has room for the
   lens and one word, and a finger's 44px to press. The mark is a small screen
-  (`<Mark>`): glass and one line round it, with no socket, no scan line and no
-  shade by day, and clear glass on every side of the chest. The package manager (`<PmMenu>`) is a plain key
-  (`k k-nav`) with its picture, its name and a select's pair of arrows: a setting
+  (`<Mark>`): a frame, lit glass, and the lines of a matrix over all of it, so the
+  chest is something the screen shows, with clear glass on every side. The name
+  beside it is as dark by day as the first screen's title. The package manager (`<PmMenu>`) is a plain key
+  (`k k-nav`) with its picture, its name and a select's pair of arrows, lower than
+  the search and a quarter of its width at most: a setting
   one changes once is never as loud as the page's own way in. It changes every
   command on the site, so no command has tabs of its own. The site writes `pnpm`
   until the reader picks another, and the list opens with `pnpm`, `upm` and `npm`
@@ -751,8 +757,10 @@ without copying Docus's own strings first: defu replaces same-key strings.
   in its place. An entrance ends low on the screen, before the part is
   where it is read.
 - Two things fly from one state of the site into the next
-  (`assets/css/flights.css`). The search's screen comes out of the header's field
-  and goes back to it, by `transform` and `opacity` alone. A service's title on
+  (`assets/css/flights.css`). The header's search field comes down and opens into the
+  dialog, whose top line it is, and goes back: the field is hidden while the
+  dialog is there, so there is one search on the page. It is one element moved by
+  `transform` and `clip-path`. A service's title on
   the homepage flies into its docs page's, by a view transition, which is for a
   change of page and nothing smaller: it takes a picture of the whole page, and
   Safari stands still for it. A browser without them changes state plainly, and so

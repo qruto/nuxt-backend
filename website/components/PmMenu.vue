@@ -3,7 +3,7 @@ import { PACKAGE_MANAGERS } from '~~/shared/pm'
 
 /**
  * The reader's package manager in the header: a quiet key of the header's own
- * metal, with the mark and the name of what the commands are written for on the
+ * metal, smaller than the search, with the mark and the name of what the commands are written for on the
  * homepage and in the docs (usePackageManager). A screen there would compete
  * with the first screen of the page, and a setting has nothing to show. The
  * search beside it is a well, and the release (AppHeaderVersion.vue) leads to
@@ -39,7 +39,7 @@ const early = useEarlyPress('package-manager', () => {
   >
     <button
       type="button"
-      class="k k-nav w-28 justify-between! ps-3! pe-2! normal-case! tracking-normal! [--k-fs:13px]"
+      class="k k-nav w-24 justify-between! ps-2.5! pe-1.5! normal-case! tracking-normal! [--k-fs:12px] [--k-h:30px]"
       :data-early="early"
       :aria-label="`Show commands for: ${pm}`"
     >

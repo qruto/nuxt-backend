@@ -62,6 +62,8 @@
      little lighter by night and a little deeper by day. The light along the top
      lies on it. */
   --line:     light-dark(rgb(0 104 48 / 0.16), rgb(170 255 205 / 0.13));
+  /* The line round a plate that comes up under a pointer, which has no other edge. */
+  --plate-line: light-dark(#b4dcc4, rgb(170 255 205 / 0.16));
   /* Lettering on a key that warns or destroys: the soft shade, which holds
      4.5:1 on the whole key face. */
   --key-warn-ink: light-dark(var(--color-amber-600), var(--color-amber-300));
@@ -109,11 +111,16 @@
   --lcd-ground: light-dark(#c0ffcf, #17231b);
   --lcd-foot:   light-dark(#8bfaac, #131d16);
   --lcd-glass: linear-gradient(180deg, var(--lcd-lit), var(--lcd-ground) min(45%, var(--fall)), var(--lcd-foot));
-  /* The glass of code, which is read line by line in colours of its own: by
-     day near-white, with the lamp at its foot. */
-  --lcd-page-lit:  light-dark(#ffffff, var(--lcd-lit));
-  --lcd-page-foot: light-dark(#f0fcf3, var(--lcd-foot));
-  --lcd-page:   linear-gradient(180deg, var(--lcd-page-lit), light-dark(var(--lcd-page-lit), var(--lcd-ground)) min(45%, var(--fall)), var(--lcd-page-foot));
+  /* The glass of code, which is read line by line in colours of its own: by day
+     the same lit green, a few tones paler. */
+  --lcd-page-lit:    light-dark(#e9fff0, var(--lcd-lit));
+  --lcd-page-ground: light-dark(#d2fddf, var(--lcd-ground));
+  --lcd-page-foot:   light-dark(#b2f8c7, var(--lcd-foot));
+  --lcd-page: linear-gradient(180deg, var(--lcd-page-lit), var(--lcd-page-ground) min(45%, var(--fall)), var(--lcd-page-foot));
+  /* The glass of a menu, which opens out of a white key: near-white by day. */
+  --lcd-sheet-lit:  light-dark(#ffffff, var(--lcd-lit));
+  --lcd-sheet-foot: light-dark(#f0fcf3, var(--lcd-foot));
+  --lcd-sheet: linear-gradient(180deg, var(--lcd-sheet-lit), light-dark(var(--lcd-sheet-lit), var(--lcd-ground)) min(45%, var(--fall)), var(--lcd-sheet-foot));
   --lcd-sheen:  light-dark(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05));
   --lcd-scan:   light-dark(rgb(0 90 40 / 0.045), rgb(2 12 7 / 0.20));
   --lcd-bezel:  light-dark(#8fdcab, #203328);

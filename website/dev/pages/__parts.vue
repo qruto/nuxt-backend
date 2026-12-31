@@ -467,10 +467,18 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         </div>
         <div class="lcd lcd-page p-5">
           <p class="text-sm text-(--lcd-ink)">
-            A screen read line by line: code, a menu, the search.
+            A screen read line by line: code, a prompt.
           </p>
         </div>
         <Mark class="lcd-mark" />
+        <div class="search-screen lcd menu">
+          <p class="search-line flex h-14 items-center px-4 font-display text-2xl text-(--lcd-ok)">
+            The search, opened out of its field
+          </p>
+          <p class="px-4 py-3 text-sm text-(--lcd-ink)">
+            What it finds, on the glass of a menu.
+          </p>
+        </div>
         <div class="lcd lcd-bare p-5">
           <span class="px text-2xl">A screen from edge to edge</span>
         </div>
