@@ -15,7 +15,7 @@
 // The calls and the bytes are the same on any machine. The times are this
 // machine's: read them beside the plain functions' of the same run.
 //
-//   node scripts/measure-load.mjs [visits|calls] [--accounts 2000]
+//   node scripts/measure-load.mjs [visits|calls|rushes] [--accounts 500]
 //
 // The report is .tmp/load/report-<part>.md, and .json beside it. It needs
 // `pnpm dev:prepare:lib` and, for the visits, Chromium. No account and no key.
@@ -31,7 +31,7 @@ import { root } from './lib/dev-deployment.mjs'
 import { localConvex, localEnv } from './lib/local-convex.mjs'
 import { local } from './lib/local-fetch.mjs'
 
-const { values: options, positionals: [part = 'visits'] } = parseArgs({ allowPositionals: true, options: { accounts: { type: 'string', default: '2000' } } })
+const { values: options, positionals: [part = 'visits'] } = parseArgs({ allowPositionals: true, options: { accounts: { type: 'string', default: '500' } } })
 
 const app = join(root, '.tmp/load/app')
 const origin = 'http://localhost:3000'
@@ -40,7 +40,7 @@ const out = join(root, '.tmp/load', `report-${part}`)
 /** No new record of a function for this long, in ms: what a step started has ended. */
 const QUIET_MS = 2_000
 /** The longest a step's scheduled work is waited for, in ms. */
-const SETTLE_MS = 60_000
+const SETTLE_MS = 20_000
 
 // --- the app -----------------------------------------------------------------
 
@@ -89,7 +89,7 @@ function watchFunctions({ url, adminKey }) {
         cursor = answer.newCursor
         lines.push(...answer.entries.flatMap(entry => entry.logLines ?? []).map(line => JSON.stringify(line)))
         const done = answer.entries.filter(entry => entry.kind === 'Completion' && !entry.identifier.startsWith('_system'))
-        if (done.length > 0) last = Date.now()
+        if (done.some(entry => entry.caller !== 'Cron')) last = Date.now()
         entries.push(...done)
       }
       catch {
@@ -109,7 +109,6 @@ function watchFunctions({ url, adminKey }) {
     settle,
     /** Run a step and take what ran for it, the work it scheduled included. The component's crons are left out. */
     async during(step) {
-      await settle()
       const from = entries.length
       const result = await step()
       await settle()
@@ -165,7 +164,12 @@ function clientOf({ url, siteUrl, adminKey }, person, claims = {}) {
 const call = (client, kind, name, args = {}) => client[kind](makeFunctionReference(name), args)
 
 const percentile = (sorted, share) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? 0)
-const reasonOf = error => String(error?.data?.code ?? error?.message ?? error).split('\n')[0].slice(0, 120)
+/** Why a call failed, without the id of its request: a refusal's code, the limit that was spent, or the error's own words. */
+function reasonOf(error) {
+  const { code, kind, name } = error?.data ?? {}
+  if (code ?? kind) return [code ?? kind, name].filter(Boolean).join(' ')
+  return String(error?.message ?? error).replace(/\[Request ID: \w+\] /g, '').replace(/^Server Error\s*/, '').split('\n')[0].slice(0, 160) || 'Server Error'
+}
 
 /** Make `total` calls, `atOnce` at a time: how long each took, how many a second, and why any failed. */
 async function rush({ total, atOnce, run }) {
@@ -196,7 +200,7 @@ async function addPeople(client, { from, count, each }) {
   const people = []
   for (let next = from; next < from + count; next += 16) {
     const made = await call(client, 'mutation', 'load:people', { from: next, count: Math.min(16, from + count - next) })
-    for (const person of made) await each?.(person)
+    await Promise.all(made.map(person => each?.(person)))
     people.push(...made)
   }
   return people
@@ -246,6 +250,22 @@ function singleCalls(address, person, admin) {
   ]
 }
 
+/** Ask for a sign-in code as the app's server does, for a person after the last one: an address may ask for five a minute. */
+function codeRequests({ siteUrl }, people) {
+  let next = 0
+  return async () => {
+    const response = await local(`${siteUrl}/api/auth/email-otp/send-verification-otp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: JSON.stringify({ email: people[next++ % people.length].email, type: 'sign-in' }),
+    })
+    if (!response.ok) throw new Error(`${response.status} ${(await response.json().catch(() => ({}))).code ?? ''}`)
+  }
+}
+
+/** Calls made in all by a rush of so many at once: enough for a rate, and under the 300 codes an hour in all. */
+const RUSHES = [[1, 10], [16, 80], [64, 192]]
+
 /** Many calls at once, by one workspace and by many, beside plain functions of the same shape. */
 async function rushes(record, address, people) {
   const clients = people.map(person => clientOf(address, person))
@@ -258,14 +278,15 @@ async function rushes(record, address, people) {
     { name: 'metered action, all in one workspace', run: () => call(clients[0], 'action', 'backend:transform', { prompt: 'rush' }) },
     { name: 'notification, a person each', run: index => call(service, 'mutation', 'load:notify', own(index)) },
     { name: 'notification, all to one person', run: () => call(service, 'mutation', 'load:notify', own(0)) },
+    { name: 'sign-in code, a person each', run: codeRequests(address, people) },
     { name: 'credits read, a person each', run: index => call(clients[index % clients.length], 'query', 'backend:getCredits') },
   ]
   const rows = []
   for (const { name, run } of kinds) {
-    for (const atOnce of [1, 16, 64]) {
-      const { result, ran } = await record.during(() => rush({ total: atOnce === 1 ? 30 : atOnce * 10, atOnce, run }))
-      const { again, failed } = costOf(ran)
-      rows.push({ name, ...result, again, failed })
+    for (const [atOnce, total] of RUSHES) {
+      const { result, ran } = await record.during(() => rush({ total, atOnce, run }))
+      const { calls, again, failed } = costOf(ran)
+      rows.push({ name, ...result, calls, again, failed })
       console.log(`  ${name}, ${atOnce} at once: ${result.perSecond}/s, p95 ${result.p95} ms, run again ${again}, refused ${JSON.stringify(result.failures)}`)
     }
   }
@@ -347,7 +368,15 @@ const visitsReport = visited => [
   ...visited.map(row => `- ${row.name}: ${Object.entries(row.names).map(([name, count]) => `${name} × ${count}`).join(', ')}`),
 ].join('\n')
 
-function callsReport({ accounts, few, many, rushed }) {
+const rushesReport = rushed => [
+  '## Rushes', '',
+  table(['Call', 'At once', 'Done', 'A second', 'p50, ms', 'p95, ms', 'Longest, ms', 'Billed calls', 'Ran again', 'Refused'], rushed.map(row => [
+    row.name, row.atOnce, `${row.done} of ${row.total}`, row.perSecond, row.p50, row.p95, row.max, row.calls, row.again,
+    Object.entries(row.failures).map(([why, count]) => `${count} × ${why}`).join(', '),
+  ])),
+].join('\n')
+
+function callsReport({ accounts, few, many }) {
   const later = new Map(many.map(row => [row.name, row]))
   const side = (row, of) => [of(row), of(later.get(row.name))]
   return [
@@ -355,11 +384,6 @@ function callsReport({ accounts, few, many, rushed }) {
     table(['Function', 'Calls', 'Inside', 'Read, KB', `with ${accounts}`, 'Rows', `with ${accounts}`, 'Written, KB', 'ms', `with ${accounts}`], few.map(row => [
       row.name + (row.failure ? ` (${row.failure})` : ''), row.calls, row.inner,
       ...side(row, each => kb(each.readBytes)), ...side(row, each => each.readRows), kb(row.writeBytes), ...side(row, each => each.ms),
-    ])),
-    '## Rushes', '',
-    table(['Call', 'At once', 'Done', 'A second', 'p50, ms', 'p95, ms', 'Longest, ms', 'Ran again', 'Refused'], rushed.map(row => [
-      row.name, row.atOnce, `${row.done} of ${row.total}`, row.perSecond, row.p50, row.p95, row.max, row.again,
-      Object.entries(row.failures).map(([why, count]) => `${count} × ${why}`).join(', '),
     ])),
   ].join('\n')
 }
@@ -373,25 +397,47 @@ let record
 /** Open the built app's pages. */
 async function measureVisits(address) {
   server = await serveApp(address)
+  await record.settle()
   const visited = await visits(record)
   return { report: { visited }, markdown: visitsReport(visited) }
 }
 
-/** Call the package's functions on their own, all at once, and on an app that has grown. */
+/** Where a run's time goes. */
+const startedAt = Date.now()
+const since = what => console.log(`[${Math.round((Date.now() - startedAt) / 1000)} s] ${what}`)
+
+/** The administrator and the people a run acts as. */
+async function someone(service) {
+  const [admin] = await call(service, 'mutation', 'load:people', { from: 0, count: 1, role: 'admin' })
+  const people = await addPeople(service, { from: 1, count: 64 })
+  await record.settle()
+  since('64 people made')
+  return { admin, people }
+}
+
+/** Call the package's functions on their own, on a new app and on one that has grown. */
 async function measureCalls(address) {
   const service = clientOf(address)
   const accounts = Number(options.accounts)
-  const [admin] = await call(service, 'mutation', 'load:people', { from: 0, count: 1, role: 'admin' })
-  const people = await addPeople(service, { from: 1, count: 64 })
+  const { admin, people } = await someone(service)
   const few = await costOfCalls(record, singleCalls(address, people[0], admin))
-  const rushed = await rushes(record, address, people)
+  since('each call made on its own')
   await addPeople(service, { from: 100, count: accounts, each: ({ userId, workspaceId }) => call(service, 'mutation', 'load:notify', { userId, workspaceId }) })
-  const many = await costOfCalls(record, singleCalls(address, people[1], admin))
-  const report = { accounts, few, many, rushed }
+  await record.settle()
+  since(`${accounts} more people made`)
+  const report = { accounts, few, many: await costOfCalls(record, singleCalls(address, people[1], admin)) }
   return { report, markdown: callsReport(report) }
 }
 
-const parts = { visits: measureVisits, calls: measureCalls }
+/** Call them many at once. */
+async function measureRushes(address) {
+  const { people } = await someone(clientOf(address))
+  const rushed = await rushes(record, address, people)
+  since('the rushes ended')
+  return { report: { rushed }, markdown: rushesReport(rushed) }
+}
+
+const parts = { visits: measureVisits, calls: measureCalls, rushes: measureRushes }
 try {
   if (!parts[part]) throw new Error(`name a part to measure: ${Object.keys(parts).join(' or ')}`)
   prepareApp()
@@ -400,6 +446,7 @@ try {
   const address = deployment.address()
   record = watchFunctions(address)
   await call(clientOf(address), 'action', 'sample:load')
+  since('the deployment is up')
   const { report, markdown } = await parts[part](address)
   writeFileSync(`${out}.json`, `${JSON.stringify(report, null, 2)}\n`)
   writeFileSync(`${out}.md`, `${markdown}\n`)
