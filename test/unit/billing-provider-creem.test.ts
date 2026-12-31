@@ -639,6 +639,16 @@ describe('creem, through the pipeline', () => {
       expect(rows.calls()).toEqual(['GET /v1/transactions'])
     })
 
+    it('reads what was due where Creem names no amount paid, and is no order without a currency', async () => {
+      const order = paid.order as Json
+      const due = run()
+      expect(await due.arrive('checkout.completed', { ...paid, order: { ...order, fx_amount_paid: null } })).toBe('applied')
+      expect(due.orders.get('tran_pack')).toMatchObject({ amount: 850, currency: 'gbp' })
+      const unnamed = run()
+      await unnamed.arrive('checkout.completed', { ...paid, order: { ...order, currency: null, fx_currency: null } })
+      expect(unnamed.orders.size).toBe(0)
+    })
+
     it.each([['cannot be read', undefined], ['still names the other currency', 'eur']])('counts the refund all the same when the order %s, and asks once', async (_name, currency) => {
       const rows = run()
       await rows.arrive('checkout.completed', checkout)
