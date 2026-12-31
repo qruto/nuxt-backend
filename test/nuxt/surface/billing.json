@@ -3,10 +3,6 @@
   "source": "src/convex/entries/billing.ts",
   "kind": "convex",
   "exports": [
-    "BILLING_CAPABILITIES",
-    "BILLING_EVENTS",
-    "BillingHttpError",
-    "BillingUnsupportedError",
     "DIGITAL_CONSENT",
     "DIGITAL_CONTENT_CONSENT",
     "PLAN_CONSENT",

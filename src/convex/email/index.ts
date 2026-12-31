@@ -29,7 +29,6 @@ import {
 } from './templates.js'
 import { backendEnvironment, isSandboxAddress, readEnv } from '../core/delivery.js'
 import { publishesDevInbox } from '../core/environment.js'
-import { forceColorScheme } from './scheme.js'
 import { backendError } from '../core/errors.js'
 import type { AppLabels } from '../labels/index.js'
 import { normalizeLocale } from '../core/locale.js'
@@ -1184,5 +1183,5 @@ function readProcessEnv(name: string): string | undefined {
   return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name]
 }
 
-export { forceColorScheme, html, trustedHtml }
+export { html, trustedHtml }
 export { describeOrigin, formatPrice, linkBlocks } from './helpers.js'

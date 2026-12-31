@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { ESLint, Linter } from 'eslint'
 import { describe, expect, it } from 'vitest'
 import rootConfig from '../../eslint.config.js'
-import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
+import { backendEslint } from 'nuxt-backend/eslint'
 import { MANAGED_FILES } from '../../src/managed-files'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 
@@ -21,12 +21,15 @@ const NOT_ADOPTED: Record<string, string> = {
   'no-collect-in-query': 'not in the upstream recommended set',
 }
 
-const recommended = (convexPlugin.configs.recommended as unknown as Array<{ rules: Record<string, string> }>)[0]!.rules
-const adopted = Object.keys(BACKEND_ESLINT_RULES).map(rule => rule.slice(PREFIX.length))
+/** The rules the preset turns on, with their levels. */
+const RULES = backendEslint()[1]!.rules as Record<string, 'error' | 'warn'>
 
-describe('BACKEND_ESLINT_RULES', () => {
+const recommended = (convexPlugin.configs.recommended as unknown as Array<{ rules: Record<string, string> }>)[0]!.rules
+const adopted = Object.keys(RULES).map(rule => rule.slice(PREFIX.length))
+
+describe('the rules of the preset', () => {
   it('names only rules the plugin ships', () => {
-    for (const rule of Object.keys(BACKEND_ESLINT_RULES)) {
+    for (const rule of Object.keys(RULES)) {
       expect(rule.startsWith(PREFIX), rule).toBe(true)
       expect(convexPlugin.rules, rule).toHaveProperty(rule.slice(PREFIX.length))
     }
@@ -37,15 +40,11 @@ describe('BACKEND_ESLINT_RULES', () => {
   })
 
   it('keeps the upstream recommended levels', () => {
-    for (const [rule, level] of Object.entries(BACKEND_ESLINT_RULES)) expect(recommended[rule], rule).toBe(level)
+    for (const [rule, level] of Object.entries(RULES)) expect(recommended[rule], rule).toBe(level)
   })
 
   it('leaves off only what the upstream recommended set leaves off', () => {
     for (const rule of Object.keys(NOT_ADOPTED)) expect(recommended[`${PREFIX}${rule}`] ?? 'off', rule).toBe('off')
-  })
-
-  it('is frozen', () => {
-    expect(Object.isFrozen(BACKEND_ESLINT_RULES)).toBe(true)
   })
 })
 
@@ -59,7 +58,7 @@ describe('backendEslint', () => {
       name: 'nuxt-backend:convex',
       files: ['backend/**/*.ts'],
       ignores: ['backend/**/*.test.ts'],
-      rules: BACKEND_ESLINT_RULES,
+      rules: RULES,
     })
     expect(convex!.plugins!['@convex-dev']).toBe(convexPlugin)
   })
@@ -84,7 +83,7 @@ describe('this repository', () => {
     const convex = entries.find(entry => entry.name === 'nuxt-backend:convex')
     expect(convex?.files).toEqual(['src/convex/**/*.ts'])
     // The first one reports nothing: it only makes the preset's own rules fast here.
-    expect(convex?.rules).toEqual({ 'print-types-once/on': 'error', ...BACKEND_ESLINT_RULES })
+    expect(convex?.rules).toEqual({ 'print-types-once/on': 'error', ...RULES })
   })
 
   it('lints every file of src that is not generated, the components with the type-aware rules', async () => {

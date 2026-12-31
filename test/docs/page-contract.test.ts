@@ -126,11 +126,11 @@ describe('kinds', () => {
  * it is experimental and links the tier, and the page has no chip.
  */
 const EXPERIMENTAL: Record<string, string[]> = {
+  '`BillingCapabilities`': ['/docs/build/billing/providers'],
   '`nuxt-backend/ai`': ['/docs/build/ai'],
   '`useSandboxInbox`': ['/docs/test/sandboxes#read-test-mail-in-the-dev-inbox'],
   '`<Gate quota>`': ['/docs/build/billing/subscriptions/feature-gating#limit-resources-per-plan'],
   '`defineBackend({ presence })`': ['/docs/build/data/read-write/presence'],
-  '`BillingUnsupportedError`': ['/docs/build/billing/providers'],
 }
 
 /** Stable pages under an experimental one. */

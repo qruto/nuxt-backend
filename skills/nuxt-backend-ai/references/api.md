@@ -35,8 +35,6 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 
 | Export | What it is |
 |---|---|
-| `DEFAULT_THRESHOLDS` | The score at or above which a category flags the content. |
-| `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
 | `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
 | `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |

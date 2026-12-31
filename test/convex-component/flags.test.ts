@@ -5,14 +5,14 @@ import { v } from 'convex/values'
 import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
-import { FLAG_ROWS_MAX } from '../../src/convex/flags/rules'
+import { FLAG_ROWS_MAX, checkFlags, flagBucket } from '../../src/convex/flags/rules'
 import { getBackendError } from '#hub/errors'
 import { setupAi } from '#hub/ai'
 import type { AuditPage } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
 import { setupBilling } from '#hub/billing'
 import type { Catalog } from '#hub/catalog'
-import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBucket } from 'nuxt-backend/flags'
+import type { AdminFlag, FlagOverride, FlagValues } from 'nuxt-backend/access'
 import { setupFlags } from '#hub/flags'
 
 // Feature flags over the mounted component: the app's own instance (as
@@ -41,7 +41,7 @@ const ai = setupAi(components as never, { billing })
 // Administrators named by id, as setupAdmin and setupAuth({ admin }) take them: filled as a test goes.
 const namedAdministrators: string[] = []
 const flags = setupFlags(components as never, {
-  flags: defineFlags({
+  flags: checkFlags({
     newEditor: { default: false, description: 'The rewritten editor.' },
     boards: { default: false, description: 'Shared boards.', by: 'workspace' },
     tips: { default: true, description: 'The hints.' },
@@ -52,7 +52,7 @@ const flags = setupFlags(components as never, {
 })
 // The same app after a release that dropped `newEditor` from its code.
 const nextRelease = setupFlags(components as never, {
-  flags: defineFlags({ tips: { default: true, description: 'The hints.' } }),
+  flags: checkFlags({ tips: { default: true, description: 'The hints.' } }),
   audit,
 })
 

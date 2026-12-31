@@ -20,31 +20,31 @@ import type { Storage } from '#hub/storage'
 import type * as packagedApi from 'nuxt-backend/api'
 import { createRetention } from '../../src/convex/core/retention'
 import { createFunctions, normalizeEmail, randomToken, type RetentionResult, sha256Hex } from '#hub/functions'
-import { DEFAULT_LIMITS, MINUTE, checkIn, MONITORING_TAGS, reportError, withReporting } from 'nuxt-backend/server'
-import { RECENT_SIGN_IN_TTL, SENSITIVE_ACTIONS } from 'nuxt-backend/auth'
+import { DEFAULT_LIMITS, MINUTE, checkIn, reportError, withReporting } from 'nuxt-backend/server'
+import { SENSITIVE_ACTIONS } from 'nuxt-backend/auth'
 import { env, forwardEnv, type Stage, stage } from 'nuxt-backend/app'
-import { BILLING_EVENTS, type BillingEntity, defineCatalog } from 'nuxt-backend/billing'
+import { type BillingEntity, defineCatalog } from 'nuxt-backend/billing'
 import type { BillingAccessRule, BillingEntityCtx, SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import { setupBilling } from '#hub/billing'
-import type { AppLabels, EMAIL_EVENTS, NotificationPage, UnreadCount } from 'nuxt-backend/email'
-import type { EmailWebhookEventType } from '#hub/email'
+import type { AppLabels, NotificationPage, UnreadCount } from 'nuxt-backend/email'
+import type { EmailWebhookEventType, EMAIL_EVENTS } from '#hub/email'
 import type { NotifyOptions } from '../../src/convex/email/notifications/rules'
 import { setupEmail } from '#hub/email'
 import { setupPresence } from '#hub/presence'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { search } from 'nuxt-backend/data'
 import { defineEmailSequence, setupWorkflows } from '#hub/workflows'
-import { type AuditPage, BACKEND_EVENTS, vBackendEvent } from 'nuxt-backend/events'
+import { type AuditPage, vBackendEvent } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
-import { ACCESS_PHASES, type AccessPhase } from 'nuxt-backend/access'
+import type { AccessPhase, AdminFlag, FlagValues } from 'nuxt-backend/access'
 import type { Access } from '#hub/access'
 import type { Waitlist } from '../../src/convex/access/waitlist'
 import { setupAccess, setupWaitlist } from '#hub/access'
-import { ACCOUNT_DATA_SOURCES, type AdminUserDetail, type AdminUserPage, type AdminWorkspaceDetail, type AdminWorkspacePage, type AccountDeletion, type AccountExport, type AccountExportStatus } from 'nuxt-backend/auth'
+import type { AccountDeletion, AccountExport, AccountExportStatus, AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from 'nuxt-backend/auth'
 import { setupAdmin } from '#hub/admin'
-import { type AdminFlag, BACKEND_FLAGS, defineFlags, type FlagValues } from 'nuxt-backend/flags'
 import type { Flags } from '#hub/flags'
 import { setupFlags } from '#hub/flags'
+import { checkFlags } from '../../src/convex/flags/rules'
 import { setupStorage } from '#hub/storage'
 import type { StoredFile } from 'nuxt-backend/data'
 import { setupNotifications } from '#hub/notifications'
@@ -55,7 +55,7 @@ import type { ReportedCost } from '../../src/convex/ai/config'
 import backendComponent from 'nuxt-backend/convex.config'
 import authConfig, { defineAuthConfig } from 'nuxt-backend/auth.config'
 import componentKit, { asUser, type BackendTest, backendTest, drain, fixtures, seedBilling, seedCredits, seedWorkspace, stubStorage, upload } from 'nuxt-backend/test'
-import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
+import { backendEslint } from 'nuxt-backend/eslint'
 import { backendVitest, type MockBackend, mockBackend } from 'nuxt-backend/test-utils'
 import type { BackendMockUser } from '../../src/runtime/test-utils/mock'
 import type { Linter } from 'eslint'
@@ -92,7 +92,6 @@ type Tested
     | './data'
     | './events'
     | './access'
-    | './flags'
     | './ai'
     | './convex.config'
     | './auth.config'
@@ -166,7 +165,6 @@ describe('integrations', () => {
     // internal mutation that makes the first administrator.
     for (const tier of ['authed', 'workspace', 'admin', 'setUserRole'] as const) expectTypeOf(createFunctions).returns.toHaveProperty(tier)
     expectTypeOf(createFunctions).parameter(1).toHaveProperty('components')
-    expectTypeOf(RECENT_SIGN_IN_TTL).toBeNumber()
     expectTypeOf(SENSITIVE_ACTIONS).toBeObject()
   })
 
@@ -192,7 +190,6 @@ describe('integrations', () => {
     expectTypeOf<SetupBillingConfig['resolveEntity']>().toEqualTypeOf<((ctx: BillingEntityCtx, rule?: BillingAccessRule) => Promise<BillingEntity | null>) | undefined>()
     expectTypeOf<Extract<keyof SetupBillingConfig, 'getUserInfo' | 'currentUserId' | 'organizationToken' | 'server'>>().toBeNever()
     expectTypeOf(defineCatalog).toBeFunction()
-    expectTypeOf(BILLING_EVENTS).toExtend<readonly string[]>()
   })
 
   test('nuxt-backend/email', () => {
@@ -250,8 +247,6 @@ describe('integrations', () => {
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
     expectTypeOf<Answers<typeof audit.api.listActivity>>().toEqualTypeOf<AuditPage | null>()
     expectTypeOf<Answers<typeof audit.api.listAdminActivity>>().toEqualTypeOf<AuditPage>()
-    expectTypeOf(BACKEND_EVENTS['auth.signed_in'].scope).toEqualTypeOf<'account'>()
-    expectTypeOf(BACKEND_EVENTS['workspace.member_invited'].scope).toEqualTypeOf<'workspace'>()
     expectTypeOf(vBackendEvent.type.id).toEqualTypeOf<string>()
   })
 
@@ -261,7 +256,6 @@ describe('integrations', () => {
     const access = setupAccess(components, { phases: ['invite-only', 'public'], domains: ['panels.example'], audit })
     expectTypeOf(access).toEqualTypeOf<Access>()
     expectTypeOf(access.phases).toEqualTypeOf<readonly AccessPhase[]>()
-    expectTypeOf(ACCESS_PHASES).toEqualTypeOf<readonly ['early-access', 'invite-only', 'public']>()
     // @ts-expect-error -- a phase is one of the three
     setupAccess(components, { phases: ['beta'], audit })
     // setupAuth takes the instance as `access`.
@@ -294,7 +288,6 @@ describe('integrations', () => {
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
     expectTypeOf<Answers<typeof account.api.getAccountExport>>().toEqualTypeOf<AccountExportStatus | null>()
     expectTypeOf(account.forget).returns.resolves.toEqualTypeOf<AccountErasurePlan>()
-    expectTypeOf(ACCOUNT_DATA_SOURCES.audit.erasure).toEqualTypeOf<'pseudonymized'>()
     expectTypeOf<AccountExport['url']>().toEqualTypeOf<string>()
     expectTypeOf<AccountExport['parts'][number]['files']>().toEqualTypeOf<number>()
     // A deletion waits out its grace period: the caller's own date, or nothing; the link's token cancels it.
@@ -441,10 +434,10 @@ describe('integrations', () => {
     expectTypeOf<FileUrlArgs['storageId']>().toEqualTypeOf<GenericId<'_storage'>>()
   })
 
-  test('nuxt-backend/flags', () => {
+  test('the flags of nuxt-backend/access', () => {
     const components = null as unknown as Parameters<typeof setupFlags>[0]
     const audit = null as unknown as Parameters<typeof setupFlags>[1]['audit']
-    const definitions = defineFlags({ newEditor: { default: false, description: 'The rewritten editor.' } })
+    const definitions = checkFlags({ newEditor: { default: false, description: 'The rewritten editor.' } })
     const flags = setupFlags(components, { flags: definitions, audit })
     expectTypeOf(flags).toEqualTypeOf<Flags<typeof definitions>>()
     const ctx = null as unknown as Parameters<typeof flags.isEnabled>[0]
@@ -456,8 +449,7 @@ describe('integrations', () => {
     // @ts-expect-error -- a kill switch is honored by the package, never required by a function
     void flags.requireFlag(ctx, 'maintenance')
     // @ts-expect-error -- a default is true or false
-    defineFlags({ newEditor: { default: 'yes', description: 'x' } })
-    expectTypeOf(BACKEND_FLAGS.pause_ai.pauses).toEqualTypeOf<'ai'>()
+    checkFlags({ newEditor: { default: 'yes', description: 'x' } })
     type Answers<Q> = Q extends RegisteredQuery<'public', infer _Args, infer Result> ? Awaited<Result> : never
     expectTypeOf<Answers<typeof flags.api.getFlags>>().toEqualTypeOf<FlagValues>()
     expectTypeOf<Answers<typeof flags.api.listAdminFlags>>().toEqualTypeOf<AdminFlag[]>()
@@ -483,7 +475,6 @@ describe('integrations', () => {
     // A wrapped handler keeps the handler's own signature.
     const handler = withReporting(async (_ctx: { runQuery: unknown }, args: { url: string }) => args.url.length)
     expectTypeOf(handler).toEqualTypeOf<(ctx: { runQuery: unknown }, args: { url: string }) => Promise<number>>()
-    expectTypeOf(MONITORING_TAGS.function).toEqualTypeOf<'backend.function'>()
   })
 
   // The two files a scaffold re-exports verbatim.
@@ -522,7 +513,6 @@ test('nuxt-backend/eslint', () => {
   // What `withNuxt(…)` and a plain flat config both take.
   expectTypeOf(backendEslint).returns.toEqualTypeOf<Linter.Config[]>()
   expectTypeOf(backendEslint).parameter(0).toExtend<{ functionsDir?: string, rules?: Linter.RulesRecord } | undefined>()
-  expectTypeOf(BACKEND_ESLINT_RULES).toExtend<Linter.RulesRecord>()
 })
 
 test('nuxt-backend/test-utils', () => {

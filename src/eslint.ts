@@ -25,7 +25,7 @@ import type { ESLint, Linter } from 'eslint'
  * `require-access-control` and `import-wrong-runtime` (off there), and
  * `no-collect-in-query` (not in it).
  */
-export const BACKEND_ESLINT_RULES: Readonly<Record<string, 'error' | 'warn'>> = Object.freeze({
+const RULES: Readonly<Record<string, 'error' | 'warn'>> = Object.freeze({
   '@convex-dev/no-old-registered-function-syntax': 'error',
   '@convex-dev/require-args-validator': 'error',
   '@convex-dev/explicit-table-ids': 'error',
@@ -45,7 +45,7 @@ export interface BackendEslintOptions {
    * @defaultValue `'backend'`
    */
   functionsDir?: string
-  /** Rule levels that override or extend {@link BACKEND_ESLINT_RULES}. */
+  /** Rule levels that override or extend the preset's. */
   rules?: Linter.RulesRecord
 }
 
@@ -94,7 +94,7 @@ export function backendEslint(options: BackendEslintOptions = {}): Linter.Config
         // config types; the rules run on both.
         '@convex-dev': convexPlugin as unknown as ESLint.Plugin,
       },
-      rules: { ...BACKEND_ESLINT_RULES, ...options.rules },
+      rules: { ...RULES, ...options.rules },
     },
   ]
 }

@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/billing"
-description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, BillingUnsupportedError, BillingHttpError and 64 more."
+description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT and 60 more."
 kind: reference
 navigation:
   title: "nuxt-backend/billing"
@@ -19,41 +19,6 @@ Declare the billing catalog (typed identity: its keys stay literal, so `keyof ty
 ```ts
 function defineCatalog<T extends Catalog>(catalog: T): T
 ```
-
-## Classes
-
-### BillingUnsupportedError
-
-**Experimental.** A call a provider's API does not offer.
-
-```ts
-class BillingUnsupportedError extends Error {
-  readonly name: 'BillingUnsupportedError'
-  readonly provider: BillingProviderName
-  readonly operation: string
-  constructor(provider: BillingProviderName, operation: string, hint: string)
-}
-```
-
-Uses [`BillingProviderName`](#billingprovidername).
-
-### BillingHttpError
-
-**Experimental.** A provider's HTTP answer that was not a success.
-
-```ts
-class BillingHttpError extends Error {
-  readonly name: 'BillingHttpError'
-  readonly provider: BillingProviderName
-  readonly operation: string
-  readonly statusCode: number
-  readonly code: string | undefined
-  readonly retryable: boolean // Whether the same request may pass later
-  constructor(provider: BillingProviderName, operation: string, statusCode: number, code?: string)
-}
-```
-
-Uses [`BillingProviderName`](#billingprovidername).
 
 ## Constants
 
@@ -89,24 +54,6 @@ const PLAN_CONSENT: {
   version: '2026-12-29'
 }
 ```
-
-### BILLING_EVENTS
-
-Polar's webhook event names, every one it sends.
-
-```ts
-const BILLING_EVENTS: readonly ['checkout.created', 'checkout.updated', 'checkout.expired', 'customer.created', 'customer.updated', 'customer.deleted', 'customer.state_changed', 'customer_seat.assigned', 'customer_seat.claimed', 'customer_seat.revoked', 'member.created', 'member.updated', 'member.deleted', 'order.created', 'order.updated', 'order.paid', 'order.refunded', 'subscription.created', 'subscription.updated', 'subscription.active', 'subscription.canceled', 'subscription.uncanceled', 'subscription.revoked', 'subscription.past_due', 'refund.created', 'refund.updated', 'product.created', 'product.updated', 'benefit.created', 'benefit.updated', 'benefit_grant.created', 'benefit_grant.cycled', 'benefit_grant.updated', 'benefit_grant.revoked', 'organization.updated', 'subscription.paused', 'subscription.resumed', 'dispute.created', 'dispute.updated']
-```
-
-### BILLING_CAPABILITIES
-
-**Experimental.** What each provider's API can do, as values.
-
-```ts
-const BILLING_CAPABILITIES: Readonly<Record<BillingProviderName, BillingCapabilities>>
-```
-
-Uses [`BillingProviderName`](#billingprovidername), [`BillingCapabilities`](/docs/reference/api/composables#usebilling).
 
 ## Types
 
@@ -241,7 +188,7 @@ The calls every billing provider answers.
 interface BillingProvider {
   name: BillingProviderName // Which of the four
   environment: ProviderEnvironment // The provider's sandbox or test mode, or production
-  capabilities: BillingCapabilities // This provider's column of `BILLING_CAPABILITIES`
+  capabilities: BillingCapabilities // What this provider can do
   // Open a hosted checkout for one product
   createCheckout: (input: CheckoutInput) => Promise<Checkout>
   getCheckout: (checkoutId: string) => Promise<{ … }> // Read a checkout back by id

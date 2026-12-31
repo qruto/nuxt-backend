@@ -5,8 +5,7 @@
   "exports": [
     "backendVitest",
     "mockBackend",
-    "renderEmail",
-    "unawaited"
+    "renderEmail"
   ],
   "types": [
     "MockBackend",

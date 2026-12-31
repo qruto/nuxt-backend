@@ -18,7 +18,7 @@ export const DEFAULT_ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp'] 
 export const UNCLAIMED_FILE_MS = 24 * 60 * 60 * 1000
 
 /** How long a signed URL works by default: an hour. */
-export const SIGNED_URL_TTL = 60 * 60 * 1000
+const SIGNED_URL_TTL = 60 * 60 * 1000
 
 /**
  * How often the component's URL clock ticks. A query that signs a URL

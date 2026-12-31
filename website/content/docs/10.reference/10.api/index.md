@@ -13,7 +13,7 @@ Every import path, and a page for the auto-imported [composables](/docs/referenc
 | Import path | What it has |
 | --- | --- |
 | [`nuxt-backend`](#nuxt-backend) | The Nuxt module: `modules: ['nuxt-backend']`, configured under the `backend` key. |
-| [`nuxt-backend/access`](#nuxt-backendaccess) | The names of launch access: the options of the `access` key, its phases (early access, invite only, public), invitations and the verified waitlist. |
+| [`nuxt-backend/access`](#nuxt-backendaccess) | The names of launch access and feature flags: the options of the `access` and `flags` keys, what phases, invitations and the waitlist read as, and an administrator's flags. |
 | [`nuxt-backend/ai`](/docs/reference/api/ai) | The names of AI: the options of the `ai` key, `backend.ai.defineQueue`, the moderation providers and the reports. They cover metered actions and persisted streams, reserved and settled in credits. |
 | [`nuxt-backend/api`](/docs/reference/api/api) | Every packaged function under its one name: `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys each as `backend:<name>`. |
 | [`nuxt-backend/app`](#nuxt-backendapp) | For the managed `convex.config.ts`. `env` is the typed deployment env contract it passes to `defineApp`. `forwardEnv` passes the component its own env, and `stage` says which environment the deployment is. |
@@ -21,11 +21,10 @@ Every import path, and a page for the auto-imported [composables](/docs/referenc
 | [`nuxt-backend/auth.config`](#nuxt-backendauthconfig) | `defineAuthConfig`: the default export of `auth.config.ts`, from the generated `config`. |
 | [`nuxt-backend/billing`](/docs/reference/api/billing) | The names of billing: the options of the `billing` and `referrals` keys, `defineCatalog` and the catalog's types, and what plans, credits, orders, gifts and referrals read as. |
 | [`nuxt-backend/convex.config`](#nuxt-backendconvexconfig) | The all-in-one `backend` component, which `convex.config.ts` mounts. |
-| [`nuxt-backend/data`](/docs/reference/api/data) | The names of files, search, workflows and presence: the options of the `storage` and `presence` keys, `search` for a query of your own, and `stripImageMetadata`. |
-| [`nuxt-backend/email`](/docs/reference/api/email) | The names of email and notifications: the options of the `email` and `notifications` keys, the event catalog and every template the package sends. |
+| [`nuxt-backend/data`](/docs/reference/api/data) | The names of files, search, workflows and presence: the options of the `storage` and `presence` keys, and `search` for a query of your own. |
+| [`nuxt-backend/email`](/docs/reference/api/email) | The names of email and notifications: the options of the `email` and `notifications` keys, the data of every template the package sends, and the helpers a template of yours builds with. |
 | [`nuxt-backend/eslint`](#nuxt-backendeslint) | `backendEslint`: the platform's lint rules for the functions directory. |
-| [`nuxt-backend/events`](/docs/reference/api/events) | The event registry: the options of the `events` key, the catalog of the audit log, the funnel and `defineActivation`. |
-| [`nuxt-backend/flags`](#nuxt-backendflags) | `defineFlags` for the `flags` key: feature flags read inside queries and mutations, and the kill switches. |
+| [`nuxt-backend/events`](/docs/reference/api/events) | The event registry: the options of the `events` key, what the audit log and the funnel read as, `defineActivation`, and `vBackendEvent` for a function of yours a hook hands an event to. |
 | [`nuxt-backend/http`](#nuxt-backendhttp) | The default export is the router of an app that `defineBackend` wires. It serves the auth routes, both webhooks, the one-click unsubscribe, `/ai/stream`, the health route and the signed file URLs. The `routes` key of `defineBackend` sets their paths. |
 | [`nuxt-backend/server`](/docs/reference/api/server) | `defineBackend`, the whole backend from one call in `backend/backend.ts`. Also the error catalog, `verifyHuman`, error reports and check-ins, limits and their time units, and the types of the domain objects `backend` holds. |
 | [`nuxt-backend/test`](/docs/reference/api/test) | `backendTest`, `asUser`, `seedWorkspace`, `upload`, `drain`, `seedBilling`, `seedCredits`, `stubBilling`, `stubStorage` and `fixtures` for `convex-test`. |
@@ -106,23 +105,7 @@ interface AccessDeniedData {
 
 ## nuxt-backend/access
 
-The names of launch access: the options of the `access` key, its phases (early access, invite only, public), invitations and the verified waitlist.
-
-### ACCESS_PHASES
-
-Every launch phase, in order.
-
-```ts
-const ACCESS_PHASES: readonly ['early-access', 'invite-only', 'public']
-```
-
-### MAX_MAINTENANCE_MESSAGE
-
-The longest maintenance message, in characters.
-
-```ts
-const MAX_MAINTENANCE_MESSAGE: 280
-```
+The names of launch access and feature flags: the options of the `access` and `flags` keys, what phases, invitations and the waitlist read as, and an administrator's flags.
 
 ### MemberTicketsOptions
 
@@ -186,6 +169,18 @@ interface AccessOptions {
 
 Uses [`AccessPhase`](/docs/reference/api/composables#useaccessphase), [`MemberTicketsOptions`](#memberticketsoptions), [`WaitlistOptions`](#waitlistoptions).
 
+### FlagDefinition
+
+One flag, as the app declares it in code.
+
+```ts
+interface FlagDefinition {
+  default: boolean // Its value for everyone while no override is stored
+  description: string // What it turns on, in a sentence
+  by?: FlagRolloutSubject // Who a percentage rollout picks. Default `'user'`
+}
+```
+
 ### PausableService
 
 A service a kill switch pauses.
@@ -194,7 +189,27 @@ A service a kill switch pauses.
 type PausableService = 'signups' | 'checkout' | 'ai'
 ```
 
-**Also exported:** [`AdminAccess`](/docs/reference/api/composables#useaccessphase), [`AccessPhase`](/docs/reference/api/composables#useaccessphase), [`AccessPhaseState`](/docs/reference/api/composables#useaccessphase), [`InviteStatus`](/docs/reference/api/composables#useaccessphase), [`MemberTicket`](/docs/reference/api/composables#useaccessphase), [`WaitlistCaps`](/docs/reference/api/composables#usewaitlist), [`AdminWaitlist`](/docs/reference/api/composables#usewaitlist), [`WaitlistEntry`](/docs/reference/api/composables#usewaitlist), [`WaitlistPlace`](/docs/reference/api/composables#usewaitlist), [`WaitlistStatus`](/docs/reference/api/composables#usewaitlist).
+### BackendFlag
+
+One of the package's own flags.
+
+```ts
+type BackendFlag = keyof typeof BACKEND_FLAGS
+```
+
+### FlagSubject
+
+Who a flag is evaluated for: the caller.
+
+```ts
+interface FlagSubject {
+  userId?: string | null // The account
+  workspaceId?: string | null // The workspace it acts in
+  plans?: readonly string[] // The catalog plan keys its billing entity is on
+}
+```
+
+**Also exported:** [`AdminAccess`](/docs/reference/api/composables#useaccessphase), [`AccessPhase`](/docs/reference/api/composables#useaccessphase), [`AccessPhaseState`](/docs/reference/api/composables#useaccessphase), [`InviteStatus`](/docs/reference/api/composables#useaccessphase), [`MemberTicket`](/docs/reference/api/composables#useaccessphase), [`WaitlistCaps`](/docs/reference/api/composables#usewaitlist), [`AdminWaitlist`](/docs/reference/api/composables#usewaitlist), [`WaitlistEntry`](/docs/reference/api/composables#usewaitlist), [`WaitlistPlace`](/docs/reference/api/composables#usewaitlist), [`WaitlistStatus`](/docs/reference/api/composables#usewaitlist), [`AdminFlag`](/docs/reference/api/composables#useflag), [`FlagOverride`](/docs/reference/api/composables#useflag), [`FlagValues`](/docs/reference/api/composables#useflag).
 
 ## nuxt-backend/app
 
@@ -299,14 +314,6 @@ function backendEslint(options?: BackendEslintOptions): Config<RulesConfig>[]
 
 Uses [`BackendEslintOptions`](#backendeslintoptions).
 
-### BACKEND_ESLINT_RULES
-
-The rules the preset turns on, at the levels of the plugin's own recommended config.
-
-```ts
-const BACKEND_ESLINT_RULES: Readonly<Record<string, 'error' | 'warn'>>
-```
-
 ### BackendEslintOptions
 
 Options of [`backendEslint`](#backendeslint).
@@ -314,105 +321,9 @@ Options of [`backendEslint`](#backendeslint).
 ```ts
 interface BackendEslintOptions {
   functionsDir?: string // The functions directory, relative to the lint root
-  rules?: RulesConfig // Rule levels that override or extend BACKEND_ESLINT_RULES
+  rules?: RulesConfig // Rule levels that override or extend the preset's
 }
 ```
-
-## nuxt-backend/flags
-
-`defineFlags` for the `flags` key: feature flags read inside queries and mutations, and the kill switches.
-
-### defineFlags()
-
-Declare the app's flags: each key with its default and what it turns on. Returned as given, typed, so `isEnabled` and `requireFlag` take only these keys.
-
-```ts
-function defineFlags<T extends FlagDefinitions>(flags: T): T
-```
-
-### flagBucket()
-
-A subject's bucket for a flag, from 0 to [`ROLLOUT_BUCKETS`](#rollout_buckets) − 1. It is a 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by MurmurHash3's finalizer.
-
-```ts
-function flagBucket(key: string, subjectId: string): number
-```
-
-### MAX_FLAG_TARGETS
-
-The most ids one target list of an override names.
-
-```ts
-const MAX_FLAG_TARGETS: 100
-```
-
-### ROLLOUT_BUCKETS
-
-How finely a rollout is cut.
-
-```ts
-const ROLLOUT_BUCKETS: 10000
-```
-
-### BACKEND_FLAGS
-
-The package's own flags, which the package itself honors.
-
-```ts
-const BACKEND_FLAGS: {
-  pause_signups: {
-    description: 'New accounts are refused before a sign-in code is sent, invited and administrator-created ones included. Existing accounts sign in as before.'
-    pauses: 'signups'
-  }
-  pause_checkout: {
-    description: 'New checkouts, plan switches and gift purchases are refused. Running plans, canceling, the billing portal and gift claims keep working.'
-    pauses: 'checkout'
-  }
-  pause_ai: {
-    description: 'Metered model calls and streams are refused before any credits are reserved.'
-    pauses: 'ai'
-  }
-  maintenance: {
-    description: 'A banner with your message shows on every page, after an administrator\'s visit and before announcements.'
-  }
-}
-```
-
-### FlagDefinition
-
-One flag, as the app declares it in code.
-
-```ts
-interface FlagDefinition {
-  default: boolean // Its value for everyone while no override is stored
-  description: string // What it turns on, in a sentence
-  by?: FlagRolloutSubject // Who a percentage rollout picks. Default `'user'`
-}
-```
-
-### BackendFlag
-
-One of the package's own flags.
-
-```ts
-type BackendFlag = keyof typeof BACKEND_FLAGS
-```
-
-Uses [`BACKEND_FLAGS`](#backend_flags).
-
-### FlagSubject
-
-Who a flag is evaluated for: the caller.
-
-```ts
-interface FlagSubject {
-  userId?: string | null // The account
-  workspaceId?: string | null // The workspace it acts in
-  plans?: readonly string[] // The catalog plan keys its billing entity is on
-}
-```
-
-**Also exported:** [`AdminFlag`](/docs/reference/api/composables#useflag), [`FlagOverride`](/docs/reference/api/composables#useflag), [`FlagValues`](/docs/reference/api/composables#useflag).
 
 ## nuxt-backend/http
 
@@ -445,12 +356,6 @@ function mockBackend(init?: MockBackendOptions): MockBackend
 ```
 
 Uses [`MockBackend`](#mockbackend-1), [`MockBackendOptions`](#mockbackendoptions).
-
-### unawaited()
-
-```ts
-function unawaited<T extends object>(result: T): T
-```
 
 ### backendVitest()
 
