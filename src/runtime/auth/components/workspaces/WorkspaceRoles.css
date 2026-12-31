@@ -122,7 +122,6 @@
     inline-size: 1.1rem;
     block-size: 1.1rem;
     margin: 0;
-    accent-color: var(--bk-accent);
   }
 
   [data-settings='save-role'] {

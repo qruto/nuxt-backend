@@ -65,6 +65,7 @@
   [data-cancel='send'],
   [data-cancel='save'] {
     align-self: flex-start;
+    font-weight: 600;
   }
 
   [data-cancel='send'] {

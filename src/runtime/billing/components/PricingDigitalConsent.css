@@ -17,7 +17,6 @@
   [data-pricing='digital-consent-box'] {
     flex: none;
     margin: 0.2em 0 0;
-    accent-color: var(--bk-accent);
   }
 
   [data-pricing='digital-consent-box']:focus-visible {

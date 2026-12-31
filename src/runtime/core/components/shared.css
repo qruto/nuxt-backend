@@ -79,6 +79,11 @@
 @layer nuxt-backend.shared {
   /* ── Shared element defaults across all families ─────────────────────────── */
 
+  /* Inherited, so it reaches every checkbox, radio and progress bar. */
+  :where([data-backend]) {
+    accent-color: var(--bk-accent);
+  }
+
   :where([data-pricing='table'], [data-settings='root'], [data-profile='root'], [data-security='root'], [data-invitation], [data-gift='banner'], [data-history='root'], [data-usage='root'], [data-account='root'], [data-audit='root'], [data-admin='users'], [data-admin='workspaces'], [data-admin='system'], [data-admin='console'], [data-impersonation='banner'], [data-credits='banner'], [data-access='root'], [data-unavailable='root'], [data-connect='root'], [data-connected-apps='root'], [data-api-keys='root'], [data-webhooks='root']) :where(button) {
     padding: 0.55rem 0.9rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);

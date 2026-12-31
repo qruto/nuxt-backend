@@ -51,7 +51,6 @@
 
   [data-source='choice'] {
     margin: 0;
-    accent-color: var(--bk-accent);
   }
 
   [data-source='other'] {
