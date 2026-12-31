@@ -764,6 +764,44 @@ Copy a part's, a page's or an email's packaged source into the app, stamped with
 
 `--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`. With `--diff`, it is `[{ target, file, from, to, changes, removed?, diff? }]`.
 
+### `npx nuxt-backend backup init`
+
+Set up a weekly copy: write a GitHub Actions workflow that exports production, encrypts it and keeps it for five weeks, with a key pair. The private key goes to .env.local alone. Safe to run again.
+
+- `--cwd`: Project directory
+- `--files`: Copy the files people uploaded too, each week
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ files, key }`. `files` lists the files it wrote. `key` is `created`, `found` or `elsewhere`: where the private key is, never its value.
+
+### `npx nuxt-backend backup create`
+
+Make one encrypted copy of a deployment's data: export it, check it, and encrypt it for the keys in backup.pub. It never leaves an unencrypted one.
+
+- `--cwd`: Project directory
+- `--prod`: Copy the production deployment
+- `--files`: Copy the files people uploaded too
+- `--out`: The file to write; backup-<deployment>-<date>-<time>.zip.age without it
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ file, bytes, files, keys }`. `file` is the encrypted copy, `files` says whether uploads are in it, and `keys` counts the public keys it is encrypted for.
+
+### `npx nuxt-backend backup restore`
+
+Put a copy back in place of everything a deployment holds: open it, check it, copy what is there now, then import. --dry-run opens and checks it, and changes nothing.
+
+- `--cwd`: Project directory
+- `<file>`: The encrypted copy
+- `--prod`: Restore the production deployment
+- `--no-safety-copy`: First make an encrypted copy of what the deployment holds now
+- `--dry-run`: Open and check the copy, say what it holds, and change nothing
+- `--yes`: Confirm the write to production: everything it holds is replaced with what the copy holds
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ tables: [{ name, rows }], files, safetyCopy, returned }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back.
+
 ### `npx nuxt-backend deploy`
 
 Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, register both webhooks, write the app's env into the Vercel project, then run doctor --prod. Safe to run again.

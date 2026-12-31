@@ -22,6 +22,7 @@ export const main = defineCommand({
     access: () => import('./access').then(module => module.access),
     email: () => import('./email').then(module => module.email),
     eject: () => import('./eject-command').then(module => module.ejectCommand),
+    backup: () => import('./backup/command').then(module => module.backup),
     deploy: () => import('./deploy').then(module => module.deploy),
     analyze: () => import('./analyze').then(module => module.analyze),
     open: () => import('./open').then(module => module.open),

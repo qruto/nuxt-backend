@@ -15,7 +15,7 @@ describe('CLI', () => {
     expect(commands).toEqual(expect.arrayContaining(['init', 'doctor', 'env', 'billing']))
   })
 
-  it.each(commands.filter(c => !['env', 'billing', 'access', 'email', 'push', 'rotate'].includes(c)))('`%s` has a section on the CLI page', (command) => {
+  it.each(commands.filter(c => !['env', 'billing', 'access', 'email', 'backup', 'push', 'rotate'].includes(c)))('`%s` has a section on the CLI page', (command) => {
     expect(page).toContain(`## \`${command}\``)
   })
 
@@ -25,6 +25,7 @@ describe('CLI', () => {
     expect(page).toContain('## `billing sync`')
     expect(page).toContain('## `billing resync`')
     expect(page).toContain('## `access admit`')
+    for (const command of ['init', 'create', 'restore']) expect(page).toContain(`## \`backup ${command}\``)
   })
 
   it('has no section for a simulator: `simulate` is not a command', () => {

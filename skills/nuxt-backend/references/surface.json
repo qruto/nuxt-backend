@@ -1033,6 +1033,29 @@
       "--dry-run",
       "--json"
     ],
+    "backup init": [
+      "--cwd",
+      "--files",
+      "--dry-run",
+      "--json"
+    ],
+    "backup create": [
+      "--cwd",
+      "--prod",
+      "--files",
+      "--out",
+      "--dry-run",
+      "--json"
+    ],
+    "backup restore": [
+      "--cwd",
+      "<file>",
+      "--prod",
+      "--no-safety-copy",
+      "--dry-run",
+      "--yes",
+      "--json"
+    ],
     "deploy": [
       "--cwd",
       "--dry-run",

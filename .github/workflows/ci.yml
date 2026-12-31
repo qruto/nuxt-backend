@@ -826,10 +826,12 @@ jobs:
 
       # The four commands of "Run the playground" (/docs/start/playground), in
       # that same copy: start it with no account, load the sample data, sign in
-      # with the code the terminal prints, and find the sample strip.
+      # with the code the terminal prints, and find the sample strip. Then a
+      # backup and a restore of that sample data, on the same local backend
+      # (scripts/lib/backup-trip.mjs).
       - name: Panels as its page starts it
         if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: node scripts/check-panels.mjs "$RUNNER_TEMP/smoke-panels"
 
       # The steps above prove the tarball installs, builds and codegens. This

@@ -142,7 +142,7 @@ Where the command checks an item, its finding is named. The rest is yours.
 - [ ] Errors arrive in [Sentry](/docs/operate/monitoring#set-up-sentry), from the browser, your server and the backend (`deployment-monitoring-dsn`, `monitoring-app`).
 - [ ] An uptime service calls `/api/backend/health` ([The health endpoint](/docs/operate/monitoring#the-health-endpoint)).
 - [ ] You know who may [pause](/docs/operate/flags#kill-switches) sign-ups, checkout or AI.
-- [ ] You have a [backup](/docs/operate/runbooks#back-up-restore-and-roll-back), and you restored one once.
+- [ ] An encrypted [backup](/docs/operate/runbooks#back-up-every-week) is made every week, its private key is in your password manager, and you [restored one](/docs/operate/runbooks#try-a-restore) once.
 
 #### The app
 

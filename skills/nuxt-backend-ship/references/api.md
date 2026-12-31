@@ -2,7 +2,7 @@
 
 # nuxt-backend-ship: the API
 
-The public names of provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits, each with the first sentence of its doc comment.
+The public names of provider setup, tests, deploying, production checks, backups, monitoring, flags and kill switches, webhooks and rate limits, each with the first sentence of its doc comment.
 
 The file ships inside the package, so it describes exactly the version in `node_modules`. The
 core skill, `nuxt-backend`, lists every public name in its own `references/api.md`.
@@ -157,6 +157,44 @@ Take production from nothing to a passing doctor --prod: link or create the prod
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
 `--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`. `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`. `doctor` is `{ pass, warn, fail, failing }` or null. Values never appear.
+
+### `npx nuxt-backend backup init`
+
+Set up a weekly copy: write a GitHub Actions workflow that exports production, encrypts it and keeps it for five weeks, with a key pair. The private key goes to .env.local alone. Safe to run again.
+
+- `--cwd`: Project directory
+- `--files`: Copy the files people uploaded too, each week
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ files, key }`. `files` lists the files it wrote. `key` is `created`, `found` or `elsewhere`: where the private key is, never its value.
+
+### `npx nuxt-backend backup create`
+
+Make one encrypted copy of a deployment's data: export it, check it, and encrypt it for the keys in backup.pub. It never leaves an unencrypted one.
+
+- `--cwd`: Project directory
+- `--prod`: Copy the production deployment
+- `--files`: Copy the files people uploaded too
+- `--out`: The file to write; backup-<deployment>-<date>-<time>.zip.age without it
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ file, bytes, files, keys }`. `file` is the encrypted copy, `files` says whether uploads are in it, and `keys` counts the public keys it is encrypted for.
+
+### `npx nuxt-backend backup restore`
+
+Put a copy back in place of everything a deployment holds: open it, check it, copy what is there now, then import. --dry-run opens and checks it, and changes nothing.
+
+- `--cwd`: Project directory
+- `<file>`: The encrypted copy
+- `--prod`: Restore the production deployment
+- `--no-safety-copy`: First make an encrypted copy of what the deployment holds now
+- `--dry-run`: Open and check the copy, say what it holds, and change nothing
+- `--yes`: Confirm the write to production: everything it holds is replaced with what the copy holds
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
+
+`--json`: the envelope, whose `data` is `{ tables: [{ name, rows }], files, safetyCopy, returned }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back.
 
 ### `npx nuxt-backend analyze`
 

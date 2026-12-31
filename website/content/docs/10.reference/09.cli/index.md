@@ -24,6 +24,7 @@ nuxt-backend
   billing sync | check | reset | resync
   email sync | inbox
   access admit
+  backup init | create | restore
   eject <target>       copy a part into the app to own it
   analyze              measure the bundles
   open [target]        open a dashboard
@@ -504,6 +505,74 @@ Let addresses sign up while the app is closed: an invitation for each `<email>`,
 - `0`: each address holds an invitation, or was skipped with its reason.
 
 <!-- /generated:cli-access-admit -->
+
+## `backup init`
+
+Set up a weekly encrypted backup of production: a GitHub Actions workflow at the root of the repository, and a key pair ([Back up every week](/docs/operate/runbooks#back-up-every-week)). The public key goes to `backup.pub`, which you commit. The private key goes to `.env.local` alone, as `BACKUP_PRIVATE_KEY`, and is never printed.
+
+A file that exists is left alone, but for `.gitignore` and `.env.local`, which gain lines. The workflow installs the app with its own package manager, from its lockfile, and runs no install script. Its deploy key is the secret `BACKUP_DEPLOY_KEY`. For a self-hosted backend, the secrets are `BACKUP_BACKEND_URL` and `BACKUP_ADMIN_KEY`.
+
+| Flag | Effect |
+|---|---|
+| `--files` | Copy the files people uploaded too, each week |
+
+<!-- generated:cli-backup-init (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes project files.
+
+**`--json`:** `data` is `{ files, key }`. `files` lists the files it wrote. `key` is `created`, `found` or `elsewhere`: where the private key is, never its value.
+
+**Exit codes:**
+
+- `3`: the workflow needs a lockfile that git doesn't have.
+
+<!-- /generated:cli-backup-init -->
+
+## `backup create`
+
+Make one encrypted copy of a deployment's data: export it, check that the export can be read, and encrypt it for every key in `backup.pub`. Without a key there, it refuses. The unencrypted export exists only while the command runs, in a temporary folder that no other user of the machine can open.
+
+The file is in the [age](https://age-encryption.org) format. Without `--out` its name is `backup-<deployment>-<date>-<time>.zip.age`, in UTC.
+
+| Flag | Effect |
+|---|---|
+| `--files` | Copy the files people uploaded too |
+| `--out <file>` | The file to write. One that exists is never overwritten |
+
+<!-- generated:cli-backup-create (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes project files.
+
+**`--json`:** `data` is `{ file, bytes, files, keys }`. `file` is the encrypted copy, `files` says whether uploads are in it, and `keys` counts the public keys it is encrypted for.
+
+**Exit codes:**
+
+- `3`: it needs a sign-in to Convex, or the workflow its deploy key.
+
+<!-- /generated:cli-backup-create -->
+
+## `backup restore`
+
+Put a copy back in place of everything a deployment holds ([Restore production](/docs/operate/runbooks#restore-production)). The whole copy is opened and checked before anything changes, and what the deployment holds now is copied first. With `--dry-run` it stops after the check, and needs no deployment.
+
+The private key is `BACKUP_PRIVATE_KEY`, from the environment or `.env.local`. Without it, the command asks at a terminal. A copy from another deployment has session signing keys this one can't read, so the restore drops them, and the next sign-in makes a new one.
+
+| Flag | Effect |
+|---|---|
+| `--no-safety-copy` | Skip the copy of what the deployment holds now. The accounts deleted since are then not named, and the signing keys stay |
+
+<!-- generated:cli-backup-restore (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes the dev deployment; writes project files; --prod --yes: writes production, writes project files.
+
+**`--json`:** `data` is `{ tables: [{ name, rows }], files, safetyCopy, returned }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back.
+
+**Exit codes:**
+
+- `1`: the copy is damaged, or Convex refused the import.
+- `3`: it needs the private key, `BACKUP_PRIVATE_KEY`, or a sign-in to Convex.
+
+<!-- /generated:cli-backup-restore -->
 
 ## `eject`
 
