@@ -72,7 +72,7 @@ describe('<Gate quota>, on the backend mock', () => {
     backend.state.queries['backend:getFeatures'] = features(3)
     const wrapper = await mountBoundary({ quota: 'projects' })
     expect(wrapper.find('[data-slot="content"]').exists()).toBe(false)
-    expect(message(wrapper)).toBe('You have used 3 of 3 projects. More on Pro or Ultra.')
+    expect(message(wrapper)).toBe('You\'ve used 3 of 3 projects. More on Pro or Ultra.')
     expect(action(wrapper).text()).toBe('Upgrade to Pro')
     expect(action(wrapper).attributes('href')).toBe('/pricing?plan=pro')
   })
@@ -80,9 +80,9 @@ describe('<Gate quota>, on the backend mock', () => {
   it('asks for room for every one the content needs, and names only the plans that have it', async () => {
     backend.state.queries['backend:getFeatures'] = features(1)
     const wrapper = await mountBoundary({ quota: 'projects', amount: 9, name: 'boards' })
-    expect(message(wrapper)).toBe('You have used 1 of 3 boards. This needs 9. More on Pro or Ultra.')
+    expect(message(wrapper)).toBe('You\'ve used 1 of 3 boards. This needs 9. More on Pro or Ultra.')
     const more = await mountBoundary({ quota: 'projects', amount: 12 })
-    expect(message(more)).toBe('You have used 1 of 3 projects. This needs 12. More on Ultra.')
+    expect(message(more)).toBe('You\'ve used 1 of 3 projects. This needs 12. More on Ultra.')
   })
 
   it('fails closed on a quota the plan names nowhere, and links to the pricing page when no plan on sale allows enough', async () => {
@@ -100,7 +100,7 @@ describe('<Gate quota>, on the backend mock', () => {
     for (const amount of [0, -2, 0.5, Number.NaN]) {
       const wrapper = await mountBoundary({ quota: 'projects', amount })
       expect(wrapper.find('[data-slot="content"]').exists(), String(amount)).toBe(false)
-      expect(message(wrapper)).toBe('You have used 3 of 3 projects. More on Pro or Ultra.')
+      expect(message(wrapper)).toBe('You\'ve used 3 of 3 projects. More on Pro or Ultra.')
     }
     const exports = await mountBoundary({ quota: 'exports', amount: 0 })
     expect(message(exports)).toBe('Your plan includes no exports. More on Pro.')
@@ -108,8 +108,8 @@ describe('<Gate quota>, on the backend mock', () => {
 
   it('names a quota as the catalog describes it, unless given a name', async () => {
     backend.state.queries['backend:getFeatures'] = { ...features(3), quotas: { projects: { limit: 3, used: 3, description: 'team projects' } } }
-    expect(message(await mountBoundary({ quota: 'projects' }))).toBe('You have used 3 of 3 team projects. More on Pro or Ultra.')
-    expect(message(await mountBoundary({ quota: 'projects', name: 'boards' }))).toBe('You have used 3 of 3 boards. More on Pro or Ultra.')
+    expect(message(await mountBoundary({ quota: 'projects' }))).toBe('You\'ve used 3 of 3 team projects. More on Pro or Ultra.')
+    expect(message(await mountBoundary({ quota: 'projects', name: 'boards' }))).toBe('You\'ve used 3 of 3 boards. More on Pro or Ultra.')
   })
 
   it('reads a quota by its own name only: one called like an object\'s built-ins allows none, and no plan offers it', async () => {

@@ -8,15 +8,15 @@ import { provideAuthFormContext, type AuthFormSlots } from './auth-form'
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
- * The complete passwordless sign-in flow (passkeys + email OTP) in one
- * component: semantic markup where every element carries a `data-auth`
- * attribute, built from parts (`AuthFormChoose`, `AuthFormCode`, …) that a
- * same-named component of the app's replaces, and a slot per step.
+ * The complete passwordless sign-in form, with passkeys and emailed codes.
+ * It opens on the method this browser last signed in with, marked "Last
+ * used", and offers saved passkeys in the email field's autofill. It's built
+ * from parts, such as `AuthFormChoose` and `AuthFormCode`, and a component
+ * of yours with the same name replaces one. Every element has a `data-auth`
+ * attribute to style, and every step has a slot. To write your own markup,
+ * use `useAuthForm`.
  *
- * It opens on the way this browser last signed in and marks that method's
- * button "Last used", and offers saved passkeys in the email field's
- * autofill (`useLoginFlow`'s `preferLastMethod` and `autofill`).
- * The logic is `useAuthForm`, so markup of your own can do the same.
+ * The form runs `useLoginFlow` with `preferLastMethod` and `autofill`.
  *
  * @example
  * ```vue

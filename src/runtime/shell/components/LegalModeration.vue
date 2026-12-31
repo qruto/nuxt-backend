@@ -3,14 +3,14 @@ import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { useLegalModeration } from '../composables/use-legal'
 
 /**
- * How content is moderated, as the EU Digital Services Act asks a host's
- * terms to say (Art. 14): a person on your team decides every report, every
- * notice and every appeal, through the admin console's Reports tab; and the
+ * Says how content is moderated, as the EU Digital Services Act asks a
+ * host's terms to do (Art. 14). A person on your team decides every report,
+ * notice and appeal, in the admin console's Reports tab. A table lists the
  * automated tools that check content (`appConfig.backend.legal.moderation`),
- * each with what it checks and whether its verdict takes effect on its own
- * or waits for a person. The terms page shows it; a Content page of your
- * own does too, globally registered for Markdown.
- * The logic is `useLegalModeration`, so markup of your own can do the same.
+ * what each checks, and whether its verdict takes effect on its own or waits
+ * for a person. The terms page shows it, and a Content page of yours can
+ * too, because it's registered globally for Markdown. To write your own
+ * markup, use `useLegalModeration`.
  *
  * @example
  * ```md

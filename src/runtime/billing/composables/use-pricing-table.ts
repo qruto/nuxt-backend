@@ -184,14 +184,16 @@ export interface UsePricingTableReturn {
 }
 
 /**
- * `<PricingTable>` without its markup: the plan cards, the app's copy
- * joined with the live prices (`usePricing`) at the interval shown, each
- * marked current, requested, an upgrade or a downgrade against the
- * subscription (`useBilling`) by its plan and interval; the packs; what
- * each card's button does (a checkout with the address's campaign, a
- * subscriber's switch confirmed in one step, a cancellation, a sign-in
- * link that comes back to the plan picked); and the actions themselves,
- * one at a time, a failure held in `error` rather than thrown.
+ * `<PricingTable>` without its markup: the plan cards, the credit packs, and
+ * what each card's button does. A card joins the app's copy with the live
+ * price (`usePricing`) at the interval shown. It is marked current,
+ * requested, an upgrade or a downgrade against the subscription
+ * (`useBilling`), by its plan and interval.
+ *
+ * A card's button opens a checkout with the address's campaign, confirms a
+ * subscriber's switch in one step, or cancels. For a visitor it is a sign-in
+ * link that comes back to the plan they picked. Actions run one at a time,
+ * and a failure is kept in `error` instead of thrown.
  *
  * @example
  * ```vue

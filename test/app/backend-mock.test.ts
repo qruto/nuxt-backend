@@ -243,7 +243,7 @@ describe('workspaces', () => {
     expect(workspace.current.value?.id).toBe('ws1')
     expect(backend.state.workspaces.map(workspace => workspace.id)).toEqual(['ws1'])
 
-    await expect(workspace.leave('ws1')).rejects.toThrow('Something went wrong.')
+    await expect(workspace.leave('ws1')).rejects.toThrow('Something went wrong. Try again in a moment.')
     expect(backend.state.activeWorkspace).toBe('ws1')
   })
 
@@ -270,7 +270,7 @@ describe('workspaces', () => {
       ],
     })
     const workspace = inSetup(() => useWorkspace())
-    await expect(workspace.acceptInvitation('old')).rejects.toThrow('Something went wrong.')
+    await expect(workspace.acceptInvitation('old')).rejects.toThrow('Something went wrong. Try again in a moment.')
     await expect(workspace.getInvitation('old')).resolves.toBeNull()
     await expect(workspace.acceptInvitation('theirs')).rejects.toThrow('You don\'t have access to this.')
     await expect(workspace.declineInvitation('theirs')).rejects.toThrow('You don\'t have access to this.')
@@ -283,7 +283,7 @@ describe('workspaces', () => {
     backend.fail('useActiveOrganization', { status: 500, message: 'Database down', statusText: 'Internal Server Error' })
     const workspace = inSetup(() => useWorkspace())
     // The auth client's own text is a developer's: the person reads the catalog's sentence.
-    expect(workspace.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong.' })
+    expect(workspace.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong. Try again in a moment.' })
     expect((workspace.error.value as { cause?: unknown }).cause).toMatchObject({ message: 'Database down' })
   })
 })

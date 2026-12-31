@@ -9,7 +9,7 @@ const GIFT_LABELS = {
   receivedTitle: 'Received',
   sentTitle: 'Sent',
   receivedEmpty: 'No gifts for you yet.',
-  sentEmpty: 'You have not sent a gift yet.',
+  sentEmpty: 'You haven\'t sent a gift yet.',
   // The gift form (`<GiftForm>`, on the gifts page): a credit pack or a plan
   // pass, for whom, with a note and a delivery day, then the purchaser's checkout.
   formTitle: 'Send a gift',
@@ -32,10 +32,10 @@ const GIFT_LABELS = {
   sending: 'Opening checkout…',
   signInToSend: 'Sign in to send a gift',
   payHint: 'You pay now. Until they receive it, you can change the date or the address, or cancel for a full refund.',
-  sentBack: 'Paid. The gift goes out on the day you picked; you will find it under Sent.',
+  sentBack: 'Paid. The gift goes out on the day you picked. You\'ll find it under Sent.',
   paymentFailed: 'Your payment didn\'t go through. You weren\'t charged, and you can try again.',
   nothingToGive: 'Nothing is on sale to give yet.',
-  sendFailed: 'The gift could not be sent',
+  sendFailed: 'Couldn\'t send the gift. Try again.',
   // The gifts page while billing is not launched on the deployment.
   soon: 'Plans open soon, and gifts with them.',
   // What a gift is: a pack by its name, a plan pass by its length.
@@ -61,7 +61,7 @@ const GIFT_LABELS = {
   resending: 'Sending…',
   resent: 'The notice was sent again.',
   changeRecipient: 'Change recipient',
-  newRecipient: 'New recipient’s email',
+  newRecipient: 'New recipient\'s email',
   saveRecipient: 'Save recipient',
   savingRecipient: 'Saving…',
   recipientChanged: 'The gift now goes to the new address.',
@@ -76,8 +76,8 @@ const GIFT_LABELS = {
   // Asked before the gift is canceled: the button that goes ahead is `cancel`.
   cancelConfirm: 'Cancel the gift to {recipient} ({what})? The purchase is refunded in full, and they can no longer receive it.',
   cancelKeep: 'Keep the gift',
-  cancelHint: 'Canceling refunds the purchase in full. A claimed gift cannot be canceled.',
-  actionFailed: 'That did not work',
+  cancelHint: 'Canceling refunds the purchase in full. A claimed gift can\'t be canceled.',
+  actionFailed: 'That didn\'t work. Try again.',
 
   received: '{sender} sent you a gift.',
   receivedWithMessage: '{sender} sent you a gift: “{message}”',
@@ -88,7 +88,7 @@ const GIFT_LABELS = {
   // Announced once a claim went through: a credit pack's credits land a moment later, a plan pass starts at once.
   claimed: 'Gift received. The {unit} arrive in a moment.',
   claimedPass: 'Gift received. Your plan starts now.',
-  claimFailed: 'Could not receive the gift',
+  claimFailed: 'Couldn\'t receive the gift. Try again.',
 } satisfies LabelTree
 
 export default GIFT_LABELS

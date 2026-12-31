@@ -10,18 +10,18 @@ import { type AccessDeniedSlotContext, type AccessDeniedSlots, isPlainClick } fr
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
- * What a signed-in person sees when a page is not open to them: the page
- * guard's 403 (`definePageMeta({ auth: { role, workspace, feature } })`)
- * on the module's error page or your app's `error.vue`, or a refusal of your
- * own. It says why in the words of the rule they failed, who is signed in,
- * and offers the ways on: the home page, the workspace switcher when a
- * workspace role was missing, and signing in with another account, which
- * comes back here.
- * The logic is `useAccessDenied`, so markup of your own can do the same.
+ * What a signed-in person sees when a page isn't open to them. It shows for
+ * the page guard's 403
+ * (`definePageMeta({ auth: { role, workspace, feature } })`), on the
+ * module's error page or your `error.vue`, or for your own refusal. It says
+ * why, in the words of the rule they failed, and who is signed in. From
+ * there they can go home, switch workspace when a workspace role was
+ * missing, or sign in with another account, which comes back here. To write
+ * your own markup, use `useAccessDenied`.
  *
- * `data-access` attributes for styling, a slot per region, and its copy
- * from the `access` labels. Rendered as the error page with keyboard focus
- * dropped (the link that led here is gone), it moves focus to its heading.
+ * Style it by its `data-access` attributes, or fill the slot of a region.
+ * Rendered as the error page with keyboard focus dropped (the link that led
+ * here is gone), it moves focus to its heading.
  *
  * @example
  * ```vue [error.vue]

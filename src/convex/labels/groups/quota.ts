@@ -9,8 +9,8 @@ import type { LabelTree } from '../format.js'
 const QUOTA_LABELS = {
   // While the plan's limits load.
   loading: 'Checking your plan\'s limits…',
-  unavailable: 'Your plan\'s limits could not be read.',
-  reached: 'You have used {used} of {limit} {quota}.',
+  unavailable: 'Couldn\'t read your plan\'s limits.',
+  reached: 'You\'ve used {used} of {limit} {quota}.',
   // The plan allows none of it.
   notIncluded: 'Your plan includes no {quota}.',
   // More than one is asked for, and fewer are left.

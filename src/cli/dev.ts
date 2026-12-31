@@ -328,8 +328,8 @@ export const dev = withContract('dev', {
   data: null,
   exitCodes: {
     0: 'Convex and Nuxt stopped cleanly',
-    1: 'no deployment could be set up, its variables could not be written, or Convex failed (its own exit code is passed on)',
-    3: 'the first run needs a Convex login, and nobody is at a terminal: sign in, or pass `--anonymous`',
+    1: 'no deployment could be set up, its variables could not be written, or Convex failed (dev then exits with Convex\'s own code)',
+    3: 'the first run needs a Convex login and there is no terminal to ask at: sign in, or pass `--anonymous`',
   },
 }, {
   meta: {

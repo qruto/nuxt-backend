@@ -55,9 +55,10 @@ export interface UseAccessPhaseReturn {
 
 /**
  * The app's launch phase, so a page offers what a visitor can do now: join
- * the waitlist in early access, bring an invite code while invite only,
- * sign up once public. Rendered on the server, so the page never flashes
- * the open version before the closed one, and live after.
+ * the waitlist, bring an invite code or sign up. They join the waitlist in
+ * early access, bring a code while invite only, and sign up once public. It
+ * renders on the server, so the page never flashes the open version before
+ * the closed one, and stays live after.
  *
  * @example
  * ```vue
@@ -148,10 +149,10 @@ export interface UseInviteReturn {
 }
 
 /**
- * Redeem an invite code or an access link on a page of your own: check it
- * before anyone signs in, and keep it for the tab so the sign-in hands it
- * over with the code. The account's creation checks it again and counts
- * the use. The packaged `/invite` page is built on it.
+ * Redeems an invite code or an access link on a page of your own. It checks
+ * the code before anyone signs in, and keeps it for the tab so the sign-in
+ * sends it with the emailed code. The account's creation checks it again and
+ * counts the use. The packaged `/invite` page is built on it.
  *
  * @example
  * ```vue

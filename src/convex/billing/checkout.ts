@@ -26,9 +26,9 @@ import { pauseCheck, refusePaused } from '../flags/pauses.js'
 
 /**
  * Refused discount codes a billing entity may try per window, whether or not
- * the app configured a rate limiter: a checkout would otherwise answer
- * "valid or not" for any code anyone types, one after another. A code in
- * flight counts too, so parallel checkouts can't try more between them.
+ * the app configured a rate limiter. Without this cap, a checkout would answer
+ * "valid or not" for any code anyone types, one after another. A code in flight counts
+ * too, so parallel checkouts can't try more between them.
  */
 const DISCOUNT_CODE_REFUSALS = { max: 10, windowMs: 60 * 60 * 1000 } as const
 

@@ -7,17 +7,18 @@ import { provideProfileSettingsContext, type ProfileSettingsSlots, type ProfileS
 import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
- * Account profile: identity chrome (avatar initials, verification / role /
- * workspace badges), display-name editing, the email change, by a code from
- * each address, and, with `@nuxtjs/i18n` and two locales or more, the
- * person's language, which their emails are written in. Identity renders
- * client-only — session state differs between SSR and hydration.
- * The logic is `useProfileSettings`, so markup of your own can do the same.
+ * The account's profile, where a person changes their name, email address,
+ * language and email choices. An address changes with two codes, one sent to
+ * the current address and one to the new address. The language, which the
+ * person's emails are written in, shows with `@nuxtjs/i18n` and two locales
+ * or more. The identity at the top (initials, and badges for verification,
+ * role and workspace) renders in the browser only, because session state
+ * differs on the server. To write your own markup, use `useProfileSettings`.
  *
- * Markup on `data-profile` hooks, built from parts (`ProfileIdentity`,
- * `ProfileNameSection`, `ProfileEmailSection`, `ProfileLanguageSection`,
- * `ProfilePreferencesSection`);
- * replace any region via its slot — each slot receives {@link ProfileSlotContext}.
+ * It's built from the parts `ProfileIdentity`, `ProfileNameSection`,
+ * `ProfileEmailSection`, `ProfileLanguageSection` and
+ * `ProfilePreferencesSection`. Style it by its `data-profile` attributes, or
+ * replace a region through its slot, which receives `ProfileSlotContext`.
  */
 defineOptions({ name: 'ProfileSettings' })
 

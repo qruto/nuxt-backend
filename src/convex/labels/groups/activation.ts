@@ -18,7 +18,7 @@ const ACTIVATION_LABELS = {
   dismissed: 'Checklist dismissed.',
   congratulations: 'All done. You finished every first step.',
   // What an administrator who visits an account reads in place of the Dismiss button.
-  readOnly: 'You are viewing this account: its checklist cannot be changed.',
+  readOnly: 'You\'re viewing this account: its checklist can\'t be changed.',
 } satisfies LabelTree
 
 export default ACTIVATION_LABELS

@@ -8,20 +8,18 @@ import { type AdminUsersSlots, provideAdminUsersContext, useAdminDrawer, useAdmi
 import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
- * Every account of the app, for its administrators: a search by address, a
- * page at a time (`AdminUsersTable`), and a drawer with one account in full
- * (`AdminUserDrawer`): its role, its ban, its device sessions and
- * workspaces, and "Impersonate". Setting a role, banning, lifting a ban and
- * impersonating take a recent sign-in, which the component's own
- * `<ReauthenticateDialog>` asks for; signing an account's sessions out does
- * not. An administrator's own account offers none of these, and another
- * administrator's offers no impersonation. The logic is `useAdminUsers`, so
- * markup of your own can do the same, beside a `<ReauthenticateDialog>` of
- * its own for the actions that ask for a recent sign-in.
+ * Every account of the app, for its administrators. They search by address,
+ * a page at a time (`AdminUsersTable`), and open one account in a drawer
+ * (`AdminUserDrawer`) with its role, ban, device sessions, workspaces and
+ * "Impersonate". Setting a role, banning, lifting a ban and impersonating
+ * take a recent sign-in, which the component's own `<ReauthenticateDialog>`
+ * asks for, and signing an account's sessions out doesn't. None of those
+ * four is offered on an administrator's own account, and another
+ * administrator can't be impersonated. To write your own markup, use
+ * `useAdminUsers` with a `<ReauthenticateDialog>` beside it.
  *
- * `data-admin` attributes for styling, a slot for every region, and its copy
- * from the `admin` labels. Renders nothing for a caller who is no
- * administrator.
+ * It renders nothing for a caller who is no administrator. Style it by its
+ * `data-admin` attributes, or replace a region through its slot.
  *
  * @example
  * ```vue

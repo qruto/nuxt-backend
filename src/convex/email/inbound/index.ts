@@ -1,7 +1,7 @@
 import { RateLimiter } from '@convex-dev/rate-limiter'
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
-import { Resend } from 'resend'
+import type { Resend } from 'resend'
 import { clip } from '../../core/text.js'
 import { backendEnvironment, contactMailbox, readEnv } from '../../core/delivery.js'
 import { isLive } from '../../core/environment.js'
@@ -35,6 +35,7 @@ import { callerId, type PackagedBuilders } from '../../core/packaged.js'
 import { vInboundSyncReport, vInboxConsole } from './validators.js'
 import { verifyHuman } from '../../core/functions.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
+import { emailProvider } from '../provider.js'
 import { findWebhook, webhookUrl } from '../sync.js'
 
 // The contact form and inbound mail, behind the email domain: the form's write
@@ -98,7 +99,7 @@ export interface InboundOptions {
    * - Runs: in the webhook's HTTP action, after the message is verified and stored
    * - Delivery: at least once: a message already handled answers 200 without running it again, but one whose hook threw is redelivered
    * - Order: as the provider delivers: no order across messages
-   * - When it throws: logged as `handler_error`, answered 500, and the provider delivers the message again, which spends no limit twice; the stored copy is not duplicated, and the message's other recipients get their turn
+   * - When it throws: logged as `handler_error` and answered 500. The provider delivers the message again, which spends no limit twice. The stored copy is not duplicated, and the message's other recipients get their turn
    * - Idempotency: key what it writes on `message.id`
    */
   onReply?: (ctx: HookCtx, event: { userId: string, thread: string, message: InboundMessage }) => Promise<void>
@@ -112,7 +113,7 @@ export interface InboundOptions {
    * - Runs: in the webhook's HTTP action, after the message is verified and stored
    * - Delivery: at least once: a message already handled answers 200 without running it again, but one whose hook threw is redelivered
    * - Order: as the provider delivers: no order across messages
-   * - When it throws: logged as `handler_error`, answered 500, and the provider delivers the message again, which spends no limit twice; the stored copy is not duplicated, and the message's other recipients get their turn
+   * - When it throws: logged as `handler_error` and answered 500. The provider delivers the message again, which spends no limit twice. The stored copy is not duplicated, and the message's other recipients get their turn
    * - Idempotency: key what it writes on `message.id`
    */
   onWorkspaceMail?: (ctx: HookCtx, event: { workspaceId: string, slug: string, message: InboundMessage }) => Promise<void>
@@ -282,10 +283,10 @@ export interface InboundDeps {
 }
 
 /** The provider's client; refused when the deployment has no key. */
-function providerClient(): Resend {
+async function providerClient(): Promise<Resend> {
   const key = readEnv('EMAIL_API_KEY')
   if (!key) throw backendError('unavailable', { service: 'email', reason: 'provider_refused' }, '[nuxt-backend] Inbound mail needs EMAIL_API_KEY on the deployment.')
-  return new Resend(key)
+  return await emailProvider(key)
 }
 
 /** An error the provider answered with, as its status. */
@@ -617,7 +618,7 @@ export function createInbound(deps: InboundDeps) {
     const claimed = emailId ? await claim(ctx, emailId, data) : null
     if (!emailId || !claimed) return
     // Now the message itself, with the results of the provider's own checks.
-    const mail = readOr(await providerClient().emails.receiving.get(emailId, READ_OPTIONS), 'A received email')
+    const mail = readOr(await (await providerClient()).emails.receiving.get(emailId, READ_OPTIONS), 'A received email')
     if (!mail) return
     const failures: unknown[] = []
     const dropped: Array<InboundRejection | null> = []
@@ -690,7 +691,7 @@ export function createInbound(deps: InboundDeps) {
     if (!support || !email?.id || !threadId || email.direction !== 'inbound') return
     const sender = parseAddress(email.from)
     if (!sender) return reject('dmarc')
-    const client = providerClient()
+    const client = await providerClient()
     if (!await isOurs(client, data)) return logBackend('info', 'email.inbox_other', 'Mail for another inbox of the email provider\'s account was left there: it is not the support inbox this deployment names.')
     const handled = (await storedFor(ctx, email.id)).get(support)
     if (handled) return
@@ -760,7 +761,7 @@ export function createInbound(deps: InboundDeps) {
       if (limiter) await limiter.limit(ctx as never, 'admin', { key: adminId, throws: true })
       // The same reply to the same message goes out once, however often the call is retried: the provider answers a repeat with the first send.
       const idempotencyKey = `nuxt-backend:inbox-reply:${kind}:${id}:${await sha256Hex(reply)}`
-      const { error } = await providerClient().inboxes.threads.emails.reply({ emailAddress: support, threadId: target.threadId, emailId: target.inboxEmailId, text: reply }, { idempotencyKey })
+      const { error } = await (await providerClient()).inboxes.threads.emails.reply({ emailAddress: support, threadId: target.threadId, emailId: target.inboxEmailId, text: reply }, { idempotencyKey })
       if (error) throw refused(error)
       await ctx.runMutation(component().markReplied, { kind, id, by: adminId })
       return null
@@ -833,7 +834,7 @@ export function createInbound(deps: InboundDeps) {
         report.todo.push('Set `email.inbound.support` in defineBackend to name the support inbox.')
         return report
       }
-      const client = providerClient()
+      const client = await providerClient()
       const domainHeld = await syncDomain(client, report, support.slice(support.lastIndexOf('@') + 1))
       await syncInbox(client, report, support, { domainHeld, dryRun })
       if (webhook !== 'off') await syncWebhook(client, report, { url: webhookUrl(webhook), dryRun })
