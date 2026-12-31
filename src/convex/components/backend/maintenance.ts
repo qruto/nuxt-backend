@@ -264,6 +264,10 @@ export const MAINTENANCE_TASKS = {
   invitations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'invitation', INVITATION_STATUSES.map(status => ctx.db.query('invitation')
     .withIndex('status_expiresAt', q => q.eq('status', status).lt('expiresAt', startedAt - EXPIRED_INVITATION_RETENTION_MS)))),
 
+  // A workspace's invite link, kept after its end as long, so its owner and whoever still holds it read that it ended.
+  workspaceInviteLinks: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'workspaceInviteLinks', [ctx.db.query('workspaceInviteLinks')
+    .withIndex('expiresAt', q => q.lt('expiresAt', startedAt - EXPIRED_INVITATION_RETENTION_MS))]),
+
   // A welcome grant's digest, a year on.
   welcomes: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingWelcomes', [ctx.db.query('billingWelcomes')
     .withIndex('at', q => q.lt('at', startedAt - WELCOME_RETENTION_MS))]),

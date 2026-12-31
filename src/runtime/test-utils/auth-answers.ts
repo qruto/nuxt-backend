@@ -1,5 +1,6 @@
 import type { Passkey } from '../auth/utils/auth-session.js'
 import type { WorkspaceMember } from '../auth/composables/use-workspace.js'
+import { WORKSPACE_MANAGER_ROLES } from '../../convex/core/constants.js'
 import { hasAnyRole } from '../auth/utils/roles.js'
 import { freshId, type MockBackend, type BackendMockInvitation, type BackendMockWorkspace } from './mock.js'
 
@@ -91,6 +92,27 @@ function soleOwner(mock: MockBackend, workspace: BackendMockWorkspace): boolean 
   return members.filter(member => member.role.split(',').includes('owner')).length <= 1
 }
 
+/** The workspace a change is about, once the account's role there allows it, or the refusal Better Auth gives. */
+function managedWorkspace(mock: MockBackend, id: unknown, roles: readonly string[], denied: () => Refusal): BackendMockWorkspace {
+  const workspace = workspaceById(mock, id ?? mock.state.activeWorkspace)
+  if (!workspace) throw refused(400, 'BAD_REQUEST', 'USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION', 'User is not a member of the organization')
+  if (!hasAnyRole(workspace.role, roles)) throw denied()
+  return workspace
+}
+
+/** The member of `workspace` a change names, or the refusal Better Auth gives. */
+function memberIn(workspace: BackendMockWorkspace, id: unknown): WorkspaceMember {
+  const member = workspace.members?.find(candidate => candidate.id === id || candidate.user?.email === id)
+  if (!member) throw refused(400, 'BAD_REQUEST', 'MEMBER_NOT_FOUND', 'Member not found')
+  return member
+}
+
+/** Take a workspace from the account. The session goes on in another of theirs; with none left, the real one makes a personal workspace, which a test adds itself. */
+function dropWorkspace(mock: MockBackend, workspace: BackendMockWorkspace): void {
+  mock.state.workspaces = mock.state.workspaces.filter(candidate => candidate.id !== workspace.id)
+  if (mock.state.activeWorkspace === workspace.id) mock.state.activeWorkspace = mock.state.workspaces[0]?.id ?? null
+}
+
 const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unknown> = {
   // By id, by slug, or (neither given) the active one; `null` clears it. A
   // workspace the account is not in is refused, and the active one stays.
@@ -117,6 +139,34 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     if (!keepCurrentActiveOrganization) mock.state.activeWorkspace = workspace.id
     return { ...workspaceFields(workspace), members: [memberOf(mock, workspace)] }
   },
+  'organization.update': (mock, { data, organizationId }) => {
+    const workspace = managedWorkspace(mock, organizationId, WORKSPACE_MANAGER_ROLES, () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION', 'You are not allowed to update this organization'))
+    const { name, slug, logo } = data as { name?: string, slug?: string, logo?: string }
+    if (mock.state.workspaces.some(other => other !== workspace && other.slug === slug)) throw refused(400, 'BAD_REQUEST', 'ORGANIZATION_SLUG_ALREADY_TAKEN', 'Organization slug already taken')
+    Object.assign(workspace, { ...(name === undefined ? {} : { name }), ...(slug === undefined ? {} : { slug }), ...(logo === undefined ? {} : { logo }) })
+    return workspaceFields(workspace)
+  },
+  'organization.delete': (mock, { organizationId }) => {
+    const workspace = managedWorkspace(mock, organizationId, ['owner'], () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION', 'You are not allowed to delete this organization'))
+    dropWorkspace(mock, workspace)
+    return workspaceFields(workspace)
+  },
+  'organization.updateMemberRole': (mock, { memberId, role, organizationId }) => {
+    const denied = () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER', 'You are not allowed to update this member')
+    const workspace = managedWorkspace(mock, organizationId, WORKSPACE_MANAGER_ROLES, denied)
+    const member = memberIn(workspace, memberId)
+    // Only an owner makes an owner, or changes one.
+    if ((hasAnyRole(member.role, 'owner') || role === 'owner') && !hasAnyRole(workspace.role, 'owner')) throw denied()
+    member.role = String(role)
+    return upstreamMember(member)
+  },
+  'organization.removeMember': (mock, { memberIdOrEmail, organizationId }) => {
+    const workspace = managedWorkspace(mock, organizationId, WORKSPACE_MANAGER_ROLES, () => refused(401, 'UNAUTHORIZED', 'YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER', 'You are not allowed to delete this member'))
+    const member = memberIn(workspace, memberIdOrEmail)
+    if (hasAnyRole(member.role, 'owner') && (!hasAnyRole(workspace.role, 'owner') || soleOwner(mock, workspace))) throw refused(400, 'BAD_REQUEST', 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER', 'You cannot leave the organization as the only owner')
+    workspace.members = workspace.members!.filter(candidate => candidate.id !== member.id)
+    return { member: upstreamMember(member) }
+  },
   'organization.inviteMember': (mock, { email, role, organizationId }) => {
     const workspace = workspaceById(mock, organizationId ?? mock.state.activeWorkspace)
     if (!workspace) throw refused(400, 'BAD_REQUEST', 'NO_ACTIVE_ORGANIZATION', 'No active organization')
@@ -134,9 +184,7 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     const workspace = workspaceById(mock, organizationId)
     if (!workspace) throw refused(400, 'BAD_REQUEST', 'MEMBER_NOT_FOUND', 'Member not found')
     if (soleOwner(mock, workspace)) throw refused(400, 'BAD_REQUEST', 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER', 'You cannot leave the organization as the only owner')
-    mock.state.workspaces = mock.state.workspaces.filter(candidate => candidate !== workspace)
-    // The session goes on in another workspace of theirs. With none left, the real one makes a personal workspace, which a test adds itself.
-    if (mock.state.activeWorkspace === workspace.id) mock.state.activeWorkspace = mock.state.workspaces[0]?.id ?? null
+    dropWorkspace(mock, workspace)
     return memberOf(mock, workspace)
   },
   'organization.getActiveMember': (mock) => {

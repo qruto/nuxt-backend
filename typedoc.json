@@ -256,7 +256,6 @@
     "src/convex/ai/provenance/index.ts:GeneratedImage",
     "src/convex/ai/moderation-providers.ts:ProviderInput",
     "src/convex/ai/reports/index.ts:ReportSubject",
-    "src/convex/auth/types.ts:WorkspaceInviteInput",
     "src/convex/data/presence.ts:PresenceRoomCheck",
     "src/convex/data/storage.ts:ShareCtx",
     "src/convex/data/storage.ts:ShareMutationCtx",

@@ -68,6 +68,7 @@ const COMPOSABLE_NAMES = [
   'useLoginFlow',
   'useEmailChange',
   'useWorkspace',
+  'useWorkspaceInviteLink',
   'useSearch',
   'useBilling',
   'useFeatures',
@@ -139,6 +140,7 @@ const DEFAULT_PAGES = [
   { name: 'backend-admin', path: '/admin', file: 'pages/admin', meta: { auth: { admin: true, hidden: true } } },
   { name: 'backend-gifts', path: '/gifts', file: 'pages/gifts', meta: { auth: true } },
   { name: 'backend-invite', path: '/invite', file: 'pages/invite', meta: undefined },
+  { name: 'backend-join', path: '/join', file: 'pages/join', meta: undefined },
   { name: 'backend-keep-account', path: '/account/keep', file: 'pages/keep-account', meta: undefined },
   { name: 'backend-login', path: '/login', file: 'pages/login', meta: undefined },
   { name: 'backend-pricing', path: '/pricing', file: 'pages/pricing', meta: undefined },
@@ -380,6 +382,7 @@ describe('module registration (defaults)', () => {
         acceptInvitation: '/accept-invitation',
         admin: '/admin',
         invite: '/invite',
+        join: '/join',
         keepAccount: '/account/keep',
         unsubscribe: '/unsubscribe',
         gifts: '/gifts',
@@ -1234,7 +1237,7 @@ describe('custom login and pricing paths', () => {
     const nuxt = getNuxt()
     expect(nuxt.options.runtimeConfig.public.backend).toMatchObject({ pages: { login: '/signin', pricing: '/plans' }, redirects: { afterSignIn: '/app' } })
     const pages = await extendPages(nuxt)
-    expect(pages.map(page => page.path).sort()).toEqual(['/accept-invitation', '/account/keep', '/admin', '/gifts', '/invite', '/legal/accessibility', '/legal/privacy', '/legal/subprocessors', '/legal/terms', '/plans', '/profile', '/r/:code', '/report', '/security', '/settings', '/signin', '/unsubscribe', '/waitlist', '/welcome'])
+    expect(pages.map(page => page.path).sort()).toEqual(['/accept-invitation', '/account/keep', '/admin', '/gifts', '/invite', '/join', '/legal/accessibility', '/legal/privacy', '/legal/subprocessors', '/legal/terms', '/plans', '/profile', '/r/:code', '/report', '/security', '/settings', '/signin', '/unsubscribe', '/waitlist', '/welcome'])
 
     expect(pages.find(page => page.path === '/plans')).toMatchObject({ name: 'backend-pricing', file: join(runtimeDir, 'pages/pricing.vue') })
   })

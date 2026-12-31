@@ -252,6 +252,7 @@ interface BillingProvider {
   customers: {
     find: (entity: ProviderEntity) => Promise<{ … } | null>
     create: (entity: ProviderEntity, idempotencyKey: string) => Promise<{ … }>
+    handOver?: (customerId: string, owner: { … }) => Promise<void>
     delete: (customerId: string) => Promise<void>
     deleteByEntity?: (entityId: string) => Promise<void>
     known?: (customerId: string) => Promise<boolean>

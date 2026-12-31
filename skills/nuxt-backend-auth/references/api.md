@@ -16,6 +16,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useReturnPath()` | Where the person goes once a page that interrupted them is done: the page they were headed for, from the `?redirect=` the sign-in and the first-run redirect carry (kept to a path on this site, so a link can never send them elsewhere, and never to the sign-in page, which would ask them to sign in again), else where sign-in lands (`redirects.afterSignIn`, `/` without it). |
 | `useEmailChange()` | The headless email change behind `<ProfileSettings>`: a code from the current address proves the person asking still holds it, a code from the new address proves they hold that one too. |
 | `useWorkspace()` | Workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these). |
+| `useWorkspaceInviteLink()` | The active workspace's invite link, for its owners and admins: one address to share, which lets anyone who opens it join as a member until it expires or its places are taken. |
 | `usePasskeys()` | Passkey management over the auth client — list, register, rename, remove. |
 | `useTwoFactor()` | The authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes. |
 | `useSessions()` | Device-session management: list, revoke one, revoke the rest. |
@@ -50,6 +51,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useOnboardingFlow()` | `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan. |
 | `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
+| `useJoinWorkspace()` | `<JoinWorkspace>` without its markup: the workspace an invite link leads to, for anyone who holds it, the way to sign in, and joining it. |
 
 ## Components
 
@@ -60,7 +62,8 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<ConsentPrompt>` | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `defineBackend({ account: { consents } })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
 | `<AccessDenied>` | What a signed-in person sees when a page is not open to them: the page guard's 403 (`definePageMeta({ auth: { role, workspace, feature } })`) on the module's error page or your app's `error.vue`, or a refusal of your own. |
 | `<AcceptInvitation>` | Accept/decline UI for a workspace-invitation link (`/accept-invitation?id=<invitationId>` — the URL invitation emails point at). |
-| `<WorkspaceSettings>` | Workspace, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription. |
+| `<JoinWorkspace>` | What a workspace's invite link opens (`/join#<token>`, made in `<WorkspaceSettings>` or with `useWorkspaceInviteLink`): the workspace it leads to, a way to sign in for someone who is not, and one button that joins. |
+| `<WorkspaceSettings>` | Workspace, members, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription. |
 | `<ProfileSettings>` | Account profile: identity chrome (avatar initials, verification / role / workspace badges), display-name editing, the email change, by a code from each address, and, with `@nuxtjs/i18n` and two locales or more, the person's language, which their emails are written in. |
 | `<SecuritySettings>` | Everything that guards the account: passkey management (add / inline rename / remove), active device sessions (revoke one / revoke others), the latest sign-ins from a new device (each signs its session out while it lasts), and signing this browser out. |
 | `<ReauthenticateDialog>` | "Confirm it's you": the dialog a sensitive action opens when the server refuses it as `reauthentication_required`. |
@@ -84,7 +87,7 @@ Nitro auto-imports, in server code: `backendAuth`.
 | `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/auth.config`
 
@@ -172,7 +175,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
 - admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`

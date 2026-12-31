@@ -302,7 +302,7 @@ describe('buying a gift', () => {
 
   it('counts orders across every workspace the purchaser owns', async () => {
     const { ctx, answer, called } = world({}, { orders: { 'org-team': [PAID_ORDER] } })
-    answer(name => name === 'billing.entityProfile' ? { name: 'Mine', personal: true, owner: { userId: 'u-buyer', email: 'buyer@acme.dev', name: 'Buyer', emailVerified: true }, ownedEntityIds: ['org-personal', 'org-team'] } : undefined)
+    answer(name => name === 'billing.entityProfile' ? { name: 'Mine', owner: { userId: 'u-buyer', email: 'buyer@acme.dev', name: 'Buyer', emailVerified: true }, ownedEntityIds: ['org-personal', 'org-team'] } : undefined)
 
     await expect(giftCheckout()(ctx, giftArgs)).resolves.toEqual({ url: 'https://polar.sh/checkout/chk_1' })
 
@@ -341,7 +341,7 @@ describe('buying a gift', () => {
     const { ctx, answer } = world()
     // An admin of the shared workspace: a manager there, still not its owner.
     answer((name, args) => name === 'billing.entityProfile'
-      ? { name: 'Shared', personal: false, owner: { userId: 'u-owner', email: 'o@acme.dev', name: 'O', emailVerified: true }, ownedEntityIds: ['org-shared'] }
+      ? { name: 'Shared', owner: { userId: 'u-owner', email: 'o@acme.dev', name: 'O', emailVerified: true }, ownedEntityIds: ['org-shared'] }
       : memberOf({ 'org-shared': 'admin' })(name, args))
 
     await expect(giftCheckout(resolved)(ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'no_workspace' } })
@@ -440,7 +440,7 @@ describe('buying a gift', () => {
   it('never charges a shared workspace the purchaser only belongs to', async () => {
     const { ctx, answer } = world({}, { personal: null })
     // An admin there: past the manager check, and still no owner.
-    answer((name, args) => name === 'billing.entityProfile' ? { name: 'Team', personal: false, owner: { userId: 'u-owner', email: 'o@acme.dev', name: 'O', emailVerified: true }, ownedEntityIds: ['org-team'] } : memberOf({ 'org-team': 'admin' })(name, args))
+    answer((name, args) => name === 'billing.entityProfile' ? { name: 'Team', owner: { userId: 'u-owner', email: 'o@acme.dev', name: 'O', emailVerified: true }, ownedEntityIds: ['org-team'] } : memberOf({ 'org-team': 'admin' })(name, args))
 
     await expect(giftCheckout()(ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'no_workspace' } })
     expect(polar).toEqual([])
@@ -449,7 +449,7 @@ describe('buying a gift', () => {
   it('never charges a workspace a stale token names, once the purchaser left it', async () => {
     // The token was minted while they owned org-team; the member table no longer has them.
     const { ctx, answer } = world({}, { personal: null })
-    answer((name, args) => name === 'billing.entityProfile' ? { name: 'Team', personal: false, owner: { userId: 'u-buyer', email: 'buyer@acme.dev', name: 'B', emailVerified: true }, ownedEntityIds: ['org-team'] } : memberOf({})(name, args))
+    answer((name, args) => name === 'billing.entityProfile' ? { name: 'Team', owner: { userId: 'u-buyer', email: 'buyer@acme.dev', name: 'B', emailVerified: true }, ownedEntityIds: ['org-team'] } : memberOf({})(name, args))
 
     await expect(giftCheckout()(ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_member' } })
     expect(polar).toEqual([])

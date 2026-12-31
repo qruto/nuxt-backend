@@ -161,6 +161,18 @@ describe('maintenance', () => {
     expect((await rows('invitation')).map(row => row.email).sort()).toEqual(['accepted-lately@example.com', 'canceled-lately@example.com', 'expired@example.com', 'rejected-lately@example.com'])
   })
 
+  test('keeps a workspace\'s invite link for 30 days past its end', async () => {
+    const now = Date.now()
+    const link = (tokenHash: string, expiresAt: number) => ({ workspaceId: tokenHash, tokenHash, createdBy: 'u', createdAt: 0, expiresAt, maxUses: 5, uses: 5 })
+    await t.run(async (ctx) => {
+      await ctx.db.insert('workspaceInviteLinks', link('gone', now - 31 * DAY))
+      await ctx.db.insert('workspaceInviteLinks', link('ended', now - 29 * DAY))
+      await ctx.db.insert('workspaceInviteLinks', link('working', now + DAY))
+    })
+    await runPass()
+    expect((await t.run(ctx => ctx.db.query('workspaceInviteLinks').collect())).map(row => row.tokenHash)).toEqual(['ended', 'working'])
+  })
+
   test('forgets whose address got welcome credits after a year', async () => {
     const now = Date.now()
     await t.run(async (ctx) => {

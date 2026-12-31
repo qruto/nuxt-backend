@@ -237,7 +237,6 @@ export interface BillingComponents {
  */
 export interface EntityProfile {
   name: string
-  personal: boolean
   owner: { userId: string, email: string, name: string, emailVerified: boolean } | null
   ownedEntityIds: string[]
 }

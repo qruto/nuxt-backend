@@ -87,11 +87,16 @@ In Nitro, `backendAuth(event)` runs Convex calls as the signed-in user.
 ## Workspaces
 
 - `useWorkspace()` is the whole client side: the workspaces, the active one (`current`), the
-  member and role, switching, creating, members, and invitations. `<WorkspaceSettings>` renders members and
-  invitations, and `<Gate role>` and `<Gate workspace>` show a region only to the right callers.
+  member and role, `create`, `update`, `setActive`, `transfer` (a new owner), `leave`, `remove`,
+  members, and invitations. `<WorkspaceSettings>` renders them, the `members` section included, and `<Gate role>` and `<Gate workspace>` show a region only to the right callers.
 - The active workspace rides on the session token, so switching re-runs every workspace-scoped
   query against the new tenant, and billing follows it.
-- Invitation links land on `/accept-invitation` (`<AcceptInvitation>`).
+- An invitation by email lands on `/accept-invitation` (`<AcceptInvitation>`). One link for a whole
+  team is `useWorkspaceInviteLink()`; it opens `/join` (`<JoinWorkspace>`).
+- `auth.workspaces` sets the rules: `canCreate` (who may make a workspace, on which plan),
+  `canInvite` (by email and by link, `via` says which), `invitationExpiresIn`, `inviteLink`.
+- `backend.workspaces.get`, `members`, `role` and `list` read them in functions and check nobody.
+  A workspace has no metadata field: keep your own in a table keyed by the workspace's id.
 
 ## Bot protection
 
@@ -165,7 +170,7 @@ exact paths only.
 - [Export and delete an account](https://nuxt-backend.dev/docs/build/auth/accounts/data): Give people a file of their data, and let them delete their account after a grace period they can cancel. Add your own tables, so both cover them too. Reach for `nuxt-backend/auth`.
 - [Record consents](https://nuxt-backend.dev/docs/build/auth/accounts/consents): Record who agreed to which version of your terms, ask again when they change, and add opt-ins of your own. Ask before optional cookies and storage, and refuse sign-ups under a minimum age, with what COPPA and GDPR Art. 8 ask about children.
 - [Accounts](https://nuxt-backend.dev/docs/build/auth/accounts): Let people manage their own account at /profile and /security. They change their name, language, email choices and address, and look after their passkeys, signed-in devices, sign-in alerts and authenticator app. Reach for `useEmailChange()`.
-- [Share work in workspaces](https://nuxt-backend.dev/docs/build/auth/workspaces): Let people share your app in workspaces. Everyone starts with a personal one, can create more and switch between them, invite people by email, change members' roles, and pay for a plan together. Reach for `useWorkspace()`.
+- [Share work in workspaces](https://nuxt-backend.dev/docs/build/auth/workspaces): Let people share your app in workspaces. Everyone starts with a personal one, can create more, invite people by email or with a link, hand a workspace to a new owner, and pay for a plan together. Reach for `useWorkspace()`.
 - [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): Keep a year of what happened in your app, from sign-ins and passkeys to members, roles and administrators' visits. Show people their part of it, add events of your own, and react to any event in your code. Reach for `nuxt-backend/events`.
 - [Run the admin console](https://nuxt-backend.dev/docs/build/auth/admin): Make yourself an administrator, then use /admin to find accounts, change roles, ban spammers and visit an account to help someone. The console also shows activity, reports, billing and system health, and takes tabs of your own. Reach for `nuxt-backend/auth`.
 - [Run a waitlist](https://nuxt-backend.dev/docs/build/growth/launch/waitlist): Collect people who want in before you open. Everyone proves their address with a code, sees their place, and moves up when friends join. You let them in wave by wave.

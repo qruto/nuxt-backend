@@ -212,6 +212,8 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
    * providers' records and the app's tables are left.
    */
   account?: AuthAccount
+  /** Billing's part of a workspace's transfer: the provider's customer follows its new owner. @internal */
+  ownerChanged?: (ctx: AuthMutationCtx, change: { entityId: string, from: string }) => Promise<void>
 }
 
 /** What the auth domain reads of the access domain. */
@@ -236,14 +238,62 @@ export interface WorkspaceMemberEvent {
   role: string
 }
 
+/** What {@link WorkspaceOptions.canCreate} is asked about. */
+export interface WorkspaceCreateInput {
+  /** The account that makes the workspace, and would own it. */
+  userId: string
+  /** Its address, lower-cased. */
+  email: string
+  name: string
+  slug: string
+}
+
 /** What {@link WorkspaceOptions.canInvite} is asked about. */
 export interface WorkspaceInviteInput {
-  /** The address invited, lower-cased. */
+  /** `email`: an invitation to one address. `link`: someone is joining through the workspace's invite link. */
+  via: 'email' | 'link'
+  /** The address invited, or the one of the account that joins, lower-cased. */
   email: string
   role: string
   workspaceId: string
-  /** The account that invites. */
+  /** The account that invites, or made the link. */
   inviterId: string
+}
+
+/** The invite link a workspace's owners and admins can make (`auth.workspaces.inviteLink`). */
+export interface InviteLinkOptions {
+  /** How long a link works, in milliseconds, an hour at least. Default 7 days. */
+  expiresIn?: number
+  /** How many people join through one link, 1000 at most. Default 50. */
+  maxUses?: number
+}
+
+/**
+ * A workspace's invite link, as its owners and admins read it: `off` in an
+ * app without them, `none` until someone makes one. A link that ended
+ * (`expired`, `used-up`) stays readable until a new one takes its place.
+ */
+export type InviteLink
+  = | { state: 'off' | 'none' }
+    | {
+      state: 'active' | 'expired' | 'used-up'
+      /** What the link's address carries after the `#`: `/join#<token>`. */
+      token: string
+      /** How many people joined through it, and how many may. */
+      uses: number
+      maxUses: number
+      /** Epoch ms. */
+      expiresAt: number
+      /** The owner or admin who made it. */
+      createdBy: string
+    }
+
+/** Where an invite link leads, as anyone who holds it reads it. */
+export interface InviteLinkPreview {
+  status: 'valid' | 'expired' | 'used-up'
+  workspace: { id: string, name: string, logo: string | null }
+  /** Whether the signed-in caller is a member already. */
+  member: boolean
 }
 
 /** A workspace hook: the request's Convex ctx (a mutation or action ctx), and the event. */
@@ -259,13 +309,35 @@ export interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel
   /** How long an invitation can be accepted, in milliseconds, an hour at least. Default 48 hours. */
   invitationExpiresIn?: number
   /**
-   * Refuse an invitation before it is stored or emailed: `true` to allow,
-   * or `{ allowed: false, message? }`, refused as `forbidden` with reason
+   * The link a workspace's owners and admins share to let people in as
+   * members: how long one works and how many people it takes. On by default,
+   * with 7 days and 50 people; `false` turns links off, and the ones made
+   * before stop working.
+   */
+  inviteLink?: InviteLinkOptions | false
+  /**
+   * Refuse a new workspace before it is made: `true` to allow, or
+   * `{ allowed: false, message? }`, refused as `forbidden` with reason
+   * `workspace_refused`, carrying your message. The personal workspace
+   * every account starts with is never asked about.
+   *
+   * @guarantee
+   * - Runs: in the request that creates the workspace (a mutation or action ctx), before it is stored
+   * - Delivery: once per workspace asked for
+   * - Order: before any write, so a refusal leaves nothing behind
+   * - When it throws: the request fails and nothing is stored; return `{ allowed: false }` to refuse with `forbidden`, reason `workspace_refused`
+   * - Idempotency: a read only
+   */
+  canCreate?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceCreateInput) => Promise<CanSignInVerdict>
+  /**
+   * Refuse an invitation before it is stored or emailed, and a person an
+   * invite link would let in (`via` says which): `true` to allow, or
+   * `{ allowed: false, message? }`, refused as `forbidden` with reason
    * `invitation_refused`, carrying your message.
    *
    * @guarantee
-   * - Runs: in the request that invites (a mutation or action ctx), before the invitation is stored
-   * - Delivery: once per invitation asked for
+   * - Runs: in the request that invites, or joins by the link (a mutation or action ctx), before anything is stored
+   * - Delivery: once per invitation asked for, and once per person joining by a link
    * - Order: before any write, so a refusal leaves nothing behind
    * - When it throws: the request fails and nothing is stored or emailed; return `{ allowed: false }` to refuse with `forbidden`, reason `invitation_refused`
    * - Idempotency: a read only

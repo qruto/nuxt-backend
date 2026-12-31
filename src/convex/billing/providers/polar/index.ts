@@ -1,5 +1,5 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { claimFor, ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
+import { claimFor, ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameAddress, sameUrl, str, strs } from '../http.js'
 import type { BillingProvider, BillingProviderOptions } from '../provider.js'
 import type { ProviderEntity, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { BillingHttpError, BillingUnsupportedError } from '../types.js'
@@ -105,6 +105,23 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         if (entity.kind === 'user') return await make(true)
         throw error
       }
+    },
+    handOver: async (customerId, { email, name, from }) => {
+      const path = `customers/${id(customerId)}`
+      const person = { email, name: name?.slice(0, 256) || undefined }
+      const customer = await call<Raw>('customer read', { method: 'GET', path })
+      if (customer?.type !== 'team') {
+        if (sameAddress(customer?.email, from)) await call('customer hand-over', { method: 'PATCH', path, body: person })
+        return
+      }
+      const listed = await call<Page>('customer members', { method: 'GET', path: `${path}/members`, query: { limit: 100 } })
+      const members = (Array.isArray(listed?.items) ? listed.items : []) as Raw[]
+      const owner = members.find(member => member.role === 'owner')
+      // A team holds an address once: a member of it already becomes the owner, anyone else takes the owner's place.
+      const held = members.find(member => sameAddress(member.email, email))
+      const member = held ?? owner
+      if (!member || held === owner) return
+      await call('customer hand-over', { method: 'PATCH', path: `${path}/members/${id(readAs('customer members', str(member.id)))}`, body: held ? { role: 'owner' } : person })
     },
     delete: async (customerId) => {
       try {

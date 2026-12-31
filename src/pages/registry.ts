@@ -5,6 +5,7 @@ import accessibility from './accessibility'
 import admin from './admin'
 import gifts from './gifts'
 import invite from './invite'
+import join from './join'
 import keepAccount from './keep-account'
 import login from './login'
 import pricing from './pricing'
@@ -27,6 +28,7 @@ export const BACKEND_PAGE_DEFS = [
   admin,
   gifts,
   invite,
+  join,
   keepAccount,
   login,
   pricing,
@@ -62,6 +64,8 @@ export interface ModulePagesOptions {
   gifts?: string | false
   /** Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. Default `/invite`. */
   invite?: string | false
+  /** Where a workspace's invite link lands (public, kept out of search indexes): it says which workspace the link leads to, sends a signed-out person to sign in, and joins on a press. Default `/join`. */
+  join?: string | false
   /** Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). Default `/account/keep`; the module writes it into the functions directory's `config.generated.ts`, which the deletion email links from. */
   keepAccount?: string | false
   /** The sign-in page (public, kept out of search indexes), and where the page guard sends a signed-out visitor. Default `/login`. */

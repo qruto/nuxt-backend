@@ -276,6 +276,22 @@
       }
     },
     {
+      "name": "createInviteLink",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "1b5c1b4fe9b2b2c3",
+      "returns": "2ad1fb4496cad98a",
+      "policy": {
+        "access": "member",
+        "recentSignIn": true,
+        "roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    {
       "name": "createPortal",
       "domain": "billing",
       "kind": "action",
@@ -785,6 +801,22 @@
       }
     },
     {
+      "name": "getInviteLink",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "69981ddf95cf4e2a",
+      "policy": {
+        "access": "member",
+        "roles": [
+          "owner",
+          "admin"
+        ],
+        "sensitive": true
+      }
+    },
+    {
       "name": "getInvoiceUrl",
       "domain": "billing",
       "kind": "action",
@@ -997,6 +1029,18 @@
       }
     },
     {
+      "name": "handOverCustomer",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "6c2a59894c5bd72b",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "billing"
+    },
+    {
       "name": "issueMemberTicket",
       "domain": "access",
       "kind": "mutation",
@@ -1018,6 +1062,18 @@
       "returns": "bb3e25606225156f",
       "policy": {
         "access": "public"
+      }
+    },
+    {
+      "name": "joinWorkspace",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": "ae77fa816ff782fc",
+      "policy": {
+        "access": "user",
+        "sensitive": true
       }
     },
     {
@@ -1329,6 +1385,17 @@
       }
     },
     {
+      "name": "previewInviteLink",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": "25708e41aa036323",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
       "name": "publishAnnouncement",
       "domain": "email",
       "kind": "mutation",
@@ -1501,6 +1568,21 @@
       "policy": {
         "access": "admin",
         "recentSignIn": true
+      }
+    },
+    {
+      "name": "revokeInviteLink",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     {
@@ -1806,6 +1888,21 @@
       "returns": "349cdbc62ce54b51",
       "policy": {
         "access": "internal"
+      }
+    },
+    {
+      "name": "transferWorkspace",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "18988403f01d8bfb",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "recentSignIn": true,
+        "roles": [
+          "owner"
+        ]
       }
     },
     {

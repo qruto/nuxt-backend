@@ -9,6 +9,7 @@ import { createFeatures } from './features.js'
 import { createFreePlan } from './free-plan.js'
 import { createBillingFunctions } from './functions.js'
 import { createGifts } from './gifts.js'
+import { createHandOver } from './hand-over.js'
 import { createHistory } from './history.js'
 import { createLedgerEvents } from './ledger-events.js'
 import { createLifecycle } from './lifecycle.js'
@@ -64,6 +65,7 @@ export function setupBilling(
   const catalogDiscounts = createCatalogDiscounts(context)
   const customers = createCustomers(context, rules)
   const freePlan = createFreePlan(context, customers)
+  const { ownerChanged, handOver } = createHandOver(context, customers, freePlan)
   const entitlements = createEntitlements(context)
   const { getCustomerState, forgetEntity } = entitlements
   const credits = createCredits(context, entitlements)
@@ -89,7 +91,7 @@ export function setupBilling(
   // The pipeline's route, its outbox runner, and the credit cycle the provider does not run.
   const ledgerEvents = createLedgerEvents(context, adapter, { entitlements, customers, freePlan, gifts, lifecycle, referralOrders, refund, hook: config.hooks?.['billing:event'] })
   const { createCheckout, checkout } = createCheckoutFunctions(context, rules, customers, freePlan, catalogDiscounts, lifecycle, ledgerEvents.askCheckout)
-  const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, ledgerEvents.finishCheckout)
+  const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, ledgerEvents.finishCheckout, handOver)
   freePlan.hooks.localStart = ledgerEvents.cycle
   subscriptions.hooks.readAgain = ledgerEvents.readSubscription
   // A resync reads the subscriptions back from the provider before the plan.
@@ -108,6 +110,7 @@ export function setupBilling(
       getCredits: functions.getCredits,
       syncEntitlements: functions.syncEntitlements,
       startFreePlan: functions.startFreePlan,
+      handOverCustomer: functions.handOverCustomer,
       resyncEntitlements,
       listGifts,
       claimGift,
@@ -148,6 +151,7 @@ export function setupBilling(
     launch: context.launch,
     startFreePlan: freePlan.queue,
     entityCreated: freePlan.entityCreated,
+    ownerChanged,
     deletionRefusal: freePlan.deletionRefusal,
     recordEvent: context.recordEvent,
     hasFeature,

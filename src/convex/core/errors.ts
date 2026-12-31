@@ -28,6 +28,7 @@ const personMessage = v.optional(v.string())
  *   `not_billing_manager`, `gift_refused`,
  *   `gift_refunded`, `not_recipient`, `no_email`, `bot_check`,
  *   `other_account`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`,
+ *   `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`,
  *   `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a
  *   sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal
  *   also carries `kind`, the required consent not yet accepted at its latest version. A

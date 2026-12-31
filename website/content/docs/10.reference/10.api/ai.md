@@ -473,7 +473,7 @@ interface KnowledgeDocument {
   title: string
   // `pending` while its passages are embedded, `ready` once it is found, `failed` when it could
   // not be
-  status: 'failed' | 'pending' | 'ready'
+  status: 'failed' | 'ready' | 'pending'
   addedBy: string // The member who added it
   createdAt: number // When it was added, in ms
 }

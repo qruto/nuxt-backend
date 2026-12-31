@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/auth"
-description: "The exports of nuxt-backend/auth, as TypeScript: ACCOUNT_DATA_SOURCES, RECENT_SIGN_IN_TTL, IMPERSONATION_TTL and 19 more."
+description: "The exports of nuxt-backend/auth, as TypeScript: ACCOUNT_DATA_SOURCES, RECENT_SIGN_IN_TTL, IMPERSONATION_TTL and 27 more."
 kind: reference
 navigation:
   title: "nuxt-backend/auth"
@@ -208,6 +208,77 @@ interface WebhookReplay {
 }
 ```
 
+### WorkspaceCreateInput
+
+What [`WorkspaceOptions.canCreate`](#workspaceoptions) is asked about.
+
+```ts
+interface WorkspaceCreateInput {
+  userId: string // The account that makes the workspace
+  email: string // Its address, lower-cased
+  name: string
+  slug: string
+}
+```
+
+### WorkspaceInviteInput
+
+What [`WorkspaceOptions.canInvite`](#workspaceoptions) is asked about.
+
+```ts
+interface WorkspaceInviteInput {
+  via: 'email' | 'link' // `email`: an invitation to one address
+  email: string // The address invited
+  role: string
+  workspaceId: string
+  inviterId: string // The account that invites, or made the link
+}
+```
+
+### InviteLinkOptions
+
+The invite link a workspace's owners and admins can make.
+
+```ts
+interface InviteLinkOptions {
+  expiresIn?: number // How long a link works
+  maxUses?: number // How many people join through one link, 1000 at most
+}
+```
+
+### InviteLink
+
+A workspace's invite link.
+
+```ts
+type InviteLink
+  = { state: 'off' | 'none' }
+  | {
+    state: 'active' | 'expired' | 'used-up'
+    token: string
+    uses: number
+    maxUses: number
+    expiresAt: number
+    createdBy: string
+  }
+```
+
+### InviteLinkPreview
+
+Where an invite link leads.
+
+```ts
+interface InviteLinkPreview {
+  status: 'valid' | 'expired' | 'used-up'
+  workspace: {
+    id: string
+    name: string
+    logo: string | null
+  }
+  member: boolean // Whether the signed-in caller is a member already
+}
+```
+
 ### WorkspaceOptions
 
 Workspace options.
@@ -215,10 +286,16 @@ Workspace options.
 ```ts
 interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel> {
   invitationExpiresIn?: number // How long an invitation can be accepted
+  // The link a workspace's owners and admins share to let people in as members
+  inviteLink?: false | InviteLinkOptions
+  // Refuse a new workspace before it is made
+  canCreate?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceCreateInput) => Promise<CanSignInVerdict>
   // Refuse an invitation before it is stored or emailed
   canInvite?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceInviteInput) => Promise<CanSignInVerdict>
 }
 ```
+
+Uses [`InviteLinkOptions`](#invitelinkoptions), [`WorkspaceCreateInput`](#workspacecreateinput), [`WorkspaceInviteInput`](#workspaceinviteinput).
 
 ### SignInAlert
 
@@ -249,6 +326,53 @@ interface Session {
   current: boolean // Whether this is the session the caller is signed in with
 }
 ```
+
+### WorkspaceInfo
+
+A workspace, as `backend.workspaces` reads one.
+
+```ts
+interface WorkspaceInfo {
+  id: string
+  name: string
+  slug: string
+  logo: string | null
+}
+```
+
+### WorkspacePerson
+
+A member of a workspace, as `backend.workspaces.members` returns one.
+
+```ts
+interface WorkspacePerson {
+  userId: string
+  role: string // `owner`, `admin` or `member`
+  joinedAt: number // When they joined, epoch ms
+  name: string
+  email: string
+  image: string | null
+}
+```
+
+### BackendWorkspaces
+
+Workspaces as an app's own functions read them.
+
+```ts
+interface BackendWorkspaces {
+  // A workspace by its id, or `null`
+  get: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string) => Promise<WorkspaceInfo | null>
+  // Its members with their names and addresses, the earliest first
+  members: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string) => Promise<WorkspacePerson[]>
+  // The role an account has in it
+  role: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string, userId: string) => Promise<string | null>
+  // The workspaces an account is in, with its role in each
+  list: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, userId: string) => Promise<(WorkspaceInfo & { … })[]>
+}
+```
+
+Uses [`WorkspaceInfo`](#workspaceinfo), [`WorkspacePerson`](#workspaceperson).
 
 ### AuthOptions
 

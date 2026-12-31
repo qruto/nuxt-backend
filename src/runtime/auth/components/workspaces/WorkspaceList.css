@@ -55,6 +55,7 @@
 
   [data-settings='create-form'] {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.6rem;
   }
@@ -62,7 +63,7 @@
   /* The label owns the row's flexible width; the input stretches inside it and
      the button lines up with the field, not with the label text. */
   [data-settings='label-create'] {
-    flex: 1;
+    flex: 1 1 14rem;
     display: flex;
     flex-direction: column;
     gap: 0.3rem;

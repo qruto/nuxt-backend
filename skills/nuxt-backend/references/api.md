@@ -18,6 +18,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useLoginFlow()` | The headless login flow behind `<AuthForm>` — bring your own markup and wire these refs/actions to it. |
 | `useEmailChange()` | The headless email change behind `<ProfileSettings>`: a code from the current address proves the person asking still holds it, a code from the new address proves they hold that one too. |
 | `useWorkspace()` | Workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these). |
+| `useWorkspaceInviteLink()` | The active workspace's invite link, for its owners and admins: one address to share, which lets anyone who opens it join as a member until it expires or its places are taken. |
 | `useSearch()` | Reactive, debounced full-text search. |
 | `useBilling()` | Reactive billing state plus the full subscription lifecycle — checkout, portal, plan change and undoing a scheduled one, cancel (with its save offer) and uncancel, pause/resume — linked to your auth user. |
 | `useFeatures()` | Reactive feature-gating for the current user — the SaaS access primitive. |
@@ -97,8 +98,9 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
 | `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did. |
 | `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
-| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown. |
+| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), its members, invitations and invite link (`useWorkspaceInviteLink`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
+| `useJoinWorkspace()` | `<JoinWorkspace>` without its markup: the workspace an invite link leads to, for anyone who holds it, the way to sign in, and joining it. |
 | `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one. |
 | `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
 | `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown. |
@@ -140,8 +142,9 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<ActivationChecklist>` | The first tasks that lead to value, with progress, for a page of your app: the tasks `defineActivation` declares, each ticked off when its event is recorded, "2 of 4 done", a link per open task and a Dismiss button. |
 | `<HowDidYouHear>` | One optional question after sign-up: "How did you hear about us?". |
 | `<AccountData>` | The account's data rights: download everything the app keeps of the account in one file, and delete the account, once the person typed their address to confirm it. |
-| `<WorkspaceSettings>` | Workspace, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription. |
+| `<WorkspaceSettings>` | Workspace, members, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription. |
 | `<AcceptInvitation>` | Accept/decline UI for a workspace-invitation link (`/accept-invitation?id=<invitationId>` — the URL invitation emails point at). |
+| `<JoinWorkspace>` | What a workspace's invite link opens (`/join#<token>`, made in `<WorkspaceSettings>` or with `useWorkspaceInviteLink`): the workspace it leads to, a way to sign in for someone who is not, and one button that joins. |
 | `<AuditLog>` | The activity trail as a list, a page at a time: the signed-in account's own (`scope="mine"`, the default), the active workspace's for its owners and admins (`scope="workspace"`), or every event for administrators (`scope="all"`). |
 | `<PricingTable>` | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, which reads `backend:getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
 | `<BillingCheckoutLink>` | A link that opens a checkout for the caller's billing entity. |
@@ -189,6 +192,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 | `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). |
 | `gifts` | `/gifts` | The gifts a person sent and received, with resend, change, cancel and claim (private). |
 | `invite` | `/invite` | Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. |
+| `join` | `/join` | Where a workspace's invite link lands (public, kept out of search indexes): it says which workspace the link leads to, sends a signed-out person to sign in, and joins on a press. |
 | `keepAccount` | `/account/keep` | Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). |
 | `login` | `/login` | The sign-in page (public, kept out of search indexes), and where the page guard sends a signed-out visitor. |
 | `pricing` | `/pricing` | The pricing page (public). |
@@ -263,6 +267,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `createCheckout` | `backend:createCheckout`: a public action of billing, with the `billing` key. |
 | `createGiftCheckout` | `backend:createGiftCheckout`: a public action of billing, with the `billing` key. |
 | `createInvite` | `backend:createInvite`: a public mutation of access. |
+| `createInviteLink` | `backend:createInviteLink`: a public mutation of auth. |
 | `createPortal` | `backend:createPortal`: a public action of billing, with the `billing` key. |
 | `decideAppeal` | `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. |
 | `decideReport` | `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. |
@@ -306,6 +311,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getFeatures` | `backend:getFeatures`: a public query of billing, with the `billing` key. |
 | `getFileUrl` | `backend:getFileUrl`: a public query of storage. |
 | `getFlags` | `backend:getFlags`: a public query of flags. |
+| `getInviteLink` | `backend:getInviteLink`: a public query of auth. |
 | `getInvoiceUrl` | `backend:getInvoiceUrl`: a public action of billing, with the `billing` key. |
 | `getMemberTicket` | `backend:getMemberTicket`: a public query of access, with the `access.memberTickets` key. |
 | `getModerationStatement` | `backend:getModerationStatement`: a public query of ai, with the `ai` key. |
@@ -324,8 +330,10 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getWaitlistStatus` | `backend:getWaitlistStatus`: a public query of waitlist. |
 | `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
 | `grantConsent` | `backend:grantConsent`: a public mutation of account. |
+| `handOverCustomer` | `backend:handOverCustomer`: an internal action of billing, with the `billing` key. |
 | `issueMemberTicket` | `backend:issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key. |
 | `joinWaitlist` | `backend:joinWaitlist`: a public action of waitlist. |
+| `joinWorkspace` | `backend:joinWorkspace`: a public mutation of auth. |
 | `leaveRoom` | `backend:leaveRoom`: a public mutation of presence, with the `presence` key. |
 | `leaveWaitlist` | `backend:leaveWaitlist`: a public mutation of waitlist. |
 | `liftSuppression` | `backend:liftSuppression`: a public action of email. |
@@ -352,6 +360,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `planWaitlistWave` | `backend:planWaitlistWave`: a public mutation of waitlist. |
 | `previewAnnouncement` | `backend:previewAnnouncement`: a public mutation of email. |
 | `previewEmails` | `backend:previewEmails`: an internal query of email. |
+| `previewInviteLink` | `backend:previewInviteLink`: a public query of auth. |
 | `publishAnnouncement` | `backend:publishAnnouncement`: a public mutation of email. |
 | `receiveNotice` | `backend:receiveNotice`: an internal mutation of admin, with the `admin.reports` key. |
 | `recordSource` | `backend:recordSource`: a public mutation of events. |
@@ -366,6 +375,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `resumeSubscription` | `backend:resumeSubscription`: a public action of billing, with the `billing` key. |
 | `resyncEntitlements` | `backend:resyncEntitlements`: an internal action of billing, with the `billing` key. |
 | `revokeInvite` | `backend:revokeInvite`: a public mutation of access. |
+| `revokeInviteLink` | `backend:revokeInviteLink`: a public mutation of auth. |
 | `revokeSession` | `backend:revokeSession`: a public mutation of auth. |
 | `revokeShareLink` | `backend:revokeShareLink`: a public mutation of storage. |
 | `runBillingEffects` | `backend:runBillingEffects`: an internal action of billing, with the `billing` key. |
@@ -392,6 +402,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `syncEmail` | `backend:syncEmail`: an internal action of email. |
 | `syncEntitlements` | `backend:syncEntitlements`: a public action of billing, with the `billing` key. |
 | `syncInbound` | `backend:syncInbound`: an internal action of email. |
+| `transferWorkspace` | `backend:transferWorkspace`: a public mutation of auth. |
 | `uncancelSubscription` | `backend:uncancelSubscription`: a public action of billing, with the `billing` key. |
 | `unsubscribeAllTopics` | `backend:unsubscribeAllTopics`: a public mutation of email. |
 | `unsubscribeByLink` | `backend:unsubscribeByLink`: a public mutation of email. |
@@ -415,7 +426,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/billing`
 
@@ -826,7 +837,7 @@ A refusal is a `ConvexError` with one of these codes; `getBackendError(error)` r
 | Code | Status | Meaning |
 |---|---|---|
 | `unauthenticated` | 401 | Nobody is signed in, or the session is gone. |
-| `forbidden` | 403 | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
+| `forbidden` | 403 | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
 | `reauthentication_required` | 403 | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
 | `no_workspace` | 409 | The call needs an active workspace and there is none. |
 | `rate_limited` | 429 | A named limit is spent; `retryAfter` is in milliseconds. The job queue's budget (`limit: 'jobBudget'`) also names the `plans` on sale whose tier would fit the job now, in pricing order. |
@@ -1021,8 +1032,8 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentUser`; `api.backend.getBilling`, not `api.billing.getSubscription`; `api.backend.getCredits`, not `api.billing.getBalance`.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
-- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
+- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `handOverCustomer`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
 - email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `sendSequenceEmail`, `sweepSequence`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `runDelivery`

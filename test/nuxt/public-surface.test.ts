@@ -476,6 +476,7 @@ const APPROVED = (JSON.parse(read('test/fixtures/upgrade/0.7.2/surface.json')) a
 
 /** The names added since, per import path, with the release. */
 const ADDED: Record<string, string[]> = {
+  'nuxt-backend/auth': ['BackendWorkspaces', 'InviteLink', 'InviteLinkOptions', 'InviteLinkPreview', 'WorkspaceCreateInput', 'WorkspaceInfo', 'WorkspaceInviteInput', 'WorkspacePerson'], // 0.9.0
   'nuxt-backend/billing': ['DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT'], // 0.8.0
   'nuxt-backend/email': ['formatPrice'], // 0.8.0
   'nuxt-backend/_generated/component': ['ComponentApi'], // In 0.7.2 too: `surface.json` leaves out what Convex generates.

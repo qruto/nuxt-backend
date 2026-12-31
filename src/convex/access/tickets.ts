@@ -21,7 +21,7 @@ export const ACCESS_PHASES = ['early-access', 'invite-only', 'public'] as const 
  * - `member-ticket`: a member's ticket, an access link a member shares (`access.memberTickets`).
  * - `invitation`: an administrator invited the address (`access.admit`, the Access tab).
  * - `waitlist`: an administrator admitted the address's waitlist entry.
- * - `workspace-invitation`: a pending, unexpired invitation to a workspace.
+ * - `workspace-invitation`: a pending, unexpired invitation to a workspace, or a workspace's invite link.
  * - `gift`: a paid, unclaimed gift addressed to it that admitted nobody yet.
  * - `domain`: its domain is one of the `access.domains` key.
  * - `administrator`: an administrator created the account.
@@ -127,16 +127,33 @@ export async function inviteHash(secret: string, input: string): Promise<string 
   return hex(await crypto.subtle.sign('HMAC', key, encoder.encode(`invite:${normalized}`)))
 }
 
-/**
- * A member ticket's token, for the fragment of `/invite#<token>`: an access
- * link token derived from the member and the ticket's expiry under the auth
- * secret, so the member reads it back without the database keeping it.
- */
-export async function memberTicketToken(secret: string, holder: string, expiresAt: number): Promise<string> {
+/** A link token derived from what it opens under the auth secret, so whoever holds the link reads it back without the database keeping it. */
+async function derivedToken(secret: string, subject: string): Promise<string> {
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(`member-ticket:${holder}:${expiresAt}`)))
+  const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(subject)))
   // 256 is a multiple of 32: each byte gives one character, all equally likely.
   return Array.from(bytes.slice(0, LINK_LENGTH), byte => ALPHABET[byte % ALPHABET.length]).join('')
+}
+
+/** A member ticket's token, for the fragment of `/invite#<token>`: derived from the member and the ticket's expiry. */
+export const memberTicketToken = (secret: string, holder: string, expiresAt: number): Promise<string> =>
+  derivedToken(secret, `member-ticket:${holder}:${expiresAt}`)
+
+/** A workspace's invite link's token, for the fragment of `/join#<token>`: derived from the workspace and when the link was made. */
+export const inviteLinkToken = (secret: string, workspaceId: string, createdAt: number): Promise<string> =>
+  derivedToken(secret, `workspace-link:${workspaceId}:${createdAt}`)
+
+/**
+ * A derived token found again: derived under each live secret, and checked
+ * against the hash its row keeps under any of them. `null` once the secret
+ * it came from has retired.
+ */
+export async function rederived(live: readonly string[], derive: (secret: string) => Promise<string>, tokenHash: string): Promise<string | null> {
+  for (const secret of live) {
+    const token = await derive(secret)
+    for (const key of live) if (await inviteHash(key, token) === tokenHash) return token
+  }
+  return null
 }
 
 /** An address as admissions keep it: trimmed, lower-cased. */

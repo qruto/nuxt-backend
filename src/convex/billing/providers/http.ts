@@ -322,6 +322,11 @@ export function sameUrl(listed: unknown, url: string): boolean {
   return typeof listed === 'string' && listed.replace(/\/+$/, '') === url.replace(/\/+$/, '')
 }
 
+/** Whether a customer's address is this one, letter case aside. */
+export function sameAddress(held: unknown, address: string | null): boolean {
+  return typeof held === 'string' && held.toLowerCase() === address?.toLowerCase()
+}
+
 /** A field read as a finite number, or `null`. */
 export function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null

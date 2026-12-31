@@ -188,7 +188,7 @@ Whoever creates a workspace is its `owner`. People they invite join as `member` 
 
 | Role | May |
 |---|---|
-| `owner` | Do everything an admin can. A workspace always keeps at least one owner. |
+| `owner` | Do everything an admin can, and [hand the workspace over](/docs/build/auth/workspaces#hand-a-workspace-to-another-owner) or delete it. A workspace always keeps at least one owner. |
 | `admin` | Invite and remove people, change their roles, and manage the workspace's plan and credits. |
 | `member` | Work in the workspace, and see its members and usage. |
 

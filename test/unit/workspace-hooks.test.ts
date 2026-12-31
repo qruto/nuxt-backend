@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { backendError } from 'nuxt-backend/server'
+import type { AuthBuildOptions, WorkspaceOptions } from '../../src/convex/auth/types'
 import { authFlow } from '../helpers/auth-flow'
 
 // The workspace hooks over the real auth instance: each runs once for what
@@ -9,13 +10,13 @@ import { authFlow } from '../helpers/auth-flow'
 type Flow = Awaited<ReturnType<typeof authFlow>>
 
 /** A flow whose hooks note what they hear, as `name workspace user role`. */
-async function heardFlow(runtime: Record<string, unknown> = {}) {
+async function heardFlow(runtime: Record<string, unknown> = {}, build?: AuthBuildOptions) {
   const heard: string[] = []
   const note = (name: string) => vi.fn(async (_ctx: unknown, { workspace, userId, role }: { workspace: { slug: string }, userId: string, role?: string }) => {
     heard.push([name, workspace.slug, userId, ...(role ? [role] : [])].join(' '))
   })
   const hooks = { onWorkspaceCreated: note('created'), onWorkspaceDeleted: note('deleted'), onMemberAdded: note('added'), onMemberRemoved: note('removed') }
-  const flow = await authFlow({ runtime: { ...hooks, ...runtime } as never })
+  const flow = await authFlow({ runtime: { ...hooks, ...runtime } as never, ...(build ? { build } : {}) })
   return { flow, heard, hooks }
 }
 
@@ -74,6 +75,52 @@ describe('a workspace\'s slug', () => {
     expect(await json(await flow.post('/organization/check-slug', { slug: 'free' }, { cookie: grace.cookie }))).toEqual({ status: true })
     // Who is not signed in learns nothing of it.
     expect((await flow.post('/organization/check-slug', { slug: 'mine' })).status).toBe(401)
+  })
+})
+
+describe('the app\'s own rules', () => {
+  it('say who creates a workspace, in the app\'s words, and a sign-in\'s personal one asks none', async () => {
+    const canCreate = vi.fn<NonNullable<WorkspaceOptions['canCreate']>>(async (_ctx, { slug }) => slug === 'pro' ? true : { allowed: false, message: 'Teams are part of Pro.' })
+    const { flow } = await heardFlow({}, { workspaces: { canCreate } })
+    const ada = await flow.signInWithCode('ada@acme.dev')
+    expect(flow.db.organization).toHaveLength(1)
+    expect(canCreate).not.toHaveBeenCalled()
+    const refused = await flow.post('/organization/create', { name: 'Acme', slug: 'Acme' }, { cookie: ada.cookie })
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toMatchObject({ code: 'forbidden', reason: 'workspace_refused', message: 'Teams are part of Pro.' })
+    expect(canCreate).toHaveBeenLastCalledWith(flow.runtime.ctx, { userId: ada.userId, email: 'ada@acme.dev', name: 'Acme', slug: 'Acme' })
+    expect(flow.db.organization).toHaveLength(1)
+    expect(await json(await flow.post('/organization/create', { name: 'Pro', slug: 'pro' }, { cookie: ada.cookie }))).toMatchObject({ slug: 'pro' })
+  })
+
+  it('say no in the package\'s words when they bring none', async () => {
+    const { flow } = await heardFlow({}, { workspaces: { canCreate: async () => ({ allowed: false }), canInvite: async () => ({ allowed: false }) } })
+    const grace = await flow.signInWithCode('grace@acme.dev')
+    expect(await (await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie })).json()).toMatchObject({ code: 'forbidden', reason: 'workspace_refused', message: expect.any(String) })
+    const invited = await flow.post('/organization/invite-member', { email: 'ada@acme.dev', role: 'member', organizationId: flow.db.organization![0]!.id }, { cookie: grace.cookie })
+    expect(await invited.json()).toMatchObject({ code: 'forbidden', reason: 'invitation_refused' })
+    expect(flow.db.invitation).toEqual([])
+  })
+
+  it('hear how a person is invited: by email here', async () => {
+    const canInvite = vi.fn<NonNullable<WorkspaceOptions['canInvite']>>(async () => true)
+    const { flow } = await heardFlow({}, { workspaces: { canInvite } })
+    const { grace, workspace } = await shared(flow)
+    expect(canInvite).toHaveBeenCalledExactlyOnceWith(flow.runtime.ctx, { via: 'email', email: 'ada@acme.dev', role: 'member', workspaceId: workspace.id, inviterId: grace.userId })
+  })
+})
+
+describe('the invite link of a workspace', () => {
+  it('closes once a member is taken out, who may still hold it, and stays when one leaves', async () => {
+    const closeInviteLink = vi.fn(async () => {})
+    const { flow } = await heardFlow({ closeInviteLink })
+    const { grace, ada, workspace } = await shared(flow)
+    await json(await flow.post('/organization/leave', { organizationId: workspace.id }, { cookie: ada.cookie }))
+    expect(closeInviteLink).not.toHaveBeenCalled()
+    const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@acme.dev', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
+    await json(await flow.post('/organization/accept-invitation', { invitationId: invitation.id }, { cookie: ada.cookie }))
+    await json(await flow.post('/organization/remove-member', { memberIdOrEmail: 'ada@acme.dev', organizationId: workspace.id }, { cookie: grace.cookie }))
+    expect(closeInviteLink).toHaveBeenCalledExactlyOnceWith(flow.runtime.ctx, workspace.id)
   })
 })
 

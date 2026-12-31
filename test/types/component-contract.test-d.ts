@@ -28,6 +28,7 @@ import type { UploadFieldSlots } from '../../src/runtime/data/components/upload-
 import type { AiLabelSlots } from '../../src/runtime/ai/components/ai-label'
 import type { AcceptInvitationSlots } from '../../src/runtime/auth/components/workspaces/accept-invitation'
 import type { AuditLogSlots } from '../../src/runtime/events/components/audit-log'
+import type { JoinWorkspaceSlots } from '../../src/runtime/auth/components/workspaces/join-workspace'
 import type { WorkspaceSettingsSlots } from '../../src/runtime/auth/components/workspaces/workspace-settings'
 
 // The component contract's slot column, held to the types: each packaged
@@ -43,6 +44,7 @@ interface Slots {
   ProfileSettings: ProfileSettingsSlots
   SecuritySettings: SecuritySettingsSlots
   AcceptInvitation: AcceptInvitationSlots
+  JoinWorkspace: JoinWorkspaceSlots
   PricingTable: PricingTableSlots
   BillingCheckoutLink: BillingLinkSlots
   BillingPortalLink: BillingLinkSlots

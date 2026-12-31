@@ -76,7 +76,7 @@ In a closed phase, a new person needs a ticket. Each of these is one:
 | An invite code or an access link | [An administrator](/docs/build/growth/launch/invites), or [a member who brings friends](/docs/build/growth/launch/invites#let-members-bring-friends) |
 | An invitation by address | [An administrator](/docs/build/growth/launch/invites#invite-people-by-address) |
 | An admitted place on the waitlist | [A wave](/docs/build/growth/launch/waitlist#admit-in-waves) |
-| An invitation to a workspace | [A member](/docs/build/auth/workspaces#invite-people) |
+| An invitation to a workspace, by email or [with a link](/docs/build/auth/workspaces#invite-with-a-link) | [An owner or an admin of it](/docs/build/auth/workspaces#invite-people) |
 | A gift | [Someone who paid for it](/docs/build/growth/offers/gifts), for one new person |
 | An address on one of your domains | `domains` |
 
