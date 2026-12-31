@@ -377,9 +377,11 @@ describe('billing\'s launch on production', () => {
     expect(findings['billing-launch']!.fix).toContain('env push --prod')
     expect(findings['billing-launch']!.fix).toContain('billing sync --prod')
     expect(findings['billing-launch']!.fix).toContain('npx convex run --prod backend:startFreePlan')
-    for (const id of ['deployment-billing-access-token', 'deployment-billing-webhook-secret', 'billing-access']) {
+    for (const id of ['deployment-billing-access-token', 'deployment-billing-webhook-secret']) {
       expect(findings[id], id).toMatchObject({ status: 'warn', message: expect.stringContaining('billing is not launched yet') })
     }
+    // Production's own names say it, so this shell's don't say it again.
+    for (const id of ['billing-access', 'billing-webhook-secret']) expect(findings[id], id).toBeUndefined()
     expect(Object.values(findings).filter(found => found.status === 'fail')).toEqual([])
     // It leads the billing findings, where status reads the capability's first.
     expect(Object.values(findings).find(found => found.capability === 'billing')!.id).toBe('billing-launch')
