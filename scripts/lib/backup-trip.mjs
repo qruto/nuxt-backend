@@ -99,7 +99,7 @@ export async function backupTrip({ app, env, owner, strip, expect, until, auth, 
 
   // Another deployment: one with an AUTH_SECRET, and so a signing key, of its own.
   await convex('env', 'set', 'AUTH_SECRET', randomBytes(32).toString('base64'))
-  await convex('run', '--component', 'backend', 'keys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER }))
+  await convex('run', '--component', 'backend', 'signingKeys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER }))
   await signIn(MEMBER)
   expect('the deployment signs sessions under its own secret', Boolean(await token()))
   expect('another deployment\'s copy restores', (await backup('restore', 'rows.zip.age')).ok)

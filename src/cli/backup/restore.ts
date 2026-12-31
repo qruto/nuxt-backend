@@ -175,7 +175,7 @@ async function startQueues(rootDir: string, prod: boolean, queues: readonly Queu
  * sign in. The next sign-in makes a new one.
  */
 async function dropSigningKeys(rootDir: string, prod: boolean, print: (line: string) => void): Promise<void> {
-  await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', 'keys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER })])
+  await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', 'signingKeys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER })])
   print('[nuxt-backend] backup restore: the copy was made under another AUTH_SECRET than this deployment has, so the next sign-in makes a new session signing key. Sign-in may be refused for up to ten minutes. An authenticator app works only under the AUTH_SECRET it was set up with.')
 }
 

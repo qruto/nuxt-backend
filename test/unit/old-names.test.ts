@@ -94,6 +94,15 @@ describe('what the package says to an app', () => {
     expect(over, 'name the key of `defineBackend`, backend/backend.ts or `backend:<name>` instead').toEqual([])
   })
 
+  // The command line and the scripts reach these by name, over `convex run`: no type tells when one is renamed.
+  it('asks the component only for functions it has', () => {
+    const asked = globSync(['src/**/*.ts', 'scripts/**/*.mjs', 'website/content/docs/**/*.md'], { cwd: root })
+      .flatMap(file => [...readFileSync(join(root, file), 'utf8').matchAll(/--component(?:', '| )backend(?:', ['`]| )(\w+:\w*)/g)].map(([, name]) => ({ file, name: name! })))
+    expect(asked.length).toBeGreaterThan(10)
+    // `signingKeys:${fn}` names the module alone.
+    expect(asked.filter(({ name }) => ![...componentFunctions].some(each => name.endsWith(':') ? each.startsWith(name) : each === name))).toEqual([])
+  })
+
   it('keeps no exception for a file that needs none', () => {
     expect(Object.keys(REMAINING).filter(file => !found.has(file))).toEqual([])
   })
