@@ -1,25 +1,26 @@
 import { computed, type ComputedRef } from 'vue'
 import type { FunctionReference } from 'convex/server'
 import { useMutation } from 'nuxt-convex-module/client'
+import type { ReceivedInvitation, WorkspaceInfo, WorkspaceInvitation, WorkspaceMember, WorkspacesView } from '../../../convex/auth/types'
 import { unwrapAuth } from '../utils/auth-result'
 import { useActions } from '../../core/utils/actions'
-import { type BackendError, failureOf, getBackendError } from '../../core/utils/backend-error'
+import { type BackendError, getBackendError } from '../../core/utils/backend-error'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
-import { useApiNamespace } from '../../core/utils/namespace'
-import { useAccountReads } from '../utils/account-reads'
+import { useBackendNamespace } from '../../core/utils/namespace'
+import { useSessionGate } from '../../core/utils/session-gate'
+import { combineState } from '../../core/utils/state'
 import { useActiveWorkspace } from '../utils/active-workspace'
-import { useAuthRead } from '../utils/auth-read'
 import { useAuthSession } from '../utils/auth-session'
 import { useWorkspaceClaim } from '../utils/workspace-claim'
 import { useLabels } from '../../core/composables/use-labels'
 
-/** A workspace. */
-export interface Workspace {
-  id: string
-  name: string
-  slug: string
-  logo?: string | null
-  createdAt: Date | number
+export type { ReceivedInvitation, WorkspaceInvitation, WorkspaceMember } from '../../../convex/auth/types'
+
+/** A workspace of the signed-in person. */
+export interface Workspace extends WorkspaceInfo {
+  /** The person's role in it: `owner`, `admin` or `member`. */
+  role: string
 }
 
 /** What {@link UseWorkspaceReturn.update} changes: only the fields given. */
@@ -31,66 +32,37 @@ export interface WorkspaceUpdate {
   logo?: string
 }
 
-/** A workspace member row. */
-export interface WorkspaceMember {
-  id: string
-  workspaceId: string
-  userId: string
-  role: string
-  createdAt?: Date | number | string
-  user?: { id?: string, email?: string, name?: string, image?: string | null }
-}
-
-/** The active workspace with its members and invitations. */
-export interface ActiveWorkspace extends Workspace {
-  members: readonly WorkspaceMember[]
-  invitations: readonly WorkspaceInvitation[]
-}
-
-/** An invitation to a workspace. */
-export interface WorkspaceInvitation {
-  id: string
-  email: string
-  role?: string | null
-  status: string
-  workspaceId: string
-  inviterId: string
-  expiresAt: Date | number | string
-}
-
-/** An invitation the signed-in user has received. */
-export type ReceivedInvitation = WorkspaceInvitation
-
-/** A single invitation with its workspace/inviter context (accept-page data). */
-export interface InvitationDetails extends WorkspaceInvitation {
-  workspaceName: string
+/** An invitation with the workspace it leads to and who sent it, for the page that answers it. */
+export interface InvitationDetails extends ReceivedInvitation {
   workspaceSlug: string
   inviterEmail: string
 }
 
 export interface UseWorkspaceReturn {
-  /** Every workspace the user belongs to. */
+  /** Every workspace the person is in, with their role in each, live. */
   workspaces: ComputedRef<Workspace[]>
-  /** The active workspace (with members + invitations), `null` when none. */
-  current: ComputedRef<ActiveWorkspace | null>
-  /** The user's membership in the active workspace. */
+  /** The active workspace, `null` when none. */
+  current: ComputedRef<Workspace | null>
+  /** The person's own membership of the active workspace. */
   member: ComputedRef<WorkspaceMember | null>
-  /** The user's role *within the active workspace* (owner/admin/member or custom). */
+  /** The person's role in the active workspace: `owner`, `admin` or `member`. */
   role: ComputedRef<string | null>
-  /** Members of the active workspace. */
+  /** Members of the active workspace, live. */
   members: ComputedRef<WorkspaceMember[]>
-  /** The active workspace's pending invitations, live. */
+  /** The active workspace's pending invitations, live, for its owners and admins: empty for anyone else. */
   invitations: ComputedRef<WorkspaceInvitation[]>
-  /** `true` while workspace state is loading. */
+  /** The invitations waiting for the person's answer, live: from any workspace, and none that expired. */
+  receivedInvitations: ComputedRef<ReceivedInvitation[]>
+  /** `true` while the workspaces load. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
   isReady: ComputedRef<boolean>
   /** `true` while an action runs. */
   isPending: ComputedRef<boolean>
   /**
-   * Why the last action failed, else why the workspace state could not be
-   * read, else `null`. An action clears its own failure when the next one
-   * starts, and signing out clears it.
+   * Why the last action failed, else why the workspaces could not be read,
+   * else `null`. An action clears its own failure when the next one starts,
+   * and signing out clears it.
    */
   error: ComputedRef<BackendError | null>
   /**
@@ -133,10 +105,10 @@ export interface UseWorkspaceReturn {
   /**
    * Accept a received invitation. The active workspace stays the active
    * one; with `activate: true`, or with none before, the joined one becomes it.
-   * Resolves with the new membership once the server accepted: a switch that
-   * fails afterwards does not undo that, and shows in `error` instead.
+   * Resolves once the server accepted: a switch that fails afterwards does
+   * not undo that, and shows in `error` instead.
    */
-  acceptInvitation: (invitationId: string, options?: { activate?: boolean }) => Promise<WorkspaceMember>
+  acceptInvitation: (invitationId: string, options?: { activate?: boolean }) => Promise<{ workspaceId: string, role: string }>
   /** Decline a received invitation. */
   declineInvitation: (invitationId: string) => Promise<void>
   /** Cancel a pending invitation you (or a teammate) sent — inviter side. */
@@ -147,8 +119,6 @@ export interface UseWorkspaceReturn {
    * pending. Any other refusal rejects.
    */
   getInvitation: (invitationId: string) => Promise<InvitationDetails | null>
-  /** Invitations the signed-in user has received (across workspaces). */
-  listReceivedInvitations: () => Promise<ReceivedInvitation[]>
 }
 
 /**
@@ -164,29 +134,29 @@ function invitationNotFound(cause: unknown): boolean {
   return body?.status === 400 && (!body.code || body.code === 'INVITATION_NOT_FOUND')
 }
 
-/** The function `backend/backend.ts` deploys beside the auth client's routes. */
+/** The functions `backend/backend.ts` deploys beside the auth client's routes. */
 interface WorkspaceApi {
+  getWorkspaces?: FunctionReference<'query', 'public', Record<string, never>, WorkspacesView | null>
   transferWorkspace?: FunctionReference<'mutation', 'public', { memberId: string }, null>
 }
 
-/** Better Auth's names a membership or an invitation arrives with. */
-interface UpstreamRow { organizationId?: string, organizationName?: string, organizationSlug?: string }
+/** A time as the auth client hands it over. */
+type Time = Date | number | string
 
-/** A member row with the workspace's id under its own name. */
-function memberOf(row: WorkspaceMember & UpstreamRow): WorkspaceMember {
-  const { organizationId, ...member } = row
-  return { ...member, ...(organizationId === undefined ? {} : { workspaceId: organizationId }) }
+/** An invitation as Better Auth answers it, with its names for the workspace. */
+interface UpstreamInvitation {
+  id: string
+  organizationId: string
+  email: string
+  role?: string | null
+  expiresAt: Time
+  inviterId: string
 }
 
-/** An invitation with the workspace's id, name and slug under their own names. */
-function invitationOf<T extends WorkspaceInvitation>(row: T & UpstreamRow): T {
-  const { organizationId, organizationName, organizationSlug, ...invitation } = row
-  return {
-    ...invitation,
-    ...(organizationId === undefined ? {} : { workspaceId: organizationId }),
-    ...(organizationName === undefined ? {} : { workspaceName: organizationName }),
-    ...(organizationSlug === undefined ? {} : { workspaceSlug: organizationSlug }),
-  } as T
+const epoch = (time: Time): number => new Date(time).getTime()
+
+function invitationOf({ id, organizationId, email, role, expiresAt, inviterId }: UpstreamInvitation): WorkspaceInvitation {
+  return { id, workspaceId: organizationId, email, role: role ?? 'member', expiresAt: epoch(expiresAt), inviterId }
 }
 
 /**
@@ -220,40 +190,33 @@ function invitationOf<T extends WorkspaceInvitation>(row: T & UpstreamRow): T {
 export function useWorkspace(): UseWorkspaceReturn {
   const auth = useAuthSession()
   const { client } = auth
-  const api = useApiNamespace<WorkspaceApi>('auth')
-  const runTransfer = api?.transferWorkspace ? useMutation(api.transferWorkspace) : null
+  const api = useBackendNamespace<WorkspaceApi>('auth', 'useWorkspace')
+  const runTransfer = api.transferWorkspace ? useMutation(api.transferWorkspace) : null
+  const { signedOut, authLoading } = useSessionGate()
 
-  const list = useAuthRead(auth, 'useListOrganizations')
-  const active = useAuthRead(auth, 'useActiveOrganization')
-  const activeMember = useAuthRead(auth, 'useActiveMember')
-  const refetch = () => Promise.all([list.value.refetch(), active.value.refetch(), activeMember.value.refetch()])
-  const { own, isReading } = useAccountReads(auth, refetch)
+  const read = useLiveQuery(api.getWorkspaces, () => (signedOut.value ? 'skip' : {}))
+  const workspaces = computed<Workspace[]>(() => read.data.value?.workspaces ?? [])
+  const active = computed(() => read.data.value?.current ?? null)
+  const current = computed(() => workspaces.value.find(({ id }) => id === active.value?.id) ?? null)
+  const members = computed(() => active.value?.members ?? [])
 
-  const signedOut = computed(() => !auth.isLoading.value && !auth.isAuthenticated.value)
   const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run: runAction } = actions
-  const failure = actions.error
   // A rejected action says why in the package's words, in the reader's
   // language (the `errors` labels), never the auth library's English: the
   // auth error stays its `cause`, so `getBackendError` still reads its code.
   const { errorMessage } = useLabels('errors')
-  const run: typeof runAction = (call, options) => runAction(call, options).catch((cause: unknown) => {
+  const run: typeof actions.run = (call, options) => actions.run(call, options).catch((cause: unknown) => {
     // The package's own setup message (a missing workspace to leave) is for the developer, as written.
     if (cause instanceof Error && cause.message.startsWith('[nuxt-backend]')) throw cause
     // A refusal with no catalog code reads as the unexpected one: never the auth library's own sentence.
     throw new Error(errorMessage(getBackendError(cause) ? cause : null), { cause })
   })
-  const isPendingRead = () => [list, active, activeMember].some(read => read.value.isPending)
-  const readFailure = computed(() => {
-    const cause = list.value.error ?? active.value.error ?? activeMember.value.error
-    return cause ? failureOf(cause) : null
-  })
 
   const refreshWorkspaceClaim = useWorkspaceClaim(auth)
 
   // The session is one for every tab: a switch in another moves this one too,
-  // or its header would name one workspace and its queries answer for the other.
-  const movedTo = useActiveWorkspace(auth, { refetch, refreshClaim: refreshWorkspaceClaim })
+  // or its queries would go on answering for the last workspace.
+  const movedTo = useActiveWorkspace(auth, refreshWorkspaceClaim)
 
   const switchTo = async (workspaceId: string): Promise<void> => {
     unwrapAuth(await client.organization.setActive({ organizationId: workspaceId }))
@@ -263,40 +226,28 @@ export function useWorkspace(): UseWorkspaceReturn {
 
   /** The workspace an action is about: the one named, else the active one. */
   const targetOf = (workspaceId: string | undefined, action: string): string => {
-    const target = workspaceId ?? active.value.data?.id
+    const target = workspaceId ?? current.value?.id
     if (!target) throw new Error(`[nuxt-backend] No workspace to ${action}: pass its id, or set an active workspace.`)
     return target
   }
 
-  const current = computed((): ActiveWorkspace | null => {
-    const data = own(active.value) as (Workspace & { members?: Array<WorkspaceMember & UpstreamRow>, invitations?: Array<WorkspaceInvitation & UpstreamRow> }) | null | undefined
-    if (!data) return null
-    return { ...data, members: (data.members ?? []).map(memberOf), invitations: (data.invitations ?? []).map(row => invitationOf(row)) }
-  })
-
   return {
-    workspaces: computed(() => [...(own(list.value) ?? [])]),
+    workspaces,
     current,
-    member: computed(() => {
-      const data = own(activeMember.value) as (WorkspaceMember & UpstreamRow) | null | undefined
-      return data ? memberOf(data) : null
-    }),
-    role: computed(() => own(activeMember.value)?.role ?? null),
-    members: computed(() => [...(current.value?.members ?? [])]),
-    invitations: computed(() => (current.value?.invitations ?? []).filter(invitation => invitation.status === 'pending')),
-    isLoading: computed(() => isReading() || isPendingRead()),
-    isReady: computed(() => signedOut.value || (!auth.isLoading.value && !isReading() && !isPendingRead() && readFailure.value === null)),
-    isPending,
-    error: computed(() => (signedOut.value ? null : failure.value ?? readFailure.value)),
+    member: computed(() => members.value.find(({ userId }) => userId === auth.user.value?.id) ?? null),
+    role: computed(() => current.value?.role ?? null),
+    members,
+    invitations: computed(() => active.value?.invitations ?? []),
+    receivedInvitations: computed(() => (read.data.value?.received ?? []).filter(({ expiresAt }) => expiresAt > Date.now())),
+    ...combineState({ reads: [read], session: { isLoading: authLoading }, actions }),
     setActive: workspaceId => run(() => switchTo(workspaceId)),
-    // Creating a workspace makes it the active one, and leaving can drop it —
-    // both change the token claim, so re-authenticate like setActive does.
+    // Creating a workspace makes it the active one, and leaving can drop it:
+    // both change the token's claim, so the connection takes a new one, as in setActive.
     create: args => run(async () => {
-      const created = unwrapAuth<Workspace & { members?: unknown }>(await client.organization.create(args))
-      movedTo(created.id)
+      const { id, name, slug, logo, createdAt } = unwrapAuth<Omit<WorkspaceInfo, 'logo' | 'createdAt'> & { logo?: string | null, createdAt: Time }>(await client.organization.create(args))
+      movedTo(id)
       await refreshWorkspaceClaim()
-      const { members: _members, ...workspace } = created
-      return workspace
+      return { id, name, slug, logo: logo ?? null, createdAt: epoch(createdAt), role: 'owner' }
     }),
     update: ({ name, slug, logo }, workspaceId) => run(async () => {
       const data = { ...(name === undefined ? {} : { name: name.trim() }), ...(slug === undefined ? {} : { slug }), ...(logo === undefined ? {} : { logo }) }
@@ -307,38 +258,36 @@ export function useWorkspace(): UseWorkspaceReturn {
       unwrapAuth(await client.organization.delete({ organizationId: targetOf(workspaceId, 'delete') }))
       await refreshWorkspaceClaim()
     }),
-    // The package's own function, so the auth client's reads are told of it here.
     transfer: memberId => run(async () => {
       if (!runTransfer) throw missingFunction('transferWorkspace', 'useWorkspace()')
       await runTransfer({ memberId })
-      await refetch()
     }),
     // Each action names the workspace on screen: without an id the server
     // takes the session's, which another tab may just have changed.
     invite: ({ email, role = 'member', workspaceId }) => run(async () =>
-      invitationOf(unwrapAuth<WorkspaceInvitation & UpstreamRow>(await client.organization.inviteMember({ email, role: role as 'member', organizationId: workspaceId ?? active.value.data?.id })))),
+      invitationOf(unwrapAuth<UpstreamInvitation>(await client.organization.inviteMember({ email, role: role as 'member', organizationId: workspaceId ?? current.value?.id })))),
     leave: workspaceId => run(async () => {
       unwrapAuth(await client.organization.leave({ organizationId: targetOf(workspaceId, 'leave') }))
       await refreshWorkspaceClaim()
     }),
     updateMemberRole: (memberId, role) => run(async () => {
-      unwrapAuth(await client.organization.updateMemberRole({ memberId, role, organizationId: active.value.data?.id }))
+      unwrapAuth(await client.organization.updateMemberRole({ memberId, role, organizationId: current.value?.id }))
     }),
     removeMember: memberId => run(async () => {
-      unwrapAuth(await client.organization.removeMember({ memberIdOrEmail: memberId, organizationId: active.value.data?.id }))
+      unwrapAuth(await client.organization.removeMember({ memberIdOrEmail: memberId, organizationId: current.value?.id }))
     }),
-    // Accepting adds a membership (a claim-relevant change) — refresh the
-    // claim like the other membership changes do.
+    // Accepting adds a membership, and can make its workspace the active
+    // one: the claim follows, as after the other membership changes.
     acceptInvitation: (invitationId, options) => run(async () => {
-      const member = memberOf(unwrapAuth<{ member: WorkspaceMember & UpstreamRow }>(await client.organization.acceptInvitation({ invitationId })).member)
+      const { member } = unwrapAuth<{ member: { organizationId: string, role: string } }>(await client.organization.acceptInvitation({ invitationId }))
       // The server keeps the workspace the person was in: only one who had none is in the joined one now.
       await refreshWorkspaceClaim()
-      if (options?.activate && member.workspaceId) {
+      if (options?.activate) {
         // The invitation is accepted either way: a failed switch is the
         // person's to retry, not a reason to report the join as failed.
-        await runAction(() => switchTo(member.workspaceId), { background: true, silent: true }).catch(() => undefined)
+        await actions.run(() => switchTo(member.organizationId), { background: true, silent: true }).catch(() => undefined)
       }
-      return member
+      return { workspaceId: member.organizationId, role: member.role }
     }),
     declineInvitation: invitationId => run(async () => {
       unwrapAuth(await client.organization.rejectInvitation({ invitationId }))
@@ -346,17 +295,16 @@ export function useWorkspace(): UseWorkspaceReturn {
     cancelInvitation: invitationId => run(async () => {
       unwrapAuth(await client.organization.cancelInvitation({ invitationId }))
     }),
-    // Reads, run as actions so `error` and `isPending` cover them: never reported to `backend:error`.
+    // A read, run as an action so `error` and `isPending` cover it: never reported to `backend:error`.
     getInvitation: invitationId => run(async () => {
       try {
-        return invitationOf(unwrapAuth<InvitationDetails & UpstreamRow>(await client.organization.getInvitation({ query: { id: invitationId } })))
+        const row = unwrapAuth<UpstreamInvitation & { organizationName: string, organizationSlug: string, inviterEmail: string }>(await client.organization.getInvitation({ query: { id: invitationId } }))
+        return { ...invitationOf(row), workspaceName: row.organizationName, workspaceSlug: row.organizationSlug, inviterEmail: row.inviterEmail }
       }
       catch (cause) {
         if (invitationNotFound(cause)) return null
         throw cause
       }
     }, { silent: true }),
-    listReceivedInvitations: () => run(async () =>
-      (unwrapAuth<Array<ReceivedInvitation & UpstreamRow> | null>(await client.organization.listUserInvitations()) ?? []).map(row => invitationOf(row)), { silent: true }),
   }
 }

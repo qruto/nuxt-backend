@@ -171,6 +171,7 @@ const EXPECTED: Record<string, string> = {
   getWaitlistQuestions: 'public',
   listAdminWebhooks: 'admin',
   getWithdrawal: 'user+entity=manage+sensitive',
+  getWorkspaces: 'user',
   getAdminWorkspace: 'admin',
   grantConsent: 'user+sensitive',
   handOverCustomer: 'internal',

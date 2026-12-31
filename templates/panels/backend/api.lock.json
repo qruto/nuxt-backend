@@ -83,6 +83,7 @@
     "getWaitlistQuestions": "query 5151b7eb8536aa97 fb71d67da152ff27 public",
     "getWaitlistStatus": "query 220a4e46249e56ca a6e7c39666ad0fd0 public",
     "getWithdrawal": "query 5151b7eb8536aa97 e650f1ab44232518 user+entity=manage+sensitive",
+    "getWorkspaces": "query 5151b7eb8536aa97 d7781c475f2726f3 user",
     "grantConsent": "mutation b008494887eb1b61 bcde375ebd4cbacf user+sensitive",
     "issueMemberTicket": "mutation 5151b7eb8536aa97 f6904b680319f7ba user+sensitive",
     "joinWaitlist": "action 0348a745758b0170 bb3e25606225156f public",

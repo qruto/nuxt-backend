@@ -22,7 +22,7 @@ const roleName = (role: string) => valueLabel(view.labels, 'settings', 'members.
 /** Whether the person may change this row: they run the workspace, and it is neither theirs nor an owner's. */
 const isEditable = (member: WorkspaceMember) => context.value.canManageMembers && !isSelf(member) && !hasAnyRole(member.role, 'owner')
 
-// The role just chosen stays on screen until the list says it: the list is read again after the change.
+// The role just chosen stays on screen until the live list says it.
 const chosen = reactive(new Map<string, string>())
 watch(members, () => chosen.clear())
 async function changeRole(member: WorkspaceMember, event: Event) {
@@ -55,9 +55,9 @@ async function invite() {
       >
         <span data-settings="member-name">{{ memberName(member) }}</span>
         <span
-          v-if="member.user?.name && member.user.email"
+          v-if="member.name.trim()"
           data-settings="member-email"
-        >{{ member.user.email }}</span>
+        >{{ member.email }}</span>
         <span
           v-if="isSelf(member)"
           data-settings="self-badge"
@@ -187,7 +187,7 @@ async function invite() {
           >
             <span data-settings="member-name">{{ invitation.email }}</span>
             <span data-settings="member-actions">
-              <span data-settings="member-role">{{ roleName(invitation.role ?? 'member') }}</span>
+              <span data-settings="member-role">{{ roleName(invitation.role) }}</span>
               <button
                 data-settings="cancel-invitation"
                 type="button"

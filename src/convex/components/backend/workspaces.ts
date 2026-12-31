@@ -1,6 +1,7 @@
 import { v } from 'convex/values'
 import type { InviteStatus } from '../../access/tickets.js'
 import { vInviteStatus } from '../../access/validators.js'
+import { vJoinedWorkspace, vWorkspaceInfo, vWorkspaceMember, vWorkspacesView } from '../../auth/validators.js'
 import { WORKSPACE_MANAGER_ROLES, WORKSPACE_MEMBERS_MAX } from '../../core/constants.js'
 import { hasAnyRole } from '../../core/policy.js'
 import type { Doc } from './_generated/dataModel.js'
@@ -9,17 +10,15 @@ import { accountOf, isBanned } from './people.js'
 
 /**
  * What the organization plugin has no route for: a workspace's invite link,
- * the transfer of its ownership, and the reads `backend.workspaces` gives
- * an app's own functions. Each write is one transaction, so two
- * people racing for a link's last use cannot both have it, and a workspace
- * is never left without an owner on the way to a new one.
+ * the transfer of its ownership, what `useWorkspace` reads, and the reads
+ * `backend.workspaces` gives an app's own functions. Each write is one
+ * transaction, so two people racing for a link's last use cannot both have
+ * it, and a workspace is never left without an owner on the way to a new one.
  *
  * Reachable only through the app, whose functions check the caller first
  * (`src/convex/auth/workspace-functions.ts`). The link's token is hashed
  * there too, where the auth secret is.
  */
-
-const vWorkspace = v.object({ id: v.string(), name: v.string(), slug: v.string(), logo: v.union(v.null(), v.string()) })
 
 const linkOf = (ctx: QueryCtx, workspaceId: string) =>
   ctx.db.query('workspaceInviteLinks').withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)).first()
@@ -31,10 +30,10 @@ export const linkByHash = (ctx: QueryCtx, tokenHash: string): Promise<Doc<'works
 const membership = (ctx: QueryCtx, workspaceId: string, userId: string) =>
   ctx.db.query('member').withIndex('organizationId_userId', q => q.eq('organizationId', workspaceId).eq('userId', userId)).first()
 
-async function workspaceById(ctx: QueryCtx, workspaceId: string): Promise<typeof vWorkspace.type | null> {
+async function workspaceById(ctx: QueryCtx, workspaceId: string): Promise<typeof vWorkspaceInfo.type | null> {
   const id = ctx.db.normalizeId('organization', workspaceId)
   const row = id ? await ctx.db.get('organization', id) : null
-  return row && { id: row._id, name: row.name, slug: row.slug, logo: row.logo ?? null }
+  return row && { id: row._id, name: row.name, slug: row.slug, logo: row.logo ?? null, createdAt: row.createdAt }
 }
 
 /**
@@ -97,7 +96,7 @@ export const removeInviteLink = mutation({
 /** Where a link leads: its state, its workspace, who made it, and whether `userId` is a member already. `null` for a hash no link has. */
 export const linkTarget = query({
   args: { tokenHash: v.string(), userId: v.optional(v.string()) },
-  returns: v.union(v.null(), v.object({ status: vInviteStatus, workspace: vWorkspace, createdBy: v.string(), member: v.boolean() })),
+  returns: v.union(v.null(), v.object({ status: vInviteStatus, workspace: vWorkspaceInfo, createdBy: v.string(), member: v.boolean() })),
   handler: async (ctx, { tokenHash, userId }) => {
     const link = await linkByHash(ctx, tokenHash)
     const workspace = link && await workspaceById(ctx, link.workspaceId)
@@ -120,7 +119,7 @@ export const linkTarget = query({
 export const joinByLink = mutation({
   args: { tokenHash: v.string(), userId: v.string() },
   returns: v.union(
-    v.object({ joined: v.boolean(), workspace: vWorkspace, linkId: v.string() }),
+    v.object({ joined: v.boolean(), workspace: vWorkspaceInfo, linkId: v.string() }),
     v.object({ refused: v.union(vInviteStatus, v.literal('full')) }),
   ),
   handler: async (ctx, { tokenHash, userId }) => {
@@ -166,23 +165,25 @@ export const transferOwnership = mutation({
 /** A workspace, or `null` for an id that names none. */
 export const get = query({
   args: { workspaceId: v.string() },
-  returns: v.union(v.null(), vWorkspace),
+  returns: v.union(v.null(), vWorkspaceInfo),
   handler: async (ctx, { workspaceId }) => workspaceById(ctx, workspaceId),
 })
+
+async function membersOf(ctx: QueryCtx, workspaceId: string): Promise<Array<typeof vWorkspaceMember.type>> {
+  const rows = await ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', workspaceId)).take(WORKSPACE_MEMBERS_MAX)
+  const found = await Promise.all(rows.map(async ({ _id, userId, role, createdAt }) => {
+    const account = await accountOf(ctx, userId)
+    // A membership outlives its account for as long as an erasure runs.
+    return account ? [{ id: _id, userId, role, joinedAt: createdAt, name: account.name, email: account.email, image: account.image ?? null }] : []
+  }))
+  return found.flat()
+}
 
 /** The workspace's members with their accounts, the earliest first. */
 export const members = query({
   args: { workspaceId: v.string() },
-  returns: v.array(v.object({ userId: v.string(), role: v.string(), joinedAt: v.number(), name: v.string(), email: v.string(), image: v.union(v.null(), v.string()) })),
-  handler: async (ctx, { workspaceId }) => {
-    const rows = await ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', workspaceId)).take(WORKSPACE_MEMBERS_MAX)
-    const found = await Promise.all(rows.map(async ({ userId, role, createdAt }) => {
-      const account = await accountOf(ctx, userId)
-      // A membership outlives its account for as long as an erasure runs.
-      return account ? [{ userId, role, joinedAt: createdAt, name: account.name, email: account.email, image: account.image ?? null }] : []
-    }))
-    return found.flat()
-  },
+  returns: v.array(vWorkspaceMember),
+  handler: async (ctx, { workspaceId }) => membersOf(ctx, workspaceId),
 })
 
 /** The role an account has in a workspace, or `null` for one that is not in it. */
@@ -195,16 +196,63 @@ export const role = query({
 /** The most workspaces of one account a read returns. */
 const WORKSPACES_READ = 200
 
+async function workspacesOf(ctx: QueryCtx, userId: string): Promise<Array<typeof vJoinedWorkspace.type>> {
+  const rows = await ctx.db.query('member').withIndex('userId', q => q.eq('userId', userId)).take(WORKSPACES_READ)
+  const found = await Promise.all(rows.map(async (row) => {
+    const workspace = await workspaceById(ctx, row.organizationId)
+    return workspace ? [{ ...workspace, role: row.role }] : []
+  }))
+  return found.flat()
+}
+
 /** The workspaces an account is in, with its role in each, the first it joined first. */
 export const list = query({
   args: { userId: v.string() },
-  returns: v.array(v.object({ ...vWorkspace.fields, role: v.string() })),
-  handler: async (ctx, { userId }) => {
-    const rows = await ctx.db.query('member').withIndex('userId', q => q.eq('userId', userId)).take(WORKSPACES_READ)
-    const found = await Promise.all(rows.map(async (row) => {
-      const workspace = await workspaceById(ctx, row.organizationId)
-      return workspace ? [{ ...workspace, role: row.role }] : []
-    }))
-    return found.flat()
+  returns: v.array(vJoinedWorkspace),
+  handler: async (ctx, { userId }) => workspacesOf(ctx, userId),
+})
+
+const invitationView = ({ _id, organizationId, email, role, expiresAt, inviterId }: Doc<'invitation'>) =>
+  ({ id: _id, workspaceId: organizationId, email, role: role ?? 'member', expiresAt, inviterId })
+
+/**
+ * The workspace's open invitations, as a member with `role` may see them.
+ * An invitation's id lets in whoever opens it, so only those who invite see
+ * any, and only an owner one that makes an owner: Better Auth's own rule.
+ */
+async function invitationsOf(ctx: QueryCtx, workspaceId: string, role: string): Promise<Array<ReturnType<typeof invitationView>>> {
+  if (!hasAnyRole(role, WORKSPACE_MANAGER_ROLES)) return []
+  const open = await ctx.db.query('invitation').withIndex('organizationId_status', q => q.eq('organizationId', workspaceId).eq('status', 'pending')).take(WORKSPACE_MEMBERS_MAX)
+  return open.map(invitationView).filter(invitation => hasAnyRole(role, ['owner']) || !hasAnyRole(invitation.role, ['owner']))
+}
+
+/** The open invitations sent to an account's address, once it is verified, with the name of each workspace. */
+async function invitationsTo(ctx: QueryCtx, userId: string): Promise<Array<ReturnType<typeof invitationView> & { workspaceName: string }>> {
+  const account = await accountOf(ctx, userId)
+  if (!account?.emailVerified) return []
+  const open = await ctx.db.query('invitation').withIndex('email_status', q => q.eq('email', account.email.toLowerCase()).eq('status', 'pending')).take(WORKSPACES_READ)
+  const found = await Promise.all(open.map(async (row) => {
+    const workspace = await workspaceById(ctx, row.organizationId)
+    return workspace ? [{ ...invitationView(row), workspaceName: workspace.name }] : []
+  }))
+  return found.flat()
+}
+
+/**
+ * What an account sees of its workspaces, in one read: each it is in with
+ * its role there, the members and open invitations of the active one, and
+ * the invitations it has not answered. `current` is `null` without an active
+ * workspace, and for one the account is not, or no longer, in.
+ */
+export const overview = query({
+  args: { userId: v.string(), activeId: v.union(v.null(), v.string()) },
+  returns: vWorkspacesView,
+  handler: async (ctx, { userId, activeId }) => {
+    const joined = activeId === null ? null : await membership(ctx, activeId, userId)
+    return {
+      workspaces: await workspacesOf(ctx, userId),
+      current: joined && { id: joined.organizationId, members: await membersOf(ctx, joined.organizationId), invitations: await invitationsOf(ctx, joined.organizationId, joined.role) },
+      received: await invitationsTo(ctx, userId),
+    }
   },
 })

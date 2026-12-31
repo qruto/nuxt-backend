@@ -48,7 +48,10 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     }
   },
 }))
-vi.mock('nuxt-convex-module/client', () => ({ useConvex: () => ({ setAuth: vi.fn() }) }))
+vi.mock('nuxt-convex-module/client', () => ({ useConvex: () => ({ setAuth: vi.fn() }), useMutation: () => vi.fn() }))
+// The auth routes alone are real here: no deployment answers the live read of the workspaces.
+vi.mock('../../src/runtime/core/utils/live-query', () => ({ useLiveQuery: () => ({ data: computed(() => undefined), isLoading: computed(() => true), isReady: computed(() => false), error: computed(() => null) }) }))
+vi.mock('../../src/runtime/core/utils/namespace', () => ({ useApiNamespace: () => undefined, useBackendNamespace: () => ({}) }))
 
 const { useAuthSession: useAuth } = await import('#hub/auth-session')
 const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-login-flow')
@@ -165,10 +168,9 @@ describe('useWorkspace against real Better Auth', () => {
     const workspace = inScope(() => useWorkspace())
 
     const created = await workspace.create({ name: 'Acme', slug: 'acme' })
-    expect(created).toMatchObject({ name: 'Acme', slug: 'acme' })
+    expect(created).toEqual({ id: expect.any(String), name: 'Acme', slug: 'acme', logo: null, createdAt: expect.any(Number), role: 'owner' })
     const invitation = await workspace.invite({ email: 'grace@acme.dev', workspaceId: created.id })
-    expect(invitation).toMatchObject({ email: 'grace@acme.dev', role: 'member', status: 'pending', workspaceId: created.id })
-    expect(invitation).not.toHaveProperty('organizationId')
+    expect(invitation).toEqual({ id: expect.any(String), workspaceId: created.id, email: 'grace@acme.dev', role: 'member', expiresAt: expect.any(Number), inviterId: expect.any(String) })
   })
 
   it('reads an invitation that does not exist as null, and rejects a duplicate slug', async () => {

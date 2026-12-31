@@ -1017,6 +1017,17 @@
       "needs": "billing"
     },
     {
+      "name": "getWorkspaces",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "d7781c475f2726f3",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
       "name": "grantConsent",
       "domain": "account",
       "kind": "mutation",

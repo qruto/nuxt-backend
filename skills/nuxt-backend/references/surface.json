@@ -134,6 +134,7 @@
         "getWaitlistQuestions",
         "getWaitlistStatus",
         "getWithdrawal",
+        "getWorkspaces",
         "grantConsent",
         "handOverCustomer",
         "issueMemberTicket",
@@ -252,6 +253,7 @@
         "InviteLinkOptions",
         "InviteLinkPreview",
         "Onboarding",
+        "ReceivedInvitation",
         "SensitiveAction",
         "Session",
         "SignInAlert",
@@ -259,9 +261,11 @@
         "WebhookReplay",
         "WorkspaceCreateInput",
         "WorkspaceInfo",
+        "WorkspaceInvitation",
         "WorkspaceInviteInput",
+        "WorkspaceMember",
         "WorkspaceOptions",
-        "WorkspacePerson"
+        "WorkspacesView"
       ]
     },
     "nuxt-backend/billing": {
@@ -1302,6 +1306,7 @@
       "listSessions",
       "revokeSession",
       "listSignInAlerts",
+      "getWorkspaces",
       "getInviteLink",
       "createInviteLink",
       "revokeInviteLink",

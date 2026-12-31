@@ -285,8 +285,7 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
           role: workspace.role.value ?? undefined,
           workspaces: workspace.workspaces.value.length,
           members: workspace.members.value.length,
-          pendingInvitations: (current.invitations ?? [])
-            .filter(invitation => invitation.status === 'pending').length,
+          pendingInvitations: workspace.invitations.value.length,
         }
       : { available: false })
   })

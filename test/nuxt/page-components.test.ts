@@ -197,7 +197,7 @@ const organization = {
   declineInvitation: vi.fn(),
   cancelInvitation: vi.fn(),
   getInvitation: vi.fn(),
-  listReceivedInvitations: vi.fn(async () => []),
+  receivedInvitations: computed(() => []),
 }
 
 const auth = {

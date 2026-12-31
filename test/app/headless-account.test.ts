@@ -87,7 +87,7 @@ describe('useAccountData', () => {
 describe('useAcceptInvitation', () => {
   const invited = (email = 'ada@example.com') => mockBackend({
     user: { email: 'ada@example.com' },
-    invitations: [{ id: 'inv-1', email, role: 'member', status: 'pending', workspaceId: 'ws9', workspaceName: 'Acme', inviterId: 'u9', expiresAt: Date.now() + DAY }],
+    invitations: [{ id: 'inv-1', email, role: 'member', workspaceId: 'ws9', workspaceName: 'Acme', inviterId: 'u9', expiresAt: Date.now() + DAY }],
   })
 
   it('reads the invitation, then is ready to answer it', async () => {
@@ -146,7 +146,7 @@ describe('useAcceptInvitation', () => {
     backend = invited()
     const view = await setup(() => useAcceptInvitation({ invitationId: 'inv-1' }))
     // Withdrawn after the page read it.
-    backend.state.invitations[0]!.status = 'canceled'
+    backend.state.invitations = []
     await expect(view.accept()).rejects.toBeDefined()
     expect(view.state.value).toBe('error')
     expect(view.error.value).not.toBeNull()

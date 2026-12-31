@@ -174,6 +174,8 @@ export const getWaitlistQuestions: PackagedApi['getWaitlistQuestions'] = /* @__P
 export const getWaitlistStatus: PackagedApi['getWaitlistStatus'] = /* @__PURE__ */ forward('waitlist', 'getWaitlistStatus', 'query', 'public')
 /** `backend:getWithdrawal`: a public query of billing, with the `billing` key. */
 export const getWithdrawal: PackagedApi['getWithdrawal'] = /* @__PURE__ */ forward('billing', 'getWithdrawal', 'query', 'public', 'billing')
+/** `backend:getWorkspaces`: a public query of auth. */
+export const getWorkspaces: PackagedApi['getWorkspaces'] = /* @__PURE__ */ forward('auth', 'getWorkspaces', 'query', 'public')
 /** `backend:grantConsent`: a public mutation of account. */
 export const grantConsent: PackagedApi['grantConsent'] = /* @__PURE__ */ forward('account', 'grantConsent', 'mutation', 'public')
 /** `backend:handOverCustomer`: an internal action of billing, with the `billing` key. */

@@ -22,7 +22,7 @@ Three members come whole from elsewhere. `backend.functions` has the builders `u
 ### `backend.workspaces`
 
 - `backend.workspaces.get(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string): Promise<WorkspaceInfo | null>`: A workspace by its id, or `null`.
-- `backend.workspaces.members(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string): Promise<WorkspacePerson[]>`: Its members with their names and addresses, the earliest first.
+- `backend.workspaces.members(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string): Promise<WorkspaceMember[]>`: Its members with their names and addresses, the earliest first.
 - `backend.workspaces.role(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string, userId: string): Promise<string | null>`: The role an account has in it, or `null` for one that is not a member.
 - `backend.workspaces.list(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, userId: string): Promise<Array<WorkspaceInfo & { role: string }>>`: The workspaces an account is in, with its role in each.
 
@@ -245,6 +245,7 @@ The public functions `export * from 'nuxt-backend/api'` deploys, as `api.backend
 - mutation `createInviteLink({ expiresIn?: number, maxUses?: number }): { state: 'off' | 'none' } | { state: 'active' | 'expired' | 'used-up', token: string, uses: number, maxUses: number, expiresAt: number, createdBy: string }`
 - query `getAuthUser(): { _id: string, _creationTime: number, name: string, email: string, emailVerified: boolean, image?: null | string, createdAt: number, updatedAt: number, role?: null | string, banned?: null | boolean, banReason?: null | string, banExpires?: null | number, lastLoginMethod?: null | string, locale?: null | string, passkeyOnly?: null | boolean, twoFactorEnabled?: null | boolean, onboardedAt?: null | number, activationDismissedAt?: null | number, userId?: null | string }`
 - query `getInviteLink(): { state: 'off' | 'none' } | { state: 'active' | 'expired' | 'used-up', token: string, uses: number, maxUses: number, expiresAt: number, createdBy: string } | null`
+- query `getWorkspaces(): { workspaces: { id: string, name: string, slug: string, logo: null | string, createdAt: number, role: string }[], current: null | { id: string, members: { id: string, userId: string, role: string, joinedAt: number, name: string, email: string, image: null | string }[], invitations: { id: string, workspaceId: string, email: string, role: string, expiresAt: number, inviterId: string }[] }, received: { id: string, workspaceId: string, email: string, role: string, expiresAt: number, inviterId: string, workspaceName: string }[] } | null`
 - mutation `joinWorkspace({ token: string }): { workspaceId: string, joined: boolean }`
 - query `listSessions(): { id: string, userAgent: string | null, createdAt: number, updatedAt: number, expiresAt: number, current: boolean }[] | null`
 - query `listSignInAlerts(): { at: number, browser?: string, os?: string, recovery: boolean, sessionId?: string, sessionIds?: string[] }[] | null`
