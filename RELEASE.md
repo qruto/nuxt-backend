@@ -427,19 +427,15 @@ npm only lets you configure Trusted Publishing after a package exists, which it 
   `UPGRADE_BASE` in `test/helpers/upgrade-fixture.ts` at the new label, empty `ADDED_SINCE_BASE`
   there, and delete the old snapshot. The repair tests in `test/unit/cli-upgrade.test.ts` need nothing: they
   take a file, a mount and a forward out of their own copy (`DRIFT` there).
-- **Registry.** The package is listed on [nuxt.com/modules](https://nuxt.com/modules) through
-  [nuxt/modules](https://github.com/nuxt/modules): `modules/backend.yml` there, kept in sync weekly
-  from this repository's `package.json` and the published `dist/module.json` (its `docs` field is
-  the listing's website). The first listing is requested through that repository's "Module Listing
-  Request" issue form (pull requests are for updates), so the request and the entry are kept ready
-  in [`.github/registry/`](./.github/registry/) — open the issue with `ISSUE.md`'s fields (it links
-  `backend.yml` for a maintainer who prefers a pull request), and read both once more first. The
-  entry claims Nuxt `^4.1.0`; widen it there and in `src/module.ts` together.
-- **Beyond this repository.** Once the release is on npm, take the package to the places people look:
-  - submit `templates/panels` to [convex.dev/templates](https://www.convex.dev/templates), which has a Nuxt filter and no Nuxt template yet;
-  - answer [convex/convex-backend#147](https://github.com/convex/convex-backend/issues/147), which asks for a Nuxt SaaS starter;
-  - list the `backend` component in the [Convex components directory](https://www.convex.dev/components);
-  - offer the starter as a Vercel template.
+- **Directories.** The texts for the public directories are kept ready in
+  [`.github/registry/`](./.github/registry/README.md). Read them once more against the release, then send them:
+  - [nuxt.com/modules](https://nuxt.com/modules), through the "Module Listing Request" issue form of
+    [nuxt/modules](https://github.com/nuxt/modules), with `ISSUE.md`'s fields. Once listed, the entry syncs
+    weekly from the published package;
+  - the [Convex components directory](https://www.convex.dev/components), with `CONVEX.md`;
+  - [convex.dev/templates](https://www.convex.dev/templates), with `templates/panels`: it has no Nuxt template yet;
+  - [convex/convex-backend#147](https://github.com/convex/convex-backend/issues/147), which asks for a Nuxt SaaS starter.
+
   Update the [Ecosystem](https://nuxt-backend.dev/docs/reference/ecosystem) page when a listing lands.
 - **Smoke from the registry, not the tarball.** `npm create nuxt@latest smoke`, `npx nuxt module add
   nuxt-backend`, `npx nuxt-backend init`, then `CONVEX_AGENT_MODE=anonymous npm run dev` until Nuxt
