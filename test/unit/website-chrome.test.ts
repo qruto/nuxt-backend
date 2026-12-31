@@ -4,56 +4,36 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { pageScripts, staticImports } from '../../scripts/check-website-bundle.mjs'
-import { CHUNK_RELOAD_PLUGIN, CLIENT_PLUGIN } from '../../website/modules/deferred-backend-client'
-import { needsBackendClient } from '../../website/modules/deferred-backend-client/runtime/routes'
 import { badgeStatus, lastCommitDates } from '../../website/modules/docs-pages'
+import { withoutBackendClient } from '../../website/modules/no-backend-client'
 import { EXPERIMENTAL_BADGE, hoistBadges } from '../../website/utils/nav-badges'
 import { pageTrail } from '../../website/utils/page-trail'
 
 /** A navigation entry, as the site's helpers take it. */
 type ContentNavigationItem = Parameters<typeof pageTrail>[0] extends (infer Item)[] | undefined ? Item : never
 
-// The docs chrome's build-time and routing logic: when the backend client
-// loads, where an Experimental badge sits, a page's trail and its
-// last-updated date from git.
+// The docs chrome's build-time and routing logic: the backend client left
+// out, where an Experimental badge sits, a page's trail and its last-updated
+// date from git.
 
-describe('the deferred backend client', () => {
-  const pages = ['/login', '/oauth/consent', '/playground/pricing']
+describe('the backend client', () => {
+  const root = dirname(createRequire(import.meta.url).resolve('nuxt-convex-module/package.json'))
+  const client = join(root, 'dist/runtime/better-auth/vue/plugin.client.js')
+  const server = join(root, 'dist/runtime/better-auth/vue/plugin.server.js')
+  const reload = join(root, 'dist/runtime/better-auth/nuxt/chunk-reload.client.js')
+  const other = { src: '/app/plugins/key-sounds.client.ts' }
 
-  it.each(['/playground', '/playground/strips', '/login', '/oauth/consent'])('loads before %s renders', (path) => {
-    expect(needsBackendClient(path, pages)).toBe(true)
+  it('is taken out of the app, from where the installed package keeps it', () => {
+    for (const file of [client, server, reload]) expect(existsSync(file), file).toBe(true)
+    expect(withoutBackendClient([{ src: client }, other, { src: server }, { src: reload }])).toEqual([other])
+    // As Nuxt names a plugin: with no extension, or by a Windows path.
+    expect(withoutBackendClient([client, server, reload].map(file => ({ src: file.replace(/\.js$/, '') })))).toEqual([])
+    expect(withoutBackendClient([client, server, reload].map(file => ({ src: file.replaceAll('/', '\\') })))).toEqual([])
   })
 
-  it.each(['/', '/docs/start', '/docs/build/data/read-write', '/playgrounds', '/login/extra'])('waits on %s', (path) => {
-    expect(needsBackendClient(path, pages)).toBe(false)
-  })
-
-  it('finds nuxt-convex-module\'s client plugin where the installed package keeps it', () => {
-    const root = dirname(createRequire(import.meta.url).resolve('nuxt-convex-module/package.json'))
-    const plugin = join(root, 'dist/runtime/better-auth/vue/plugin.client.js')
-    expect(existsSync(plugin)).toBe(true)
-    expect(CLIENT_PLUGIN.test(plugin.replaceAll('\\', '/'))).toBe(true)
-    expect(CLIENT_PLUGIN.test(plugin.replaceAll('\\', '/').replace(/\.js$/, ''))).toBe(true)
-  })
-
-  it('finds nuxt-convex-module\'s chunk reload plugin where the installed package keeps it', () => {
-    const root = dirname(createRequire(import.meta.url).resolve('nuxt-convex-module/package.json'))
-    const plugin = join(root, 'dist/runtime/better-auth/nuxt/chunk-reload.client.js')
-    expect(existsSync(plugin)).toBe(true)
-    expect(CHUNK_RELOAD_PLUGIN.test(plugin.replaceAll('\\', '/'))).toBe(true)
-    expect(CHUNK_RELOAD_PLUGIN.test(plugin.replaceAll('\\', '/').replace(/\.js$/, ''))).toBe(true)
-  })
-})
-
-describe('the bundle check', () => {
-  it('follows static imports and leaves dynamic ones to load later', () => {
-    expect(staticImports('import{a as b}from"./A.js";import"./B.js";export{c}from"./C.js";const d=()=>import("./D.js")')).toEqual(['A.js', 'B.js', 'C.js'])
-  })
-
-  it('starts from the module entry and the modulepreloads of a page, never a prefetch', () => {
-    const html = '<link rel="modulepreload" as="script" crossorigin href="/_nuxt/P.js"><link rel="prefetch" href="/_nuxt/Q.js"><script type="module" src="/_nuxt/E.js" crossorigin></script><script src="/other.js"></script>'
-    expect(pageScripts(html)).toEqual(['P.js', 'E.js'])
+  it('fails the build when it is not there to take out: a renamed file must not bring it back unseen', () => {
+    expect(() => withoutBackendClient([other, { src: server }, { src: reload }])).toThrow('client plugin is not in the app')
+    expect(() => withoutBackendClient([other, { src: client }, { src: reload }])).toThrow('server plugin is not in the app')
   })
 })
 

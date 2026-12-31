@@ -109,24 +109,9 @@ reviews:
         `nuxt-backend init` scaffolds, and `examples/advanced` matches the
         same templates except its marked customizations — so an edit
         there is really an edit to `src/templates.ts`, and a change to one
-        half without the other fails CI. The site serves
-        `templates/panels` under /playground, copied into `website/` by
-        `scripts/sync-panels.mjs`: review a Panels change in the template,
-        where it belongs. An edit to a synced copy in `website/` fails the
-        CI drift check.
-
-    - path: 'website/backend/**'
-      instructions: >-
-        The site's Convex functions, deployed behind nuxt-backend.dev as a
-        sandbox where anyone with a sandbox identity can sign in: Panels'
-        backend copied from templates/panels (review it there), the docs
-        demos' counter, and the try kit's `internal*` seeding functions,
-        reached only through `npx convex run` on a local deployment. Flag
-        a new public mutation or action that spends provider money or
-        clears more than the caller's own rows. `billing.catalog.ts`
-        is the catalog as code and `billing.generated.ts` its output: a
-        price, meter or benefit change belongs in the catalog and reaches the
-        provider through `nuxt-backend billing sync`, never by editing ids.
+        half without the other fails CI. `templates/panels`
+        is the playground of /docs/start/playground: what it says of a command
+        or a key has to hold for someone who downloaded the template alone.
 
     - path: 'website/content/**'
       instructions: >-

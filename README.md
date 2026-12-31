@@ -18,7 +18,7 @@ One [Nuxt](https://nuxt.com) module that gives an app its complete backend: sign
 
 It runs on [Convex](https://convex.dev), [Better Auth](https://www.better-auth.com), [Polar](https://polar.sh), [Resend](https://resend.com), [Vercel](https://vercel.com) and [Sentry](https://sentry.io). Your code calls `useBilling()` or `api.backend.<name>`, never a provider's API. In development each provider runs in its own test mode, so you build against the real thing and no money moves.
 
-**Documentation:** [nuxt-backend.dev](https://nuxt-backend.dev/docs/start), with a [live playground](https://nuxt-backend.dev/playground).
+**Documentation:** [nuxt-backend.dev](https://nuxt-backend.dev/docs/start), with a [playground](https://nuxt-backend.dev/docs/start/playground), a finished app that you run on your own machine.
 
 **Requirements:** Nuxt ≥ 4.7.0 (not Nuxt 5 yet) and Node ≥ 24.11.
 
@@ -149,7 +149,7 @@ The live queries, server rendering and auth plumbing underneath come from [`nuxt
 Create any of them with `npm create nuxt@latest my-app -- -t gh:qruto/nuxt-backend/<path>`:
 
 - [`templates/starter`](./templates/starter): the app to build on, with the files `init` writes and nothing else.
-- [`templates/panels`](./templates/panels): the app the [tutorial](https://nuxt-backend.dev/docs/start/tutorial) builds and the playground runs. An idea and a photo become a comic strip.
+- [`templates/panels`](./templates/panels): the app the [tutorial](https://nuxt-backend.dev/docs/start/tutorial) builds, and the [playground](https://nuxt-backend.dev/docs/start/playground). An idea and a photo become a comic strip.
 - [`examples/advanced`](./examples/advanced): every customization in one app.
 
 ## Contributing

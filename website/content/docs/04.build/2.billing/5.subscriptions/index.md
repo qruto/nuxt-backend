@@ -3,7 +3,6 @@ title: Manage subscriptions
 description: "People see and change their plan on /settings: upgrade, switch to yearly, cancel, pause. Use the ready-made section, or build your own page with useBilling."
 kind: how-to
 capability: billing
-playground: /playground/settings
 api: /docs/reference/api/composables#usebilling
 source: src/runtime/billing/composables/use-billing.ts
 navigation:

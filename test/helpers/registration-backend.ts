@@ -6,8 +6,8 @@ export const REGISTRATION_BACKEND = fileURLToPath(new URL('../fixtures/registrat
 /**
  * The registration fixture's `backend`, loaded by path. A literal import
  * would pull the fixture's config.generated.ts, and the `Register`
- * augmentation in it, into the root type check, where the website's
- * augmentation already names the data model.
+ * augmentation in it, into the root type check: one program holds one app's
+ * data model.
  */
 export async function registrationBackend<T>(): Promise<T> {
   return (await import(/* @vite-ignore */ REGISTRATION_BACKEND) as { backend: T }).backend

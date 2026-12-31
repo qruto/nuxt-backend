@@ -10,7 +10,7 @@ import { vDeliveryOutcome, vWebhookDeliveryRow, vWebhookNote } from './schema.js
  * Webhook delivery log — never a source of truth. Every request on
  * `/billing/events` and `/email/events` is recorded with its outcome, which
  * holds each delivery's claim (S7), the DevTools Webhooks page and the
- * playground's webhook feed (`listRecent`). How depends on whether the
+ * admin console's webhook feed (`listRecent`). How depends on whether the
  * request proved who sent it:
  *
  * - A delivery whose signature verified (`ok`, `unknown_type`,
@@ -309,7 +309,7 @@ function feedSize(limit: number | undefined): number {
 }
 
 /**
- * Recent deliveries, newest first (the DevTools / playground feed). Each
+ * Recent deliveries, newest first (the DevTools and admin console feed). Each
  * tally is one row, at the time of its latest request, with `count`.
  */
 export const listRecent = query({

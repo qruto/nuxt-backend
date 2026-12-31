@@ -5,11 +5,9 @@ import { findPageHeadline } from '@nuxt/content/utils'
 
 // Docus 5.15.0's docs page (test/docs/docus-copies.test.ts pins the
 // source), changed: the header carries the page's trail (and its
-// BreadcrumbList), its kind and stability chips, and its Try live, API and
+// BreadcrumbList), its kind and stability chips, and its API and
 // Source keys, always under the title; the page reaches the aside through
-// DOCS_PAGE; a page with `demo: true` says so on its root, where
-// scripts/check-website-bundle.mjs holds it to the live blocks the page
-// renders; the line that holds the edit and report links is decoration, since
+// DOCS_PAGE; the line that holds the edit and report links is decoration, since
 // a separator hides what it holds from a screen reader, and the links wrap on
 // a narrow phone. One locale, so the i18n branches are gone.
 definePageMeta({
@@ -89,7 +87,6 @@ const editLink = computed(() => {
   <UPage
     v-if="page"
     :ui="isOpen ? { center: 'lg:col-span-10' } : undefined"
-    :data-demo-page="page.demo ? '' : undefined"
   >
     <UPageHeader
       :title="page.title"

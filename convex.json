@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/convex/schemas/convex.schema.json",
-  "functions": "website/backend",
+  "functions": "templates/panels/backend",
 
   "codegen": {
     "legacyComponentApi": false

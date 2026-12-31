@@ -32,7 +32,7 @@ function capabilitySection(name) {
       `**Findings:** ${findings.length ? `${findings.map(diagnosticsLink).join(', ')}; \`doctor --only ${name}\` runs them` : 'none of its own'}.`,
       `**Docs:** ${link(capability.title, capability.docs)}.`,
       `**DevTools:** the ${tabLabel(capability.devtools)} tab.`,
-      `**Playground:** ${capability.playground.map(page => link(code(page), page)).join(', ')}.`,
+      `**In the ${link('playground', '/docs/start/playground')}:** ${capability.playground.map(code).join(', ')}.`,
     ]),
   )
 }

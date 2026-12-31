@@ -21,21 +21,22 @@ const REASONS: Record<string, string[]> = {
     'hooks.credits:low', 'hooks.credits:exhausted', 'hooks.email:event', 'hooks.billing:event',
   ],
   'The default is what Panels wants, and another value would only change a number, a role or a rule.': [
-    'limits', 'auth.admin', 'account.grace', 'admin.adminRoles', 'admin.adminUserIds', 'events.workspaceRoles', 'email.retention', 'email.caps',
+    'auth.admin', 'account.grace', 'admin.adminRoles', 'admin.adminUserIds', 'events.workspaceRoles', 'email.retention', 'email.caps',
     'notifications.kinds', 'billing.giftLimit', 'billing.credits', 'ai.credits', 'referrals.hold', 'presence.limit',
   ],
   'It names a key, an address or a wrapper of the app\'s own, where the default reads the env or the package\'s.': [
     'auth.authConfig', 'billing.accessToken', 'billing.webhookSecret', 'billing.trustedOrigins', 'routes.billing', 'routes.email',
     'routes.ai', 'builders.query', 'builders.mutation', 'builders.action', 'builders.internalMutation',
   ],
-  'The public demo asks for no age and no consent: its accounts are generated addresses.': ['account.consents', 'account.minimumAge'],
+  'Panels asks for no age and no consent: it is there to be tried.': ['account.consents', 'account.minimumAge'],
+  'Anyone may sign in, and everyone gets the packaged workspaces.': ['auth.canSignIn', 'auth.workspaces', 'auth.authOptions'],
   'Panels starts open to everyone. An administrator who closes it gets the packaged waitlist and invitations, by their defaults.': [
     'access.waitlist', 'access.domains', 'access.workspaceInvitations', 'access.memberTickets',
   ],
   'The packaged emails go out as they are, in the languages the package has.': [
     'email.templates', 'email.messages', 'email.defaultLocale', 'email.localePaths',
   ],
-  'It needs a receiving domain or contacts at the email provider, and the demo mails test addresses alone.': ['email.inbound', 'email.contactProperties'],
+  'It needs a receiving domain or contacts at the email provider, and the sample data mails test addresses alone.': ['email.inbound', 'email.contactProperties'],
   'Panels writes a sequence of its own for a new account (onSignup), in place of the ready-made flows.': ['email.lifecycle'],
   'The workspace pays, on one plan at a time, and the buyer brings the discount.': [
     'billing.billTo', 'billing.resolveEntity', 'billing.multipleSubscriptions', 'billing.canGift', 'billing.checkoutDiscount',

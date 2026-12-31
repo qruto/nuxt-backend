@@ -26,8 +26,8 @@ const testApp = backendTest(schema, {
   [`${APP}_generated/api.js`]: () => Promise.resolve({}),
 })
 // References by name, as at runtime. Untyped here: the app's codegen types
-// declare its data model on `Register`, and this program already has the
-// website's (test/types/define-backend.test-d.ts checks the app's types).
+// declare its data model on `Register`, and one program holds one app's
+// (test/types/define-backend.test-d.ts checks the app's types).
 const api = anyApi as any
 const internal = anyApi as any
 

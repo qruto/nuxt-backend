@@ -11,7 +11,7 @@ import type { BackendEnvName } from '../env-registry.js'
  * goes here, its entry into `CAPABILITIES` with every field of
  * {@link CapabilityDefinition} filled, and test/unit/capabilities.test.ts fails until
  * the entry is complete — its env names, findings, docs home, DevTools panel,
- * playground pages all exist, and no other capability claims them.
+ * pages of Panels all exist, and no other capability claims them.
  */
 export type CapabilityName = 'auth' | 'data' | 'jobs' | 'billing' | 'email' | 'notifications' | 'ai' | 'protection' | 'monitoring' | 'flags' | 'analytics' | 'hosting'
 
@@ -180,7 +180,7 @@ export interface CapabilityDefinition {
   docs: string
   /** The DevTools panel tab that shows it. */
   devtools: DevtoolsPanelId
-  /** The playground pages that try it on the docs site: Panels, the tutorial's app, and the module's pages beside it. */
+  /** The pages of the playground (Panels, the tutorial's app, which people run on their own machine) that try it. */
   playground: readonly string[]
   /** Its state, from the env and doctor's probes. */
   detect(context: CapabilityContext): CapabilityDetection

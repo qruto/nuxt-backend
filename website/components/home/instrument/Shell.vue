@@ -5,7 +5,7 @@
  * one device. `said` is what the last key did, in words, for a screen reader:
  * set it when a reader pressed something, never on the way in. The instruments
  * are drawings of a feature, with no backend behind them; the section says so
- * and names the playground.
+ * and leads to the playground.
  */
 const props = withDefaults(defineProps<{ said?: string }>(), { said: '' })
 </script>

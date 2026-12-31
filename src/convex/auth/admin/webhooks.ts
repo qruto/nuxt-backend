@@ -171,7 +171,7 @@ export function setupWebhooks(components: WebhooksComponents, options: SetupWebh
     args: { service: v.union(v.literal('billing'), v.literal('email')), deliveryId: v.string() },
     returns: v.object({ replayedAt: v.number() }),
     handler: async (ctx, { service, deliveryId }): Promise<WebhookReplay> => {
-      // A public sandbox (the playground) lets anyone be an administrator: a replay there reaches the provider for real.
+      // A public sandbox lets anyone be an administrator: a replay there reaches the provider for real.
       requireProviderAdminEnvironment('replayWebhook', 'a replay asks the provider to send a delivery again')
       const entry = await ctx.runQuery(refs.entry, { service, deliveryId })
       if (!entry) throw backendError('invalid_input', { field: 'deliveryId' }, '[nuxt-backend] replayWebhook: the log holds no verified delivery with this id.')

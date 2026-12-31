@@ -663,7 +663,7 @@ export interface Email extends EmailMarketing {
   /**
    * Every email the package sends, rendered with sample data in `locale`:
    * one entry per template, and per purpose of the `otp` template, as the
-   * DevTools Email tab and the playground show them. Experimental, with the
+   * DevTools Email tab shows them. Experimental, with the
    * DevTools tab (STABILITY.md): the samples and what a preview carries may
    * still change.
    */

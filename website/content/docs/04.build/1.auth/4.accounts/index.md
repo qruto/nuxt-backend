@@ -3,7 +3,6 @@ title: Accounts
 description: "Let people manage their own account at /profile and /security. They change their name, language, email choices and address, and look after their passkeys, signed-in devices, sign-in alerts and authenticator app."
 kind: how-to
 capability: auth
-playground: /playground/profile
 api: /docs/reference/api/composables#useemailchange
 source: src/runtime/auth/components/account/ProfileSettings.vue
 navigation:

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { childEnv, deploymentRefusal, localPorts, parseTryArgs, portHolder, siblingOrigin } from '../../scripts/try/kit.mjs'
 
-// `pnpm try` runs on the local deployment `website/.env.local` names, and
+// `pnpm try` runs on the local deployment `templates/panels/.env.local` names, and
 // on nothing else: never a cloud deployment, a self-hosted one, one a
 // deploy key selects, or another checkout's local deployment on the same
 // ports.
@@ -56,8 +56,8 @@ describe('the deployment guard', () => {
 
 describe('the kit\'s options and origins', () => {
   it('takes --lan, --tailscale and --name, and nothing else', () => {
-    expect(parseTryArgs([])).toEqual({ mode: 'localhost', name: 'nuxt-backend' })
-    expect(parseTryArgs(['--lan'])).toEqual({ mode: 'lan', name: 'nuxt-backend' })
+    expect(parseTryArgs([])).toEqual({ mode: 'localhost', name: 'panels' })
+    expect(parseTryArgs(['--lan'])).toEqual({ mode: 'lan', name: 'panels' })
     expect(parseTryArgs(['--tailscale', '--name', 'd1'])).toEqual({ mode: 'tailscale', name: 'd1' })
     expect(parseTryArgs(['--name=review'])).toMatchObject({ name: 'review' })
     expect(() => parseTryArgs(['--lan', '--tailscale'])).toThrow(/one of/)
@@ -66,9 +66,9 @@ describe('the kit\'s options and origins', () => {
   })
 
   it('serves the deployment\'s URLs beside the app, under the same proxy', () => {
-    expect(siblingOrigin('https://nuxt-backend.localhost', 'api')).toBe('https://api.nuxt-backend.localhost')
-    expect(siblingOrigin('https://nuxt-backend.local', 'site')).toBe('https://site.nuxt-backend.local')
-    expect(siblingOrigin('https://nuxt-backend.localhost:1355', 'api')).toBe('https://api.nuxt-backend.localhost:1355')
+    expect(siblingOrigin('https://panels.localhost', 'api')).toBe('https://api.panels.localhost')
+    expect(siblingOrigin('https://panels.local', 'site')).toBe('https://site.panels.local')
+    expect(siblingOrigin('https://panels.localhost:1355', 'api')).toBe('https://api.panels.localhost:1355')
   })
 
   it('reads the local deployment\'s ports from the URLs the Convex CLI wrote', () => {

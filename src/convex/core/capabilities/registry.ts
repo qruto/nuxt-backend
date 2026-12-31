@@ -17,7 +17,7 @@ export const CAPABILITIES = {
     findings: ['auth'],
     docs: '/docs/build/auth',
     devtools: 'account',
-    playground: ['/playground/strips', '/playground/welcome', '/playground/profile', '/playground/security', '/playground/settings', '/playground/admin'],
+    playground: ['/strips', '/welcome', '/profile', '/security', '/settings', '/admin'],
     detect(context) {
       const failing = failingFinding(context, 'auth')
       if (failing) return failing
@@ -42,7 +42,7 @@ export const CAPABILITIES = {
     findings: ['deployment', 'scaffold'],
     docs: '/docs/build/data',
     devtools: 'overview',
-    playground: ['/playground/strips', '/playground'],
+    playground: ['/strips', '/'],
     detect: context => failingFinding(context, 'data') ?? onDeployment(context),
   },
   jobs: {
@@ -54,7 +54,7 @@ export const CAPABILITIES = {
     findings: [],
     docs: '/docs/build/data/jobs',
     devtools: 'overview',
-    playground: ['/playground/strips', '/playground/admin/demo'],
+    playground: ['/strips', '/admin'],
     detect: context => failingFinding(context, 'jobs') ?? onDeployment(context),
   },
   billing: {
@@ -71,7 +71,7 @@ export const CAPABILITIES = {
     findings: ['billing'],
     docs: '/docs/build/billing',
     devtools: 'billing',
-    playground: ['/playground/pricing', '/playground/settings', '/playground/gifts'],
+    playground: ['/pricing', '/settings', '/gifts'],
     detect: context => failingFinding(context, 'billing') ?? billingMode(context),
   },
   email: {
@@ -83,7 +83,7 @@ export const CAPABILITIES = {
     findings: ['email'],
     docs: '/docs/build/email',
     devtools: 'email',
-    playground: ['/playground/notifications', '/playground/settings'],
+    playground: ['/notifications', '/settings'],
     detect: context => failingFinding(context, 'email') ?? emailMode(context),
   },
   notifications: {
@@ -95,7 +95,7 @@ export const CAPABILITIES = {
     findings: ['notifications'],
     docs: '/docs/build/email/notifications',
     devtools: 'account',
-    playground: ['/playground/notifications'],
+    playground: ['/notifications'],
     detect: context => notificationsMode(context),
   },
   ai: {
@@ -111,7 +111,7 @@ export const CAPABILITIES = {
     findings: ['ai'],
     docs: '/docs/build/ai',
     devtools: 'billing',
-    playground: ['/playground/strips', '/playground/writers-room', '/playground/admin/demo'],
+    playground: ['/strips', '/writers-room', '/admin'],
     detect(context) {
       const failing = failingFinding(context, 'ai')
       if (failing) return failing
@@ -137,7 +137,7 @@ export const CAPABILITIES = {
     findings: ['protection'],
     docs: '/docs/build/auth/sign-in/bots',
     devtools: 'overview',
-    playground: ['/playground/writers-room', '/playground/admin'],
+    playground: ['/writers-room', '/admin'],
     detect: context => failingFinding(context, 'protection') ?? protectionMode(context),
   },
   monitoring: {
@@ -149,7 +149,7 @@ export const CAPABILITIES = {
     findings: ['monitoring'],
     docs: '/docs/operate/monitoring',
     devtools: 'monitoring',
-    playground: ['/playground/admin'],
+    playground: ['/admin'],
     detect: context => failingFinding(context, 'monitoring') ?? monitoringMode(context),
   },
   flags: {
@@ -161,7 +161,7 @@ export const CAPABILITIES = {
     findings: [],
     docs: '/docs/operate/flags',
     devtools: 'overview',
-    playground: ['/playground/admin'],
+    playground: ['/admin'],
     // Always live: nothing to configure, and nothing it waits on but the
     // deployment its overrides are stored on. Without one, each flag is its
     // default from code.
@@ -176,7 +176,7 @@ export const CAPABILITIES = {
     findings: ['analytics'],
     docs: '/docs/build/growth/measure',
     devtools: 'billing',
-    playground: ['/playground/admin'],
+    playground: ['/admin'],
     detect(context) {
       const failing = failingFinding(context, 'analytics')
       if (failing) return failing
@@ -198,7 +198,7 @@ export const CAPABILITIES = {
     findings: ['site'],
     docs: '/docs/ship/deploy',
     devtools: 'overview',
-    playground: ['/playground'],
+    playground: ['/'],
     detect: context => failingFinding(context, 'hosting') ?? hostingMode(context),
   },
 } as const satisfies Record<CapabilityName, CapabilityDefinition>

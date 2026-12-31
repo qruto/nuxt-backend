@@ -36,7 +36,7 @@ Three pages list what the package has, each for a different question:
   :::
 
   :::card{icon="i-pixelarticons-dashboard" title="Capabilities" to="/docs/reference/capabilities"}
-  The twelve parts of the package: the service behind each, its variables, its findings, and its docs and playground pages.
+  The twelve parts of the package: the service behind each, its variables, its findings, its docs, and where to see it in the playground.
   :::
 
   :::card{icon="i-pixelarticons-book" title="Glossary" to="/docs/reference/glossary"}

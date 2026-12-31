@@ -6,7 +6,7 @@ import { CONSOLE_RUNS, consoleCommand } from './console'
 import { DOCS_MCP_PAGE, DOCS_MCP_URL } from './docs-mcp'
 import { DOCS_VERSION } from './docs-version'
 import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILE_NOTES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_WIRES, HOME_TALLY, inWordsCapitalized, isExperimental } from './home'
-import { pageKeys, type PageKeyFields } from './page-keys'
+import { pageKeys, type PageKeyFields, PLAYGROUND_PAGE } from './page-keys'
 import { PM_NOTE, PM_TAG } from './pm'
 import { SITE } from './site'
 import WHAT_YOU_GET from './what-you-get.json'
@@ -83,7 +83,7 @@ const HOME_FILLERS: Fillers = {
     ['ul', {},
       item(link('/docs/start/quickstart', 'Quickstart'), ': from an empty Nuxt app to a running backend.'),
       item(link('/docs/start', 'Start'), ': what the package is, and whether it fits.'),
-      item(link('/playground', 'Playground'), ': Panels, the app the tutorial builds, running for a signed-in person; it has no Markdown twin.')],
+      item(link(PLAYGROUND_PAGE, 'Playground'), ': run Panels, the app the tutorial builds, on your own machine and your own test accounts.')],
   ],
   'home-console': () => [
     ['h2', {}, 'One command checks it all'],
@@ -180,7 +180,7 @@ function unwrap(nodes: MinimarkNode[]): void {
 }
 
 /** What each header key is called where an agent reads it. */
-const KEY_TEXT = { playground: 'Try it live in the playground', api: 'API reference', source: 'Source' } as const
+const KEY_TEXT = { api: 'API reference', source: 'Source' } as const
 
 /** The first word of the header line, which tells an opened twin from one that is not. */
 const HEADER_START = 'Version: '
@@ -192,7 +192,7 @@ export type TwinPage = { [Key in keyof PageKeyFields]?: unknown } & { path?: unk
  * A page's header as an agent reads it: the release line these docs
  * describe, the page's tab, kind and status; where to go from a page found
  * on its own, the index and the core skill; that its commands are npm's;
- * then its keys (Try live, API, Source) as links.
+ * then its keys (API, Source) as links.
  */
 function twinHeader(page: TwinPage): MinimarkNode[] {
   const text = (value: unknown) => typeof value === 'string' && value ? value : undefined
@@ -204,7 +204,7 @@ function twinHeader(page: TwinPage): MinimarkNode[] {
     ...(tab ? [`Tab: ${tab.title}`] : []),
     ...(kind ? [`Kind: ${kind}`, `Status: ${text(page.status) ?? 'stable'}`] : []),
   ]
-  const keys = pageKeys({ playground: text(page.playground), api: text(page.api), source: text(page.source) })
+  const keys = pageKeys({ api: text(page.api), source: text(page.source) })
   const header: MinimarkNode[] = [
     ['p', {}, facts.join(' · ')],
     ['p', {}, 'Every page: ', link('/llms.txt', 'llms.txt'), ' · Skill for coding agents: ', link(CORE_SKILL_URL, CORE_SKILL.name)],

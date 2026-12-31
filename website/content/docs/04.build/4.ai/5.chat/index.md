@@ -4,7 +4,6 @@ description: "Give each person a conversation with an AI model. Replies appear a
 kind: how-to
 capability: ai
 status: experimental
-playground: /playground/writers-room
 api: /docs/reference/api/ai
 source: src/convex/ai/chat.ts
 navigation:

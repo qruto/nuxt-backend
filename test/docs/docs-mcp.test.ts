@@ -566,7 +566,7 @@ describe('the docs host', () => {
     expect(runtime.localFetch).not.toHaveBeenCalled()
   })
 
-  // The site's own /mcp stays the playground's, behind the package's gate.
+  // The site's own /mcp stays an app's, behind the package's gate.
   it('leaves every path of the site, /mcp included, to the site', async () => {
     for (const path of ['/mcp', '/mcp/deeplink', '/login', '/.well-known/oauth-protected-resource']) {
       const response = await fetch(`${origin}${path}`, { method: 'POST', headers: { 'x-forwarded-host': 'nuxt-backend.dev' } })

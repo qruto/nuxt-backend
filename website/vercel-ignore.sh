@@ -4,9 +4,8 @@
 #
 # A push to main skips the build when nothing the site is built from changed
 # since the last deployment that went out: only CI, the tests, the templates
-# and examples (the site's copy of Panels lives under website/, synced by
-# scripts/sync-panels.mjs), the DevTools panel, the size budgets and repository
-# notes the site does not render. Everything else builds, a path this list
+# and examples, the DevTools panel, the size budgets and repository notes the
+# site does not render. Everything else builds, a path this list
 # does not name included, and so does anything the script cannot decide.
 set -u
 

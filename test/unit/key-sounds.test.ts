@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { KEY_SOUNDS, SLOT, soundingPart, takeAt, TAKES, type KeySound } from '../../website/shared/key-sounds'
 
-// Which part of the site makes which sound (website/design.md §11, Sound).
+// Which part of the site makes which sound (website/design.md §10, Sound).
 
 const soundOf = (html: string, target = '#pressed') => {
   document.body.innerHTML = html

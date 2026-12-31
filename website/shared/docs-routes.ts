@@ -585,7 +585,7 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
 
   // 0.7.0: Start says each thing on one page, so these became sections of the page they belong to.
   { from: '/docs/start/what-you-got', to: '/docs/start/quickstart#what-you-got' },
-  { from: '/docs/start/playground/try-everything', to: '/docs/start/templates#panels' },
+  { from: '/docs/start/playground/try-everything', to: '/docs/start/playground' },
   { from: '/docs/start/concepts/nuxt-convex-module', to: '/docs/start/concepts/how-it-works#the-base-module' },
   { from: '/docs/start/concepts/choosing', to: '/docs/start#is-it-for-you' },
   { from: '/docs/start/concepts/services', to: '/docs/reference/capabilities' },
@@ -620,7 +620,6 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
   { from: '/docs/start/agents/agent-files', to: '/docs/start/agents#agent-files' },
   { from: '/docs/start/agents/developer-mcp', to: '/docs/start/agents#the-developer-mcp-server' },
   { from: '/docs/start/devtools', to: '/docs/start/dev-loop#see-your-backend-in-devtools' },
-  { from: '/docs/start/playground', to: '/docs/start/templates#try-the-demo' },
   { from: '/docs/start/concepts/capabilities', to: '/docs/reference/capabilities' },
   { from: '/docs/build/auth/access/functions', to: '/docs/build/auth/access#protect-backend-functions' },
   { from: '/docs/build/auth/accounts/security', to: '/docs/build/auth/accounts#manage-passkeys-and-sessions' },
@@ -1311,6 +1310,9 @@ export function docsTwinRedirects(): Record<string, DocsRedirectTarget> {
 
 let table: Record<string, DocsRedirectTarget> | undefined
 
+/** Where the site ran the playground, sign-in page included, before it became an app people run themselves: 0.8.0 and older link there. */
+const PUBLIC_DEMO = /^\/(?:playground(?:\/.*)?|login)$/
+
 /** A text's halves, before and after the first `mark` in it; the second is empty without one. */
 function splitAt(text: string, mark: string): [string, string] {
   const at = text.indexOf(mark)
@@ -1328,6 +1330,7 @@ export function docsRedirect(url: string): DocsRedirectTarget | undefined {
   const path = asked.replace(/\/$/, '')
   // A short link to an id that is gone, or to none, lands on the page that lists them: the `/d/**` and `/e/**` rows.
   const redirect = table[path] ?? table[path.replace(/^\/([de])(?:\/[^/.]+)?$/, '/$1/**')]
+    ?? (PUBLIC_DEMO.test(path) ? { to: '/docs/start/playground', statusCode: 302 } : undefined)
   if (!redirect || !query) return redirect
   const [to, fragment] = splitAt(redirect.to, '#')
   return { ...redirect, to: `${to}?${query}${fragment ? `#${fragment}` : ''}` }

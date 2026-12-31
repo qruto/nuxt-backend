@@ -8,7 +8,7 @@ import { finding, FINDING_GROUPS, FINDINGS, type FindingGroup, type FindingId, t
 import type { FindingEntries } from '../../src/diagnostics/findings/types'
 import { detectCapabilities, capabilityHealth, capabilityOfEnv, capabilityOfGroup, CAPABILITY_NAMES, CAPABILITY_STATE_MEANING, CAPABILITY_STATES, CAPABILITIES, capabilityStatus, capabilitySummary, type CapabilityContext, type CapabilityName, type CapabilityStatus } from '../../src/convex/core/capabilities'
 import { aheadOfCode, contentFile, read } from '../docs/helpers'
-import { playgroundRoutes } from '../helpers/playground-routes'
+import { panelsRoutes } from '../helpers/panels-routes'
 
 // The capability registry against everything a capability claims: each entry complete,
 // and each env name and finding group owned by exactly one capability. Then detection, capability by capability: the state comes from the env and
@@ -42,11 +42,11 @@ describe('each registered capability', () => {
     }
     expect(capability.development).toMatch(/^[a-z][^\n.]+$/)
     // Its docs home is a page of the docs site, its tab one the panel has, and
-    // its playground pages routes the site serves (Panels' and the module's).
+    // its playground pages routes Panels serves.
     expect(() => contentFile(capability.docs), capability.docs).not.toThrow()
     expect(DEVTOOLS_PANELS).toContain(capability.devtools)
     expect(capability.playground.length).toBeGreaterThan(0)
-    for (const page of capability.playground) expect(playgroundRoutes(), page).toContain(page)
+    for (const page of capability.playground) expect(panelsRoutes(), page).toContain(page)
     for (const env of capability.env) expect(Object.keys(BACKEND_ENV)).toContain(env)
     // It detects one of the four states, whatever it is handed.
     const detected = capability.detect({ env: {}, deployed: null, deployment: 'none', findings: [] })

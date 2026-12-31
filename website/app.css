@@ -5,7 +5,7 @@
    tokens (grounds, inks, signals, depth ladders) live in
    assets/css/tokens.css; this file holds the ramps Tailwind and Nuxt
    UI read, the bridges into Docus's chrome, and the shared utilities
-   the homepage, the docs and the playground are built from.
+   the homepage and the docs are built from.
 
    Depth encodes state: a raised face is at rest or selected, a well
    holds input or a readout, a pressed key is in. Light comes from straight
@@ -16,7 +16,6 @@
 @import "./assets/css/depth.css";
 @import "./assets/css/console.css";
 @import "./assets/css/flights.css";
-@import "./assets/css/panels.css";
 
 /* ════════════════════════════════════════════════════════════════
    FALLBACK FACES: what a stack shows while its web font loads
@@ -289,7 +288,8 @@ html.light { color-scheme: light; }
     :where(td, th) > a > code { overflow-wrap: break-word; }
   }
   @media (width < 40rem) {
-    :where(td:first-child) > code { display: inline-block; max-width: 20ch; overflow-wrap: break-word; }
+    :where(td:first-child) > code,
+    :where(td:first-child) > a > code { display: inline-block; max-width: 20ch; overflow-wrap: break-word; }
   }
 }
 
@@ -300,8 +300,6 @@ html.light { color-scheme: light; }
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-/* <LiveTrace>'s ambient wave: the doubled trace slides one viewBox width. */
-@keyframes trace-scroll { to { transform: translateX(-240px); } }
 
 /* ════════════════════════════════════════════════════════════════
    Reset / base
@@ -322,22 +320,6 @@ body {
   margin: 0;
   background: var(--matte-bg);
 }
-
-/* The playground canvas is scoped to the playground shell so the Docus docs and
-   homepage keep Nuxt UI's surface; the playground keeps its depth-design. */
-.pg-shell {
-  min-height: 100dvh;
-  color: var(--ink);
-  /* The same ground as the rest of the site. */
-  background: var(--matte-bg);
-  font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-.pg-shell ::selection { background: var(--ok); color: var(--on-ok); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -366,10 +348,6 @@ body {
 /* ════════════════════════════════════════════════════════════════
    Focus & touch (Web Interface Guidelines) — ring sits ON TOP of depth
    ════════════════════════════════════════════════════════════════ */
-.pg-shell :where(a, button, summary, [role="button"]):focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
 a, button, summary, [role="button"], label { touch-action: manipulation; }
 
 /* The copy button is absolutely positioned at the block's top-right corner
@@ -431,7 +409,8 @@ form.pointer-events-none {
     & tr:not(:last-child) { border-bottom: 1px solid var(--cut); box-shadow: 0 1px 0 var(--cut-lip); }
     & td { padding: 0 1rem; border: 0; box-shadow: none; overflow-wrap: anywhere; }
     & td:first-child { font-size: 0.9375rem; color: var(--ink); }
-    & td:first-child > code { display: inline; max-width: none; overflow-wrap: anywhere; }
+    & td:first-child > code,
+    & td:first-child > a > code { display: inline; max-width: none; overflow-wrap: anywhere; }
     & td:not(:first-child) { display: flow-root; margin-top: 0.5rem; padding-inline-start: 7.75rem; }
     & td:empty { display: none; }
     & td:not(:first-child)::before {
@@ -516,30 +495,3 @@ html.qa-contrast :is(.emb-sm, .place, kbd) { text-shadow: none; }
    alone; `:where()` keeps the specificity at 0, so the `prefers-contrast`
    switch above still strips the emboss. */
 :where(kbd:not(.k)) { box-shadow: var(--elev-0); text-shadow: var(--emboss-sm); }
-
-/* ── nuxt-backend components: depth-palette bridge ──────────────────────────
-   Rung 2 of the customization ladder: one token override re-themes every
-   packaged component, whose outermost element is marked `data-backend`.
-   Scoped under `.bk-depth` and the playground's shell, which reads the
-   tokens itself too. */
-.bk-depth :where([data-backend]),
-[data-shell='root'],
-[data-shell='root'] :where([data-backend]) {
-  --bk-accent: var(--ok);
-  --bk-muted: var(--ink-dim);
-  --bk-edge: var(--edge);
-  --bk-surface: var(--surface);
-  --bk-error: var(--err);
-  --bk-ok: var(--ok);
-  --bk-warn: var(--warn);
-  --bk-radius: var(--r-sm);
-  /* A button drawn as a button is a key on this site. */
-  --bk-radius-control: var(--r-sm);
-  --bk-background-control: var(--key-face);
-  --bk-shadow-control: var(--key-shadow);
-  --bk-shadow-control-active: var(--key-shadow-down);
-  --bk-offset-control-active: 0 1px;
-  /* The one main button is the GO key, lettered in its own ink. */
-  --bk-background-accent: linear-gradient(180deg, var(--go-hi), var(--go-lo));
-  --bk-on-accent: var(--go-ink);
-}

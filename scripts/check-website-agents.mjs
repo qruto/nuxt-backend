@@ -5,7 +5,7 @@
 // - /llms.txt opens with the version line, which names the line these docs
 //   describe (website/shared/docs-version.ts) and /openapi.json's version.
 //   Its sections are the module's overview and full-docs set, one per tab,
-//   titled as the tab is and in the header's order, then the playground,
+//   titled as the tab is and in the header's order, then
 //   the skills and the notes. Every hand-written page sits in exactly one
 //   tab section, its own, and no generated API page in any; each link's
 //   title and description are the ones Nuxt Content parsed for the page,
@@ -24,8 +24,8 @@
 // - A missing twin answers 404 in Markdown, listing where to look next.
 // - The skills index lists every skill; the manifest and the rename map are
 //   the core skill's own files; the site's MCP server card describes the
-//   docs MCP, and the site itself serves no `/mcp`; and /playground gives
-//   an agent the page, not a Markdown 404.
+//   docs MCP, and the site itself serves no `/mcp`; and the old public
+//   demo's /playground leads to the page that runs it locally.
 // - The docs MCP (website/shared/docs-mcp.ts): the docs host's MCP server
 //   card points at it, with no sign-in and its tools; on the docs host it answers
 //   `initialize`, lists exactly its tools, each read-only, and every tool
@@ -90,7 +90,7 @@ export const NOT_FOUND_LINKS = ['/llms.txt', '/sitemap.md', MANIFESTS.surface, M
  * one per group too, LLMS_SECTIONS), then
  * the site's own.
  */
-export const LLMS_HEADINGS = ['Overview', 'Documentation Sets', ...LLMS_SECTIONS.map(section => section.title), 'Live playground', 'Agent skills', 'Notes']
+export const LLMS_HEADINGS = ['Overview', 'Documentation Sets', ...LLMS_SECTIONS.map(section => section.title), 'Agent skills', 'Notes']
 
 /** The version line llms.txt opens with, as shared/agent-surfaces.ts words it. */
 const VERSION_LINE = /^These docs describe nuxt-backend (\S+?),/m
@@ -389,7 +389,7 @@ async function readCard(response, fail, where) {
 /**
  * The site serves no MCP endpoint of its own: its MCP server card describes
  * the docs MCP, as the docs host's does, and an anonymous call to `/mcp` on
- * the site finds nothing. And the playground stays a page for an agent.
+ * the site finds nothing. And the old public demo's address leads to its docs.
  */
 async function checkNoSiteMcpAndPlayground({ get, fail, site }) {
   const card = await readCard(await get(MCP_SERVER_CARD_PATH), fail, MCP_SERVER_CARD_PATH)
@@ -399,8 +399,8 @@ async function checkNoSiteMcpAndPlayground({ get, fail, site }) {
   const call = await get('/mcp', { method: 'POST', headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream' }, body: INITIALIZE })
   if (call.status !== 404) fail(`an anonymous call to /mcp on the site answered ${call.status}, not 404: the site serves no MCP endpoint`)
   await call.body?.cancel()
-  const playground = await get('/playground', { redirect: 'follow', headers: { 'user-agent': 'ClaudeBot/1.0' } })
-  if (playground.status !== 200 || !type(playground).startsWith('text/html')) fail(`/playground answered an agent ${playground.status} ${type(playground)}: it should get the page`)
+  const playground = await get('/playground/strips')
+  if (playground.status !== 302 || !(playground.headers.get('location') ?? '').endsWith('/docs/start/playground')) fail(`/playground/strips answered ${playground.status} ${playground.headers.get('location') ?? ''}: the old public demo leads to the page that runs it locally`)
   await playground.body?.cancel()
 }
 

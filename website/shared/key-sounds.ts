@@ -7,7 +7,7 @@
 // computers, the knob of a keyboard pushed in, the latch of a camera. A link
 // has no body to press, so it is a keyboard touched gently.
 //
-// The rule is the one of design.md §11, Sound: what a reader can press makes
+// The rule is the one of design.md §10, Sound: what a reader can press makes
 // a sound. A field holds something, so it is silent, and so is a copy button
 // under its tick.
 

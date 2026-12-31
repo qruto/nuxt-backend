@@ -44,20 +44,10 @@ export default defineContentConfig({
         capability: z.enum(DOCS_CAPABILITY_IDS).optional(),
         /** Routes of the pages a reader goes to next: the aside's Related list. */
         related: z.array(z.string()).optional(),
-        /** The playground route that shows it running: the header's Try live key. */
-        playground: z.string().optional(),
         /** The generated API page of what it documents: the header's API key. */
         api: z.string().optional(),
         /** The repository path of the code it documents: the header's Source key. */
         source: z.string().optional(),
-        /**
-         * It runs live demo blocks (`::demo-*`), which load the backend
-         * client when they scroll into view or when the reader starts them;
-         * on every other docs page the client never loads
-         * (modules/deferred-backend-client). The page marks its root with
-         * it, and the bundle check holds the mark to the blocks it renders.
-         */
-        demo: z.boolean().optional(),
         /**
          * `false` for a page about this repository's own tooling (the try
          * kit): coding agents' skills never route an app's agent to it

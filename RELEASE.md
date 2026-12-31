@@ -33,7 +33,7 @@ publishes only from it. The next release is built on its own line, `release/<lin
 - **The line is in `main`.** Merge the release line into `main` first (*Release lines* above).
 - **Production is what you release.** Note the head of `main`, wait for its CI, and deploy `main` to
   nuxt-backend.dev by hand ([website/README.md](./website/README.md#what-deploys)). Confirm it
-  built the commit you noted, and check the playground there before cutting the release.
+  built the commit you noted.
 - **Run CI on `main` if nothing merged for a while** — Actions → CI → Run workflow. Its `pack`
   job installs the packed module into the starter and both examples with the newest Nuxt and
   Convex, builds each and requests a page from the built server, so a breaking upstream release
@@ -420,10 +420,8 @@ npm only lets you configure Trusted Publishing after a package exists, which it 
 - **The docs site.** nuxt-backend.dev deploys from this repository (Vercel, root `website`), but only
   when someone deploys it: create a production deployment of `main`
   ([website/README.md](./website/README.md#what-deploys)). Check that it built the release commit,
-  that the API reference it serves is the one `pnpm docs:reference` generated for the tag (the
-  `API reference drift` CI step guarantees the tree; this checks the deploy), and that `/playground` is online
-  rather than redirecting to `/playground/offline` (it needs `CONVEX_DEPLOY_KEY` in the Vercel production
-  environment; the build injects `NUXT_PUBLIC_BACKEND_URL` — see website/README.md).
+  and that the API reference it serves is the one `pnpm docs:reference` generated for the tag (the
+  `API reference drift` CI step guarantees the tree; this checks the deploy).
 - **The upgrade fixture.** Snapshot the starter this release shipped, so the next release's
   `doctor --fix` is tested against it: `node scripts/upgrade-fixture.mjs <tag> <version>`, point
   `UPGRADE_BASE` in `test/helpers/upgrade-fixture.ts` at the new label, empty `ADDED_SINCE_BASE`

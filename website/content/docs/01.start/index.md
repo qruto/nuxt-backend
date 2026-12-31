@@ -124,8 +124,8 @@ Four things people expect at first, and what is true instead:
   Build Panels, a comic-strip maker, from the starter to production.
   :::
 
-  :::card{icon="i-pixelarticons-play" title="Try the demo" to="/docs/start/templates#try-the-demo"}
-  Panels is live on this site. Sign in with a test address, with nothing to install.
+  :::card{icon="i-pixelarticons-gamepad" title="Run the playground" to="/docs/start/playground"}
+  A finished app on your own machine, with sample data and no account.
   :::
 
   :::card{icon="i-pixelarticons-circuit-board" title="How it works" to="/docs/start/concepts/how-it-works"}
