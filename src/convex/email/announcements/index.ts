@@ -7,11 +7,12 @@ import type {
   RegisteredQuery,
 } from 'convex/server'
 import { v } from 'convex/values'
-import { Resend } from 'resend'
+import type { Resend } from 'resend'
 import { vAnnouncementInput, vAnnouncementsConsole, vLiveAnnouncement } from './rules.js'
 import { backendEnvironment } from '../../core/delivery.js'
 import type { EmailBlock } from '../blocks.js'
 import { type EmailTopics, withTopicFooter } from '../preferences/rules.js'
+import { emailProvider } from '../provider.js'
 import type { EmailMessage, EmailRenderContext } from '../templates.js'
 import { backendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
@@ -371,7 +372,7 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
       const adminId = await callerId(ctx)
       checkSend(scheduledAt)
       const row = await broadcastOf(ctx, id)
-      const resend = new Resend(readEnv('EMAIL_API_KEY'))
+      const resend = await emailProvider(readEnv('EMAIL_API_KEY'))
       const next = await claimed(ctx, resend, id, row.link)
       if ('sendAt' in next) return next
       await provider('send the broadcast', resend.broadcasts.send(next.providerId, scheduledAt !== undefined ? { scheduledAt: new Date(scheduledAt).toISOString() } : undefined))
@@ -392,7 +393,7 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
       const { cancelled: draft, providerId } = await ctx.runMutation(refs.announcements.cancelBroadcast, { id })
       // A broadcast the provider holds is stopped where it waits, and cancelled here once the provider deleted it: a refusal leaves it as it was.
       const key = readEnv('EMAIL_API_KEY')
-      if (providerId && key) await provider('cancel the broadcast', new Resend(key).broadcasts.remove(providerId))
+      if (providerId && key) await provider('cancel the broadcast', (await emailProvider(key)).broadcasts.remove(providerId))
       const cancelled = providerId ? await ctx.runMutation(refs.announcements.broadcastCancelled, { id }) : draft
       if (cancelled) await record(ctx, { type: 'announcement.cancelled', data: { announcement: id } })
       return { cancelled }

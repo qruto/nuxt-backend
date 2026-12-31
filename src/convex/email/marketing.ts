@@ -1,6 +1,7 @@
-import { Resend } from 'resend'
+import type { Resend } from 'resend'
 import { backendError } from '../core/errors.js'
 import { normalizeEmail } from '../core/tokens.js'
+import { emailProvider } from './provider.js'
 import { listAll } from './sync.js'
 
 // The email provider's marketing side, for a campaign in the app's own code:
@@ -82,26 +83,28 @@ export interface EmailMarketing {
   }
 }
 
-type ProviderAnswer<T> = { data: T | null, error: { message?: string, name?: string, statusCode?: number | null } | null }
+/** A call of the provider's API, on the client the deployment's `EMAIL_API_KEY` opens. */
+type ProviderCall<T> = (resend: Resend) => Promise<ProviderAnswer<T>>
 
-const client = () => new Resend(process.env.EMAIL_API_KEY)
+type ProviderAnswer<T> = { data: T | null, error: { message?: string, name?: string, statusCode?: number | null } | null }
 
 /**
  * The provider's answer, or `unavailable` (reason `provider_refused`): the
  * provider's own words stay in the error's message, for the log, and never
  * reach a client in production.
  */
-async function answered<T>(promise: Promise<ProviderAnswer<T>>): Promise<T> {
-  const { data, error } = await promise
+async function answered<T>(call: ProviderCall<T>): Promise<T> {
+  const { data, error } = await call(await emailProvider(process.env.EMAIL_API_KEY))
   if (error) throw backendError('unavailable', { service: 'email', reason: 'provider_refused' }, `[nuxt-backend] Resend: ${error.message}`)
   return data as T
 }
 
 /** The provider's answer, or `null` for what it does not have. */
-async function found<T>(promise: Promise<ProviderAnswer<T>>): Promise<T | null> {
-  const answer = await promise
-  if (answer.error && (answer.error.name === 'not_found' || answer.error.statusCode === 404)) return null
-  return answered(Promise.resolve(answer))
+async function found<T>(call: ProviderCall<T>): Promise<T | null> {
+  return answered<T | null>(async (resend) => {
+    const answer = await call(resend)
+    return answer.error && (answer.error.name === 'not_found' || answer.error.statusCode === 404) ? { data: null, error: null } : answer
+  })
 }
 
 /** Where marketing mail comes from when a broadcast names no sender: the marketing sender, else the transactional one, else the provider's onboarding address. */
@@ -127,35 +130,35 @@ const CONTACTS_PAGE = 100
 export function createMarketing(): EmailMarketing {
   return {
     segments: {
-      create: async ({ name }) => ({ id: (await answered(client().segments.create({ name }))).id }),
-      list: async () => (await answered(listAll(options => client().segments.list(options)))).map(row => ({ id: row.id, name: row.name, createdAt: Date.parse(row.created_at) })),
-      remove: async (id) => { await answered(client().segments.remove(id)) },
-      addContact: async ({ segmentId, email }) => { await answered(client().contacts.segments.add({ segmentId, email: normalizeEmail(email) })) },
-      removeContact: async ({ segmentId, email }) => { await answered(client().contacts.segments.remove({ segmentId, email: normalizeEmail(email) })) },
+      create: async ({ name }) => ({ id: (await answered(resend => resend.segments.create({ name }))).id }),
+      list: async () => (await answered(resend => listAll(options => resend.segments.list(options)))).map(row => ({ id: row.id, name: row.name, createdAt: Date.parse(row.created_at) })),
+      remove: async (id) => { await answered(resend => resend.segments.remove(id)) },
+      addContact: async ({ segmentId, email }) => { await answered(resend => resend.contacts.segments.add({ segmentId, email: normalizeEmail(email) })) },
+      removeContact: async ({ segmentId, email }) => { await answered(resend => resend.contacts.segments.remove({ segmentId, email: normalizeEmail(email) })) },
     },
     contacts: {
       create: async ({ email, segmentIds, ...fields }) => {
-        const { id } = await answered(client().contacts.create({ ...fields, email: normalizeEmail(email), ...(segmentIds ? { segments: segmentIds.map(id => ({ id })) } : {}) }))
+        const { id } = await answered(resend => resend.contacts.create({ ...fields, email: normalizeEmail(email), ...(segmentIds ? { segments: segmentIds.map(id => ({ id })) } : {}) }))
         return { id }
       },
       get: async (email) => {
-        const row = await found(client().contacts.get({ email: normalizeEmail(email) }))
+        const row = await found(resend => resend.contacts.get({ email: normalizeEmail(email) }))
         return row && { ...contactOf(row), properties: Object.fromEntries(Object.entries(row.properties ?? {}).map(([name, { value }]) => [name, value])) }
       },
       list: async ({ segmentId, paginationOpts } = {}) => {
-        const { data, has_more: more } = await answered(client().contacts.list({
+        const { data, has_more: more } = await answered(resend => resend.contacts.list({
           ...(segmentId ? { segmentId } : {}),
           limit: Math.min(paginationOpts?.numItems ?? CONTACTS_PAGE, CONTACTS_PAGE),
           ...(paginationOpts?.cursor ? { after: paginationOpts.cursor } : {}),
         }))
         return { page: data.map(contactOf), isDone: !more, continueCursor: data.at(-1)?.id ?? paginationOpts?.cursor ?? '' }
       },
-      update: async ({ email, ...fields }) => { await answered(client().contacts.update({ ...fields, email: normalizeEmail(email) })) },
-      remove: async (email) => { await found(client().contacts.remove({ email: normalizeEmail(email) })) },
+      update: async ({ email, ...fields }) => { await answered(resend => resend.contacts.update({ ...fields, email: normalizeEmail(email) })) },
+      remove: async (email) => { await found(resend => resend.contacts.remove({ email: normalizeEmail(email) })) },
     },
     broadcasts: {
-      create: async ({ from = marketingSender(), ...input }) => ({ id: (await answered(client().broadcasts.create({ ...input, from }))).id }),
-      list: async () => (await answered(listAll(options => client().broadcasts.list(options)))).map(row => ({
+      create: async ({ from = marketingSender(), ...input }) => ({ id: (await answered(resend => resend.broadcasts.create({ ...input, from }))).id }),
+      list: async () => (await answered(resend => listAll(options => resend.broadcasts.list(options)))).map(row => ({
         id: row.id,
         name: row.name,
         segmentId: row.segment_id,
@@ -164,8 +167,8 @@ export function createMarketing(): EmailMarketing {
         scheduledAt: timeOf(row.scheduled_at),
         sentAt: timeOf(row.sent_at),
       })),
-      send: async (id, { scheduledAt } = {}) => { await answered(client().broadcasts.send(id, scheduledAt === undefined ? undefined : { scheduledAt: new Date(scheduledAt).toISOString() })) },
-      remove: async (id) => { await answered(client().broadcasts.remove(id)) },
+      send: async (id, { scheduledAt } = {}) => { await answered(resend => resend.broadcasts.send(id, scheduledAt === undefined ? undefined : { scheduledAt: new Date(scheduledAt).toISOString() })) },
+      remove: async (id) => { await answered(resend => resend.broadcasts.remove(id)) },
     },
   }
 }

@@ -1,5 +1,25 @@
-import { vStatus } from '@convex-dev/resend'
-import { v } from 'convex/values'
+import type { vStatus as vProviderStatus } from '@convex-dev/resend'
+import { type Infer, v } from 'convex/values'
+
+/**
+ * Where a send stands: the provider component's own states, spelled out.
+ * Its module cannot be imported for them: it brings the provider's webhook
+ * library into every function that reads a status. The type check fails
+ * when it adds or drops one.
+ */
+const vStatus = v.union(
+  v.literal('waiting'),
+  v.literal('queued'),
+  v.literal('cancelled'),
+  v.literal('sent'),
+  v.literal('delivered'),
+  v.literal('delivery_delayed'),
+  v.literal('bounced'),
+  v.literal('failed'),
+) satisfies typeof vProviderStatus
+
+/** Where a send stands: see {@link deliveryFields}. */
+export type DeliveryStatus = Infer<typeof vStatus>
 
 /**
  * A sent email's delivery state, field by field: what the component's

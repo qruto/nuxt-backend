@@ -2,7 +2,7 @@ import type { BetterAuthPlugin } from 'better-auth'
 import { CLIENT_ADDRESS_HEADER, CLIENT_IP_HEADER, deploymentAudience, readClientAddress } from '../core/proof.js'
 
 /** The id of the plugin that hands Better Auth the client's address (no tables). */
-export const CLIENT_ADDRESS_PLUGIN_ID = 'nuxt-backend-client-address'
+const CLIENT_ADDRESS_PLUGIN_ID = 'nuxt-backend-client-address'
 
 /**
  * Hand Better Auth the client's address behind the app's server. Requests

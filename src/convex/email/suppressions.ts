@@ -1,12 +1,13 @@
 import { type FunctionReference, type GenericActionCtx, type GenericDataModel, paginationOptsValidator, paginationResultValidator, type RegisteredAction, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
-import { Resend } from 'resend'
+import type { Resend } from 'resend'
 import { requireProviderAdminEnvironment } from '../core/delivery.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
 import type { AdapterFindOne } from '../core/policy.js'
 import type { PackagedBuilders } from '../core/packaged.js'
+import { emailProvider } from './provider.js'
 import { vSuppression } from './validators.js'
 import type { Audit } from '../events/index.js'
 
@@ -136,8 +137,6 @@ export interface SuppressionsDeps {
  * @internal
  */
 export function createSuppressions(deps: SuppressionsDeps): SuppressionsApi {
-  const client = deps.client ?? (() => new Resend(readKey()))
-
   const listAdminSuppressions = deps.fn.query('listAdminSuppressions', {
     policy: { access: 'admin' },
     args: { paginationOpts: paginationOptsValidator },
@@ -160,7 +159,7 @@ export function createSuppressions(deps: SuppressionsDeps): SuppressionsApi {
       if (!email || !deps.refs) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] liftSuppression: name a suppressed address.')
       if (!await ctx.runQuery(deps.refs.isSuppressed, { email })) return { lifted: false }
       if (!readKey()) throw backendError('unavailable', { service: 'email', reason: 'not_configured' }, '[nuxt-backend] liftSuppression needs EMAIL_API_KEY on the deployment.')
-      const { error } = await client().suppressions.remove(email)
+      const { error } = await (deps.client?.() ?? await emailProvider(readKey())).suppressions.remove(email)
       const status = (error as { statusCode?: unknown } | null)?.statusCode
       // Lifted already at the provider: the copy follows.
       if (error && error.name !== 'not_found' && status !== 404) {
