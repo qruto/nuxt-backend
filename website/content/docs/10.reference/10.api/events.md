@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/events"
-description: "The exports of nuxt-backend/events, as TypeScript: defineActivation, vBackendEvent, vWebhookEndpoint and 20 more."
+description: "The exports of nuxt-backend/events, as TypeScript: defineActivation, vBackendEvent, vWebhookEndpoint and 22 more."
 kind: reference
 navigation:
   title: "nuxt-backend/events"
@@ -30,12 +30,12 @@ The event the `'event:recorded'` hook receives.
 
 ```ts
 const vBackendEvent: VObject<{
-  data?: Record<string, string | number | boolean | string[]>
   actorId?: string
   impersonatorId?: string
   subjectId?: string
   entityId?: string
   targetId?: string
+  data?: Record<string, string | number | boolean | string[]>
   type: string
   id: string
   at: number
@@ -49,7 +49,7 @@ const vBackendEvent: VObject<{
   data: VRecord<Record<string, string | number | boolean | string[]> | undefined, VString<string, 'required'>, VUnion<string | number | boolean | string[], [VString<string, 'required'>, VFloat64<number, 'required'>, VBoolean<boolean, 'required'>, VArray<string[], VString<string, 'required'>, 'required'>], 'required', never>, 'optional', string>
   id: VString<string, 'required'>
   at: VFloat64<number, 'required'>
-}, 'required', 'data' | 'id' | 'type' | 'at' | 'actorId' | 'impersonatorId' | 'subjectId' | 'entityId' | 'targetId' | `data.${string}`>
+}, 'required', 'id' | 'at' | 'type' | 'actorId' | 'impersonatorId' | 'subjectId' | 'entityId' | 'targetId' | 'data' | `data.${string}`>
 ```
 
 ### vWebhookEndpoint
@@ -58,8 +58,8 @@ An address as its workspace reads it.
 
 ```ts
 const vWebhookEndpoint: VObject<{
+  off?: 'copied' | 'paused' | 'failing' | 'gone'
   description?: string
-  off?: 'paused' | 'failing' | 'gone'
   id: string
   events: string[]
   url: string
@@ -69,9 +69,9 @@ const vWebhookEndpoint: VObject<{
   url: VString<string, 'required'>
   events: VArray<string[], VString<string, 'required'>, 'required'>
   description: VString<string | undefined, 'optional'>
-  off: VUnion<'paused' | 'failing' | 'gone' | undefined, [VLiteral<'paused', 'required'>, VLiteral<'gone', 'required'>, VLiteral<'failing', 'required'>], 'optional', never>
+  off: VUnion<'copied' | 'paused' | 'failing' | 'gone' | undefined, [VLiteral<'paused', 'required'>, VLiteral<'gone', 'required'>, VLiteral<'failing', 'required'>, VLiteral<'copied', 'required'>], 'optional', never>
   createdAt: VFloat64<number, 'required'>
-}, 'required', 'id' | 'description' | 'events' | 'off' | 'url' | 'createdAt'>
+}, 'required', 'id' | 'off' | 'description' | 'events' | 'url' | 'createdAt'>
 ```
 
 ### vWebhookDelivery
@@ -83,7 +83,7 @@ const vWebhookDelivery: VObject<{
   nextTryAt?: number
   id: string
   type: string
-  status: 'delivered' | 'failed' | 'pending'
+  status: 'failed' | 'pending' | 'delivered'
   attempts: { … }[]
   createdAt: number
   eventId: string
@@ -93,7 +93,7 @@ const vWebhookDelivery: VObject<{
   endpointId: VString<string, 'required'>
   eventId: VString<string, 'required'>
   type: VString<string, 'required'>
-  status: VUnion<'delivered' | 'failed' | 'pending', [VLiteral<'pending', 'required'>, VLiteral<'delivered', 'required'>, VLiteral<'failed', 'required'>], 'required', never>
+  status: VUnion<'failed' | 'pending' | 'delivered', [VLiteral<'pending', 'required'>, VLiteral<'delivered', 'required'>, VLiteral<'failed', 'required'>], 'required', never>
   createdAt: VFloat64<number, 'required'>
   nextTryAt: VFloat64<number | undefined, 'optional'>
   attempts: VArray<{ … }[], VObject<{ … }, { … }, 'required', 'at' | 'status' | 'duration' | 'result'>, 'required'>
@@ -176,6 +176,20 @@ One step of the funnel.
 type FunnelStep = 'waitlist' | 'admitted' | 'signup' | 'activation' | 'trial' | 'paid'
 ```
 
+### Campaign
+
+The UTM parameters a campaign link carries.
+
+```ts
+interface Campaign {
+  source?: string
+  medium?: string
+  campaign?: string
+  term?: string
+  content?: string
+}
+```
+
 ### AdminFunnel
 
 The growth funnel over a run of weeks.
@@ -219,6 +233,25 @@ interface BackendEventInput<T extends BackendEventType | AppEventType> {
 
 Uses [`BackendEventData`](#backendeventdata).
 
+### AuditEntry
+
+One entry of a page of activity.
+
+```ts
+interface AuditEntry {
+  id: string
+  type: string
+  at: number // When it happened, epoch ms
+  actor: AuditParty // Who acted
+  subject: AuditParty | null // The account it is about
+  // The workspace it happened in, by its name now
+  workspace: { id: string, name: string | null } | null
+  impersonated: boolean // An administrator acted for the account
+  targetId: string | null // The thing acted on
+  data: Record<string, string | number | boolean | string[]> // The kind's own fields
+}
+```
+
 ### AuditPage
 
 A page of activity, newest first.
@@ -231,7 +264,7 @@ interface AuditPage {
 }
 ```
 
-Uses [`AuditEntry`](/docs/reference/api/composables#useauditlog).
+Uses [`AuditEntry`](#auditentry).
 
 ### Source
 
@@ -354,7 +387,7 @@ interface BackendWebhooks {
   listDeliveries: (ctx: ReadCtx, of: {
     workspaceId: string
     endpointId: string
-    status?: 'delivered' | 'failed' | 'pending'
+    status?: 'failed' | 'pending' | 'delivered'
     paginationOpts: PaginationOptions
   }) => Promise<PaginationResult<{ … }>>
   // One delivery with the text it sends
@@ -371,7 +404,3 @@ interface BackendWebhooks {
 ```
 
 Uses [`WebhookEvent`](#webhookevent), [`WebhookSend`](#webhooksend).
-
-## Also exported
-
-[`AuditEntry`](/docs/reference/api/composables#useauditlog), [`Campaign`](/docs/reference/api/composables#usebilling).

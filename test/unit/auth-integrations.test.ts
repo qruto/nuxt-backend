@@ -321,7 +321,7 @@ describe('workspace invitation email', () => {
     const options = buildAuthOptions(fakeDb, { workspaces: { invitationExpiresIn: 3_600_000, sendInvitationEmail: vi.fn() } as never }, { account, ctx: mutationCtx(), email: emailSpy(), onWorkspaceCreated })
     const plugin = orgPluginOptions(options) as unknown as { invitationExpiresIn: number, organizationHooks: { afterCreateOrganization: (data: unknown) => Promise<void> } }
     expect(plugin.invitationExpiresIn).toBe(3600)
-    expect(Object.keys(plugin).sort()).toEqual(['invitationExpiresIn', 'organizationHooks', 'sendInvitationEmail'])
+    expect(Object.keys(plugin).sort()).toEqual(['invitationExpiresIn', 'invitationLimit', 'membershipLimit', 'organizationHooks', 'sendInvitationEmail'])
     await plugin.organizationHooks.afterCreateOrganization({ organization: { id: 'w1', name: 'Acme', slug: 'acme' }, user: { id: 'u1' } })
     expect(onWorkspaceCreated).toHaveBeenCalledWith(expect.anything(), { workspace: { id: 'w1', name: 'Acme', slug: 'acme' }, userId: 'u1' })
   })

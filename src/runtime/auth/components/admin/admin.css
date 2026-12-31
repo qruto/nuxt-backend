@@ -32,6 +32,7 @@
   /* A field's label holds its text and the field, side by side, wrapping on a narrow screen. */
   [data-admin='label'] {
     display: inline-flex;
+    min-width: 0;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 0.6rem;
@@ -103,13 +104,13 @@
     border: 0;
     box-shadow: var(--bk-shadow-overlay);
     border-inline-start: 1px solid var(--bk-edge);
-    background: Canvas;
-    color: CanvasText;
+    background: var(--bk-background-overlay);
+    color: var(--bk-ink-overlay);
     overflow-y: auto;
   }
 
   [data-admin='drawer']::backdrop {
-    background: color-mix(in srgb, CanvasText 35%, transparent);
+    background: color-mix(in srgb, black 55%, transparent);
   }
 
   [data-admin='drawer-header'] {

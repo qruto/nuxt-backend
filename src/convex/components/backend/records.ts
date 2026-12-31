@@ -81,6 +81,25 @@ export const customerEntities = query({
   },
 })
 
+/**
+ * Some of the customers the entities are linked to at `provider`, by id:
+ * what `doctor` and `billing resync` ask the provider about, to tell
+ * whether these records are of the account the app's key names. Ones
+ * deleted there are left out.
+ */
+export const linkedCustomers = query({
+  args: { provider: vBillingProvider, limit: v.number() },
+  returns: v.array(v.string()),
+  handler: async (ctx, { provider, limit }) => {
+    const ids = new Set<string>()
+    for await (const { customerId, deletedAt } of ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider))) {
+      if (deletedAt === undefined) ids.add(customerId)
+      if (ids.size >= limit) break
+    }
+    return [...ids]
+  },
+})
+
 /** The orders of an entity read, newest first, to find one a person paid. */
 const PAYER_ORDERS_READ = 200
 

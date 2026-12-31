@@ -4,7 +4,7 @@ import { v } from 'convex/values'
 import { components } from './_generated/api.js'
 import { mutation } from './_generated/server.js'
 
-/** The queue the free plan's starts and welcome credits run on, so a wave of sign-ups waits its turn. */
+/** The queue the free plan's starts and welcome credits run on, and a workspace's change of owner, so a wave of sign-ups waits its turn. */
 const pool = new Workpool(components.planStarts, {
   retryActionsByDefault: true,
   // The component's five attempts, spaced from two seconds rather than its quarter second.

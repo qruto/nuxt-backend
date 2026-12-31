@@ -28,7 +28,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 |---|---|
 | `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the credit packs, and what each card's button does. |
 | `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, and what that state calls for. |
-| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the plan and the credits. |
+| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the members, the plan and the credits. |
 | `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
 | `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
@@ -111,9 +111,9 @@ Read every billing entity's entitlements again from the billing provider into th
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `failed` or `planned`.
+`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `unknown`, `failed` or `planned`. `unknown` means the provider does not know its customer, and its records stay as they were.
 
-A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`) and the totals at the end (`billing.resync_done`).
+A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`), each one whose customer the provider does not know (`billing.resync_unknown`) and the totals at the end (`billing.resync_done`).
 
 ## Doctor findings
 
@@ -167,6 +167,6 @@ A sweep runs on the deployment, which logs each entity it gives up on (`billing.
 
 ## Packaged functions
 
-The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
+The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line. The core skill, `nuxt-backend`, has in its `references/backend.md` what each public one takes and answers, and the methods of `backend`.
 
-- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
+- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `handOverCustomer`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`

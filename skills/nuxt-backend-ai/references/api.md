@@ -39,7 +39,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
 | `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |
 
-Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `AiSpeechModel`, `AiTranscriptionModel`, `AiVideoModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `KnownAbuseProvider`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
 ## Doctor findings
 
@@ -55,7 +55,6 @@ Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, 
 | `deployment-content-safety-endpoint` | ai | Deployment CONTENT_SAFETY_ENDPOINT |
 | `deployment-content-safety-key` | ai | Deployment CONTENT_SAFETY_KEY |
 | `deployment-second-opinion-key` | ai | Deployment SECOND_OPINION_KEY |
-| `deployment-known-abuse-key` | ai | Deployment KNOWN_ABUSE_KEY |
 | `deployment-ai-gateway-api-key` | ai | Deployment AI_GATEWAY_API_KEY |
 | `deployment-provenance-private-key` | ai | Deployment PROVENANCE_PRIVATE_KEY |
 | `deployment-provenance-certificate` | ai | Deployment PROVENANCE_CERTIFICATE |
@@ -68,6 +67,5 @@ Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, 
 | `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | Azure AI Content Safety refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
 | `SECOND_OPINION_KEY` | ai | deployment | optional | the second opinion refuses every check it is asked for, so a score in the gray band is refused as unchecked |
-| `KNOWN_ABUSE_KEY` | ai | deployment | optional | Arachnid Shield refuses every check, so every image the app moderates is refused as unchecked |
 | `PROVENANCE_PRIVATE_KEY` | ai | deployment | optional | generated images are stored with the IPTC source type and no signed C2PA manifest (`ai.provenance_unsigned`); `doctor --prod` fails once the backend turns provenance on |
 | `PROVENANCE_CERTIFICATE` | ai | deployment | optional | as without PROVENANCE_PRIVATE_KEY: the two sign together |

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 import { BACKEND_APP_CONFIG_KEYS } from '../../src/runtime/config'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
-import { aheadOfCode, contentFile, readModuleSources } from '../docs/helpers'
+import { contentFile, readModuleSources } from '../docs/helpers'
 
 /** A path relative to `from`, `/`-separated on every platform, as the assertions and messages name it. */
 const relative = (from: string, to: string): string => nativeRelative(from, to).split(sep).join('/')
@@ -535,7 +535,7 @@ describe('@internal', () => {
 const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT']
 
 /**
  * Experimental modules behind a stable import path, tagged on the module:
@@ -558,6 +558,8 @@ const EXPERIMENTAL_MEMBERS: Record<string, string> = {
   'CatalogPlan.gift': 'CatalogPlan.gift',
   'CatalogIds.quotas': 'CatalogIds.quotas',
   'Plan.quotas': 'Plan.quotas',
+  'Pricing.quotas': 'Pricing.quotas',
+  'UsePricingReturn.quotas': 'usePricing().quotas',
   'Plan.gift': 'Plan.gift',
   'BillingDomain.getQuota': 'billing.getQuota',
   'BillingDomain.requireQuota': 'billing.requireQuota',
@@ -616,7 +618,7 @@ describe('brand-neutral names', () => {
     // Lower-case spellings are component keys (`components.resend`), which the
     // app's own `convex.config.ts` chooses.
     const pages = walk(GENERATED_REFERENCE, '.md')
-    expect(pages.length).toBeGreaterThan(10)
+    expect(pages.length).toBeGreaterThan(5)
     const named: string[] = []
     for (const page of pages) {
       const text = readFileSync(page, 'utf8')
@@ -657,10 +659,9 @@ function isPublished(subpath: string): boolean {
 describe('the surface as documented', () => {
   it('names only published subpaths in README.md and the docs', () => {
     const docs = walk(join(root, 'website/content'), '.md')
-    // The Upgrade page and the changelog may name removed subpaths on purpose, and
-    // a planned or changing page one its unit has not published yet.
+    // The Upgrade page and the changelog may name removed subpaths on purpose.
     const record = ['/docs/07.operate/9.releases/3.upgrade.md', '/docs/07.operate/9.releases/1.changelog.md']
-    const files = [join(root, 'README.md'), ...docs.filter(file => !file.startsWith(GENERATED_REFERENCE) && !record.some(page => file.split(sep).join('/').endsWith(page)) && !aheadOfCode(file))]
+    const files = [join(root, 'README.md'), ...docs.filter(file => !file.startsWith(GENERATED_REFERENCE) && !record.some(page => file.split(sep).join('/').endsWith(page)))]
     // The generated reference is TypeDoc's output, not prose written by hand —
     // it must actually be excluded, or a rename of the content tree silently
     // turns this into a scan of generated files that always passes.
@@ -731,26 +732,15 @@ describe('the surface as documented', () => {
   })
 
   it('documents exactly the runtime, convex and unbuild entries with TypeDoc', () => {
-    // One reference page per public module: every source behind a runtime or
-    // convex subpath is an entry point, and the only entry points that carry no
-    // subpath are the auto-imported composables — reached by name rather than
-    // by import path, so they have a page but never an `exports` key.
+    // One reference page per public module: the sources behind the runtime and
+    // convex subpaths, and no other file.
     // `./_generated/component` is the one subpath left out: Convex
     // generates it and it ships types only, so it is not hand-documented.
     const typedoc = JSON.parse(stripJsonComments(read('typedoc.json'))) as { entryPoints: string[] }
-    const COMPOSABLES = /^src\/runtime\/[a-z]+\/composables\//
     const documented = Object.values(ENTRIES)
       .filter(entry => (entry.kind === 'runtime' || entry.kind === 'convex' || entry.kind === 'entry') && !entry.typesOnly)
       .map(entry => entry.source)
-    expect({
-      undocumentedEntries: documented.filter(source => !typedoc.entryPoints.includes(source)).sort(),
-      entryPointsWithoutSubpath: typedoc.entryPoints
-        .filter(source => !documented.includes(source) && !COMPOSABLES.test(source))
-        .sort(),
-    }).toEqual({ undocumentedEntries: [], entryPointsWithoutSubpath: [] })
-    // The composable exemption covers only composables that exist: a deleted or
-    // renamed one must not sit in `entryPoints` unnoticed.
-    for (const source of typedoc.entryPoints) expect(existsSync(join(root, source)), source).toBe(true)
+    expect([...typedoc.entryPoints].sort()).toEqual(documented.sort())
   })
 
   it('scaffolds a backend.ts that serves every contract name', () => {

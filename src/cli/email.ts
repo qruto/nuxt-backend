@@ -12,7 +12,10 @@
  *   package reads. The signing secret of one it creates, or of one it finds
  *   while the deployment has none, is stored on the deployment as
  *   `EMAIL_WEBHOOK_SECRET`, here, never printed;
- * - each sender's domain is read for its region and its DMARC policy;
+ * - each sender's domain is added at the provider when the account lacks it,
+ *   and read for its region and its DMARC policy; while it is not verified,
+ *   the link that adds its DNS records at its DNS host is printed, or the
+ *   records themselves for a host that takes no link;
  * - the support inbox (`backend:syncInbound`) is found or created, its domain
  *   read, and the webhook given the inbound events, with what is left to do
  *   by hand.
@@ -154,12 +157,26 @@ export function emailSyncLines(report: EmailSyncReport): string[] {
   if (report.topics === 0) lines.push('  ·             topic     none declared on defineBackend({ email: { topics } })')
   lines.push(...webhookLines(report.webhook))
   for (const sender of report.senders) {
-    lines.push(`  ·             sender    ${sender.variable} ${sender.domain}: region ${sender.region ?? 'unknown'}, DMARC ${sender.dmarc ? `p=${sender.dmarc}` : 'missing'}`)
+    lines.push(`  ·             sender    ${sender.variable} ${sender.domain}: ${sender.status ? `${sender.status.replace(/_/g, ' ')}, ` : ''}region ${sender.region ?? 'unknown'}, DMARC ${sender.dmarc ? `p=${sender.dmarc}` : 'missing'}`)
   }
+  lines.push(...domainLines(report.senders))
   if (report.region.expected && report.region.actual && report.region.expected !== report.region.actual) {
     lines.push(`  drift         region    EMAIL_REGION is ${report.region.expected}, and the sending domain sends from ${report.region.actual}: set EMAIL_REGION=${report.region.actual}.`)
   }
   return lines
+}
+
+/** What is left to do at the DNS host of each domain that is not verified: a link to open, or the records to add. */
+function domainLines(senders: EmailSyncReport['senders']): string[] {
+  const waiting = new Map(senders.flatMap(({ domain, dns }) => dns ? [[domain, dns] as const] : []))
+  return [...waiting].flatMap(([domain, dns]) => 'links' in dns
+    ? dns.links.map(link => `  todo          domain    ${domain}: open this link and approve its DNS records at ${dns.host}: ${link}`)
+    : dns.records.length > 0
+      ? [
+          `  todo          domain    ${domain}: add these DNS records where you manage it:`,
+          ...dns.records.map(record => `                          ${record.type.padEnd(5)} ${record.name}  ${record.value}${record.priority === undefined ? '' : `  (priority ${record.priority})`}`),
+        ]
+      : [])
 }
 
 /** The webhook's lines: where it points, what it lacks, and whether it was turned back on. */
@@ -293,12 +310,12 @@ export async function runEmailSyncCommand(rootDir: string, options: EmailSyncCom
 export const emailSync = withContract('email sync', {
   sideEffects: ['writes provider accounts', 'writes the dev deployment'],
   byFlag: { '--prod --yes': ['writes provider accounts', 'writes production'] },
-  data: '`{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. `inbound` is the support inbox, or `null`',
+  data: '`{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders: [{ variable, domain, status?, region, dmarc, dns? }], region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. A sender\'s `dns` is what verifies its domain, until it is verified: `{ host, links }` to open, or `{ records }` to add by hand. `inbound` is the support inbox, or `null`',
   exitCodes: {
     3: '`EMAIL_API_KEY` is not set on the deployment, or may only send',
   },
 }, {
-  meta: { name: 'sync', description: 'Create the email topics, the accounts\' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment\'s webhook at every event the package reads (storing its signing secret where the deployment has none), read each sender\'s region and DMARC, and sync the support inbox' },
+  meta: { name: 'sync', description: 'Create the email topics, the accounts\' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment\'s webhook at every event the package reads (storing its signing secret where the deployment has none), add each sender\'s domain and print the link that adds its DNS records, and sync the support inbox' },
   args: {
     prod: { type: 'boolean', description: 'Sync production\'s email account and write the production deployment', default: false },
     webhook: { type: 'string', description: 'Point the webhook at this URL (default: <site>/email/events of the deployment written; "off" to leave it alone)' },

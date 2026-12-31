@@ -38,7 +38,7 @@ The provider is the merchant of record: it sells to your customer in its own nam
 
 Four steps take you to a first test payment:
 
-1. Run `npx nuxt-backend add billing`. It writes a first catalog and turns billing on in `backend/backend.ts` ([Set up billing](/docs/build/billing/setup)).
+1. Run `npx nuxt-backend add billing --catalog` with what you sell: `subscription`, `ai-credits` or `team`. It writes plans that fit and turns billing on in `backend/backend.ts` ([Set up billing](/docs/build/billing/setup#pick-a-first-catalog)).
 2. Put your provider's test token in `.env.local` as `BILLING_ACCESS_TOKEN` ([Polar](/docs/build/billing/providers/polar#link-it)).
 3. Run `npx nuxt-backend env push`, then `npx nuxt-backend billing sync`.
 4. Open `/pricing` and pay with the test card `4242 4242 4242 4242`. On Creem it is `4111 1111 1111 1111`.
@@ -55,7 +55,7 @@ Decide this before you write the catalog. You can mix them.
 | Use past the allowance, paid after | A plan with `usage`. Polar only | Work that can't stop at zero ([Usage past the balance](/docs/build/billing/credits#usage-past-the-balance)) |
 | Nothing yet | A plan with `prices: { month: 0 }` | Letting people try before they pay ([The free plan](/docs/build/billing/catalog#the-free-plan)) |
 
-If you can't decide, start like the example above: a free plan with a few credits, one paid plan with more, and a pack. A yearly price beside the monthly one needs no extra work, because the pricing page shows the switch and what the year saves.
+If you can't decide, start with one of the [ready catalogs](/docs/build/billing/setup#pick-a-first-catalog) and change it as you learn. A yearly price beside the monthly one needs no extra work, because the pricing page shows the switch and what the year saves.
 
 ## Who pays
 

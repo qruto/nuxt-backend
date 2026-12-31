@@ -117,6 +117,34 @@ describe('billing resync', () => {
     expect(process.exitCode).toBe(2)
   })
 
+  it('stops when the provider knows none of the linked customers, and says the key is another account\'s', async () => {
+    vi.mocked(runConvex).mockResolvedValue({ stdout: '"another_account"', stderr: '' })
+    const { errors: [error], data } = await resync()
+    expect(data).toBeNull()
+    expect(error).toMatchObject({ code: 'another-account', fix: 'npx convex env set BILLING_ACCESS_TOKEN' })
+    expect(error!.message).toContain('knows none of the customers the dev deployment\'s billing records link')
+    expect(error!.message).toContain('npx nuxt-backend billing reset')
+    expect(process.exitCode).toBe(2)
+
+    stdout = []
+    vi.stubEnv('CONVEX_DEPLOY_KEY', `prod:app|${randomBytes(8).toString('hex')}`)
+    const { errors: [production] } = await resync('--prod', '--yes')
+    expect(production).toMatchObject({ code: 'another-account', fix: 'npx convex env set --prod BILLING_ACCESS_TOKEN' })
+    // It clears a dev deployment only.
+    expect(production!.message).not.toContain('billing reset')
+  })
+
+  it('names the entities whose customer the provider does not know, and fails', async () => {
+    vi.mocked(runConvex)
+      .mockResolvedValueOnce({ stdout: '"unknown"', stderr: '' })
+      .mockResolvedValueOnce({ stdout: '"synced"', stderr: '' })
+    expect(await resync('--entity', 'team_1,team_2')).toMatchObject({
+      data: { entities: [{ id: 'team_1', outcome: 'unknown' }, { id: 'team_2', outcome: 'synced' }] },
+      errors: [{ code: 'customer-unknown', message: expect.stringContaining('does not know the customer of team_1, so its records were left as they were') }],
+    })
+    expect(process.exitCode).toBe(1)
+  })
+
   it('reads the entities --entity names, one at a time, and says which an erasure is deleting', async () => {
     vi.mocked(runConvex)
       .mockResolvedValueOnce({ stdout: '"synced"', stderr: '' })

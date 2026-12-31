@@ -471,17 +471,27 @@ describe('doctor\'s moderation providers', () => {
     expect(await providersFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('names no moderation provider') })
   })
 
+  it('says when the storage bucket is named by half', async () => {
+    app({ deployment: 'dev:happy-otter-123', backend: {} })
+    const bucketFinding = async (names: string) => {
+      deployed.names = `AUTH_SECRET\nSITE_URL\n${names}`
+      return (await runDoctorChecks(rootDir, { prod: false, only: ['data'] })).find(found => found.id === 'storage-bucket')
+    }
+    expect(await bucketFinding('')).toMatchObject({ status: 'pass', message: expect.stringContaining('Convex storage') })
+    expect(await bucketFinding('STORAGE_ENDPOINT\nSTORAGE_BUCKET\n')).toMatchObject({ status: 'warn', message: expect.stringContaining('STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY are not set'), fixHint: expect.stringContaining('npx convex env set STORAGE_ACCESS_KEY_ID') })
+    expect(await bucketFinding('STORAGE_ENDPOINT\nSTORAGE_BUCKET\nSTORAGE_ACCESS_KEY_ID\nSTORAGE_SECRET_ACCESS_KEY\n')).toMatchObject({ status: 'pass', message: expect.stringContaining('over 8 MB') })
+  })
+
   it('warns for each key a named provider lacks on the deployment, and status counts those alone', async () => {
-    deployed.names = 'AUTH_SECRET\nSITE_URL\nKNOWN_ABUSE_KEY\n'
-    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' }, knownAbuse: { provider: 'arachnid-shield' } }`) })
+    deployed.names = 'AUTH_SECRET\nSITE_URL\n'
+    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' }, knownAbuse: photoDna }`) })
     const findings = await runDoctorChecks(rootDir, { prod: false, only: ['ai'] })
     const keyFinding = (name: string) => findings.find(found => found.id === `deployment-${name.toLowerCase().replaceAll('_', '-')}`)!
     for (const name of ['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY']) {
       expect(keyFinding(name), name).toMatchObject({ status: 'warn', message: expect.stringContaining(`azure-content-safety, but ${name} is not set on the deployment`), fixHint: expect.stringContaining('npx nuxt-backend env push') })
     }
-    expect(keyFinding('KNOWN_ABUSE_KEY').status).toBe('pass')
     expect(keyFinding('SECOND_OPINION_KEY')).toMatchObject({ status: 'pass', message: expect.stringContaining('is not needed') })
-    const context = { env: {}, deployed: new Set(['BILLING_ACCESS_TOKEN', 'KNOWN_ABUSE_KEY']), deployment: 'cloud-dev' as const, findings }
+    const context = { env: {}, deployed: new Set(['BILLING_ACCESS_TOKEN']), deployment: 'cloud-dev' as const, findings }
     expect(capabilityStatus('ai', context).missingEnv).toEqual(expect.arrayContaining(['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY']))
     expect(capabilityStatus('ai', context).missingEnv).not.toContain('SECOND_OPINION_KEY')
     expect(await providersFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('a known-abuse match first') })
@@ -489,10 +499,25 @@ describe('doctor\'s moderation providers', () => {
     expect((await providersFinding()).message).toContain('caught as `S4` by a classifier that reads images (Llama Guard 4), and otherwise only as `sexual`')
   })
 
-  it('warns when the backend checks images with no known-abuse match', async () => {
+  it('asks for no key of a provider the backend names inside a condition, which may be off', async () => {
+    deployed.names = 'AUTH_SECRET\nSITE_URL\n'
+    const keyFinding = async () => (await runDoctorChecks(rootDir, { prod: false, only: ['ai'] })).find(found => found.id === 'deployment-content-safety-key')!
+    const provider = `contentSafety: { provider: 'azure', region: 'francecentral' }`
+    for (const moderation of [`{ model: guard, ...(settings.images && { ${provider} }), log: { ttl: 30 } }`, `{ ...(settings.images ? { ${provider} } : {}) }`, `{ ...(settings.images ? {} : { ${provider} }) }`]) {
+      app({ deployment: 'dev:happy-otter-123', backend: withProviders(moderation) })
+      expect(await keyFinding(), moderation).toMatchObject({ status: 'pass', message: expect.stringContaining('azure-content-safety inside a condition') })
+    }
+    // A spread or a condition beside the provider is not around it.
+    for (const moderation of [`{ ...shared, ${provider} }`, `{ block: on ? strict : loose, ...(on && { log }), ${provider} }`]) {
+      app({ deployment: 'dev:happy-otter-123', backend: withProviders(moderation) })
+      expect((await keyFinding()).status, moderation).toBe('warn')
+    }
+  })
+
+  it('says when the backend compares images with no known-abuse list, and warns of nothing: it has none to turn on', async () => {
     deployed.names = 'AUTH_SECRET\nSITE_URL\nCONTENT_SAFETY_ENDPOINT\nCONTENT_SAFETY_KEY\n'
     app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' } }`) })
-    expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('no known-abuse match'), fixHint: expect.stringContaining('arachnid-shield') })
+    expect(await providersFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('such as Microsoft\'s PhotoDNA, which you apply for') })
   })
 
   it('takes a provider the app wrote as one, however it is given', async () => {
@@ -503,16 +528,16 @@ describe('doctor\'s moderation providers', () => {
     }
     // Left out by a literal, or a name of the app's own elsewhere: none.
     app({ deployment: 'dev:happy-otter-123', backend: { ...withProviders(`{ contentSafety: ownClassifier, knownAbuse: undefined }`), 'schema.ts': 'export default defineTable({ knownAbuse: v.boolean() })\n' } })
-    expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('no known-abuse match') })
+    expect(await providersFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('compared with no list of known child sexual abuse material') })
   })
 
   it('reads every entry of a contentSafety list, and options written in another place', async () => {
     const list = `[ownClassifier, { limits: { hate: 4 }, provider: 'azure', region: 'eastus' }]`
-    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: ${list}, knownAbuse: { provider: 'arachnid-shield' } }`, `, inferenceRegion: 'eu'`) })
+    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: ${list}, knownAbuse: photoDna }`, `, inferenceRegion: 'eu'`) })
     expect(moderationProviders(rootDir)).toEqual([
       { id: 'own', role: 'contentSafety', env: [] },
       { id: 'azure-content-safety', role: 'contentSafety', env: ['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY'], region: 'eastus' },
-      { id: 'arachnid-shield', role: 'knownAbuse', env: ['KNOWN_ABUSE_KEY'] },
+      { id: 'own', role: 'knownAbuse', env: [] },
     ])
     expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('\'eastus\', which is no EU region') })
     app({ deployment: 'dev:happy-otter-123', backend: { 'backend.ts': 'export const backend = defineBackend({ ...config, ai })\n', 'ai.ts': `export const ai = { moderation: { contentSafety: ${list} } }\n` } })
@@ -520,10 +545,10 @@ describe('doctor\'s moderation providers', () => {
   })
 
   it('warns when an app that pins its processing to the EU checks images outside it', async () => {
-    deployed.names = 'AUTH_SECRET\nSITE_URL\nCONTENT_SAFETY_ENDPOINT\nCONTENT_SAFETY_KEY\nKNOWN_ABUSE_KEY\n'
-    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'eastus' }, knownAbuse: { provider: 'arachnid-shield' } }`, `, inferenceRegion: 'eu'`) })
+    deployed.names = 'AUTH_SECRET\nSITE_URL\nCONTENT_SAFETY_ENDPOINT\nCONTENT_SAFETY_KEY\n'
+    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'eastus' }, knownAbuse: photoDna }`, `, inferenceRegion: 'eu'`) })
     expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('\'eastus\', which is no EU region') })
-    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' }, knownAbuse: { provider: 'arachnid-shield' } }`, `, inferenceRegion: 'eu'`) })
+    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' }, knownAbuse: photoDna }`, `, inferenceRegion: 'eu'`) })
     expect((await providersFinding()).status).toBe('pass')
   })
 })

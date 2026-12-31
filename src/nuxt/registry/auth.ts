@@ -47,6 +47,7 @@ export const signIn: readonly Composable[] = [
   { name: 'useLoginFlow', from: './runtime/auth/composables/use-login-flow' },
   { name: 'useEmailChange', from: './runtime/auth/composables/use-email-change' },
   { name: 'useWorkspace', from: './runtime/auth/composables/use-workspace' },
+  { name: 'useWorkspaceInviteLink', from: './runtime/auth/composables/use-workspace-invite-link' },
 ]
 
 /** Passkeys and the second factor. */
@@ -88,7 +89,8 @@ export const returnPath: readonly Composable[] = [
  * named, and the `auth` key typed on every app's `PageMeta`. A page without
  * rules costs the guard one look at its meta. A guarded page's path is kept
  * out of caches (protectGuardedPages), and an app with no error page of its
- * own gets one that shows the 403 with `<AccessDenied>`.
+ * own gets one that shows the 403 with `<AccessDenied>`, and a 503 with a
+ * button to try again.
  */
 export function registerPageAccess(resolver: Resolver, nuxt: Nuxt): void {
   addRouteMiddleware({ name: 'backend-access', path: resolver.resolve('./runtime/middleware/page-access'), global: true })
@@ -101,7 +103,7 @@ export function registerPageAccess(resolver: Resolver, nuxt: Nuxt): void {
   protectGuardedPages(nuxt)
   // Nuxt's own error page, the one it falls back to when neither the app nor
   // a layer has an `error.vue`: the module's renders the same for anything
-  // but a 403. An `error.vue` the app adds later replaces it again.
+  // but a 403 and a 503. An `error.vue` the app adds later replaces it again.
   const nuxtErrorPage = slashed(join(nuxt.options.appDir, 'components/nuxt-error-page.vue'))
   nuxt.hook('app:resolve', (app) => {
     if (app.errorComponent && slashed(app.errorComponent) === nuxtErrorPage) app.errorComponent = resolver.resolve('./runtime/shell/components/ErrorPage.vue')

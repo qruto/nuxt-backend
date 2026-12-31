@@ -75,6 +75,14 @@ export const RESERVED_CLAIMS: readonly string[] = [
  * call, and `getBilling` reports it for `useBilling().canManage`.
  */
 export const BILLING_MANAGER_ROLES: readonly string[] = ['owner', 'admin']
+/** The roles that run a workspace: they invite people, make and close its invite link, and change its name. */
+export const WORKSPACE_MANAGER_ROLES: readonly string[] = ['owner', 'admin']
+/** The most members a workspace takes: the member list is read whole. */
+export const WORKSPACE_MEMBERS_MAX = 1000
+/** How long a workspace's invite link works unless `auth.workspaces.inviteLink.expiresIn` says otherwise: 7 days. */
+export const INVITE_LINK_TTL = 7 * 24 * 60 * 60 * 1000
+/** How many people join through one invite link unless `auth.workspaces.inviteLink.maxUses` says otherwise. */
+export const INVITE_LINK_USES = 50
 /**
  * App page that handles workspace-invitation accept links
  * (`{SITE_URL}{path}?id=<invitationId>`). The Nuxt module registers this page
@@ -100,6 +108,9 @@ export const DEFAULT_PRICING_PATH = '/pricing'
 
 /** Where an access link lands (`/invite#<token>`): the `invite` page key. */
 export const DEFAULT_INVITE_PATH = '/invite'
+
+/** Where a workspace's invite link lands (`/join#<token>`): the `join` page key. */
+export const DEFAULT_JOIN_PATH = '/join'
 
 /** Where a waitlist status link lands (`/waitlist#<token>`): the `waitlist` page key. */
 export const DEFAULT_WAITLIST_PATH = '/waitlist'
@@ -180,6 +191,7 @@ export const LOCAL_LOG_ROUTE = '/api/backend/_monitoring'
 // The packaged functions the package calls by name follow the app's layout: see function-names.ts.
 export {
   ERASE_ACCOUNT_FUNCTION,
+  HAND_OVER_CUSTOMER_FUNCTION,
   RESYNC_ENTITLEMENTS_FUNCTION,
   RUN_BILLING_EFFECTS_FUNCTION,
   RUN_GIFT_SWEEP_FUNCTION,

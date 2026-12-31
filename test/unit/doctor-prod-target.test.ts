@@ -213,7 +213,8 @@ describe('doctor --prod target', () => {
     ['with --prod', ['--prod'], '`npx nuxt-backend billing sync --prod --yes`:'],
   ])('points the billing webhook secret at billing sync, never at .env.local (%s)', async (_label, args, command) => {
     const report = await doctor(args)
-    for (const id of ['billing-webhook-secret', 'deployment-billing-webhook-secret', 'billing-webhook-route']) {
+    // Under --prod, production's own finding says it, and this shell's does not say it again.
+    for (const id of [...args.length ? [] : ['billing-webhook-secret'], 'deployment-billing-webhook-secret', 'billing-webhook-route']) {
       const hint = report.data.findings.find(finding => finding.id === id)?.fix ?? ''
       expect(hint, id).toContain(id === 'billing-webhook-secret' ? '`npx nuxt-backend billing sync`' : command)
       expect(hint, id).not.toContain('.env.local')

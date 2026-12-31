@@ -16,6 +16,8 @@ export const outgoingTables = {
     description: v.optional(v.string()),
     /** Set while nothing is sent to it, with why. */
     off: v.optional(vWebhookOff),
+    /** Given on production. Any other deployment that holds it has a copy of production's data, and sends it nothing. */
+    live: v.optional(v.literal(true)),
     /** Signs every request. Readable by whoever reads this table, as a signature needs the secret itself. */
     secret: v.string(),
     /** The secret it replaced, which signs beside it until `until`. */

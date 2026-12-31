@@ -22,7 +22,7 @@ const lowerFirst = text => text.replace(/^([A-Z])(?=[a-z])/, first => first.toLo
 /** The family pages, each with the components it documents, in registry order. */
 export const FAMILY_PAGES = {
   account: ['AuthForm', 'WaitlistForm', 'ConsentPrompt', 'ReauthenticateDialog', 'ProfileSettings', 'SecuritySettings', 'AccountData', 'OnboardingFlow', 'ActivationChecklist', 'HowDidYouHear'],
-  workspaces: ['WorkspaceSettings', 'AcceptInvitation', 'AuditLog', 'AdminUsers', 'AdminWorkspaces'],
+  workspaces: ['WorkspaceSettings', 'AcceptInvitation', 'JoinWorkspace', 'AuditLog', 'AdminUsers', 'AdminWorkspaces'],
   billing: ['PricingTable', 'BillingCheckoutLink', 'BillingPortalLink', 'BillingHistory', 'UsageHistory', 'UpgradePrompt', 'CancelFlow', 'WithdrawalButton', 'GiftForm', 'GiftList', 'ReferralCard'],
   shell: ['Gate', 'BackendNotices', 'AccessDenied', 'ConnectionStatus', 'UploadField', 'NotificationInbox', 'ContactForm', 'AppShell', 'AiLabel'],
   legal: ['LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration'],
@@ -251,7 +251,7 @@ export function componentSection(name, file) {
     ['Registered from', code(`${file}`)],
     ['Rendered by', renderedBy(name)],
     ['Family', row.family ? code(`data-${row.family}`) : `none: ${lowerFirst(row.why ?? 'it renders only your slots')}`],
-    ['Labels', row.labels ? link(code(row.labels), `${PAGES.labels}#${row.labels.toLowerCase()}`) : `none: ${lowerFirst(row.why ?? 'every word is yours')}`],
+    ['Labels', row.labels ? link(code(row.labels), `${PAGES.labels}#groups`) : `none: ${lowerFirst(row.why ?? 'every word is yours')}`],
     ['Slots', codes(row.slots)],
     ['Events', codes(row.emits)],
     ['States', row.states.join(', ')],
@@ -315,6 +315,8 @@ const TOKEN_ROLES = {
   '--bk-shadow-overlay': 'Dialogs, menus and popovers',
   '--bk-background-accent': 'The face of accent buttons and badges, a color or a gradient, falling back to `--bk-accent`',
   '--bk-background-control': 'The face of every other drawn button, transparent while unset',
+  '--bk-background-overlay': 'The opaque ground of dialogs, menus, popovers and drawers: a color, the browser\'s own page color while unset',
+  '--bk-ink-overlay': 'Text on that ground: black or white, whichever reads better on it, while unset',
   '--bk-shadow-control-hover': 'A drawn button under the pointer, keeping `--bk-shadow-control` while unset',
   '--bk-shadow-control-active': 'A drawn button while pressed, falling back to the hover shadow',
   '--bk-offset-control-hover': 'How far a drawn button moves under the pointer (a `translate` value), none while unset',

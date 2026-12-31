@@ -82,7 +82,8 @@
         "capability",
         "state",
         "files",
-        "env"
+        "env",
+        "catalog"
       ],
       "properties": {
         "capability": {
@@ -137,6 +138,21 @@
             },
             "additionalProperties": false
           }
+        },
+        "catalog": {
+          "description": "With billing, what became of `billing.catalog.ts`: a first catalog `written`, that one `current` already, or the app's own `kept`.",
+          "anyOf": [
+            {
+              "enum": [
+                "current",
+                "kept",
+                "written"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false

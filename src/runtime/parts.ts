@@ -25,6 +25,7 @@ import type { UseReauthenticationReturn } from './auth/composables/use-reauthent
 import type { UseSessionsReturn } from './auth/composables/use-sessions'
 import type { UseWaitlistReturn } from './access/composables/use-waitlist'
 import type { UseWorkspaceReturn } from './auth/composables/use-workspace'
+import type { UseWorkspaceInviteLinkReturn } from './auth/composables/use-workspace-invite-link'
 import type { ResolvedPack, ResolvedPlan } from './billing/components/pricing-table'
 import type { AdminUserRow, AdminWorkspaceRow } from './auth/components/admin/admin'
 import type { AcceptInvitationActionsContext } from './auth/components/workspaces/accept-invitation'
@@ -177,6 +178,16 @@ export type AccountDeletionProps = AccountPartProps
 export interface WorkspaceListProps {
   /** `useWorkspace()`. */
   workspace: UseWorkspaceReturn
+}
+/** `WorkspaceMembers`. */
+export interface WorkspaceMembersProps {
+  /** `useWorkspace()`. */
+  workspace: UseWorkspaceReturn
+}
+/** `WorkspaceInviteLink`. */
+export interface WorkspaceInviteLinkProps {
+  /** `useWorkspaceInviteLink()`. */
+  inviteLink: UseWorkspaceInviteLinkReturn
 }
 /** `WorkspaceBilling`. */
 export interface WorkspaceBillingProps {

@@ -20,7 +20,10 @@ rules every change follows.
   `row?.workspaceId !== ctx.workspace.id` and throws
   `backendError('forbidden', { reason: 'other_workspace' })`, the same for a missing row.
 - Read with `withIndex` and a bound (`take`, `paginate`), not `.filter()` or a bare `collect()`.
-- A table that names a person joins export and erasure with the `account.sources` key:
+- A table that names a person joins export and erasure:
+  `defineBackend({ account: { sources: { strips: { description, export, forget } } } })`, where
+  `export` is an internal query of `{ userId }` and `forget` an internal mutation of
+  `{ userId?, email? }` that answers `{ done }` and runs again until it is `true`:
   https://nuxt-backend.dev/docs/build/auth/accounts/data.
 - A new required field takes three steps: optional, a migration, then required.
 
@@ -73,7 +76,7 @@ The `storage` key of `defineBackend` changes that: `maxSize`, `accept`, `stripMe
 
 - Small photo (up to 16 MiB a call): pass the bytes to your mutation as `v.bytes()`, then
   `backend.storage.store(ctx, bytes, { userId, workspaceId })`. File and row commit together.
-- Larger, or with progress: `<UploadField :claim>` or `useUpload(api.backend.generateUploadUrl)`, then
+- Larger, or with progress: `<UploadField :claim>`, `useUpload()` or `useUploadQueue({ after })`, then
   `backend.storage.claim(ctx, fileId, { userId, workspaceId })` in your mutation. The type check runs
   just after, and the URL is `null` until then. An upload nobody claims goes after a day.
 - Phone photos: `:prepare="preparePhoto"` on the field. HEIC outside Safari needs `heic-to`.
@@ -134,15 +137,16 @@ Several of these are Convex components the app mounts itself: install it, delete
 - [Keep counts and sums](https://nuxt-backend.dev/docs/build/data/read-write/aggregates): Show how many rows there are, or what they add up to, without reading them all. Use an aggregate that your writes keep up to date, or a counter that many people can change at once.
 - [Show who is here](https://nuxt-backend.dev/docs/build/data/read-write/presence): Show the other people who have the same page open: useRoomPresence lists them live with their names and pictures, and your backend decides who may enter each room. Reach for `nuxt-backend/data`.
 - [Query and update data](https://nuxt-backend.dev/docs/build/data/read-write): Read live data in Vue with useQuery, write with useMutation, and show a change before the server answers. Also call actions, load long lists a page at a time, search, and show when the connection drops. Reach for `nuxt-backend/data`.
-- [Accept checked uploads](https://nuxt-backend.dev/docs/build/data/files/checked-uploads): Set which files your app keeps and how many, and take large ones through an upload URL or the ready-made field. Shrink phone photos in the browser, and check what a photo shows before you keep it.
+- [Accept checked uploads](https://nuxt-backend.dev/docs/build/data/files/checked-uploads): Set which files your app keeps and how many, and take large ones through the ready-made field or a composable. Shrink phone photos in the browser, and check what a photo shows before you keep it.
+- [Keep large files in a bucket](https://nuxt-backend.dev/docs/build/data/files/large-files): Send files over 8 MB, such as video, to a Cloudflare R2 or Amazon S3 bucket of your own: name the bucket, let your site use it, and keep the code you have.
 - [Share by link](https://nuxt-backend.dev/docs/build/data/files/share-links): Let a person share one of their rows with anyone who has the link, and turn the link off again. Show the row on a public page with a preview image, and credit the sharer when a reader signs up.
 - [Files](https://nuxt-backend.dev/docs/build/data/files): Let people upload photos and files, and keep each one with the row it belongs to. Show images in the right size, give out links that end, and know what is cleaned up for you.
 - [Delete old data on a schedule](https://nuxt-backend.dev/docs/build/data/retention): Keep rows only as long as you need them: a retention rule deletes a table's old rows every night, in small batches, with the files that belong to them. This page also shows how to store a secret token safely.
 - [Run a durable workflow](https://nuxt-backend.dev/docs/build/data/jobs/workflows): Run work of several steps that must all happen, with waits of minutes or days between them. A workflow remembers what is done, survives restarts and deploys, and shows its progress live on a page. Reach for `nuxt-backend/data`.
 - [Migrate data](https://nuxt-backend.dev/docs/build/data/jobs/migrations): Change rows that already exist while the app keeps running: try the migration first, run it in batches, and continue where it stopped. Then make a new field required without blocking the deploy.
+- [Send webhooks](https://nuxt-backend.dev/docs/build/data/jobs/webhooks): Tell a customer's own systems what happened in your app. Name your events, let a workspace add an address, and send: each event is signed, tried again for three days, and kept in a log. Reach for `nuxt-backend/events`.
 - [Background work](https://nuxt-backend.dev/docs/build/data/jobs): Run work after the request is over: once and later, on a schedule, or many jobs a few at a time. Also cache a slow call, and see what the package runs by itself.
 - [Convex](https://nuxt-backend.dev/docs/build/data/convex): Set up Convex, the service that runs your database and functions: the account, the region, development and production, the keys, adding a component, and what it costs.
-- [Send webhooks](https://nuxt-backend.dev/docs/build/data/webhooks): Tell a customer's own systems what happened in your app. Name your events, let a workspace add an address, and send: each event is signed, tried again for three days, and kept in a log. Reach for `nuxt-backend/events`.
 <!-- /generated:tasks -->
 
 ## The API

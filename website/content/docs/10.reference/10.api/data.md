@@ -88,7 +88,7 @@ interface SearchOptions<DM extends GenericDataModel, T extends TableNamesInDataM
   // The search field declared on the index
   field: NamedSearchIndex<TableInfo<DM, T>, I>['searchField']
   limit?: number // How many results a call gets that names no `limit`
-  access?: 'public' | 'user' // Who may call it
+  access?: 'user' | 'public' // Who may call it
 }
 ```
 

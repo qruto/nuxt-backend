@@ -239,7 +239,19 @@
       "declining": "Declining…",
       "accepted": "You joined {workspace}.",
       "theWorkspace": "the workspace",
-      "declined": "Invitation declined."
+      "declined": "Invitation declined.",
+      "join": {
+        "signInFirst": "You're invited to join {workspace}. Sign in or create an account first.",
+        "signIn": "Continue to sign in",
+        "ready": "You're invited to join {workspace}.",
+        "accept": "Join",
+        "member": "You're already in {workspace}.",
+        "open": "Open the workspace",
+        "opening": "Opening…",
+        "missing": "This invite link doesn't work. Ask whoever sent it for a new one.",
+        "expired": "This invite link has expired. Ask whoever sent it for a new one.",
+        "usedUp": "Every place on this invite link is taken. Ask whoever sent it for a new one."
+      }
     },
     "pricing": {
       "title": "Pricing",
@@ -268,6 +280,8 @@
         "year": "{count} {unit} / year"
       },
       "welcome": "{count} {unit} to start",
+      "limit": "{quota}: {limit}",
+      "unlimited": "{quota}: unlimited",
       "retired": "No longer offered",
       "packCredits": "{count} {unit}",
       "perCredit": "{price} per {unit}",
@@ -310,6 +324,7 @@
       "uncanceling": "Keeping the plan…",
       "openingPortal": "Opening the portal…",
       "managed": "Your workspace's owner and admins manage its plan and buy its {unit}.",
+      "managedPlan": "Your workspace's owner and admins manage its plan.",
       "finishingPurchase": "Finishing your purchase…",
       "paymentFailed": "Your payment didn't go through. You weren't charged, and you can try again.",
       "formerPlan": "Your earlier plan",
@@ -347,6 +362,64 @@
       "create": "Create workspace",
       "creating": "Creating…",
       "created": "Workspace “{name}” created.",
+      "confirmAccept": "Confirm",
+      "confirmBack": "Cancel",
+      "members": {
+        "title": "Members",
+        "you": "You",
+        "roles": {
+          "owner": "Owner",
+          "admin": "Admin",
+          "member": "Member"
+        },
+        "roleOf": "Role of {name}",
+        "transferNamed": "Make owner: {name}",
+        "removeNamed": "Remove {name}",
+        "cancelInvitationNamed": "Cancel the invitation to {email}",
+        "changingRole": "Changing the role…",
+        "roleChanged": "{name} is now: {role}.",
+        "remove": "Remove",
+        "removing": "Removing…",
+        "removeConfirm": "Remove {name} from {workspace}? They lose access at once.",
+        "removed": "{name} was removed.",
+        "transfer": "Make owner",
+        "transferring": "Handing over…",
+        "transferConfirm": "Make {name} the owner of {workspace}? You stay on as an admin. The plan and the credits stay with the workspace.",
+        "transferred": "{name} now owns {workspace}.",
+        "leave": "Leave",
+        "leaving": "Leaving…",
+        "leaveConfirm": "Leave {workspace}? You lose access at once.",
+        "left": "You left {workspace}.",
+        "email": "Invite by email",
+        "role": "Role",
+        "invite": "Send invitation",
+        "inviting": "Sending…",
+        "invited": "Invitation sent to {email}.",
+        "invitations": "Invitations waiting for an answer",
+        "cancelInvitation": "Cancel",
+        "canceling": "Canceling…",
+        "invitationCanceled": "The invitation to {email} is canceled."
+      },
+      "inviteLink": {
+        "title": "Invite link",
+        "intro": "Anyone who opens the link can join as a member. Share it only with people you want in.",
+        "create": "Create a link",
+        "creating": "Creating the link…",
+        "created": "The link is ready to share.",
+        "label": "Link",
+        "copy": "Copy link",
+        "copied": "Copied",
+        "copiedHint": "The link is on your clipboard.",
+        "copyFailed": "Your browser refused to copy. Select the link and copy it by hand.",
+        "state": "{uses} of {places} places taken. Works until {date}.",
+        "expired": "The last link has expired.",
+        "usedUp": "Every place on the last link is taken.",
+        "replace": "Create a new link",
+        "replaceConfirm": "Create a new link? The one you have now stops working at once.",
+        "revoke": "Close link",
+        "revoking": "Closing…",
+        "revoked": "The link is closed."
+      },
       "plan": "Plan",
       "free": "Free",
       "unknownPlan": "Unknown plan",
@@ -540,7 +613,10 @@
           "member_invited": "{actor} invited someone to {workspace} as {role}",
           "invitation_accepted": "{actor} joined {workspace} as {role}",
           "member_removed": "{actor} removed {subject} from {workspace}",
-          "member_role_changed": "{actor} made {subject} {role} of {workspace}"
+          "member_role_changed": "{actor} made {subject} {role} of {workspace}",
+          "invite_link_created": "{actor} made an invite link to {workspace}",
+          "invite_link_revoked": "{actor} closed the invite link to {workspace}",
+          "transferred": "{actor} handed {workspace} over to {subject}"
         },
         "admin": {
           "impersonation_started": "{actor} began acting as {subject}",
@@ -1230,7 +1306,7 @@
         "offersHint": "The offers the cancel flow made, for the reason the person gave, and whether they took it.",
         "offersEmpty": "No save offers yet.",
         "withdrawalsTitle": "Withdrawals",
-        "withdrawalsHint": "Each purchase ended at once. A plan's refund is yours to send within 14 days. Someone who agreed at checkout to pay for what they use gets the unused credits' share back. Anyone else gets everything back. A credit pack's refund goes out by itself, unless its row says to send it.",
+        "withdrawalsHint": "Each purchase ended at once, and its refund goes out by itself. Where the table asks you to send one, do it within 14 days: the share they did not use if the person agreed at checkout to pay for what they use, otherwise everything.",
         "withdrawalsEmpty": "No withdrawals.",
         "consentsTitle": "Renewal consent proofs",
         "consentsHint": "What each renewing checkout showed and who agreed to it, kept at least three years.",
@@ -1252,8 +1328,8 @@
         },
         "refunds": {
           "manual": "Yours to send",
-          "proposed": "Yours to send: {amount}",
           "due": "Send {amount}",
+          "pending": "On its way",
           "sent": "Sent",
           "none": "Nothing due"
         },
@@ -1289,6 +1365,7 @@
           "illegal": "Illegal",
           "intimate": "Intimate image without consent",
           "child_abuse": "Child sexual abuse",
+          "copyright": "Copyright",
           "abuse": "Harassment",
           "sexual": "Sexual content",
           "violence": "Violence",
@@ -1765,6 +1842,11 @@
       "switchingAccount": "Signing out…",
       "switchAccountFailed": "Couldn't sign you out. Try again."
     },
+    "unavailable": {
+      "title": "This page can't load right now",
+      "message": "The server isn't answering. Try again in a moment.",
+      "retry": "Try again"
+    },
     "waitlist": {
       "title": "Join the waitlist",
       "intro": "We're opening in waves. Add your email and we'll send a code to confirm it.",
@@ -1829,6 +1911,7 @@
         "illegal": "It is illegal",
         "intimate": "It is an intimate image of me shared without my consent",
         "child_abuse": "It sexually exploits a child",
+        "copyright": "It uses my work without permission",
         "abuse": "Harassment or bullying",
         "sexual": "Sexual content",
         "violence": "Violence or threats",
@@ -1843,6 +1926,7 @@
       "signature": "Your full name, as your signature",
       "signatureHint": "Signing confirms that you are the person shown, or may act for them.",
       "intimateNote": "We decide a request to remove an intimate image shared without consent within 48 hours. When we accept it, we remove identical copies too.",
+      "copyrightNote": "Name the work, tell us where the original is, and say whether you own the rights or act for the owner.",
       "goodFaith": "I believe in good faith that this report is accurate and complete.",
       "send": "Send report",
       "sending": "Sending…",
@@ -2069,8 +2153,8 @@
       },
       "data": {
         "workspaces": {
-          "holds": "The workspaces an account belongs to, with its role in each, and the invitations it sent or was sent.",
-          "kept": "As long as the account; an invitation, answered or not, 30 days past its expiry."
+          "holds": "The workspaces an account belongs to, with its role in each, the invitations it sent or was sent, and the invite links it made (a keyed hash of each, its uses and its end).",
+          "kept": "As long as the account; an invitation, answered or not, and an invite link, 30 days past their expiry."
         },
         "auth": {
           "holds": "The account itself: its name, its image, its address and the addresses it had before, its language, app role and ban. Whether it finished the first run and dismissed the activation checklist. Its passkeys, and its sessions with their browser and network address. Its authenticator app's secret and backup codes, encrypted under the auth secret. A keyed hash of its recovery code. How it last signed in, and whether it signs in with passkeys only or with an authenticator app too. The sign-in and email-change codes waiting for its address, stored as keyed hashes.",
@@ -2122,7 +2206,7 @@
         },
         "aiRequests": {
           "holds": "The metered AI streams an account started: the arguments of each while it runs, and its text.",
-          "kept": "30 days after it started; a week if it never finished."
+          "kept": "30 days after it started (defineBackend( ai: streamRetention ) for less); a week if it never finished."
         },
         "jobs": {
           "holds": "The generation jobs an account or its workspace queued: the job's arguments, who started it, its progress, result and cost. The budget each owner used per window. How many guest tries were used in the browser the account signed up in, by its visitor cookie's id.",
@@ -2145,8 +2229,8 @@
           "kept": "The days the app keeps flags (moderation.log.ttl, 183 by default), or none with log: false."
         },
         "aiProvenance": {
-          "holds": "What made each generated image a workspace's jobs stored: the models, when, and the ids of the rows and files it was made from, never their content.",
-          "kept": "Until its workspace goes: the record is what shows an image was generated, for as long as the image is shown."
+          "holds": "What made each image and each video or audio file a workspace's jobs stored: the models, when, and the ids of the rows and files it was made from, never their content.",
+          "kept": "Until its workspace goes: the record is what shows a file was generated, for as long as the file is shown."
         },
         "audit": {
           "holds": "The account's activity: sign-ins, passkeys, email and session changes, workspace and billing events, as ids, never an address or a name.",
@@ -2209,7 +2293,7 @@
           "kept": "While the provider suppresses the address; a week after it lifts the suppression."
         },
         "files": {
-          "holds": "The files an account uploaded and the images its jobs generated. Their owner records (account, workspace, size, type) and quota counts. The share links the account turned on: the shared row, never the token.",
+          "holds": "The files an account uploaded, and the images, videos and audio its jobs generated. Their owner records (account, workspace, size, type) and quota counts. The uploads it started and has not saved yet. The share links the account turned on: the shared row, never the token.",
           "kept": "Until released by the app or erased; an upload nobody claimed a day."
         },
         "webhooks": {
@@ -2242,6 +2326,10 @@
           "processes": "Each request to the app, with its network address and browser. On another host, that host instead.",
           "location": "The functions region the app is deployed to; Vercel is a US company."
         },
+        "bucket": {
+          "processes": "The large files people upload, such as video, and the large ones the app makes for them.",
+          "location": "The place the storage bucket was created in; its provider is a US company."
+        },
         "billing": {
           "processes": "The customer of each paying account or workspace: name, email address, billing address, payment method, orders, subscriptions and invoices. As merchant of record it sells to customers in its own name, under its own terms.",
           "location": "The US, Canada or elsewhere outside the EEA and the UK."
@@ -2269,10 +2357,6 @@
         "secondOpinion": {
           "processes": "The text and images the first check was unsure about, to check them again.",
           "location": "The US, unless the app's OpenAI project keeps its data elsewhere."
-        },
-        "knownAbuse": {
-          "processes": "The images it compares with a list of known child sexual abuse material.",
-          "location": "Canada."
         },
         "monitoring": {
           "processes": "Error reports and cron check-ins, scrubbed of addresses, names and credentials, with an account's id at most; a masked session replay only after the person allowed it.",
@@ -2469,6 +2553,10 @@
         "member_role_changed": {
           "title": "Your role in {workspace} changed",
           "body": "You are now {role}."
+        },
+        "transferred": {
+          "title": "You own {workspace} now",
+          "body": "{actor} handed it over to you, with its plan and credits."
         }
       },
       "admin": {
@@ -2798,6 +2886,10 @@
       "forbidden_flag_off": "This isn't available to you yet.",
       "forbidden_passkey_required": "Save a new passkey to finish signing in.",
       "forbidden_invitation_refused": "This invitation can't be sent.",
+      "forbidden_workspace_refused": "You can't create another workspace.",
+      "forbidden_join_refused": "You can't join this workspace with this link.",
+      "forbidden_workspace_full": "This workspace has as many members as it can take.",
+      "forbidden_invite_links_off": "Invite links are turned off here.",
       "forbidden_ticket_required": "Signing up needs an invite right now.",
       "forbidden_consent_required": "Accept the updated terms to continue.",
       "forbidden_two_factor_required": "Enter the code from your authenticator app to finish signing in.",
@@ -2831,6 +2923,10 @@
       "invalid_input_invite_expired": "That invite code has expired.",
       "invalid_input_invite_used_up": "That invite code has been used up.",
       "invalid_input_invite_revoked": "That invite code is no longer valid.",
+      "invalid_input_inviteLink": "This invite link doesn't work. Ask for a new one.",
+      "invalid_input_link_expired": "This invite link has expired. Ask for a new one.",
+      "invalid_input_link_used_up": "Every place on this invite link is taken. Ask for a new one.",
+      "invalid_input_memberId": "Choose another member of this workspace.",
       "invalid_input_twoFactorCode": "That code isn't right. Check your authenticator app and try again.",
       "invalid_input_backup_code": "That backup code isn't right, or it was used already.",
       "invalid_input_two_factor_expired": "That sign-in took too long. Start again with a new sign-in code.",
@@ -2848,6 +2944,7 @@
       "invalid_input_no_cancel_scheduled": "This plan isn't set to cancel, so there is nothing to undo.",
       "invalid_input_trial_running": "This plan can't be changed during its trial. Change it once the trial ends.",
       "invalid_input_trial_ended": "Your trial no longer covers this switch, so your plan hasn't changed. Check what it costs now, then switch again.",
+      "invalid_input_discount_refused": "That discount can't be used: it ended, ran out or isn't for this purchase. You can still buy at the regular price.",
       "invalid_input_discount_active": "This plan can't be changed while a discount applies to it.",
       "invalid_input_former_provider": "Our previous payment provider still bills this plan. To cancel or change it, use the link in that provider's receipt email.",
       "invalid_input_withdrawal_closed": "No purchase is inside its withdrawal period any more, so there is nothing to withdraw from.",
@@ -2873,6 +2970,7 @@
       "not_ready_no_customer": "Nothing to show yet. This opens after your first purchase.",
       "not_ready_no_catalog": "Nothing to buy yet. This app has no plans or packs set up.",
       "not_ready_not_paid": "This isn't paid for yet. Nothing changes until it is.",
+      "not_ready_payment_declined": "Your card was declined, so your plan hasn't changed. Update your card, then try again.",
       "not_ready_not_synced": "Nothing to show yet. No credits have reached this account. Open billing to refresh, or get a credit pack.",
       "not_ready_no_budget": "AI is turned off in this demo for now.",
       "not_ready_sandbox": "This app is a demo, so this is turned off here.",
@@ -2888,6 +2986,7 @@
       "unavailable_checkout_paused": "Purchases are paused for now. Try again later.",
       "unavailable_not_launched": "Plans open soon. Nothing can be bought yet.",
       "unavailable_ai_paused": "AI features are paused for now. Try again later.",
+      "unavailable_refund_balance_low": "Your balance at the payment provider is too low for this refund, so nothing was refunded. Try again once new payments have settled there.",
       "unavailable_refund_refused": "The payment provider declined this refund, so this request refunded nothing.",
       "unavailable_provider_unsupported": "The payment provider can't do this, so nothing changed.",
       "unavailable_stalled": "This job stopped responding. Your credits were refunded.",
@@ -3079,23 +3178,25 @@
         }
       },
       "withdrawalReceipt": {
-        "subject": "We received your withdrawal from {plan}",
-        "intro": "We received your withdrawal from the {plan} contract on {at} (UTC).",
-        "next": "The plan has ended. Any refund due is sent to the original payment method within 14 days.",
-        "nextPack": "The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.",
-        "nextPackOpen": "The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days."
+        "subject": "We received your withdrawal from {item}",
+        "intro": "We received your withdrawal from the {item} contract on {at} (UTC).",
+        "plan": "The plan has ended. We refund {amount} to the original payment method within 14 days.",
+        "planOpen": "The plan has ended. Any refund due is sent to the original payment method within 14 days.",
+        "pack": "The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.",
+        "packOpen": "The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days."
       },
-      "withdrawalReceived": {
-        "subject": "Refund due: a withdrawal from {plan}",
-        "intro": "Someone withdrew from the {plan} plan on {at} (UTC). The plan and its credits have ended.",
-        "paid": "They paid {amount}.",
-        "unpaid": "No payment for it is on record. Check with your billing provider.",
-        "unknown": "What they paid and used could not be read. Look the payment up at your billing provider.",
-        "used": "At checkout they agreed to pay for what they use. They used {used} of {total} credits, so {amount} goes back.",
-        "agreed": "At checkout they agreed to pay for what they use. The plan has no credits to count, so work out the share from the days it ran.",
-        "whole": "They didn't agree at checkout to pay for what they use, so everything goes back: {amount}.",
-        "share": "Keep a share for what they used only if they agreed to that at checkout. Otherwise, refund everything.",
-        "next": "Send the refund at your billing provider by {until}. The subscription is {id}."
+      "withdrawalRefundDue": {
+        "subject": "Refund due: a withdrawal from {item}",
+        "intro": "Someone withdrew from {item} on {at} (UTC). It has ended, and a refund is left for you to send.",
+        "reasons": {
+          "partial": "Your billing provider refunds whole orders only, and only a part of this one goes back.",
+          "declined": "Your billing provider declined the refund.",
+          "unconfirmed": "Your billing provider did not confirm the refund. Check there first whether it went out, and send only what is missing.",
+          "no_consent": "They used some of it, but did not agree at checkout to pay for what they use, so everything they paid goes back.",
+          "unknown": "What goes back could not be worked out. Look the payment up at your billing provider, and keep a share for what they used only if they agreed to that at checkout."
+        },
+        "amount": "The amount is {amount}.",
+        "next": "Send it by {until}. The purchase at your billing provider is {id}."
       },
       "purchaseConfirmation": {
         "subject": "Your purchase: {item}",

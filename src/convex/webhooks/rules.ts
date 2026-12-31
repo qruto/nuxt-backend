@@ -170,6 +170,9 @@ export const vWebhookAttempt = v.object({
 /** Why an address is off: `paused` by the workspace, `gone` after a `410`, `failing` after five days with nothing received. */
 export const vWebhookOff = v.union(v.literal('paused'), v.literal('gone'), v.literal('failing'))
 
+/** Why nothing is sent to an address, as its workspace reads it: also `copied`, on a deployment that holds a copy of production's data. */
+const vWebhookSilent = v.union(...vWebhookOff.members, v.literal('copied'))
+
 /** An address as its workspace reads it. */
 export const vWebhookEndpoint = v.object({
   id: v.string(),
@@ -178,7 +181,7 @@ export const vWebhookEndpoint = v.object({
   events: v.array(v.string()),
   description: v.optional(v.string()),
   /** Set while nothing is sent to it, with why. */
-  off: v.optional(vWebhookOff),
+  off: v.optional(vWebhookSilent),
   createdAt: v.number(),
 })
 

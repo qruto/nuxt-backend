@@ -2,21 +2,24 @@ import { createHmac } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
+import type { Browser, BrowserContext, Page } from 'playwright-core'
 import vue from '@vitejs/plugin-vue'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { encodeChoice, STORAGE_COOKIE } from '../../src/convex/auth/account/consent'
 import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { authFlow, SECRET } from '../helpers/auth-flow'
+import { engine, launchBrowser } from './helpers/browser'
 
-// Passkey autofill (WebAuthn conditional mediation) in a real Chromium,
+// Passkey autofill (WebAuthn conditional mediation) in a real browser,
 // against real Better Auth: the packaged <AuthForm> and auth client, built
 // for the browser (test/fixtures/passkey-autofill), on one origin with the
-// auth routes. Chromium's virtual authenticator holds the passkey, and with
-// its UI off it answers a conditional request as soon as one is made, the
-// way a person picking the passkey from the field's autofill would. WebKit
-// has no virtual authenticator: real Safari and iOS stay a manual check.
+// auth routes. A virtual authenticator holds the passkey, and answers a
+// conditional request as soon as one is made, the way a person picking the
+// passkey from the field's autofill would. Chromium has one of its own.
+// Firefox and WebKit get Playwright's, which stands in for
+// `navigator.credentials`: the package's code runs in those browsers, their
+// own prompts and rules do not. Real Safari and iOS stay a manual check.
 
 const fixture = (file: string) => fileURLToPath(new URL(`../fixtures/passkey-autofill/${file}`, import.meta.url))
 const ADA = 'ada@example.com'
@@ -92,7 +95,7 @@ beforeAll(async () => {
   // host name, and a secure context from localhost.
   origin = `http://localhost:${(server.address() as AddressInfo).port}`
   flow = await authFlow({ build: { authOptions: { baseURL: origin } } })
-  browser = await chromium.launch()
+  browser = await launchBrowser()
 })
 
 afterAll(async () => {
@@ -104,6 +107,10 @@ afterAll(async () => {
 /** A browser context with a virtual authenticator that holds discoverable passkeys and answers without a person. */
 async function withAuthenticator(): Promise<{ context: BrowserContext, page: Page }> {
   const context = await browser.newContext()
+  if (engine !== 'chromium') {
+    await context.credentials.install()
+    return { context, page: await context.newPage() }
+  }
   const page = await context.newPage()
   const cdp = await context.newCDPSession(page)
   await cdp.send('WebAuthn.enable', { enableUI: false })
@@ -116,7 +123,7 @@ async function withAuthenticator(): Promise<{ context: BrowserContext, page: Pag
 /** The page's own state: how often the form said it signed in. */
 const signedIn = (page: Page) => page.evaluate(() => (window as unknown as PageClient).backend.signedIn)
 
-describe('passkey autofill in Chromium', () => {
+describe(`passkey autofill in ${engine}`, () => {
   it('signs in with the passkey the field offers, records it, and marks it "Last used" next time', async () => {
     const { context, page } = await withAuthenticator()
     const errors: string[] = []

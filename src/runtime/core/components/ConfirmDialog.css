@@ -5,8 +5,6 @@
  */
 @layer nuxt-backend {
   [data-confirm='dialog'] {
-    /* A modal sits over the page: an opaque surface, as the "Confirm it's you" dialog's. */
-    --confirm-surface: Canvas;
     --confirm-edge: var(--bk-edge);
 
     width: min(24rem, calc(100vw - 2rem));
@@ -16,8 +14,8 @@
     border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--confirm-edge);
     box-shadow: var(--bk-shadow-overlay);
     border-radius: var(--bk-radius);
-    background: var(--confirm-surface);
-    color: var(--bk-ink);
+    background: var(--bk-background-overlay);
+    color: var(--bk-ink-overlay);
   }
 
   [data-confirm='dialog'][open] {

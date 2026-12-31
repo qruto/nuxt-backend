@@ -177,6 +177,16 @@ export function pluralRule(count: number, locale: string | undefined = activeInt
 }
 
 /**
+ * A word as a heading writes it: its first letter a capital, by the
+ * locale's rules.
+ *
+ * @internal
+ */
+export function capitalized(word: string, locale: string | undefined = activeIntlLocale()): string {
+  return inLocale(locale, tag => word.charAt(0).toLocaleUpperCase(tag)) + word.slice(1)
+}
+
+/**
  * The name the locale gives a language, a region or a currency ("French",
  * "Euro"), or the code itself when `Intl` knows none for it.
  *

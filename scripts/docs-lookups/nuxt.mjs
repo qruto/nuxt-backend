@@ -7,6 +7,7 @@
 import { baseModuleSurface, bindingsOf, entrypoints, typeMembers } from '../lib/surface.mjs'
 import { COMPOSABLE_AREAS, tagOf } from './areas.mjs'
 import { code, codes, link, table } from './markdown.mjs'
+import { PAGES } from './paths.mjs'
 import { allComposables, apiPageOf, areaTitle, composableApi, headlessComposables, pathSlug, registeredComposables, summaryOf, tierOf } from './registry.mjs'
 import { valueExports } from './source.mjs'
 
@@ -76,7 +77,7 @@ const ALIAS_SUMMARY = {
 
 /**
  * One registered composable or helper as the composables table states it:
- * its tab, tier, summary and place in the generated API reference. The docs MCP's
+ * its tab, tier, summary and signature. The docs MCP's
  * `get-composable` answers with the same record (docs-mcp.mjs).
  */
 export function composableFacts({ name, file }) {
@@ -90,12 +91,12 @@ export function composableFacts({ name, file }) {
   }
 }
 
-/** One row per composable or helper of a list: its name, linked to its API entry when it has one, its tab, tier and summary. */
+/** One row per composable or helper of a list: its name, linked to its signature when the page has one, its tab, tier and summary. */
 function factsTable(composables) {
   return table(['Name', 'Tab', 'Tier', 'What it is'], composables.map((composable) => {
     const facts = composableFacts(composable)
     const name = code(composable.name)
-    return [facts.api ? link(name, facts.api) : name, facts.tab, facts.tier, facts.summary]
+    return [facts.api ? link(name, facts.api.slice(PAGES.composables.length)) : name, facts.tab, facts.tier, facts.summary]
   }))
 }
 
@@ -105,13 +106,14 @@ export const composablesTable = () => factsTable(registeredComposables())
 /** The components' own composables, from `#backend/headless`. */
 export const headlessTable = () => factsTable(headlessComposables())
 
-/** The base module's composables, listed apart. */
+/** The base module's composables an app gets from it, listed apart: a name this package registers is its own. */
 export function baseComposablesList() {
-  return `${codes(baseModuleSurface().composables)}.`
+  const own = new Set(registeredComposables().map(({ name }) => name))
+  return `${codes(baseModuleSurface().composables.filter(name => !own.has(name)))}.`
 }
 
 /** The member names of a composable's `Use<Name>Return` type, what it extends included, when its file names one. */
-export function returnShape(name, file) {
+function returnShape(name, file) {
   return typeMembers(file, `${name[0].toUpperCase()}${name.slice(1)}Return`)
 }
 

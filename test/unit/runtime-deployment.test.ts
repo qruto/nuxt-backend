@@ -24,7 +24,7 @@ async function policyOf(own: Record<string, unknown> | false = {}) {
   const rules = { '/**': { headers: { contentSecurityPolicy: own } } }
   const { url, siteUrl } = built.public.convex
   if (built.backendPolicy.deployment) applyConvexSecurityDefaults(rules['/**'], convexConnectSrc(url, siteUrl), convexResourceSrc(url, siteUrl))
-  securityPolicyPlugin({ hooks: { hook: (_name, run) => run(rules) } })
+  securityPolicyPlugin({ hooks: { hook: (name, run) => name === 'nuxt-security:routeRules' && run(rules) } })
   return rules['/**'].headers.contentSecurityPolicy
 }
 

@@ -60,11 +60,12 @@ On your machine, a missing key is fine: without an email key, for example, sign-
 | `billing-webhook-enabled`, `email-webhook-enabled` | The provider turned the webhook off after too many failures. `doctor --fix` turns it on again |
 | `deployment-ai-gateway-api-key` | Your app calls a model, and has no gateway to reach it through |
 | `ai-spend-limit` | A public demo has no daily AI limit, so every AI call is refused |
-| `deployment-content-safety-endpoint`, `deployment-content-safety-key`, `deployment-second-opinion-key`, `deployment-known-abuse-key` | A moderation provider has no key, so all content it should check is refused |
+| `deployment-content-safety-endpoint`, `deployment-content-safety-key`, `deployment-second-opinion-key` | A moderation provider has no key, so all content it should check is refused |
 | `ai-moderation-providers` | Images are checked without a match against known abuse material, or outside the EU although you asked for the EU |
 | `deployment-provenance-private-key`, `deployment-provenance-certificate` | Generated images can't be signed ([Label AI-generated content](/docs/build/ai/provenance#the-signing-key)) |
 | `protection-guest-jobs` | Guests may start a job, but `PROTECTION_PROOF_SECRET` is missing, so each is refused |
 | `account-deletions` | An account is still there more than a day after its deletion date. Run `npx nuxt-backend doctor --fix --prod --yes` |
+| `storage-bucket` | Only some of the four `STORAGE_` names are set, so [large files](/docs/build/data/files/large-files) don't go to your bucket |
 | `api-overrides` | Your `backend.ts` replaces a packaged function, and `api.lock.json` doesn't say so |
 
 Everything else keeps its normal weight. `deployment-auth-secret`, `deployment-site-url` and `convex-config` fail in every environment.
@@ -114,7 +115,7 @@ Where the command checks an item, its finding is named. The rest is yours.
 - [ ] The catalog is at the provider's live account, and the new `billing.generated.ts` is committed and deployed ([Go live](/docs/build/billing/setup#go-live)).
 - [ ] You bought something with a real card, and refunded it.
 - [ ] Your refund policy and terms are online.
-- [ ] If you sell to consumers in the EU, the [withdrawal button](/docs/ship/compliance/subscriptions#show-the-withdrawal-button) is on, and you know who sends the refunds.
+- [ ] If you sell to consumers in the EU, the [withdrawal button](/docs/ship/compliance/subscriptions#show-the-withdrawal-button) is on, and `notify` names who hears about [a refund to send](/docs/ship/compliance/subscriptions#when-a-refund-is-yours-to-send).
 - [ ] The [consent box](/docs/ship/compliance/subscriptions#credit-packs) for credit packs is on, and says what fits what you sell: credits or digital content.
 
 #### Webhooks
@@ -140,8 +141,9 @@ Where the command checks an item, its finding is named. The rest is yours.
 
 - [ ] Errors arrive in [Sentry](/docs/operate/monitoring#set-up-sentry), from the browser, your server and the backend (`deployment-monitoring-dsn`, `monitoring-app`).
 - [ ] An uptime service calls `/api/backend/health` ([The health endpoint](/docs/operate/monitoring#the-health-endpoint)).
+- [ ] Convex's [usage warnings](/docs/operate/monitoring#convex-usage) reach someone who reads them (`monitoring-usage-alerts`).
 - [ ] You know who may [pause](/docs/operate/flags#kill-switches) sign-ups, checkout or AI.
-- [ ] You have a [backup](/docs/operate/runbooks#back-up-restore-and-roll-back), and you restored one once.
+- [ ] An encrypted [backup](/docs/operate/runbooks#back-up-every-week) is made every week, its private key is in your password manager, and you [restored one](/docs/operate/runbooks#try-a-restore) once.
 
 #### The app
 

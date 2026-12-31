@@ -7,6 +7,8 @@ type AuthClient = AuthSession['client']
 interface Holder {
   /** The account they were read for: its id, `null` signed out, `undefined` until the first session is known. */
   account: string | null | undefined
+  /** Whether they ran for an account yet: they start with the first one that signs in (auth-read.ts). */
+  started: boolean
   /** Whether they were read for another account before. */
   changed: boolean
   /** `true` while they are read again for this one. */
@@ -27,14 +29,14 @@ const holders = new WeakMap<AuthClient, Holder>()
  * Keep a client's shared reads to the account that is signed in. Better
  * Auth reads each once and again after its own routes, none of which is a
  * sign-in: without this, a page that stays mounted through one keeps the
- * signed-out answer, or the last person's. `refetch` runs once per change
+ * last person's answer. `refetch` runs once per change
  * of account, however many components read.
  *
  * Must be called during component setup.
  */
 export function useAccountReads(auth: Pick<AuthSession, 'client' | 'user' | 'isLoading' | 'isAuthenticated'>, refetch: () => Promise<unknown>): AccountReads {
   if (import.meta.server) return { isReading: () => false, own: read => read.data }
-  const holder = holders.get(auth.client) ?? shallowReactive<Holder>({ account: undefined, changed: false, isReading: false })
+  const holder = holders.get(auth.client) ?? shallowReactive<Holder>({ account: undefined, started: false, changed: false, isReading: false })
   holders.set(auth.client, holder)
   /** The account signed in, `undefined` while that is not known. */
   const account = () => {
@@ -43,10 +45,10 @@ export function useAccountReads(auth: Pick<AuthSession, 'client' | 'user' | 'isL
   }
   watch(account, async (now) => {
     if (now === undefined || now === holder.account) return
-    const isFirst = holder.account === undefined
     holder.account = now
-    // The reads' own first fetch is this account's already; signed out, there is nothing to read.
-    holder.isReading = !isFirst && now !== null
+    // The first account's reads are its own; signed out, there is nothing to read.
+    holder.isReading = holder.started && now !== null
+    holder.started ||= now !== null
     if (!holder.isReading) return
     holder.changed = true
     await refetch()

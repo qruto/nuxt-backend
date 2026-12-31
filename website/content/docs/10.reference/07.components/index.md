@@ -100,6 +100,7 @@ This table is generated from the rows that the contract tests check. It gives ea
 | `<ProfileSettings>` | `data-profile` | `profile` | `identity`, `name`, `email`, `language`, `preferences`, `footer` | `name-saved`, `email-changed`, `error` | ready, confirm-current, pending, error |
 | `<SecuritySettings>` | `data-security` | `security` | `passkeys`, `passkey`, `two-factor`, `sessions`, `session`, `alerts`, `danger`, `footer` | `passkey-added`, `passkey-removed`, `two-factor-enabled`, `two-factor-disabled`, `session-revoked`, `sessions-revoked`, `signed-out`, `error` | ready, loading, pending, error |
 | `<AcceptInvitation>` | `data-invitation` | `invitation` | `loading`, `ready`, `accepted`, `declined`, `missing`, `error` | `accepted`, `declined`, `error` | loading, ready, pending, accepted, declined, missing, error |
+| `<JoinWorkspace>` | `data-invitation` | `invitation` | `loading`, `ready`, `joined`, `member`, `closed`, `error` | `joined`, `error` | loading, ready, refused, pending, joined, member, closed, error |
 | `<PricingTable>` | `data-pricing` | `pricing` | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `packs`, `pack`, `portal`, `error`, `footer` | `update:interval`, `checkout-opened`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` | loading, empty, soon, ready, yearly, currencies, promotion, pending, confirm-cancel, error, refused |
 | `<BillingCheckoutLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
 | `<BillingPortalLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
@@ -115,7 +116,7 @@ This table is generated from the rows that the contract tests check. It gives ea
 | `<GiftForm>` | `data-gift` | `gift` | none | `checkout-opened`, `error` | ready, loading, empty, pending, error, sent |
 | `<GiftList>` | `data-gift` | `gift` | none | none | ready, loading, empty, error |
 | `<ReferralCard>` | `data-referral` | `referral` | none | `copied`, `shared`, `error` | ready, loading, error, refused |
-| `<WorkspaceSettings>` | `data-settings` | `settings` | `workspaces`, `workspace`, `create`, `billing`, `credits`, `footer` | `workspace-created`, `workspace-switched`, `plan-canceled`, `plan-uncanceled`, `plan-resumed`, `change-canceled`, `plan-changed`, `plan-paused`, `topped-up`, `error` | ready, loading, pending, error, refused, trialing, past-due, paused, canceling, changing, confirm-cancel |
+| `<WorkspaceSettings>` | `data-settings` | `settings` | `workspaces`, `workspace`, `create`, `members`, `billing`, `credits`, `footer` | `workspace-created`, `workspace-switched`, `member-invited`, `workspace-transferred`, `workspace-left`, `plan-canceled`, `plan-uncanceled`, `plan-resumed`, `change-canceled`, `plan-changed`, `plan-paused`, `topped-up`, `error` | ready, loading, pending, error, refused, trialing, past-due, paused, canceling, changing, confirm-cancel |
 | `<Gate>` | `data-quota` | `quota` | `default`, `fallback`, `loading`, `error` | none | loading, ready, refused, error |
 | `<BackendNotices>` | none: only your slots | none | `impersonation`, `maintenance`, `past-due`, `deletion`, `low-credits`, `gift`, `announcement` | none | empty, ready |
 | `<AccessDenied>` | `data-access` | `access` | `header`, `default`, `footer` | `signed-out`, `error` | ready, pending, error |
@@ -158,8 +159,9 @@ Each component has a section on its family's page: the page that renders it, its
 | [`<ActivationChecklist>`](/docs/reference/components/account#activationchecklist) | Account | A checklist of the first tasks that lead to value, for a page of your app. |
 | [`<HowDidYouHear>`](/docs/reference/components/account#howdidyouhear) | Account | Asks one optional question after sign-up, "How did you hear about us?", with a Skip button. |
 | [`<AccountData>`](/docs/reference/components/account#accountdata) | Account | The account's data rights: download everything the app keeps about it, or delete it. |
-| [`<WorkspaceSettings>`](/docs/reference/components/workspaces#workspacesettings) | Workspaces and admin | Lists, creates and switches workspaces (`WorkspaceList`), manages the plan (`WorkspaceBilling`) and tops up credits (`WorkspaceCredits`). |
+| [`<WorkspaceSettings>`](/docs/reference/components/workspaces#workspacesettings) | Workspaces and admin | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
 | [`<AcceptInvitation>`](/docs/reference/components/workspaces#acceptinvitation) | Workspaces and admin | Where an invited person accepts or declines a workspace invitation. |
+| [`<JoinWorkspace>`](/docs/reference/components/workspaces#joinworkspace) | Workspaces and admin | What a workspace's invite link opens (`/join#<token>`). |
 | [`<AuditLog>`](/docs/reference/components/workspaces#auditlog) | Workspaces and admin | The activity trail as a list, one page at a time. |
 | [`<PricingTable>`](/docs/reference/components/billing#pricingtable) | Billing | A complete pricing table with plans, credit packs and checkout, rendered on the server. |
 | [`<BillingCheckoutLink>`](/docs/reference/components/billing#billingcheckoutlink) | Billing | A link that opens a checkout for a plan or a credit pack, for the caller's billing entity. |

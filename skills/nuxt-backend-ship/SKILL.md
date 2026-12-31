@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend-ship
-description: Testing and shipping a Nuxt app on nuxt-backend. Convex function tests with backendTest and asUser, page tests over a mock backend, the lint preset, deploying the Convex backend and the Nuxt app together with nuxt-backend deploy, the env split between the host and the deployment, pushing production and preview env with env push, the production catalog sync, doctor --prod and the launch checklist, webhooks, rate limits and custom domains. Use when writing tests, setting up CI or a host's build, deploying, preparing a production launch, rotating a secret, or debugging a production setup. Read the nuxt-backend core skill first.
+description: Testing and shipping a Nuxt app on nuxt-backend. Convex function tests with backendTest and asUser, page tests over a mock backend, the lint preset, deploying the Convex backend and the Nuxt app together with nuxt-backend deploy, the env split between the host and the deployment, pushing production and preview env with env push, the production catalog sync, doctor --prod and the launch checklist, encrypted weekly backups and restores, webhooks, rate limits and custom domains. Use when writing tests, setting up CI or a host's build, deploying, preparing a production launch, rotating a secret, or debugging a production setup. Read the nuxt-backend core skill first.
 ---
 
 # nuxt-backend: test and ship
@@ -12,8 +12,10 @@ the rules every change follows. Commands that write production run only when the
 ## Test and lint
 
 - `backendTest(schema, modules)` from `nuxt-backend/test` builds the app in
-  `convex-test`; `asUser(t, { role, workspace, agent })` signs a caller in with real claims and a
-  personal workspace; `t.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
+  `convex-test`; `asUser(t, { email, role, workspace, workspaceRole })` signs a caller in with real
+  claims and a personal workspace; `ada.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
+- Install first: `npm install -D vitest convex-test @edge-runtime/vm` for functions (environment
+  `edge-runtime`), `@nuxt/test-utils @vue/test-utils happy-dom` for pages (environment `nuxt`).
 - `plugins: [backendVitest()]` from `nuxt-backend/test-utils` in each Vitest project: it lets
   `nuxt-backend/test` run from the installed package. Page tests: `mockBackend()` beside it.
 - `backendEslint()` from `nuxt-backend/eslint` applies Convex's lint rules to `backend/`:
@@ -31,6 +33,7 @@ with a production deploy key, `CONVEX_DEPLOY_KEY`, in the host's environment (th
 the Convex dashboard). Each build pushes `backend/` and builds the app against it. Plain
 `npx convex deploy --cmd …` works too, once `AUTH_SECRET` and `SITE_URL` are set.
 
+- **In git:** `backend/_generated/`. The app imports its API from it, so a build without it fails.
 - **On the host:** `CONVEX_DEPLOY_KEY`. The build sets `NUXT_PUBLIC_BACKEND_URL`;
   `NUXT_PUBLIC_BACKEND_SITE_URL` is for a custom domain or a self-hosted deployment.
 - **On the deployment:** `AUTH_SECRET` and `SITE_URL` (required: the push fails without them),
@@ -41,8 +44,9 @@ the Convex dashboard). Each build pushes `backend/` and builds the app against i
 
 `npx nuxt-backend deploy` takes production from nothing to a passing `doctor --prod`: it finds or
 creates the production deployment, sets `BACKEND_ENVIRONMENT=production`, makes production's own
-secrets, pushes the backend, syncs the catalog, registers both webhooks, writes the app's env into the
-linked Vercel project and runs `doctor --prod`. It is safe to run again. Run `--dry-run` first.
+secrets, pushes the backend, syncs the catalog, sets Convex's usage warnings (an email, never a stop),
+registers both webhooks, writes the app's env into the linked Vercel project and runs `doctor --prod`.
+It is safe to run again. Run `--dry-run` first.
 `--sandbox` deploys a demo or staging app, with every provider in test mode.
 
 A key only the user holds (`SITE_URL`, `BILLING_ACCESS_TOKEN`, `EMAIL_API_KEY`) comes from the shell or
@@ -110,6 +114,21 @@ Never call an app compliant. The package gives facts and tools, and the user dec
 https://nuxt-backend.dev/docs/ship/compliance. For an image that matches known child abuse material, follow
 https://nuxt-backend.dev/docs/ship/compliance/moderation#known-abuse-material: never open, download or forward it.
 
+## Back up and restore
+
+`npx nuxt-backend backup init` sets up a weekly copy of production: a GitHub Actions workflow that exports the
+data, encrypts it for the public keys in `backup.pub` (committed) and keeps it five weeks. Tell the user to put
+`BACKUP_PRIVATE_KEY` from `.env.local` in a password manager and to add the `BACKUP_DEPLOY_KEY` secret on GitHub.
+Before a risky change: `npx nuxt-backend backup create --prod`.
+
+- A copy holds personal data. Never upload or commit one that is not encrypted, and never print, copy or
+  commit `BACKUP_PRIVATE_KEY`.
+- `npx nuxt-backend backup restore <file> --dry-run` opens and checks a copy and changes nothing. Without the
+  flag it replaces **everything** the dev deployment holds. Production takes `--prod --yes`, and only when the
+  user asks for that restore. It first saves the current state as `before-restore-*.zip.age`: keep that file.
+- After a restore of production: `billing resync --prod --yes`, erase again the accounts it names whose owners
+  asked for it, then `doctor --fix --prod`. https://nuxt-backend.dev/docs/operate/runbooks#restore-production
+
 ## Monitor
 
 With `@sentry/nuxt` installed and a DSN set (`MONITORING_DSN`), the module reports errors from the
@@ -157,7 +176,7 @@ unless the user asks. Overrides, rollouts, key rules and the audit trail are in
 
 - [Monitor errors and uptime](https://nuxt-backend.dev/docs/operate/monitoring): Connect Sentry to get a report when something breaks, an alert before a quota runs out, and a check that your app is up. Reach for `nuxt-backend/server`.
 - [Roll out features and pause services](https://nuxt-backend.dev/docs/operate/flags): Show a new feature to some people first, then to everyone, without a deploy. Pause sign-ups, checkout or AI with one switch when something goes wrong. Reach for `nuxt-backend/access`.
-- [Respond to incidents and restore](https://nuxt-backend.dev/docs/operate/runbooks): Find the steps for what breaks in production, from webhooks that fail to a secret that leaked. Make a backup, restore it, and undo a deploy.
+- [Respond to incidents and restore](https://nuxt-backend.dev/docs/operate/runbooks): Find the steps for what breaks in production, from webhooks that fail to a secret that leaked. Back up every week, restore a backup, and undo a deploy.
 - [Upgrade to a new version](https://nuxt-backend.dev/docs/operate/releases/upgrade): Move your app to a new release: install it, repair the project's files, check your code, then deploy.
 - [Monitor production](https://nuxt-backend.dev/docs/operate): Where to look once real people use your app: what is up, what failed, what it costs, and what to do about it.
 <!-- /generated:tasks -->

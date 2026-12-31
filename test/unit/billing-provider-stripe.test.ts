@@ -858,6 +858,24 @@ describe('stripe, beyond the suite', () => {
       await expect(down.adapter.customers.delete('cus_1')).rejects.toMatchObject({ statusCode: 500, retryable: true })
     })
 
+    it('customers.handOver changes the address while it is the last owner\'s, and leaves one somebody chose', async () => {
+      const answering = (email: string) => harness(request => request.url.pathname.endsWith('/customers/cus_1') ? { id: 'cus_1', object: 'customer', email } : undefined)
+      const theirs = answering('Ada@example.com')
+      await theirs.adapter.customers.handOver!('cus_1', { email: 'grace@example.com', name: 'Grace', from: 'ada@example.com' })
+      expect(theirs.routes()).toEqual(['GET customers/cus_1', 'POST customers/cus_1'])
+      expect(Object.fromEntries(theirs.form(-1))).toEqual({ email: 'grace@example.com' })
+      const chosen = answering('billing@acme.example')
+      await chosen.adapter.customers.handOver!('cus_1', { email: 'grace@example.com', name: 'Grace', from: 'ada@example.com' })
+      expect(chosen.routes()).toEqual(['GET customers/cus_1'])
+    })
+
+    it('customers.known tells a customer of this account from another\'s and from one deleted here', async () => {
+      expect(await harness(() => ({ id: 'cus_1', object: 'customer' })).adapter.customers.known('cus_1')).toBe(true)
+      expect(await harness(() => ({ id: 'cus_1', object: 'customer', deleted: true })).adapter.customers.known('cus_1')).toBe(false)
+      expect(await harness(() => refused(404, 'resource_missing')).adapter.customers.known('cus_1')).toBe(false)
+      await expect(harness(() => refused(401, 'api_error')).adapter.customers.known('cus_1')).rejects.toMatchObject({ statusCode: 401 })
+    })
+
     it('webhooks.ensure pins a new endpoint to the adapter\'s API version, and answers its secret only when it made it', async () => {
       const { adapter, world, form } = harness()
       const webhooks = adapter.webhooks

@@ -126,7 +126,7 @@ describe('maintenance', () => {
   test('deletes a finished AI stream after 30 days, its text with it, and one stuck in reserved after a week', async () => {
     const now = Date.now()
     const request = (streamId: string, status: 'reserved' | 'settled' | 'released', createdAt: number) => ({
-      streamId, name: 'echo', entityId: 'e', userId: 'u', args: '{}', cost: 1, externalId: streamId, status, createdAt,
+      streamId, name: 'echo', entityId: 'e', userId: 'u', args: '{}', cost: 1, externalId: streamId, status, createdAt, deleteAt: createdAt + 30 * DAY,
     })
     /** A stream with its text, and the request that made it. */
     const stream = (status: 'reserved' | 'settled', createdAt: number, text: string) => t.run(async (ctx) => {
@@ -159,6 +159,18 @@ describe('maintenance', () => {
     })
     await runPass()
     expect((await rows('invitation')).map(row => row.email).sort()).toEqual(['accepted-lately@example.com', 'canceled-lately@example.com', 'expired@example.com', 'rejected-lately@example.com'])
+  })
+
+  test('keeps a workspace\'s invite link for 30 days past its end', async () => {
+    const now = Date.now()
+    const link = (tokenHash: string, expiresAt: number) => ({ workspaceId: tokenHash, tokenHash, createdBy: 'u', createdAt: 0, expiresAt, maxUses: 5, uses: 5 })
+    await t.run(async (ctx) => {
+      await ctx.db.insert('workspaceInviteLinks', link('gone', now - 31 * DAY))
+      await ctx.db.insert('workspaceInviteLinks', link('ended', now - 29 * DAY))
+      await ctx.db.insert('workspaceInviteLinks', link('working', now + DAY))
+    })
+    await runPass()
+    expect((await t.run(ctx => ctx.db.query('workspaceInviteLinks').collect())).map(row => row.tokenHash)).toEqual(['ended', 'working'])
   })
 
   test('forgets whose address got welcome credits after a year', async () => {

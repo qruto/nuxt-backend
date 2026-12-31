@@ -43,7 +43,7 @@ const REASONS: Record<string, string[]> = {
     'billing.billTo', 'billing.resolveEntity', 'billing.multipleSubscriptions', 'billing.canGift', 'billing.checkoutDiscount',
   ],
   'Panels draws in a queue that takes credits, signed in: it streams no text, and names its model in the job.': [
-    'ai.model', 'ai.cors', 'ai.budget', 'ai.streamTimeout', 'ai.guest', 'ai.gateway', 'ai.inferenceRegion', 'ai.routes',
+    'ai.model', 'ai.cors', 'ai.budget', 'ai.streamTimeout', 'ai.streamRetention', 'ai.guest', 'ai.gateway', 'ai.inferenceRegion', 'ai.zeroDataRetention', 'ai.routes',
   ],
   'A smaller piece for a page of the app\'s own; the packaged pricing, settings and legal pages have the same thing.': [
     'BillingCheckoutLink', 'BillingPortalLink', 'LegalDetail', 'LegalVersion',

@@ -38,8 +38,8 @@ vi.mock('#hub/convex-cli', () => ({
   }),
 }))
 
-/** Production's site, healthy, unless `open` makes its health endpoint show its detail to anyone, or `health` is off (404). */
-const site = vi.hoisted(() => ({ open: false, health: true, asked: [] as string[] }))
+/** Production's site, healthy, unless `open` makes its health endpoint show its detail to anyone, or `health` is off (404). `proxy` answers its sign-in proxy. */
+const site = vi.hoisted(() => ({ open: false, health: true, proxy: false, asked: [] as string[] }))
 
 function siteAnswer(url: URL, init: RequestInit | undefined): Response {
   site.asked.push(`${init?.method ?? 'GET'} ${url.pathname}`)
@@ -51,6 +51,8 @@ function siteAnswer(url: URL, init: RequestInit | undefined): Response {
       })
     case '/settings':
       return new Response(null, { status: 302, headers: { location: '/login' } })
+    case '/api/auth/ok':
+      return site.proxy ? json({ ok: true }) : new Response('not found', { status: 404 })
     case '/api/backend/health':
       if (!site.health) return new Response('not found', { status: 404 })
       return json(site.open ? { status: 'ok', capabilities: { auth: 'live' }, detail: { auth: { reason: 'x', missingEnv: [], top: null } } } : { status: 'ok', capabilities: { auth: 'live' } })
@@ -77,6 +79,7 @@ beforeEach(() => {
   deployed.posture = HEALTHY
   site.open = false
   site.health = true
+  site.proxy = false
   site.asked = []
   for (const name of MACHINE_ENV) vi.stubEnv(name, undefined)
   rootDir = mkdtempSync(join(tmpdir(), 'doctor-posture-'))
@@ -168,7 +171,7 @@ describe('production\'s environment and sender', () => {
 describe('production\'s email, as it reports it', () => {
   it('fails a sender domain the account lacks, and a key the provider refuses', async () => {
     deployed.posture = { sender: { domain: 'acme.dev' }, provider: { access: 'full', domain: 'absent' } }
-    expect((await doctor())['email-sender-domain']).toMatchObject({ status: 'fail', message: expect.stringContaining('acme.dev is not a domain') })
+    expect((await doctor())['email-sender-domain']).toMatchObject({ status: 'fail', message: expect.stringContaining('acme.dev is not a domain'), fix: expect.stringContaining('email sync --prod --yes') })
     vi.mocked(console.log).mockClear()
     deployed.posture = { sender: { domain: 'acme.dev' }, provider: { access: 'refused', reason: 'validation_error' } }
     expect((await doctor())['email-sender-domain']).toMatchObject({ status: 'fail', message: expect.stringContaining('validation_error') })
@@ -277,6 +280,21 @@ describe('production\'s site', () => {
   })
 })
 
+describe('the backend URL this shell lacks', () => {
+  it('warns until the live site\'s sign-in proxy reaches the deployment, which settles it', async () => {
+    // A host's build holds a deploy key and no URL.
+    writeFileSync(join(rootDir, '.env.local'), '')
+    vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:prod-slug-42|key')
+    writeFileSync(join(rootDir, 'nuxt.config.ts'), 'export default {}\n')
+    expect((await doctor())['backend-site-url']).toMatchObject({ status: 'warn' })
+    vi.mocked(console.log).mockClear()
+    site.proxy = true
+    const findings = await doctor()
+    expect(findings['site-auth-proxy']).toMatchObject({ status: 'pass' })
+    expect(findings['backend-site-url']).toBeUndefined()
+  })
+})
+
 describe('the catalog against its production ids', () => {
   beforeEach(() => {
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), `export default {
@@ -359,9 +377,11 @@ describe('billing\'s launch on production', () => {
     expect(findings['billing-launch']!.fix).toContain('env push --prod')
     expect(findings['billing-launch']!.fix).toContain('billing sync --prod')
     expect(findings['billing-launch']!.fix).toContain('npx convex run --prod backend:startFreePlan')
-    for (const id of ['deployment-billing-access-token', 'deployment-billing-webhook-secret', 'billing-access']) {
+    for (const id of ['deployment-billing-access-token', 'deployment-billing-webhook-secret']) {
       expect(findings[id], id).toMatchObject({ status: 'warn', message: expect.stringContaining('billing is not launched yet') })
     }
+    // Production's own names say it, so this shell's don't say it again.
+    for (const id of ['billing-access', 'billing-webhook-secret']) expect(findings[id], id).toBeUndefined()
     expect(Object.values(findings).filter(found => found.status === 'fail')).toEqual([])
     // It leads the billing findings, where status reads the capability's first.
     expect(Object.values(findings).find(found => found.capability === 'billing')!.id).toBe('billing-launch')

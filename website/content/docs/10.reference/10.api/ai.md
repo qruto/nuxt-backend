@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/ai"
-description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 44 more."
+description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 49 more."
 kind: reference
 navigation:
   title: "nuxt-backend/ai"
@@ -296,7 +296,7 @@ interface JobContext {
 }
 ```
 
-Uses [`StepResult`](#stepresult), [`JobProgress`](/docs/reference/api/composables#usejob), [`JobChargeOptions`](#jobchargeoptions).
+Uses [`StepResult`](#stepresult), [`JobChargeOptions`](#jobchargeoptions).
 
 ### StepResult
 
@@ -335,18 +335,26 @@ interface JobStepContext {
   model: (model?: LanguageModel) => LanguageModelV4 // The model to call
   // The image model to call with the AI SDK's `generateImage`
   image: (model?: AiImageModel) => ImageModelV4
+  // The video model to call with the AI SDK's `experimental_generateVideo`
+  video: (model?: AiVideoModel) => VideoModelV4
+  // The text-to-speech model to call with the AI SDK's `generateSpeech`
+  speech: (model?: AiSpeechModel) => SpeechModelV4
+  // The speech-to-text model to call with the AI SDK's `transcribe`
+  transcription: (model?: AiTranscriptionModel) => TranscriptionModelV4
   signal: AbortSignal // Aborted when the step's `timeout` runs out
-  // Settings to spread into `generateText`, `streamText` or `generateImage`
+  // Settings to spread into the AI SDK's call
   callSettings: { maxRetries: 0, abortSignal: AbortSignal }
   // The job it runs for, which attempt this is, and who it is for: its `owner`, the billing
   // entity that pays, and `userId`, the account that started it, when somebody signed in did
   job: StepJob
   // Store an image a model made
   storeImage: (file: GeneratedImage, options?: StoreImageOptions) => Promise<Id<'_storage'>>
+  // Store a video or an audio file a model made
+  storeMedia: (file: GeneratedImage, options?: Pick<StoreImageOptions, 'inputs'>) => Promise<Id<'_storage'>>
 }
 ```
 
-Uses [`AiImageModel`](#aiimagemodel), [`StoreImageOptions`](#storeimageoptions).
+Uses [`AiImageModel`](#aiimagemodel), [`AiVideoModel`](#aivideomodel), [`AiSpeechModel`](#aispeechmodel), [`AiTranscriptionModel`](#aitranscriptionmodel), [`StoreImageOptions`](#storeimageoptions).
 
 ### JobStepDefinition
 
@@ -354,7 +362,7 @@ A step of a job.
 
 ```ts
 interface JobStepDefinition<Args extends PropertyValidators, Result> {
-  model?: LanguageModel // The model its calls go to, a language or an image model's id
+  model?: LanguageModel // The model its calls go to, by its id, whatever it makes
   timeout?: number // How long its model calls may run
   args: Args
   handler: (ctx: GenericActionCtx<GenericDataModel> & JobStepContext, args: ObjectType<Args>) => Promise<Result>
@@ -362,6 +370,31 @@ interface JobStepDefinition<Args extends PropertyValidators, Result> {
 ```
 
 Uses [`JobStepContext`](#jobstepcontext).
+
+### Job
+
+A job as `getJob` reads it, for `useJob`.
+
+```ts
+interface Job {
+  id: string
+  kind: string
+  status: 'failed' | 'canceled' | 'running' | 'queued' | 'done'
+  waitingOn?: 'owner' | 'paused' | 'line'
+  position?: number | null
+  estimatedWait?: number
+  progress?: JobProgress
+  result?: unknown
+  error?: Record<string, unknown> // Why it failed, as a catalog error payload
+  joinedAt: number
+  startedAt?: number
+  endedAt?: number
+  canCancel: boolean // Whether the caller may cancel it
+  provenance?: JobProvenance // What made its result
+  charged: number // The credits it was charged so far
+  free: boolean // Put in line `{ free: true }`
+}
+```
 
 ### CancelOptions
 
@@ -440,7 +473,7 @@ interface JobQueue {
 }
 ```
 
-Uses [`JobDefinition`](#jobdefinition), [`JobStepDefinition`](#jobstepdefinition), [`EnqueueOptions`](#enqueueoptions), [`CancelOptions`](#canceloptions), [`Job`](/docs/reference/api/composables#usejob), [`ModerationInput`](#moderationinput).
+Uses [`JobDefinition`](#jobdefinition), [`JobStepDefinition`](#jobstepdefinition), [`EnqueueOptions`](#enqueueoptions), [`CancelOptions`](#canceloptions), [`Job`](#job), [`ModerationInput`](#moderationinput).
 
 ### KnowledgeDocument
 
@@ -452,7 +485,7 @@ interface KnowledgeDocument {
   title: string
   // `pending` while its passages are embedded, `ready` once it is found, `failed` when it could
   // not be
-  status: 'failed' | 'pending' | 'ready'
+  status: 'failed' | 'ready' | 'pending'
   addedBy: string // The member who added it
   createdAt: number // When it was added, in ms
 }
@@ -517,6 +550,32 @@ interface Knowledge {
 
 Uses [`KnowledgeDocument`](#knowledgedocument), [`KnowledgePassage`](#knowledgepassage).
 
+### AiVideoModel
+
+A video model.
+
+```ts
+type AiVideoModel
+  = string
+  | Exclude<Parameters<typeof experimental_generateVideo>[0]['model'], string>
+```
+
+### AiSpeechModel
+
+A text-to-speech model.
+
+```ts
+type AiSpeechModel = string | Exclude<SpeechModel, string>
+```
+
+### AiTranscriptionModel
+
+A speech-to-text model.
+
+```ts
+type AiTranscriptionModel = string | Exclude<TranscriptionModel, string>
+```
+
 ### ModerationProvider
 
 A provider that scores content in the shared categories.
@@ -534,6 +593,21 @@ interface ModerationProvider {
 ```
 
 Uses [`ModerationCategory`](#moderationcategory).
+
+### KnownAbuseProvider
+
+A known-abuse hash match of the app's own.
+
+```ts
+interface KnownAbuseProvider {
+  kind: 'known-abuse'
+  id: string
+  env: readonly string[] // The deployment env names it needs
+  region?: string
+  // Compare one image with the list
+  match: (image: ModerationImage, env: ProviderEnv) => Promise<{ … }>
+}
+```
 
 ### ModerationCategory
 
@@ -648,7 +722,7 @@ interface ModerationOptions {
   // A provider asked only when a score sits just under its threshold
   secondOpinion?: SecondOpinion
   // A known-abuse hash match, run on every image before any other provider sees it
-  knownAbuse?: KnownAbuse
+  knownAbuse?: KnownAbuseProvider
   // The score, from 0 to 1, at or above which a shared category flags
   thresholds?: Partial<Record<ModerationCategory, number>>
   // Your moderation policy's version, named in every statement of reasons
@@ -664,7 +738,7 @@ interface ModerationOptions {
 }
 ```
 
-Uses [`ModerationCategory`](#moderationcategory).
+Uses [`KnownAbuseProvider`](#knownabuseprovider), [`ModerationCategory`](#moderationcategory).
 
 ### TokenPriceTable
 
@@ -768,6 +842,7 @@ type ReportReason
   | 'spam'
   | 'intimate'
   | 'child_abuse'
+  | 'copyright'
   | 'illegal'
   | 'other'
 ```
@@ -779,7 +854,3 @@ AI, the `ai` key of `defineBackend`.
 ```ts
 type AiOptions = Omit<SetupAiConfig, 'audit' | 'billing' | 'hooks' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 ```
-
-## Also exported
-
-[`Job`](/docs/reference/api/composables#usejob).

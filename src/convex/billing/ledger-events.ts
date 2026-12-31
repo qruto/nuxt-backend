@@ -23,7 +23,7 @@ import type { ProviderOrder, Refund, ProviderSubscription } from './providers/re
 import { BillingHttpError } from './providers/types.js'
 import type { createRefunds } from './refunds.js'
 import type { RewardOrders } from './referral-orders.js'
-import { type BillingSubscription, LIVE_STATUSES } from './reads.js'
+import { type BillingSubscription, isHeld } from './reads.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { BillingEvent, BillingEventHook } from './types/setup.js'
 
@@ -177,7 +177,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
 
   /** Whether another plan of the entity's runs at the provider the app sells through, the free one aside. */
   const holdsAnother = async (ctx: RunWriteCtx, { entityId, subscriptionId }: PendingEffect): Promise<boolean> =>
-    (await reads.ownSubscriptions(ctx, entityId)).some(other => other.id !== subscriptionId && other.productId !== freePlan?.productId && other.endedAt === null && LIVE_STATUSES.has(other.status))
+    (await reads.ownSubscriptions(ctx, entityId)).some(other => other.id !== subscriptionId && other.productId !== freePlan?.productId && isHeld(other))
 
   /**
    * Whether an effect's news is not so: a late one's that is {@link OVERTAKEN},
@@ -231,6 +231,12 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const { kind, subscriptionId } = effect
     if (kind === 'subscription.ended' || subscriptionId === undefined || !await cancelIf(subscriptionId, status => status !== 'ended')) return
     logBackend('warn', 'billing.extra_subscription_ended', `Subscription ${subscriptionId} of billing entity ${effect.entityId} started beside a paid one: from a checkout opened before that one was paid, or taken again in the provider's portal. It was cancelled at ${effect.provider}, and what was paid for it is refunded.`)
+  }
+
+  /** A subscription's charge, paid: a yearly plan's months of the period it pays for start, as a renewal's wait for it. */
+  const startPaidPeriod = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const { subscription } = await recordsOf(ctx, effect)
+    if (subscription && !subscription.extra) await cycle.startCycle(ctx as QueueCtx, effect.entityId, subscription.productId)
   }
 
   /** What was paid for an extra subscription, refunded whole. Tried again until the provider took it; one refunded already is done. */
@@ -379,7 +385,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       'subscription.created': { ...subscription, reminder: bind(remindRenewal), extra: bind(noteExtra) },
       'subscription.renewed': { ...subscription, reminder: bind(remindRenewal) },
       ...Object.fromEntries(['activated', 'plan_changed', 'past_due', 'recovered', 'paused', 'resumed', 'canceled', 'uncanceled', 'change_scheduled', 'change_canceled', 'ended'].map(kind => [`subscription.${kind}`, subscription])),
-      'order.paid': { consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift), refund: bind(refundExtra), extra: bind(noteExtra) },
+      'order.paid': { credits: bind(startPaidPeriod), consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift), refund: bind(refundExtra), extra: bind(noteExtra) },
       'order.named': { confirmation: bind(confirmPurchase) },
       'order.refunded': reversal,
       'order.disputed': reversal,
@@ -693,6 +699,24 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     return { subscriptions: subscriptions.filter(ours), orders: orders.filter(ours) }
   }
 
+  /**
+   * {@link readCustomer}, or `null` where the provider does not know the
+   * customer: one of another account than `BILLING_ACCESS_TOKEN`'s, or one
+   * deleted there. Stripe refuses to list for such a customer, and the
+   * others answer with nothing, which would read as a customer who never
+   * paid.
+   */
+  const readKnownCustomer = async (ctx: RunWriteCtx, entityId: string, customerId: string): Promise<Awaited<ReturnType<typeof readCustomer>> | null> => {
+    const read = await readCustomer(ctx, entityId, customerId).catch((error: unknown) => {
+      if (error instanceof BillingHttpError && !error.retryable) return error
+      throw error
+    })
+    if (!(read instanceof BillingHttpError) && read.subscriptions.length + read.orders.length > 0) return read
+    if (!await adapter.client().customers.known(customerId)) return null
+    if (read instanceof BillingHttpError) throw read
+    return read
+  }
+
   /** Log the orders a resync could tell no entity of, with no record of the app's: those naming none, paid by a customer of several, and those of a customer it could link to nobody. */
   const logUnclaimed = async (ctx: RunWriteCtx, entityId: string, orders: ProviderOrder[]): Promise<void> => {
     const linked = await ctx.runQuery(records.customerOf, { entityId, provider: adapter.name }) !== null
@@ -708,12 +732,15 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * orders as the provider holds them now, applied to the records as reads
    * under a delivery id of their own, quietly (nothing goes into the outbox:
    * the app heard of them when they happened), then the monthly cycle of the
-   * plan that runs. Whether the entity has a customer at the provider:
-   * without one nothing was read there.
+   * plan that runs. `unlinked` for an entity with no customer at the
+   * provider, of whom nothing was read there; `unknown` for one whose
+   * customer the provider does not know, whose records are left as they are.
    */
-  const rebuildSubscriptions = async (ctx: RunWriteCtx, entityId: string): Promise<boolean> => {
+  const rebuildSubscriptions = async (ctx: RunWriteCtx, entityId: string): Promise<'synced' | 'unlinked' | 'unknown'> => {
     const customerId = await resyncCustomer(ctx, entityId)
-    const { subscriptions, orders } = customerId ? await readCustomer(ctx, entityId, customerId) : { subscriptions: [], orders: [] }
+    const read = customerId ? await readKnownCustomer(ctx, entityId, customerId) : { subscriptions: [], orders: [] }
+    if (!read) return 'unknown'
+    const { subscriptions, orders } = read
     if (subscriptions.length > 0 || orders.length > 0) {
       const startedAt = Date.now()
       await ctx.runMutation(pipeline.applyDelivery, { provider: adapter.name, deliveryId: `resync:${entityId}:${startedAt}`, receivedAt: startedAt, type: 'resync', events: [], reads: resyncReads(adapter.name, { subscriptions, orders }, startedAt), catalog, quiet: true })
@@ -721,7 +748,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     }
     const running = (await reads.ownSubscriptions(ctx, entityId)).find(subscription => ['trialing', 'active', 'past_due'].includes(subscription.status))
     if (running) await cycle.startCycle(ctx as QueueCtx, entityId, running.productId)
-    return customerId !== null
+    return customerId ? 'synced' : 'unlinked'
   }
 
   return { runBillingEffects, webhookHandler, rebuildSubscriptions, readSubscription, finishCheckout, askCheckout, cycle: cycle.cycle }

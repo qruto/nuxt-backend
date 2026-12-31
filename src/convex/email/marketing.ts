@@ -44,7 +44,9 @@ export interface EmailBroadcast {
 export interface EmailMarketing {
   /** Segments: the groups a broadcast is sent to. A contact is one record however many segments it is in. */
   segments: {
+    /** Make a segment. */
     create: (input: { name: string }) => Promise<{ id: string }>
+    /** Every segment. */
     list: () => Promise<EmailSegment[]>
     /** Delete a segment; its contacts stay. */
     remove: (id: string) => Promise<void>
@@ -75,6 +77,7 @@ export interface EmailMarketing {
      * the people who left that topic.
      */
     create: (input: { segmentId: string, subject: string, html: string, text?: string, topicId?: string, from?: string, replyTo?: string, previewText?: string, name?: string }) => Promise<{ id: string }>
+    /** Every broadcast, drafts included. */
     list: () => Promise<EmailBroadcast[]>
     /** Send a draft, now or at `scheduledAt` (epoch milliseconds). */
     send: (id: string, options?: { scheduledAt?: number }) => Promise<void>

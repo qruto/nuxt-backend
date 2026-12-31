@@ -25,8 +25,8 @@ interface ConsentsApi {
 
 /**
  * Whether a route is one the redirect leaves alone: the first run itself, a
- * workspace invitation being accepted, and the pages of a sign-in, an
- * invitation or a kept account.
+ * workspace invitation being answered (`/accept-invitation`, `/join`), and
+ * the pages of a sign-in, an access invitation or a kept account.
  */
 export function leavesAlone(path: string, own: ReadonlyArray<string | null>): boolean {
   const here = path.replace(/\/+$/, '') || '/'
@@ -51,7 +51,7 @@ function watchAccount({ nuxtApp, router }: WatchOnboarding): void {
     const onboarding = useOnboarding()
     const welcome = usePagePath('welcome')
     const login = usePagePath('login')
-    const alone = [welcome, usePagePath('acceptInvitation'), login, usePagePath('invite'), usePagePath('waitlist'), usePagePath('keepAccount')]
+    const alone = [welcome, usePagePath('acceptInvitation'), usePagePath('join'), login, usePagePath('invite'), usePagePath('waitlist'), usePagePath('keepAccount')]
     const account = useApiNamespace<ConsentsApi>('account')
     const consents = useLiveQuery(account?.getConsents, () => (isSignedIn.value ? {} : 'skip'))
 

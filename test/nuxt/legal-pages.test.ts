@@ -4,7 +4,7 @@ import { defineComponent, h, ref } from 'vue'
 import { clearNuxtData, useRuntimeConfig } from '#imports'
 import { HEALTH_ROUTE } from '#hub/constants'
 import { LABELS } from '#hub/labels'
-import { BROWSER_STORAGE } from '../../src/convex/auth/account/legal'
+import { BROWSER_STORAGE, SUBPROCESSORS } from '../../src/convex/auth/account/legal'
 import { encodeChoice } from '../../src/convex/auth/account/consent'
 import { coolDown, coolingDown } from '../../src/runtime/billing/components/upgrade-prompt'
 import { writeStorageChoice } from '../../src/runtime/auth/utils/storage-choice'
@@ -25,7 +25,7 @@ import { registerComponents } from '../helpers/register-components'
 // The pages render the public tables by name, as an app's same-named component would replace them.
 await registerComponents('LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration')
 
-let health: { status: string, capabilities: Record<string, string>, merchant?: string, withdrawal?: true, moderation?: string[], uses?: string[] } | null = null
+let health: { status: string, capabilities: Record<string, string>, merchant?: string, bucket?: string, withdrawal?: true, moderation?: string[], uses?: string[] } | null = null
 registerEndpoint(HEALTH_ROUTE, () => {
   const answer = health ?? { status: 'failing', capabilities: { data: 'failing' } }
   return new Response(JSON.stringify(answer), { status: answer.status === 'failing' ? 503 : 200, headers: { 'content-type': 'application/json' } })
@@ -83,6 +83,18 @@ describe('the privacy page', () => {
     const terms = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
     expect(terms.text()).toContain(LABELS.legal.terms.ai)
     expect(terms.text()).not.toContain('Polar')
+  })
+
+  it('lists the company whose bucket holds large files, once the backend names one', async () => {
+    const bucketRow = async () => (await mountSuspended(LegalDocument, { props: { page: 'subprocessors' } })).find('[data-processor="bucket"]')
+    health!.bucket = 'r2'
+    expect((await bucketRow()).text()).toContain('Cloudflare R2')
+    expect((await bucketRow()).find('a').attributes('href')).toBe(SUBPROCESSORS.bucket.agreement)
+    clearNuxtData('backend-legal-health')
+    health!.bucket = 's3'
+    const amazon = await bucketRow()
+    expect(amazon.text()).toContain('Amazon S3')
+    expect(amazon.find('a').exists()).toBe(false)
   })
 
   it('lists the bot check BotID runs on the app\'s server, though the deployment has no secret for it', async () => {

@@ -20,8 +20,8 @@ export interface ProviderRequest {
 /** The most bytes an invoice the package reads may have: 5 MB. */
 export const INVOICE_MAX_BYTES = 5 * 1024 * 1024
 
-/** How a client waits, and who hears why a request failed. */
-type ClientOptions = Pick<BillingProviderOptions, 'timeoutMs' | 'onRefusal'>
+/** How a client waits, who hears why a request failed, and how a provider with error bodies of its own names a refusal (`codeOf`: else {@link errorCodeOf}). */
+type ClientOptions = Pick<BillingProviderOptions, 'timeoutMs' | 'onRefusal'> & { codeOf?: (body: unknown) => string | undefined }
 
 /** A JSON client bound to one provider's base URL and credentials. */
 export type ProviderCall = <T = unknown>(operation: string, request: ProviderRequest) => Promise<T>
@@ -58,11 +58,11 @@ function encodedBody(body: unknown): { body?: string, headers: Record<string, st
  * asks for, server side only, for the code that paces many requests. The
  * body itself goes to `onRefusal` alone, never on the error.
  */
-async function refusalOf(provider: BillingProviderName, operation: string, response: Response, onRefusal: BillingProviderOptions['onRefusal']): Promise<BillingHttpError> {
+async function refusalOf(provider: BillingProviderName, operation: string, response: Response, { onRefusal, codeOf = errorCodeOf }: ClientOptions): Promise<BillingHttpError> {
   const body = await response.text().catch(() => '')
   let code: string | undefined
   try {
-    code = errorCodeOf(JSON.parse(body))
+    code = codeOf(JSON.parse(body))
   }
   catch {
     // No JSON body: the status says enough.
@@ -164,7 +164,7 @@ export function providerClient(
         body: encoded.body,
         ...(signal ? { signal } : {}),
       })
-      if (!response.ok) throw await refusalOf(provider, operation, response, options.onRefusal)
+      if (!response.ok) throw await refusalOf(provider, operation, response, options)
       return answerOf<T>(provider, operation, response, request.binary)
     })
   }
@@ -320,6 +320,11 @@ export function strs(value: unknown): string[] {
 /** Whether a listed endpoint's URL is `url`, a trailing slash aside. */
 export function sameUrl(listed: unknown, url: string): boolean {
   return typeof listed === 'string' && listed.replace(/\/+$/, '') === url.replace(/\/+$/, '')
+}
+
+/** Whether a customer's address is this one, letter case aside. */
+export function sameAddress(held: unknown, address: string | null): boolean {
+  return typeof held === 'string' && held.toLowerCase() === address?.toLowerCase()
 }
 
 /** A field read as a finite number, or `null`. */

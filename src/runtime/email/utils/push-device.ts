@@ -173,7 +173,7 @@ type InApp = <T>(run: () => T) => T
 /** The session's client. */
 type LoadSession = () => Promise<{ useBetterAuth: () => { session: { value: SessionState } } }>
 
-const loadSession: LoadSession = () => import('nuxt-convex-module/better-auth/client')
+const loadSession: LoadSession = () => import('../../auth/utils/base-session')
 
 /** Note the person signed in as the one who turned push on here, once `subscribePush` took the device. */
 export async function claimDevicePush(owner: RemovableRef<PushOwner | null>, inApp: InApp, load: LoadSession = loadSession): Promise<void> {

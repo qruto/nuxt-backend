@@ -7,8 +7,7 @@ import { frontmatter } from '../../scripts/lib/frontmatter.mjs'
 import { expandForAgents } from '../shared/agent-markdown'
 import type { AgentPage } from '../shared/agent-surfaces'
 import { DOCS_SOURCES } from '../shared/docs-routes'
-import { changingNote, FEATURE_MAP, isChanging, isPlanned, PLANNED_NOTE } from '../shared/planned'
-import { statusBadge } from '../utils/nav-badges'
+import { EXPERIMENTAL_BADGE } from '../utils/nav-badges'
 import { wrapPmBlocks } from '../shared/pm-blocks'
 
 // What the build adds to every docs page as it parses it (Nuxt Content's
@@ -19,14 +18,9 @@ import { wrapPmBlocks } from '../shared/pm-blocks'
 //   get the text they stand for. The page's header (version, tab, kind,
 //   status and keys) opens the Markdown agents read, not the stored page,
 //   which search indexes (`openTwin`, server/plugins/agent-surfaces.ts).
-// - The navigation's badge, from `status: experimental`, `planned` or
-//   `changing`, so the page contract's one field drives both the chip and
-//   the badge (the chrome hoists it to where the surface starts,
-//   utils/nav-badges.ts).
-// - A planned or changing page's callout, first in its body
-//   (shared/planned.ts): the page shows it, the site's search indexes it and
-//   the twin prints it, so a reader who lands from any of them knows the
-//   feature is not built yet, or that the code still has the previous API.
+// - The navigation's badge, from `status: experimental`, so the page
+//   contract's one field drives both the chip and the badge (the chrome
+//   hoists it to where the surface starts, utils/nav-badges.ts).
 // - A checklist's boxes, hidden from screen readers: Markdown draws `- [ ]` as
 //   an input that is disabled and has no name, and the item's own text says
 //   all there is.
@@ -99,35 +93,11 @@ function stampModifiedAt(page: Record<string, unknown>, date: string): void {
   page.meta = { ...(page.meta as Record<string, unknown> | undefined), modifiedAt: date }
 }
 
-/** Badge a page's navigation entry when it documents the experimental tier, or what is planned. */
+/** Badge a page's navigation entry when it documents the experimental tier. */
 export function badgeStatus(page: Record<string, unknown>): void {
-  const badge = statusBadge(page.status)
-  if (!badge || page.navigation === false) return
+  if (page.status !== 'experimental' || page.navigation === false) return
   const navigation = typeof page.navigation === 'object' && page.navigation ? page.navigation : {}
-  page.navigation = { ...navigation, badge }
-}
-
-/** The callout a planned page opens with, as a parsed node. */
-export const PLANNED_CALLOUT = ['callout', { icon: 'i-pixelarticons-tools', color: 'neutral' }, ['p', {}, ['strong', {}, 'Planned.'], ` ${PLANNED_NOTE} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what is built.']] as const
-
-/** The callout a changing page opens with, as a parsed node, naming the unit that brings the code to it. */
-export const changingCallout = (unit: string) => ['callout', { icon: 'i-pixelarticons-sync', color: 'warning' }, ['p', {}, ['strong', {}, 'Changing.'], ` ${changingNote(unit)} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what each unit changes.']] as const
-
-/** The callout a page's release marker opens it with, if it has one. */
-function markerCallout(page: { status?: unknown, changedBy?: unknown }): readonly unknown[] | undefined {
-  if (isPlanned(page)) return PLANNED_CALLOUT
-  if (isChanging(page)) return changingCallout(typeof page.changedBy === 'string' ? page.changedBy : 'its unit')
-  return undefined
-}
-
-/** Open a planned or changing page's body with its callout, in place. Safe to run twice. */
-function noteMarker(page: Record<string, unknown> & { body?: unknown }): void {
-  const callout = markerCallout({ status: page.status, changedBy: page.changedBy })
-  if (!callout) return
-  const body = page.body as { type?: unknown, value?: unknown } | undefined
-  if (body?.type !== 'minimark' || !Array.isArray(body.value)) return
-  if (JSON.stringify(body.value[0]) === JSON.stringify(callout)) return
-  body.value.unshift(structuredClone(callout))
+  page.navigation = { ...navigation, badge: EXPERIMENTAL_BADGE }
 }
 
 /**
@@ -139,7 +109,7 @@ function noteMarker(page: Record<string, unknown> & { body?: unknown }): void {
  */
 export function readDocsPages(content: string): AgentPage[] {
   return docsFiles(content, DOCS_SOURCES).map(({ file, stem, route }): AgentPage => {
-    const { title, description, kind, status, changedBy } = frontmatter(readFileSync(join(content, file), 'utf8'))
+    const { title, description, kind, status } = frontmatter(readFileSync(join(content, file), 'utf8'))
     return {
       route,
       stem,
@@ -147,7 +117,6 @@ export function readDocsPages(content: string): AgentPage[] {
       ...(description ? { description } : {}),
       ...(kind ? { kind } : {}),
       ...(status ? { status } : {}),
-      ...(changedBy ? { changedBy } : {}),
     }
   })
 }
@@ -191,7 +160,6 @@ export function enrichPage(page: Record<string, unknown> & { body?: unknown }, d
   const nodes = (page.body as { value?: unknown } | undefined)?.value
   hideTaskBoxes(nodes)
   labelTables(nodes)
-  noteMarker(page)
   badgeStatus(page)
   if (date) stampModifiedAt(page, date)
 }

@@ -16,9 +16,9 @@ import type { BillingProviderName, ProviderEnvironment, BillingHttpError } from 
  */
 export interface BillingCapabilities {
   /**
-   * `until-date`: a pause always carries the date it ends (Polar: a paused
-   * collection resumes at a date). `until-resumed`: paused until a call
-   * resumes it (Dodo, Creem). `none`: no pause under Stripe Managed Payments.
+   * `until-date`: from the end of the period paid for until a date, which a
+   * pause always carries (Polar, Dodo). `until-resumed`: at once, until a
+   * call resumes it (Creem). `none`: no pause under Stripe Managed Payments.
    */
   pause: 'none' | 'until-resumed' | 'until-date'
   /** `partial`: any amount up to the order's (Polar, Stripe, Dodo). `full`: the whole transaction only (Creem, `POST /v1/refunds { transaction_id }`). */
@@ -336,6 +336,15 @@ export interface BillingProvider {
      * checkout and throws `BillingUnsupportedError`.
      */
     create: (entity: ProviderEntity, idempotencyKey: string) => Promise<{ id: string }>
+    /**
+     * Put a workspace's new owner on its customer in place of the account at
+     * `from`, so receipts and the portal are theirs: Polar the owner member
+     * of a team (`PATCH /v1/customers/{id}/members/{id}`), Stripe the
+     * customer's email. An address that was never `from`'s, one kept for the
+     * company's invoices say, is left as it is; so is the payment method.
+     * Absent on Dodo and Creem, which know a customer by the address.
+     */
+    handOver?: (customerId: string, owner: { email: string, name?: string, from: string | null }) => Promise<void>
     /** Delete the customer for an account's erasure, where `capabilities.erasure`: Polar `DELETE /v1/customers/{id}?anonymize=true`, Stripe `DELETE /v1/customers/{id}`. Dodo and Creem throw `BillingUnsupportedError`. */
     delete: (customerId: string) => Promise<void>
     /**
@@ -347,11 +356,11 @@ export interface BillingProvider {
      */
     deleteByEntity?: (entityId: string) => Promise<void>
     /**
-     * Whether the provider knows a customer by its id: Polar
-     * `GET /v1/customers/{id}`, `false` on a 404. What `doctor`
-     * checks the linked customers with. Absent elsewhere.
+     * Whether the provider knows a customer by its id: `false` for one of
+     * another account's, and for one deleted there. What `doctor` and
+     * `billing resync` check the linked customers with.
      */
-    known?: (customerId: string) => Promise<boolean>
+    known: (customerId: string) => Promise<boolean>
     /**
      * The customer's address, `null` for a customer the provider does not
      * know: Dodo `GET /customers/{id}`, Creem `GET /v1/customers`. Only
@@ -373,9 +382,9 @@ export interface BillingProvider {
   /**
    * Change the product. Answers the subscription as it is after the call,
    * which the caller applies like a refetch: the plan shows without waiting
-   * for the delivery. A change whose payment is still pending (Stripe
-   * `pending_if_incomplete`) is refused as `not_ready`, reason `not_paid`:
-   * the plan stays as it was. On Stripe a running schedule is released only
+   * for the delivery. One whose payment is declined fails as a 402, and the
+   * plan stays as it was; one Stripe holds until its invoice is paid
+   * (`pending_if_incomplete`) is refused as `not_ready`, reason `not_paid`. On Stripe a running schedule is released only
    * after the change is made, never before.
    */
   changePlan: (input: ChangePlanInput) => Promise<ProviderSubscription>

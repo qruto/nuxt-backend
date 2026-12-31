@@ -5,6 +5,7 @@ import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AddReport } from '../../src/cli/add'
 import { add } from '../../src/cli/add'
+import { STARTER_CATALOGS } from '../../src/cli/billing/starter-catalogs'
 import type { Envelope } from '../../src/cli/contract'
 import { CAPABILITY_NAMES, renderEnvExample } from '../../src/convex/core/capabilities'
 import { scaffoldBackendFiles } from '../../src/scaffold'
@@ -84,6 +85,18 @@ describe('add billing', () => {
       data: { capability: 'billing', state: 'missing', env: expect.arrayContaining([{ name: 'BILLING_ACCESS_TOKEN', set: false }]) },
       errors: [{ code: 'billing-access', fix: 'npx nuxt-backend open billing' }],
     })
+  })
+
+  it('writes the catalog --catalog names, by default the one for AI credits', async () => {
+    expect((await run('billing', '--catalog', 'team')).data).toMatchObject({ catalog: 'written' })
+    expect(read('backend/billing.catalog.ts')).toBe(STARTER_CATALOGS.team.text)
+    rmSync(join(rootDir, 'backend/billing.catalog.ts'))
+    await run('billing')
+    expect(read('backend/billing.catalog.ts')).toBe(STARTER_CATALOGS['ai-credits'].text)
+    expect((await run('billing')).data).toMatchObject({ catalog: 'current', files: [] })
+    expect((await run('billing', '--catalog', 'team')).data).toMatchObject({ catalog: 'kept', files: [] })
+    expect(read('backend/billing.catalog.ts')).toBe(STARTER_CATALOGS['ai-credits'].text)
+    expect(stderr.join('\n')).toContain('To start over with the team catalog, delete it and run this again.')
   })
 
   it('changes nothing on a second run', async () => {
@@ -171,6 +184,8 @@ describe('what add refuses, before it writes anything', () => {
     [['email', '--provider', 'stripe'], '--provider names the billing provider'],
     [['billing', '--from', 'hello@example.com'], '--from is the address email comes from'],
     [['email', '--from', 'hello'], '--from takes an address'],
+    [['billing', '--catalog', 'saas'], '--catalog takes subscription, ai-credits, team, not "saas".'],
+    [['email', '--catalog', 'team'], '--catalog names what the app sells: email has no catalog.'],
     [['billing', '--token', TOKEN], 'unknown flag --token'],
   ])('%j', async (args, message) => {
     const before = read('.env.example')

@@ -43,6 +43,7 @@ Each page has a key, which you use to move it or turn it off. `pricing`, `gifts`
 | `keepAccount` | `/account/keep` | Keep an account that is about to be deleted, from the link in the email. | everyone with the link |
 | `settings` | `/settings` | Manage the [workspace](/docs/build/auth/workspaces), its members, plan, credits, invoices and usage. | signed in |
 | `acceptInvitation` | `/accept-invitation` | Accept or decline an invitation to a workspace. | signed in |
+| `join` | `/join` | Join a workspace with its [invite link](/docs/build/auth/workspaces#invite-with-a-link). | everyone with the link |
 | `pricing` | `/pricing` | Compare [plans and credit packs](/docs/build/billing/pricing-page), and buy. | everyone |
 | `gifts` | `/gifts` | See the [gifts](/docs/build/growth/offers/gifts#manage-gifts) they sent and received. | signed in |
 | `unsubscribe` | `/unsubscribe` | [Leave a newsletter](/docs/build/email/preferences), or confirm that they want it. | everyone with the link |

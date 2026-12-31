@@ -8,7 +8,7 @@ import type { ContentNavigationItem } from '@nuxt/content'
 // it is there: its menu is a tenth of the homepage's first scripts) and the
 // sounds of the keys (components/SoundSwitch.vue), above the six tabs, and
 // lists the tabs on every page, each linking to its first page, with the badge
-// of a tab whose every page carries it (Experimental or Planned,
+// of a tab whose every page carries it (Experimental,
 // utils/nav-badges.ts).
 const navigation = inject<Ref<ContentNavigationItem[]>>('navigation')
 

@@ -45,10 +45,9 @@ export interface UseWithdrawalReturn {
   withdrawnAt: Ref<number | null>
   /**
    * Withdraw from a purchase of `periods`, the newest unless you name
-   * another. The server ends a plan at once, and its refund is an
-   * administrator's; it takes a pack's unused credits back and refunds them
-   * itself, or leaves the refund to an administrator where the provider
-   * refunds no part of an order. Either way it emails the receipt with the date and time.
+   * another. The server ends it at once, takes its unused credits back,
+   * emails the receipt with the date and time and sends the refund, or
+   * leaves that to an administrator where it can't.
    * Resolves with when it was received (epoch ms), rejects on failure, which
    * `error` also holds.
    */

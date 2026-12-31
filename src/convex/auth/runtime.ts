@@ -75,6 +75,8 @@ export interface AuthRuntime<DM extends GenericDataModel = GenericDataModel> {
   suppressed?: SuppressionCheck
   /** What a workspace's slug becomes, and whether it is free: one another workspace has or had is not. */
   acceptSlug?: AcceptSlug
+  /** Closes a workspace's invite link, once a member is taken out. */
+  closeInviteLink?: (ctx: AuthMutationCtx, workspaceId: string) => Promise<unknown>
   /** The account's known devices: a new one is alerted. */
   devices?: DeviceCheck
   /** The person's notification channel choices: the new-device email asks them before it goes. */

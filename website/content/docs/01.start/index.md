@@ -114,7 +114,7 @@ Four things people expect at first, and what is true instead:
 - **Not a hosted service.** It runs in your Convex account and your Nuxt app. The data and the customers are yours.
 - **Not a template to fork.** It is a dependency, so a new version is one `npm install` ([Upgrade](/docs/operate/releases/upgrade)).
 - **Not tied to a UI kit.** The pages come styled, and you can [change everything](/docs/build/ui/customize).
-- **Not for service providers yet.** Your app can [send webhooks](/docs/build/data/webhooks) to its customers' systems. API keys, for calls the other way, wait for a later release ([Roadmap](/docs/start/roadmap)).
+- **Not for service providers yet.** Your app can [send webhooks](/docs/build/data/jobs/webhooks) to its customers' systems. API keys, for calls the other way, wait for a later release ([Roadmap](/docs/start/roadmap)).
 
 ## Where to go next
 
@@ -135,7 +135,7 @@ Four things people expect at first, and what is true instead:
   The two halves of the package, and the path of a request between them.
   :::
 
-  :::card{icon="i-pixelarticons-map" title="Feature map" to="/docs/reference/feature-map"}
+  :::card{icon="i-pixelarticons-map" title="Capabilities" to="/docs/reference/capabilities"}
   Every feature, with its status and its page.
   :::
 

@@ -678,17 +678,15 @@ const OWNED_ENTITIES_CAP = 100
 
 /**
  * Who stands behind a billing entity when it is a workspace, for the
- * provider customer it bills through: its name, whether it is a personal
- * workspace (the `personal-` slug the sign-in hook gives it, and no member
- * but its owner), its owner, and every workspace that owner owns — one trial
- * counts across them. `null` when the id is no workspace: a user entity
- * (`billTo: 'user'`), or whatever an app's own `resolveEntity` returns.
+ * provider customer it bills through: its name, its owner, and every
+ * workspace that owner owns — one trial counts across them. `null` when the
+ * id is no workspace: a user entity (`billTo: 'user'`), or whatever an app's
+ * own `resolveEntity` returns.
  */
 export const entityProfile = query({
   args: { entityId: v.string() },
   returns: v.union(v.null(), v.object({
     name: v.string(),
-    personal: v.boolean(),
     owner: v.union(v.null(), v.object({
       userId: v.string(),
       email: v.string(),
@@ -701,8 +699,6 @@ export const entityProfile = query({
     const id = ctx.db.normalizeId('organization', entityId)
     const workspace = id ? await ctx.db.get('organization', id) : null
     if (!workspace) return null
-    // Two rows answer "only the owner": a personal workspace someone joined is shared.
-    const members = await ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', entityId)).take(2)
     let ownerId: string | null = null
     for await (const member of ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', entityId))) {
       if (!isOwnerRole(member.role)) continue
@@ -718,7 +714,6 @@ export const entityProfile = query({
       : []
     return {
       name: workspace.name,
-      personal: workspace.slug.startsWith('personal-') && members.length === 1 && ownerId !== null,
       owner: user ? { userId: ownerId!, email: user.email, name: user.name, emailVerified: user.emailVerified } : null,
       ownedEntityIds: owned.includes(entityId) ? owned : [entityId, ...owned],
     }

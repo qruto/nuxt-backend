@@ -22,7 +22,7 @@ The package guards every part it adds to your app that an outsider can reach. Th
 | Bots signing up, or sending codes to strangers | A bot check before a code is sent | [Stop bots](/docs/build/auth/sign-in/bots) |
 | A stolen or forgotten session | A fresh sign-in before anything lasting, such as deleting the account | [Sessions](/docs/ship/security/access#sessions) |
 | A forged or repeated webhook | The signature is checked first, and each delivery runs once | [Webhooks](/docs/ship/security/webhooks) |
-| A customer's webhook address that leads into a private network | Only public `https` addresses are called, checked again before every request | [Addresses](/docs/build/data/webhooks#which-addresses-work) |
+| A customer's webhook address that leads into a private network | Only public `https` addresses are called, checked again before every request | [Addresses](/docs/build/data/jobs/webhooks#which-addresses-work) |
 | A browser choosing its own price, plan or account | The server decides all three. What the browser sends is a hint. | [Checkout](/docs/build/billing/subscriptions/checkout#what-the-server-decides) |
 | Scripted abuse of an endpoint | Rate limits on sign-in, invitations, AI calls and every write | [Rate limits](/docs/ship/security/rate-limits) |
 | A leaked secret | A rotation that signs nobody out | [Rotate secrets](/docs/ship/security/secrets) |
@@ -46,6 +46,7 @@ The module installs [`nuxt-security`](https://nuxt-security.vercel.app), which s
 | A [bot check](/docs/build/auth/sign-in/bots) with a site key | `https://challenges.cloudflare.com`, in `script-src` and `frame-src` |
 | [Nuxt Content](https://content.nuxt.com) is installed | `'wasm-unsafe-eval'` in `script-src`. It allows WebAssembly, never `eval()`. |
 | `heic-to` is installed, for [phone photos](/docs/build/data/files/checked-uploads#prepare-phone-photos) | `blob:` in `worker-src` |
+| `STORAGE_ENDPOINT` is set on the app's hosting, for [large files](/docs/build/data/files/large-files) | The bucket's origin, in `connect-src`, `img-src` and `media-src` |
 | Browser errors go [straight to your monitoring service](/docs/operate/monitoring#customize-the-sdk) | That service's origin, in `connect-src` |
 
 Add your own origins under the `security` key. They join the list above:
@@ -108,9 +109,23 @@ Write the whole list, because yours replaces the default one. On these pages the
 
 The package adds one inline script of its own. It reloads the page once when a file of the app is missing after a deploy ([`chunkRecovery`](/docs/reference/configuration/module-options#options)). It has the page's nonce, so the policy needs nothing for it.
 
+### Console output
+
+A production build keeps the `console` calls of your app. The `removeLoggers` option of `nuxt-security` doesn't work with Vite 8, so the package turns it off. To take them out of the browser's code, ask Vite:
+
+```ts [nuxt.config.ts]
+export default defineNuxtConfig({
+  vite: {
+    build: { rolldownOptions: { output: { minify: { compress: { dropConsole: true } } } } },
+  },
+})
+```
+
+This takes out `console.error` too.
+
 ### In development
 
-`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four.
+`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four, with one exception, `upgrade-insecure-requests`: on `localhost`, where `nuxt preview` opens the app, Safari would look for every file of a page on HTTPS. So a page rendered on request leaves the rule out there, and a page the build writes never has it. On an HTTPS page, a browser without the rule still loads an `<img src>`, sound and video over HTTPS, and blocks what else is named over HTTP.
 
 A value you set for the last three is for production. To try one locally, set it under `$development`:
 

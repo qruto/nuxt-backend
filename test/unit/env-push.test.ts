@@ -208,6 +208,12 @@ describe('a production deployment', () => {
     expect(byName(planEnvPush({ deployedNames: [], localEnv: local, dev: true }), 'AI_GATEWAY_API_KEY')).toMatchObject({ action: 'forward', value: 'dev-gateway-key' })
   })
 
+  it('never forwards the development storage bucket to production, whose files its key would open', () => {
+    const local = { ...devEnv, STORAGE_BUCKET: 'dev-files' }
+    expect(byName(planEnvPush({ deployedNames: [], localEnv: local, dev: false }), 'STORAGE_BUCKET')).toMatchObject({ action: 'unset', detail: expect.stringContaining('npx convex env set --prod STORAGE_BUCKET') })
+    expect(byName(planEnvPush({ deployedNames: [], localEnv: local, dev: true }), 'STORAGE_BUCKET')).toMatchObject({ action: 'forward', value: 'dev-files' })
+  })
+
   it('still forwards dev values to a dev deployment', () => {
     const plan = planEnvPush({ deployedNames: [], localEnv: devEnv, dev: true })
     expect(byName(plan, 'PROTECTION_PROOF_SECRET')).toMatchObject({ action: 'forward' })

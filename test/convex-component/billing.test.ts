@@ -361,17 +361,9 @@ describe('entity profile (component)', () => {
     const profile = await t.query(api.billing.entityProfile, { entityId: team })
     expect(profile).toStrictEqual({
       name: 'Acme',
-      personal: false,
       owner: { userId: ada, email: 'ada@example.com', name: 'Ada', emailVerified: true },
       ownedEntityIds: [personal, team],
     })
-  })
-
-  test('calls a workspace personal only while its owner is its one member', async () => {
-    const { personal, joined } = await seed()
-    expect((await t.query(api.billing.entityProfile, { entityId: personal }))?.personal).toBe(true)
-    // Someone joined Bob's personal workspace: it is shared now, and adopts nothing.
-    expect((await t.query(api.billing.entityProfile, { entityId: joined }))?.personal).toBe(false)
   })
 
   test('is null for an id that is no workspace', async () => {

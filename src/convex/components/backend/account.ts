@@ -31,7 +31,7 @@ import { eraseLifecycle } from './lifecycle.js'
 import { abandonedEffectId } from './pipeline.js'
 import { exportEmailPreferences, forgetEmailContact } from './preferences.js'
 import { reserveSlug } from './slugs.js'
-import { eraseFiles } from './storage.js'
+import { eraseFiles, readFile } from './storage.js'
 import { writeEvent } from './trail.js'
 import { zipSync } from 'fflate'
 
@@ -241,7 +241,7 @@ const reviewed = (row: object) => ('keepUntil' in row ? { keepUntil: undefined }
  */
 export const ERASURE_PARTICIPANTS = {
   // The workspaces it leaves lose its membership, and the invitations it
-  // sent or was sent go; the ones that go with it lose everything, the
+  // sent or was sent and the invite links it made go; the ones that go with it lose everything, the
   // workspace last.
   workspaces: async (ctx, { userId, email, left, deleted }) => {
     const budget = new Budget()
@@ -250,11 +250,13 @@ export const ERASURE_PARTICIPANTS = {
         await budget.remove(ctx, 'member', () => ctx.db.query('member').withIndex('organizationId_userId', q => q.eq('organizationId', organizationId).eq('userId', userId)).take(budget.left))
       }
       await budget.remove(ctx, 'invitation', () => ctx.db.query('invitation').withIndex('inviterId', q => q.eq('inviterId', userId)).take(budget.left))
+      await budget.remove(ctx, 'workspaceInviteLinks', () => ctx.db.query('workspaceInviteLinks').withIndex('createdBy', q => q.eq('createdBy', userId)).take(budget.left))
     }
     if (email) await budget.remove(ctx, 'invitation', () => ctx.db.query('invitation').withIndex('email', q => q.eq('email', email)).take(budget.left))
     for (const organizationId of deleted) {
       await budget.remove(ctx, 'member', () => ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', organizationId)).take(budget.left))
       await budget.remove(ctx, 'invitation', () => ctx.db.query('invitation').withIndex('organizationId', q => q.eq('organizationId', organizationId)).take(budget.left))
+      await budget.remove(ctx, 'workspaceInviteLinks', () => ctx.db.query('workspaceInviteLinks').withIndex('workspaceId', q => q.eq('workspaceId', organizationId)).take(budget.left))
       await budget.remove(ctx, 'auditEvents', () => ctx.db.query('auditEvents').withIndex('entityId_at', q => q.eq('entityId', organizationId)).take(budget.left))
       if (budget.spent) return true
       const id = ctx.db.normalizeId('organization', organizationId)
@@ -1118,11 +1120,9 @@ export const bundleFiles = action({
       if (file.size > BUNDLE_FILE_MAX) continue
       // Before the next file is read: the memory never holds a full part and a file besides.
       if (bytes > 0 && bytes + file.size > PART_BYTES) await flush()
-      const storageId = await ctx.runQuery(internal.storage.readable, { storageId: file.storageId })
-      const blob = storageId ? await ctx.storage.get(storageId) : null
-      if (!blob) continue
-      const data = new Uint8Array(await blob.arrayBuffer())
-      entries[file.name] = data
+      const data = await readFile(ctx, { storageId: file.storageId })
+      if (!data) continue
+      entries[file.name] = new Uint8Array(data)
       names.push(file.name)
       bytes += file.size
     }

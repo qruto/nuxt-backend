@@ -2,10 +2,11 @@ import { type FunctionHandle, paginationOptsValidator } from 'convex/server'
 import { type ObjectType, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internal } from './_generated/api.js'
-import { action, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { action, type ActionCtx, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { releaseReservation, renewHold } from './billing.js'
+import { AI_STREAM_RETENTION_MS } from '../../ai/stream-retention.js'
 import { vAiDocument, vAiRequest, vAiStreamStatus } from './schema.js'
-import { fileOwnerOf, fileSha256, keepGenerated } from './storage.js'
+import { fileOwnerOf, fileSha256, keepGenerated, startGenerated, takeGenerated } from './storage.js'
 
 /**
  * Metered streams (see `aiTables` in `schema.ts`): `start` makes the
@@ -27,14 +28,14 @@ const TEXT_PIECES = 4000
 /** Pieces deleted in one transaction. */
 const TEXT_BATCH = 500
 
-/** Make a request with its stream, and answer the stream's id. `expireAfter` ends one nobody opened by then, in ms; without it, it waits. */
+/** Make a request with its stream, and answer the stream's id. `expireAfter` ends one nobody opened by then, in ms; without it, it waits. Its text goes `keepFor` ms from now, 30 days when it says nothing. */
 export const createRequest = mutation({
-  args: vAiRequest.omit('streamId', 'status', 'createdAt', 'timer').extend({ expireAfter: v.optional(v.number()) }),
+  args: vAiRequest.omit('streamId', 'status', 'createdAt', 'timer', 'deleteAt').extend({ expireAfter: v.optional(v.number()), keepFor: v.optional(v.number()) }),
   returns: v.id('aiStreams'),
-  handler: async (ctx, { expireAfter, ...request }) => {
+  handler: async (ctx, { expireAfter, keepFor = AI_STREAM_RETENTION_MS, ...request }) => {
     const streamId = await ctx.db.insert('aiStreams', { status: 'pending' })
     const timer = expireAfter === undefined ? undefined : await ctx.scheduler.runAfter(expireAfter, internal.ai.expireRequest, { streamId })
-    await ctx.db.insert('aiRequests', { ...request, streamId, status: 'reserved', createdAt: Date.now(), timer })
+    await ctx.db.insert('aiRequests', { ...request, streamId, status: 'reserved', createdAt: Date.now(), deleteAt: Date.now() + keepFor, timer })
     return streamId
   },
 })
@@ -388,7 +389,7 @@ const vSourceType = v.union(v.literal('trainedAlgorithmicMedia'), v.literal('com
 /** The most inputs one record names: ids of the app's own rows and files. */
 const MAX_INPUTS = 50
 
-/** What made a generated image, beside where it is kept: `storeImage`'s arguments, its bytes aside. */
+/** What made a generated file, beside where it is kept: `storeImage`'s arguments, its bytes aside. */
 const vImageRecord = {
   contentType: v.optional(v.string()),
   jobId: v.optional(v.string()),
@@ -410,7 +411,8 @@ async function storeBytes(storage: { store: (blob: Blob) => Promise<Id<'_storage
 }
 
 /**
- * Keep a generated image (`ctx.storeImage`) and record what made it: an
+ * Keep a generated image (`ctx.storeImage`), or a video or an audio file
+ * (`ctx.storeMedia`), and record what made it: an
  * action, so the bytes go straight to the component's storage and only the
  * storage id reaches the mutation that writes the owner record (a large
  * image never meets a mutation's argument limit after the model was paid).
@@ -427,15 +429,26 @@ export const storeGeneratedImage = action({
   args: vImageBytes,
   returns: v.id('_storage'),
   handler: async (ctx, { bytes, ...record }): Promise<Id<'_storage'>> => {
-    const stored = await storeBytes(ctx.storage, bytes, record)
-    try {
-      return await ctx.runMutation(internal.ai.recordImage, stored)
-    }
-    catch (error) {
-      await ctx.storage.delete(stored.storageId)
-      throw error
-    }
+    return await recordStored(ctx, await storeBytes(ctx.storage, bytes, record))
   },
+})
+
+/** Write a stored file's records, or delete its bytes when they are refused: one in the bucket goes with its upload, which the maintenance sweeps. */
+async function recordStored(ctx: ActionCtx, stored: ObjectType<typeof vRecordImage>): Promise<Id<'_storage'>> {
+  try {
+    return await ctx.runMutation(internal.ai.recordImage, stored)
+  }
+  catch (error) {
+    if (stored.storageId) await ctx.storage.delete(stored.storageId)
+    throw error
+  }
+}
+
+/** Where a generated file too large for a function's argument is sent, before `keepGeneratedUpload`: the storage bucket when there is one, which `uploadId` then names, else storage. */
+export const generatedUpload = mutation({
+  args: { size: v.number(), contentType: v.string() },
+  returns: v.object({ url: v.string(), method: v.union(v.literal('POST'), v.literal('PUT')), headers: v.record(v.string(), v.string()), uploadId: v.optional(v.id('uploads')) }),
+  handler: startGenerated,
 })
 
 /**
@@ -450,9 +463,17 @@ export const storeImage = mutation({
   handler: async (ctx, { bytes, ...record }): Promise<Id<'_storage'>> => recordImageRow(ctx, await storeBytes(ctx.storage, bytes, record)),
 })
 
-const vRecordImage = { ...vImageRecord, storageId: v.id('_storage'), size: v.number(), sha256: v.string() }
+/** A stored file by its storage id, or the upload that sent it to the bucket. */
+const vRecordImage = { ...vImageRecord, storageId: v.optional(v.id('_storage')), uploadId: v.optional(v.string()), size: v.number(), sha256: v.string() }
 
-/** The owner record and provenance of an image `storeGeneratedImage` stored, in one transaction. */
+/** Keep a generated file sent where `generatedUpload` said, as `storeGeneratedImage` keeps the bytes it is handed. */
+export const keepGeneratedUpload = action({
+  args: vRecordImage,
+  returns: v.id('_storage'),
+  handler: async (ctx, stored): Promise<Id<'_storage'>> => await recordStored(ctx, { ...stored, contentType: stored.contentType ?? 'application/octet-stream' }),
+})
+
+/** The owner record and provenance of a file `storeGeneratedImage` or `keepGeneratedUpload` has in storage, in one transaction. */
 export const recordImage = internalMutation({
   args: vRecordImage,
   returns: v.id('_storage'),
@@ -460,19 +481,22 @@ export const recordImage = internalMutation({
 })
 
 /**
- * Write a stored image's owner record and its provenance row. Refused when
+ * Write a stored file's owner record and its provenance row. Refused when
  * the job it names is gone, or its owner is being erased: nobody would own
- * the image, so no later erasure would find it.
+ * the file, so no later erasure would find it.
  */
 async function recordImageRow(ctx: MutationCtx, args: ObjectType<typeof vRecordImage>): Promise<Id<'_storage'>> {
-  const { storageId, size, sha256, contentType, jobId, owner, userId, inputs, ...record } = args
+  const { storageId: stored, uploadId, size, sha256, contentType, jobId, owner, userId, inputs, ...record } = args
   const id = jobId ? ctx.db.normalizeId('jobs', jobId) : null
   const job = id ? await ctx.db.get('jobs', id) : null
-  if (jobId && !job) throw new Error(`[nuxt-backend] ctx.storeImage: the job ${jobId} was erased while its step ran, so its image is not kept.`)
+  if (jobId && !job) throw new Error(`[nuxt-backend] The job ${jobId} was erased while its step ran, so the file it made is not kept.`)
   const entity = job?.owner ?? owner ?? 'app'
-  if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entity)).first()) throw new Error('[nuxt-backend] ctx.storeImage: the owner was erased while the image was made, so it is not kept.')
+  if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entity)).first()) throw new Error('[nuxt-backend] The owner was erased while the file was made, so it is not kept.')
+  const kept = stored ? { storageId: stored } : uploadId ? await takeGenerated(ctx, uploadId) : null
+  if (!kept) throw new Error('[nuxt-backend] The generated file\'s upload is gone, so it is not kept.')
+  const { storageId } = kept
   await keepGenerated(ctx, {
-    storageId,
+    ...kept,
     size,
     sha256,
     contentType: contentType ?? 'application/octet-stream',

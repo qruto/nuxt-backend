@@ -200,6 +200,7 @@
       "type": "object",
       "required": [
         "nuxtConfig",
+        "catalog",
         "created",
         "agentsMd",
         "mcpJson",
@@ -216,6 +217,21 @@
           "enum": [
             "listed",
             "manual"
+          ]
+        },
+        "catalog": {
+          "description": "With `--catalog`, what became of `billing.catalog.ts`: `written`, `current` when it was there already, or the app's own `kept`; null without the flag.",
+          "anyOf": [
+            {
+              "enum": [
+                "current",
+                "kept",
+                "written"
+              ]
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "created": {

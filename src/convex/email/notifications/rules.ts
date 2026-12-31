@@ -24,7 +24,7 @@ export const NOTIFICATION_CHANNELS = ['app', 'email', 'push'] as const satisfies
 /**
  * Who a kind notifies:
  * - `subject`: the account the event is about;
- * - `inviter`: whoever sent the invitation the event's `targetId` names, while
+ * - `inviter`: whoever sent the invitation the event's `targetId` names, or made the invite link it names, while
  *   they are still a member, else the owners and admins of the workspace it joined;
  * - `entity`: the owners and admins of the workspace the event names
  *   (`entityId`), else the account it is about. A billing entity is a
@@ -80,6 +80,7 @@ export const NOTIFICATION_KINDS = {
   'auth.email_changed': SUBJECT_SECURITY,
   'auth.new_device': SUBJECT_SECURITY,
   'workspace.invitation_accepted': { audience: 'inviter', page: 'settings', skipSelf: true },
+  'workspace.transferred': { audience: 'subject', page: 'settings', transactional: true },
   'workspace.member_removed': { audience: 'subject', page: 'settings', skipSelf: true },
   'workspace.member_role_changed': { audience: 'subject', page: 'settings', skipSelf: true },
   'admin.role_changed': { audience: 'subject', page: 'profile' },

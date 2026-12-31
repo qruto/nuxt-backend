@@ -19,11 +19,11 @@ nuxt-backend
   check                types, tests and setup, in one run
   doctor               every capability's state and findings
   deploy               production, in one command
-  upgrade              move the app to the installed version
   env push | rotate
   billing sync | check | reset | resync
   email sync | inbox
   access admit
+  backup init | create | restore
   eject <target>       copy a part into the app to own it
   analyze              measure the bundles
   open [target]        open a dashboard
@@ -107,18 +107,20 @@ Beside them it writes `backend/api.lock.json`, the committed list of your public
 | Flag | Effect |
 |---|---|
 | `--force` | Overwrite `backend.ts`, the lock, an edited managed file and `.env.example`, and replace the agent files another version wrote |
+| `--catalog <name>` | Turn billing on too, as [`add billing`](#add) does, with a [first catalog](/docs/build/billing/setup#pick-a-first-catalog): `subscription`, `ai-credits` or `team`. A catalog you have is kept, with `--force` too |
 | `--agents` | Rewrite only the agent files; `--no-agents` skips them |
 
 <!-- generated:cli-init (pnpm docs:lookups, from src/cli/contract.ts) -->
 
 **Side effects:** writes project files.
 
-**`--json`:** `data` is `{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency }`. With `--agents`, it is `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`. `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names. `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null.
+**`--json`:** `data` is `{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency, catalog }`. With `--agents`, it is `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`. `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names. `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null. `catalog` is what became of the catalog with `--catalog`: `written`, `current`, `kept` or null.
 
 **Exit codes:**
 
 - `0`: done: every file written, or already in place.
 - `1`: a file could not be written, or AGENTS.md was left alone: its nuxt-backend markers don't pair up.
+- `3`: with `--catalog`: `backend.ts` has a shape init does not edit, so a person adds the two lines it names.
 
 <!-- /generated:cli-init -->
 
@@ -129,16 +131,17 @@ Turn one of the twelve [capabilities](/docs/reference/capabilities) on: `add <ca
 A flag's value that `add` doesn't know exits `2`. A secret is never a flag: `add` looks for it in the environment, `.env` and `.env.local`, and while it is unset it exits `3` and names it.
 
 ```bash
-npx nuxt-backend add billing
+npx nuxt-backend add billing --catalog subscription
 npx nuxt-backend add email --from "Acme <hello@example.com>"
 ```
 
 | Flag | Effect |
 |---|---|
+| `--catalog <name>` | With `billing`: the [first catalog](/docs/build/billing/setup#pick-a-first-catalog) to write, `subscription`, `ai-credits` (the default) or `team` |
 | `--provider <name>` | With `billing`: `polar` (the default), `stripe`, `dodo` or `creem`, written to `.env.local` as `BILLING_PROVIDER` |
 | `--from <sender>` | With `email`: written to `.env.local` as `EMAIL_FROM` |
 
-- **`add billing`** writes a starter `backend/billing.catalog.ts` and an empty `billing.generated.ts`, adds the `billing` option to `defineBackend` in `backend.ts`, and lists `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN` and `BILLING_WEBHOOK_SECRET` in `.env.example`. Without the token, `errors` holds `billing-access`, with `open billing` as its fix. With it, `next` is `env push`, then `billing sync`.
+- **`add billing`** writes a first `backend/billing.catalog.ts`, never over one you have, and an empty `billing.generated.ts`, adds the `billing` option to `defineBackend` in `backend.ts`, and lists `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN` and `BILLING_WEBHOOK_SECRET` in `.env.example`. Without the token, `errors` holds `billing-access`, with `open billing` as its fix. With it, `next` is `env push`, then `billing sync`.
 - **`add email`** writes no code, since the templates are packaged: it lists email's env names in `.env.example`. Without `EMAIL_API_KEY` the fix is `open email`, and sign-in codes keep printing in the dev console. With it, `next` is `env push`, then `email sync`.
 - `auth`, `data`, `jobs` and `flags` are on from `init`: `add` only runs their checks. Any other capability gets the env names the Capabilities page lists for it.
 
@@ -148,7 +151,7 @@ npx nuxt-backend add email --from "Acme <hello@example.com>"
 
 **Side effects:** writes project files.
 
-**`--json`:** `data` is `{ capability, state, files, env: [{ name, set }] }`. `state` is `live`, `test`, `missing` or `failing`. `files` lists the files it wrote, and `set` says whether a name is set here. Values never appear.
+**`--json`:** `data` is `{ capability, state, files, env: [{ name, set }], catalog }`. `state` is `live`, `test`, `missing` or `failing`. `files` lists the files it wrote, and `set` says whether a name is set here. Values never appear. `catalog` is what became of the catalog with `billing`: `written`, `current` or `kept`, and null otherwise.
 
 **Exit codes:**
 
@@ -251,7 +254,7 @@ nuxt-backend doctor · dev:happy-otter-123 (cloud dev deployment)
 nuxt-backend 0.8.0 installed
 
 ◐ auth          test       Better Auth: sign-in codes print in the dev console, or reach the email provider's test addresses
-◐ data          test       Convex: runs on the cloud dev deployment
+◐ data          test       Convex, Cloudflare R2: runs on the cloud dev deployment
 ◐ jobs          test       Convex: runs on the cloud dev deployment
 ○ billing       missing    Polar, Stripe, Dodo Payments, Creem: BILLING_ACCESS_TOKEN is not set
 ◐ email         test       Resend: BACKEND_ENVIRONMENT is development: only the provider's test addresses receive mail
@@ -286,7 +289,7 @@ The names of the deployment's variables say which are set, but not their values.
 
 ## `deploy`
 
-Take production from nothing to a passing `doctor --prod`, the managed files and the data migrations included. A second run leaves what is already right as it is.
+Take production from nothing to a passing `doctor --prod`, the managed files included. A second run leaves what is already right as it is.
 
 | Flag | Effect |
 |---|---|
@@ -436,13 +439,15 @@ Rebuild the billing records from the provider: each billing entity's subscriptio
 
 **Side effects:** writes the dev deployment; --prod --yes: writes production.
 
-**`--json`:** `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `failed` or `planned`.
+**`--json`:** `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `unknown`, `failed` or `planned`. `unknown` means the provider does not know its customer, and its records stay as they were.
 
-A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`) and the totals at the end (`billing.resync_done`).
+A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`), each one whose customer the provider does not know (`billing.resync_unknown`) and the totals at the end (`billing.resync_done`).
 
 **Exit codes:**
 
 - `0`: the entitlements are queued to be read again, or were read again for each entity `--entity` names.
+- `1`: the provider does not know the customer of an entity `--entity` names.
+- `2`: the provider knows none of the customers the records link, so `BILLING_ACCESS_TOKEN` names another account: nothing was read.
 - `4`: the deployment did not answer, or the provider kept refusing an entity `--entity` names.
 
 <!-- /generated:cli-billing-resync -->
@@ -459,7 +464,7 @@ Create the email topics and the webhook at the email provider, from the code. Wh
 
 **Side effects:** writes provider accounts; writes the dev deployment; --prod --yes: writes provider accounts, writes production.
 
-**`--json`:** `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. `inbound` is the support inbox, or `null`.
+**`--json`:** `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders: [{ variable, domain, status?, region, dmarc, dns? }], region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. A sender's `dns` is what verifies its domain, until it is verified: `{ host, links }` to open, or `{ records }` to add by hand. `inbound` is the support inbox, or `null`.
 
 **Exit codes:**
 
@@ -504,6 +509,76 @@ Let addresses sign up while the app is closed: an invitation for each `<email>`,
 - `0`: each address holds an invitation, or was skipped with its reason.
 
 <!-- /generated:cli-access-admit -->
+
+## `backup init`
+
+Set up a weekly encrypted backup of production: a GitHub Actions workflow at the root of the repository, and a key pair ([Back up every week](/docs/operate/runbooks#back-up-every-week)). The public key goes to `backup.pub`, which you commit. The private key goes to `.env.local` alone, as `BACKUP_PRIVATE_KEY`, and is never printed.
+
+A file that exists is left alone, but for `.gitignore` and `.env.local`, which gain lines. The workflow installs the app with its own package manager, from its lockfile, and runs no install script. Its deploy key is the secret `BACKUP_DEPLOY_KEY`. For a self-hosted backend, the secrets are `BACKUP_BACKEND_URL` and `BACKUP_ADMIN_KEY`.
+
+| Flag | Effect |
+|---|---|
+| `--files` | Copy the files people uploaded too, each week |
+
+<!-- generated:cli-backup-init (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes project files.
+
+**`--json`:** `data` is `{ files, key }`. `files` lists the files it wrote. `key` is `created`, `found` or `elsewhere`: where the private key is, never its value.
+
+**Exit codes:**
+
+- `3`: the workflow needs a lockfile that git doesn't have.
+
+<!-- /generated:cli-backup-init -->
+
+## `backup create`
+
+Make one encrypted copy of a deployment's data: export it, check that the export can be read, and encrypt it for every key in `backup.pub`. Without a key there, it refuses. The unencrypted export exists only while the command runs, in a temporary folder that no other user of the machine can open.
+
+The file is in the [age](https://age-encryption.org) format. Without `--out` its name is `backup-<deployment>-<date>-<time>.zip.age`, in UTC.
+
+| Flag | Effect |
+|---|---|
+| `--files` | Copy the files people uploaded too, but for those in [your own bucket](/docs/build/data/files/large-files) |
+| `--out <file>` | The file to write. One that exists is never overwritten |
+
+<!-- generated:cli-backup-create (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes project files.
+
+**`--json`:** `data` is `{ file, bytes, files, keys }`. `file` is the encrypted copy, `files` says whether uploads are in it, and `keys` counts the public keys it is encrypted for.
+
+**Exit codes:**
+
+- `3`: it needs a sign-in to Convex, or the workflow its deploy key.
+
+<!-- /generated:cli-backup-create -->
+
+## `backup restore`
+
+Put a copy back in place of everything a deployment holds ([Restore production](/docs/operate/runbooks#restore-production)). The whole copy is opened and checked before anything changes, and what the deployment holds now is copied first. With `--dry-run` it stops after the check, and needs no deployment.
+
+The private key is `BACKUP_PRIVATE_KEY`, from the environment or `.env.local`. Without it, the command asks at a terminal. A copy made under another `AUTH_SECRET` has session signing keys this deployment can't read. The restore drops them, and the next sign-in makes a new one.
+
+After the import it starts each job queue again, because the run a queue had scheduled is not part of a copy. For a queue that doesn't start, `next` has the command.
+
+| Flag | Effect |
+|---|---|
+| `--no-safety-copy` | Skip the copy of what the deployment holds now. The accounts deleted since are then not named, and the signing keys stay |
+
+<!-- generated:cli-backup-restore (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes the dev deployment; writes project files; --prod --yes: writes production, writes project files.
+
+**`--json`:** `data` is `{ tables: [{ name, rows }], files, safetyCopy, returned }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back.
+
+**Exit codes:**
+
+- `1`: the copy is damaged, or Convex refused the import.
+- `3`: it needs the private key, `BACKUP_PRIVATE_KEY`, or a sign-in to Convex.
+
+<!-- /generated:cli-backup-restore -->
 
 ## `eject`
 

@@ -7,6 +7,7 @@ import type { BackendError } from '../../../core/utils/backend-error'
 import { useOutcomeFocus } from '../../../core/utils/focus-return'
 import { SingleRoot, VNodes } from '../../../core/utils/vnodes'
 import { provideAcceptInvitationContext, type AcceptInvitationSlots, type AcceptInvitationActionsContext } from './accept-invitation'
+import { useStateSlotProps } from './state-slot'
 
 /**
  * Where an invited person accepts or declines a workspace invitation.
@@ -72,9 +73,7 @@ const context = computed<AcceptInvitationActionsContext>(() => ({
   error: view.error.value ? view.labels.errorMessage(view.error.value) : '',
   answering: answering.value,
 }))
-// Keyed by the state only where the app has a slot for it: the package's own
-// markup stays mounted through them all.
-const slotProps = computed(() => ({ ...context.value, key: slots[state.value] ? state.value : 'default' }))
+const slotProps = useStateSlotProps(slots, state, context)
 
 // The answer takes the buttons away: focus moves to the sentence that says it.
 const root = ref<HTMLElement | null>(null)

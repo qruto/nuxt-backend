@@ -60,7 +60,7 @@ async function save(): Promise<void> {
   if (pending.value) return
   if (target && next && next !== target.name) {
     try {
-      await workspace.rename(next, target.id)
+      await workspace.update({ name: next }, target.id)
     }
     catch {
       return

@@ -1,0 +1,54 @@
+/*
+ * JoinWorkspace's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-invitation='join'] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.9rem;
+    max-width: 28rem;
+    color: var(--bk-ink);
+  }
+
+  [data-invitation='join'] [data-invitation='message'] {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.55;
+  }
+
+  [data-invitation='join'][data-state='loading'] [data-invitation='message'] {
+    color: var(--bk-muted);
+  }
+
+  [data-invitation='join'][data-state='closed'] [data-invitation='message'],
+  [data-invitation='failure'] {
+    margin: 0;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--bk-radius);
+    background: color-mix(in srgb, var(--bk-error) 12%, transparent);
+    color: var(--bk-error);
+  }
+
+  [data-invitation='join'] [data-invitation='accept'],
+  [data-invitation='open'] {
+    background: var(--bk-background-accent, var(--bk-accent));
+    border-color: var(--bk-accent);
+    color: var(--bk-on-accent);
+  }
+
+  [data-invitation='sign-in'] {
+    padding: 0.55rem 0.9rem;
+    border-radius: var(--bk-radius-control);
+    background: var(--bk-background-accent, var(--bk-accent));
+    color: var(--bk-on-accent);
+    box-shadow: var(--_bk-press-shadow, var(--bk-shadow-control));
+    translate: var(--_bk-press-offset);
+    font-family: var(--bk-font-control, var(--bk-font));
+    letter-spacing: var(--bk-tracking-control, revert-layer);
+    font-weight: 600;
+    text-decoration: none;
+  }
+}

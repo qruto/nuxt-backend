@@ -103,4 +103,4 @@ Everything the package ships for this part of the app, generated from the code. 
 ::what-you-get{area="auth"}
 ::
 
-API keys, roles that a workspace owner defines and workspace ownership transfer are not built yet ([Roadmap](/docs/start/roadmap#service-app-features)).
+API keys and roles that a workspace owner defines are not built yet ([Roadmap](/docs/start/roadmap#service-app-features)).

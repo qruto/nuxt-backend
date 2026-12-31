@@ -5,6 +5,7 @@ import { $fetch, createPage, fetch, setup, url } from '@nuxt/test-utils/e2e'
 import type { NuxtConfig } from '@nuxt/schema'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { axeViolations } from './helpers/axe'
+import { browserOptions } from './helpers/browser'
 import { startConvexStub } from './helpers/convex-stub'
 import { prepareExampleApp } from './helpers/example-app'
 
@@ -66,6 +67,7 @@ await setup({
   rootDir,
   server: true,
   browser: true,
+  browserOptions,
   setupTimeout: 600_000,
   nuxtConfig: {
     telemetry: false,
@@ -83,6 +85,22 @@ describe('templates/panels (production build)', { timeout: 60_000 }, () => {
       const target = new URL(response.headers.get('location')!, url('/'))
       expect(target.pathname).toBe('/login')
       expect(target.searchParams.get('redirect')).toBe(path)
+    }
+  })
+
+  it('leaves the auth server alone on the pages a visitor reads signed out', async () => {
+    // Each request is a function call on the app's plan, and the first loads the auth client.
+    const page = await createPage()
+    const asked: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/auth/')) asked.push(new URL(request.url()).pathname)
+    })
+    try {
+      for (const path of ['/', '/pricing', '/s/a-secret-token']) await page.goto(url(path), { waitUntil: 'networkidle' })
+      expect(asked).toEqual([])
+    }
+    finally {
+      await page.close()
     }
   })
 
