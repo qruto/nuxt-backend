@@ -2,7 +2,7 @@
 
 # nuxt-backend-data: the API
 
-The public names of the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, API keys for other programs, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations, each with the first sentence of its doc comment.
+The public names of the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, API keys for other programs, retention, tokens, webhooks to customers' systems, and the Convex components for counts, queues, cached actions, crons and migrations, each with the first sentence of its doc comment.
 
 The file ships inside the package, so it describes exactly the version in `node_modules`. The
 core skill, `nuxt-backend`, lists every public name in its own `references/api.md`.

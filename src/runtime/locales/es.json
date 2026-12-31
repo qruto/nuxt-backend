@@ -2403,6 +2403,10 @@
           "holds": "Los archivos que una cuenta subió y las imágenes que generaron sus tareas, con sus registros de titularidad (cuenta, espacio de trabajo, tamaño, tipo) y recuentos de cuota, y los enlaces para compartir que activó (la fila compartida, nunca el token).",
           "kept": "Hasta que la aplicación los libere o se supriman; una subida que nadie reclamó, un día."
         },
+        "webhooks": {
+          "holds": "Las direcciones a las que un espacio de trabajo hace enviar sus eventos, cada una con su descripción, los eventos que recibe y su secreto de firma, y cada evento enviado, con los datos que la aplicación puso en él, y cada intento de entrega: cuándo, cuánto duró y qué respondió la dirección.",
+          "kept": "Una dirección, mientras exista su espacio de trabajo; un evento y sus entregas, 30 días."
+        },
         "exports": {
           "holds": "Las exportaciones de datos de la cuenta, cada una un archivo detrás de un enlace, y las partes zip que agrupan sus archivos junto a ella.",
           "kept": "El archivo, una hora; su registro, un día, que cuenta para el límite de exportaciones."

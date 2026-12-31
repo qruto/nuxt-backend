@@ -22,6 +22,7 @@ import { forgetFunnel } from './funnel.js'
 import { BATCH_TRANSACTION_LIMITS } from './maintenance.js'
 import { dropStream } from './ai.js'
 import { eraseNotifications } from './notifications.js'
+import { eraseOutgoing } from './outgoing.js'
 import { erasePushSubscriptions } from './push.js'
 import { forgetDevices } from './devices.js'
 import { forgetSuppression } from './suppressions.js'
@@ -623,6 +624,9 @@ export const ERASURE_PARTICIPANTS = {
   // their counts and the links it shared; a file it uploaded to a workspace
   // that stays keeps its place, its uploader the pseudonym.
   files: async (ctx, erasure) => eraseFiles(ctx, erasure, ERASURE_BATCH),
+
+  // The webhook addresses of the workspaces that go with it, and every event sent there.
+  webhooks: async (ctx, { deleted }) => eraseOutgoing(ctx, deleted, ERASURE_BATCH),
 
   exports: async (ctx, { userId }) => {
     if (!userId) return false

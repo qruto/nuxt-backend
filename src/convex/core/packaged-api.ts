@@ -4,7 +4,7 @@ import type { Waitlist } from '../access/waitlist/index.js'
 import type { Ai } from '../ai/config.js'
 import type { Account } from '../auth/account/index.js'
 import type { Admin, ReportsApi } from '../auth/admin/index.js'
-import type { Webhooks } from '../auth/admin/webhooks.js'
+import type { WebhookLog } from '../auth/admin/webhooks.js'
 import type { AuthInstance, setupAuth } from '../auth/index.js'
 import type { ReferralsDomain } from '../billing/referrals/index.js'
 import type { BillingDomain } from '../billing/types/surface.js'
@@ -27,6 +27,6 @@ import type { PermissionsApi } from './permissions.js'
 export type PackagedApi
   = & Omit<ReturnType<typeof setupAuth<GenericDataModel>>, keyof AuthInstance<GenericDataModel>>
     & Pick<ReturnType<typeof createFunctions<GenericDataModel>>, 'setUserRole'>
-    & Account['api'] & Admin['api'] & ReportsApi & Webhooks['api'] & Email['api'] & Notifications['api'] & Audit['api']
+    & Account['api'] & Admin['api'] & ReportsApi & WebhookLog['api'] & Email['api'] & Notifications['api'] & Audit['api']
     & AccessApi & MemberTicketsApi & Waitlist['api'] & Flags<FlagDefinitions>['api'] & LimitsApi & PermissionsApi & Storage<GenericDataModel>['api']
     & BillingDomain['api'] & Ai['api'] & ReferralsDomain['api'] & BackendPresence['api'] & ApiKeysApi

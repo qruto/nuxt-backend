@@ -29,6 +29,7 @@ const REASONS: Record<string, string[]> = {
     'auth.authConfig', 'billing.accessToken', 'billing.webhookSecret', 'billing.trustedOrigins', 'routes.billing', 'routes.email',
     'routes.ai', 'builders.query', 'builders.mutation', 'builders.action', 'builders.internalMutation',
   ],
+  'It sends to a system of a customer\'s own, and there is no packaged page yet where a workspace adds one.': ['webhooks.events'],
   'Panels asks for no age and no consent: it is there to be tried.': ['account.consents', 'account.minimumAge'],
   'Anyone may sign in, and everyone gets the packaged workspaces.': ['auth.canSignIn', 'auth.workspaces', 'auth.authOptions'],
   'Panels starts open to everyone. An administrator who closes it gets the packaged waitlist and invitations, by their defaults.': [

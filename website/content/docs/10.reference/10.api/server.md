@@ -703,12 +703,14 @@ interface BackendOptions {
   referrals?: ReferralsOptions // Referrals
   presence?: PresenceOptions // Who is here
   apiKeys?: ApiKeysOptions // API keys, so other programs can call this app
+  // Outgoing webhooks: the events your app tells its customers' own systems about
+  webhooks?: WebhooksOptions
   builders?: BackendBuilders // Only query, mutation and action builders of your own
   routes?: BackendRoutes // Where the provider webhooks and the AI stream mount
 }
 ```
 
-Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions), [`ApiKeysOptions`](#apikeysoptions).
+Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions), [`ApiKeysOptions`](#apikeysoptions), [`WebhooksOptions`](/docs/reference/api/events#webhooksoptions).
 
 ### Backend
 
@@ -732,7 +734,8 @@ interface Backend {
   access: BackendAccess
   flags: Flags<FlagDefinitions>
   storage: Storage<GenericDataModel>
-  webhooks: Webhooks
+  // Outgoing webhooks: tell a customer's own systems what happened, signed and tried again
+  webhooks: BackendWebhooks
   billing: BillingDomain
   ai: BackendAi
   referrals: ReferralsDomain
@@ -740,4 +743,4 @@ interface Backend {
 }
 ```
 
-Uses [`Api`](#api), [`ApiEndpoints`](#apiendpoints), [`LimitsOptions`](#limitsoptions), [`BackendWorkspaces`](/docs/reference/api/auth#backendworkspaces).
+Uses [`Api`](#api), [`ApiEndpoints`](#apiendpoints), [`LimitsOptions`](#limitsoptions), [`BackendWorkspaces`](/docs/reference/api/auth#backendworkspaces), [`BackendWebhooks`](/docs/reference/api/events#backendwebhooks).

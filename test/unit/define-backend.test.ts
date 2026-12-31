@@ -178,6 +178,7 @@ describe('defineBackend()', () => {
     expect(thrownBy(() => backend.billing.activePlans({} as never))).toEqual(unconfigured('billing'))
     expect(thrownBy(() => backend.ai.meteredAction({} as never))).toEqual(unconfigured('ai'))
     expect(thrownBy(() => backend.referrals.codeFor({} as never, 'u1'))).toEqual(unconfigured('referrals'))
+    expect(thrownBy(() => backend.webhooks.listEndpoints({} as never, { workspaceId: 'w1' }))).toEqual(unconfigured('webhooks'))
     expect(messageOf(() => backend.billing.activePlans({} as never))).toBe('[nuxt-backend] backend.billing.activePlans needs the `billing` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.')
     // Nothing was built, so there is no value to read either.
     expect(thrownBy(() => (backend.referrals.terms as unknown as () => void)())).toEqual(unconfigured('referrals'))
@@ -271,6 +272,14 @@ describe('the options', () => {
     expect(registered(loaded.api.getPricing).exportArgs()).toBe(registered(backend.billing.api.getPricing).exportArgs())
     expect(typeof backend.billing.activePlans).toBe('function')
     expect(backend.referrals.terms).toBeTypeOf('object')
+  })
+
+  it('`webhooks` names the events an app sends, checked where they are set', () => {
+    const backend = loaded.defineBackend({ webhooks: { events: { 'strip.finished': 'A comic strip is ready' } } })
+    expect(backend.webhooks.events).toEqual([{ type: 'strip.finished', label: 'A comic strip is ready' }])
+    // It is for the app's own functions: no packaged one comes with it.
+    expect([...loaded.useBackend('a test').forwarded.keys()].sort()).toEqual(namesNeeding(undefined))
+    expect(() => again({ webhooks: { events: {} } })).toThrow('[nuxt-backend] defineBackend: `webhooks.events` names no event.')
   })
 
   it('ai and referrals need billing beside them, and say so when backend.ts is evaluated', () => {
@@ -508,7 +517,7 @@ describe('what a domain hands over', () => {
     vi.resetModules()
     vi.doMock('../../src/convex/auth/admin/webhooks', async (original) => {
       const real = await original<typeof import('../../src/convex/auth/admin/webhooks')>()
-      return { ...real, setupWebhooks: () => ({ api }) }
+      return { ...real, setupWebhookLog: () => ({ api }) }
     })
     return (await import('nuxt-backend/server')).defineBackend
   }

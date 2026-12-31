@@ -115,6 +115,20 @@ Three members come whole from elsewhere. `backend.functions` has the builders `u
 - `backend.storage.resolveShareLink(ctx: StorageReadCtx, table: TableNamesInDataModel<DM>, token: string): Promise<ResolvedShareLink | null>`: The row a token opens in a table, who shared it, and its preview card's URL; `null` for an unknown, rotated or revoked token.
 - `backend.storage.revokeShareLink(ctx: StorageWriteCtx, table: TableNamesInDataModel<DM>, id: string): Promise<void>`: Turn a row's link off, in the mutation that deletes the row.
 
+### `backend.webhooks`
+
+- `backend.webhooks.send(ctx: WriteCtx, event: WebhookSend): Promise<{ eventId: string | null; deliveries: number }>`: Send an event to every address of a workspace that listens to it.
+- `backend.webhooks.addEndpoint(ctx: WriteCtx, endpoint: { workspaceId: string; url: string; events?: readonly string[]; description?: string }): Promise<{ endpoint: WebhookEndpoint; secret: string }>`: Add an address: public and `https`, 20 a workspace at most.
+- `backend.webhooks.listEndpoints(ctx: ReadCtx, of: { workspaceId: string }): Promise<WebhookEndpoint[]>`: The workspace's addresses, oldest first.
+- `backend.webhooks.updateEndpoint(ctx: WriteCtx, change: { workspaceId: string; endpointId: string; url?: string; events?: readonly string[]; description?: string | null; paused?: boolean }): Promise<WebhookEndpoint>`: Change an address, what it listens to, or its description (`null` clears it).
+- `backend.webhooks.removeEndpoint(ctx: WriteCtx, of: { workspaceId: string; endpointId: string }): Promise<void>`: Remove an address, and its part of the log.
+- `backend.webhooks.rotateSecret(ctx: WriteCtx, of: { workspaceId: string; endpointId: string; overlapMs?: number }): Promise<{ secret: string }>`: A new signing secret for an address, shown once.
+- `backend.webhooks.sendTest(ctx: WriteCtx, of: { workspaceId: string; endpointId: string }): Promise<{ deliveryId: string }>`: Send a test event (`webhook.test`) to one address, whatever it listens to.
+- `backend.webhooks.listDeliveries(ctx: ReadCtx, of: { workspaceId: string; endpointId: string; status?: OutgoingDelivery['status']; paginationOpts: PaginationOptions }): Promise<PaginationResult<OutgoingDelivery>>`: What was sent to an address, newest first: everything, or what has one `status`.
+- `backend.webhooks.getDelivery(ctx: ReadCtx, of: { workspaceId: string; deliveryId: string }): Promise<(OutgoingDelivery & { body: string }) | null>`: One delivery with the text it sends, or `null` for one the log does not hold.
+- `backend.webhooks.replay(ctx: WriteCtx, of: { workspaceId: string; deliveryId: string }): Promise<void>`: Send a delivery again, under the same `webhook-id`, whatever became of it.
+- `backend.webhooks.replayFailed(ctx: WriteCtx, of: { workspaceId: string; endpointId: string; since: number }): Promise<void>`: Send everything again that failed at one address since a time, in milliseconds: for a receiver that was down.
+
 ### `backend.billing`
 
 - `backend.billing.getCustomerState(ctx: RunQueryCtx, args: { userId: string }): Promise<Entitlements>`: Resolve a billing entity's full entitlement state (its customer id, active plans, the catalog's features and credit grants they carry, and its balances) from the records and the credit ledger.
