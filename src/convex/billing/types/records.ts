@@ -573,7 +573,7 @@ export interface Pricing {
   /**
    * The public promotion `getPricing` was asked for (`discount`: its key
    * or its code), when the catalog has one by that name; each price and
-   * pack it applies to carries its {@link PricedOffer}. Shown only between
+   * pack it applies to carries its `PricedOffer`. Shown only between
    * its `startsAt` and `endsAt`, which the page compares with its own clock.
    */
   promotion?: PricedPromotion

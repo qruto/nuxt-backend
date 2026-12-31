@@ -114,9 +114,6 @@ pnpm notes:
 - pnpm 11 and later stop an install on dependency build scripts they have not been told about. Show the user
   the list and let them choose: approve or deny with `pnpm approve-builds`, or in `allowBuilds` in
   `pnpm-workspace.yaml`. `esbuild` works without its script. Don't turn off `strictDepBuilds`.
-- pnpm's default layout hides the Convex components nuxt-backend brings, and Convex needs to
-  resolve them: add `publicHoistPattern: ['@convex-dev/*']` to `pnpm-workspace.yaml`, then install
-  again. (Apps made from the starter carry both settings in `.pnpmfile.mjs`.)
 - pnpm 12 lists nuxt-backend under "Agent skills awaiting approval" until its skills are approved
   or denied. `init` already installed those skills in `.agents/skills`, and approving links a
   second copy of each, so under pnpm 12.11 or later `init` denies them in `pnpm-workspace.yaml`

@@ -83,7 +83,6 @@ export const CONSOLE_RUNS: ConsoleRun[] = [
       { id: 'deployment-provenance-certificate', status: 'pass', title: 'Deployment PROVENANCE_CERTIFICATE', message: 'PROVENANCE_CERTIFICATE is not needed: no backend file turns provenance on.' },
       { id: 'ai-moderation-images', status: 'pass', title: 'Image checks and the safety classifier', message: 'No backend file checks images with the safety classifier.' },
       { id: 'ai-moderation-providers', status: 'pass', title: 'Moderation providers', message: 'The backend names no moderation provider: its safety classifier checks content alone.' },
-      { id: 'ai-components', status: 'pass', title: 'Chat and knowledge components', message: 'No backend file declares a chat or a knowledge store.' },
       { id: 'ai-stream-route', status: 'pass', title: 'AI stream route', message: '/ai/stream is mounted (the unsigned probe was rejected, as expected).' },
     ],
   },

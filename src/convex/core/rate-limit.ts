@@ -1,15 +1,12 @@
 import { DAY, HOUR, MINUTE, RateLimiter } from '@convex-dev/rate-limiter'
 import type { RateLimitConfig } from '@convex-dev/rate-limiter'
 
-/** The component reference accepted by the rate limiter (`components.rateLimiter`). */
+/** The component reference `RateLimiter` takes. */
 type RateLimiterComponent = ConstructorParameters<typeof RateLimiter>[0]
 
-/**
- * The component handle the rate limiter reads from your generated
- * `components` object (the key is picked structurally — pass the whole object).
- */
+/** The `backend` component as the limits read it: the rate limiter nested in it. */
 export interface RateLimiterComponents {
-  rateLimiter: RateLimiterComponent
+  backend: { rateLimiter: RateLimiterComponent }
 }
 
 /**
@@ -369,7 +366,7 @@ export function setupRateLimiter<
   // and known-name typing on `.limit(ctx, 'yourLimit')` (no inline `config`
   // required) for both the package defaults and their own limits.
   return new RateLimiter<typeof DEFAULT_LIMITS & Limits>(
-    components.rateLimiter,
+    components.backend.rateLimiter,
     { ...DEFAULT_LIMITS, ...limits } as typeof DEFAULT_LIMITS & Limits,
   )
 }

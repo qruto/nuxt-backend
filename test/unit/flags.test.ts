@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LABELS } from '#hub/labels'
-import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, defineFlags, evaluateFlag, MAX_FLAG_TARGETS, flagBucket, isOverrideProblem, MAX_MAINTENANCE_MESSAGE, normalizeOverride, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../src/convex/flags/rules'
+import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, checkFlags, evaluateFlag, MAX_FLAG_TARGETS, flagBucket, isOverrideProblem, MAX_MAINTENANCE_MESSAGE, normalizeOverride, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../src/convex/flags/rules'
 
 // The flags' rules, runtime-neutral: how a flag is declared, how it is
 // evaluated for one subject, and what an override may hold. The same
@@ -9,31 +9,31 @@ import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, defineFlags, evaluateFlag, MAX_FLAG_T
 const OFF = { default: false }
 const ids = (count: number, prefix = 'user') => Array.from({ length: count }, (_, index) => `${prefix}_${index.toString(36)}`)
 
-describe('defineFlags', () => {
+describe('checkFlags', () => {
   it('returns the flags as declared', () => {
     const flags = { newEditor: { default: false, description: 'The rewritten editor.' }, shared_boards: { default: true, description: 'Boards.', by: 'workspace' as const } }
-    expect(defineFlags(flags)).toBe(flags)
+    expect(checkFlags(flags)).toBe(flags)
   })
 
   it('refuses a key that is no flag key, or one of the package\'s own', () => {
-    expect(() => defineFlags({ 'new-editor': { default: false, description: 'x' } })).toThrow(/is no flag key/)
-    expect(() => defineFlags({ NewEditor: { default: false, description: 'x' } })).toThrow(/is no flag key/)
-    expect(() => defineFlags({ [`a${'b'.repeat(64)}`]: { default: false, description: 'x' } })).toThrow(/at most 64/)
-    for (const key of BACKEND_FLAG_KEYS) expect(() => defineFlags({ [key]: { default: false, description: 'x' } })).toThrow(/package's own/)
+    expect(() => checkFlags({ 'new-editor': { default: false, description: 'x' } })).toThrow(/is no flag key/)
+    expect(() => checkFlags({ NewEditor: { default: false, description: 'x' } })).toThrow(/is no flag key/)
+    expect(() => checkFlags({ [`a${'b'.repeat(64)}`]: { default: false, description: 'x' } })).toThrow(/at most 64/)
+    for (const key of BACKEND_FLAG_KEYS) expect(() => checkFlags({ [key]: { default: false, description: 'x' } })).toThrow(/package's own/)
   })
 
   it('refuses the prefixes the package keeps for flags it may add, so a minor release never takes an app\'s key', () => {
     // STABILITY.md: a package flag added later is `pause_<service>` or `backend_<name>`.
-    expect(() => defineFlags({ pause_email: { default: false, description: 'x' } })).toThrow(/starts with `pause_` or `backend_`/)
-    expect(() => defineFlags({ backend_announcement: { default: false, description: 'x' } })).toThrow(/starts with `pause_` or `backend_`/)
-    expect(() => defineFlags({ paused: { default: false, description: 'x' }, backendless: { default: false, description: 'x' } })).not.toThrow()
+    expect(() => checkFlags({ pause_email: { default: false, description: 'x' } })).toThrow(/starts with `pause_` or `backend_`/)
+    expect(() => checkFlags({ backend_announcement: { default: false, description: 'x' } })).toThrow(/starts with `pause_` or `backend_`/)
+    expect(() => checkFlags({ paused: { default: false, description: 'x' }, backendless: { default: false, description: 'x' } })).not.toThrow()
     for (const key of BACKEND_FLAG_KEYS.filter(key => key !== 'maintenance')) expect(key.startsWith('pause_')).toBe(true)
   })
 
   it('refuses a definition without a default, a description, or with another rollout subject', () => {
-    expect(() => defineFlags({ a: { description: 'x' } as never })).toThrow(/needs a `default`/)
-    expect(() => defineFlags({ a: { default: false, description: ' ' } })).toThrow(/needs a `description`/)
-    expect(() => defineFlags({ a: { default: false, description: 'x', by: 'plan' as never } })).toThrow(/`user` or `workspace`/)
+    expect(() => checkFlags({ a: { description: 'x' } as never })).toThrow(/needs a `default`/)
+    expect(() => checkFlags({ a: { default: false, description: ' ' } })).toThrow(/needs a `description`/)
+    expect(() => checkFlags({ a: { default: false, description: 'x', by: 'plan' as never } })).toThrow(/`user` or `workspace`/)
   })
 })
 

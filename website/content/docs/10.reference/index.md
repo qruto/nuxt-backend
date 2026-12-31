@@ -7,7 +7,7 @@ navigation:
   icon: i-pixelarticons-compass
 ---
 
-The reference lists every name the package gives you, exactly, so you can look one up while you build. It follows the shape of the package: its configuration, what it adds to the Nuxt app, its components, the backend it mounts, and its CLI. The [API reference](/docs/reference/api) comes last. TypeDoc generates it from the types, with a page per import path and one for the composables.
+The reference lists every name the package gives you, exactly, so you can look one up while you build. It follows the shape of the package: its configuration, what it adds to the Nuxt app, its components, the backend it mounts, and its CLI. The [API reference](/docs/reference/api) comes last. TypeDoc generates it from the types, with a page per import path.
 
 The pages describe the code as it is. Their tables are generated from it, and a test fails when the two drift apart. The [Roadmap](/docs/start/roadmap) says what waits for a later release.
 
@@ -22,33 +22,17 @@ The number of composables, components, functions and other things the package sh
 
 ## Package
 
-Three pages list what the package has, each for a different question:
-
-| Your question | Page |
-|---|---|
-| Does the package do this, and is it ready? | [Feature map](/docs/reference/feature-map) |
-| What does this part need, and which service powers it? | [Capabilities](/docs/reference/capabilities) |
-| What is the exact name to write in my code or terminal? | [Cheat sheet](/docs/reference/cheat-sheet) |
-
 ::card-group
-  :::card{icon="i-pixelarticons-map" title="Feature map" to="/docs/reference/feature-map"}
-  Every feature, with its status and a link to its page.
-  :::
-
   :::card{icon="i-pixelarticons-dashboard" title="Capabilities" to="/docs/reference/capabilities"}
-  The twelve parts of the package: the service behind each, its variables, its findings, its docs, and where to see it in the playground.
+  Every feature, with its status and a link to its page, in twelve parts: the service behind each, its variables and its findings.
   :::
 
   :::card{icon="i-pixelarticons-book" title="Glossary" to="/docs/reference/glossary"}
   What each of the package's words means, with the name a provider uses for the same thing.
   :::
 
-  :::card{icon="i-pixelarticons-script-text" title="Cheat sheet" to="/docs/reference/cheat-sheet"}
-  The exact name of every composable, component, backend helper, command, variable, error code and option.
-  :::
-
   :::card{icon="i-pixelarticons-package" title="Package entrypoints" to="/docs/reference/entrypoints"}
-  The exports map and the import tree: what each subpath exports and where it runs.
+  What each import path exports, and where it runs.
   :::
 
   :::card{icon="i-pixelarticons-globe" title="Ecosystem" to="/docs/reference/ecosystem"}

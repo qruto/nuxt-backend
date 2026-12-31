@@ -56,12 +56,3 @@ export function errorCodes() {
     )
   }))
 }
-
-/** The codes in one table, for the cheat sheet. */
-export function errorSummary() {
-  return table(['Code', 'Status', 'Label'], Object.entries(BACKEND_ERRORS).map(([errorCode, entry]) => [
-    `[${code(errorCode)}](/docs/reference/backend/errors#${errorCode})`,
-    String(entry.status),
-    LABELS.errors[errorCode],
-  ]))
-}

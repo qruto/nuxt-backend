@@ -142,7 +142,7 @@ export interface AppEventLabels {
 
 /**
  * The labels an app sets, as `appConfig.backend.labels` holds them: every
- * group and key of {@link BackendLabels}, each optional, and the app's own
+ * group and key of `BackendLabels`, each optional, and the app's own
  * keys where a group reads them: a kind of its own in `notifications`
  * (`strip_ready: { title, body }`), a refusal's sentence `<code>_<reason>`
  * in `errors`, a checklist task's label in `activation`, the sentence of

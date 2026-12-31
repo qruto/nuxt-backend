@@ -426,9 +426,9 @@ describe('the build-output check', () => {
   it('reads the pages the docs build reads, and every redirect the route table makes', () => {
     expect(contentPages().map(page => page.route).sort()).toEqual(['/', ...pages.map(page => page.route)].sort())
     expect(twinRedirects()).toHaveLength(DOCS_REDIRECTS.length * 2)
-    expect(twinRedirects()).toContainEqual({ from: '/raw/getting-started/installation.md', to: '/raw/docs/start/installation.md', status: 301 })
+    expect(twinRedirects()).toContainEqual({ from: '/raw/docs/reference/feature-map.md', to: '/raw/docs/reference/capabilities.md', status: 301 })
     expect(pageRedirects().length).toBeGreaterThanOrEqual(DOCS_REDIRECTS.length)
-    expect(pageRedirects()).toContainEqual({ from: '/getting-started/installation?ref=agents-check', to: '/docs/start/installation?ref=agents-check', status: 301 })
+    expect(pageRedirects()).toContainEqual({ from: '/docs/reference/feature-map?ref=agents-check', to: '/docs/reference/capabilities?ref=agents-check', status: 301 })
   })
 
   it('expects llms.txt\'s sections as the site builds them', () => {
@@ -478,7 +478,7 @@ describe('the build-output check', () => {
         if (path === '/raw/docs/start.md') return send(200, 'text/markdown', '---\ntitle: "Introduction"\ndescription: "Something else."\n---\n# Introduction\n\nText.\n')
         if (path === '/raw/index.md') return send(200, 'text/markdown', '# Nuxt backend\n\n<home-hero></home-hero>\n')
         if (path === '/sitemap.md') return send(200, 'text/markdown', `## Docs\n\n- [Introduction](${SITE}/raw/docs/start.md)\n`)
-        if (path === '/getting-started/installation.md') return send(301, 'text/plain', '', { location: '/docs/wrong.md' })
+        if (path === '/docs/reference/feature-map.md') return send(301, 'text/plain', '', { location: '/docs/wrong.md' })
         if (path === '/.well-known/skills/index.json') return send(200, 'application/json', JSON.stringify({ skills: [{ name: CORE_SKILL.name }] }))
         if (path === '/.well-known/mcp/server-card.json') return send(200, 'application/json', JSON.stringify({ authentication: { required: false }, endpoints: [{ url: `${SITE}/mcp` }] }))
         if (path === '/mcp') return send(200, 'application/json', '{}')
@@ -506,8 +506,8 @@ describe('the build-output check', () => {
       expect(said).toContain('/raw/index.md does not give the install command')
       expect(said).toContain(`/raw/index.md does not give the docs MCP's URL, ${DOCS_MCP_URL}`)
       expect(said).toContain('/sitemap.md leaves out')
-      expect(said).toContain('/getting-started/installation.md answered 301 → /docs/wrong.md, not 301 → /docs/start/installation.md')
-      expect(said).toContain('/raw/getting-started/installation.md answered 404')
+      expect(said).toContain('/docs/reference/feature-map.md answered 301 → /docs/wrong.md, not 301 → /docs/reference/capabilities.md')
+      expect(said).toContain('/raw/docs/reference/feature-map.md answered 404')
       expect(said).toContain('a missing twin answered 404 text/html, not a Markdown 404')
       expect(said).toContain(`/.well-known/skills/index.json does not list ${TASK_SKILLS[0]!.name}`)
       expect(said).toContain(`${MANIFEST} answered 404`)

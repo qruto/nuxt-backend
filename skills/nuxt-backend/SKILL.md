@@ -60,7 +60,7 @@ Each feature has a task skill in `node_modules/nuxt-backend/skills/<name>/`, and
 - `nuxt-backend-ai`: metered AI actions, streams and the job queue. 14 tasks; reach for `nuxt-backend/ai`, `useAiStream()`.
 - `nuxt-backend-data`: the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations. 15 tasks; reach for `nuxt-backend/server`, `nuxt-backend/data`.
 - `nuxt-backend-ui`: the packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject. 4 tasks; reach for `useLabels()`.
-- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 23 tasks; reach for `nuxt-backend/server`, `nuxt-backend/http`, `nuxt-backend/flags`.
+- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 23 tasks; reach for `nuxt-backend/server`, `nuxt-backend/http`, `nuxt-backend/access`.
 <!-- /generated:router -->
 
 This skill's own tasks:
@@ -117,13 +117,12 @@ name, [references/surface.json](references/surface.json) the same as data.
 - `nuxt-backend/server`: `defineBackend`
 - `nuxt-backend/api`
 - `nuxt-backend/http`
-- `nuxt-backend/auth`: `ACCOUNT_DATA_SOURCES`, `IMPERSONATION_TTL`
+- `nuxt-backend/auth`: `SENSITIVE_ACTIONS`
 - `nuxt-backend/billing`: `defineCatalog`
-- `nuxt-backend/email`: `describeOrigin`, `forceColorScheme`
+- `nuxt-backend/email`: `describeOrigin`, `formatPrice`
 - `nuxt-backend/ai`: `priceTokens`, `retryable`
-- `nuxt-backend/data`: `search`, `sniffContentType`
-- `nuxt-backend/access`: `ACCESS_PHASES`, `MAX_MAINTENANCE_MESSAGE`
-- `nuxt-backend/flags`: `defineFlags`, `flagBucket`
+- `nuxt-backend/data`: `search`
+- `nuxt-backend/access`
 - `nuxt-backend/events`: `defineActivation`
 - `nuxt-backend/app`: `stage`, `forwardEnv`
 - `nuxt-backend/convex.config`

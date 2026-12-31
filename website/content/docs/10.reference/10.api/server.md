@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/server"
-description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 29 more."
+description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 27 more."
 kind: reference
 navigation:
   title: "nuxt-backend/server"
@@ -17,7 +17,7 @@ navigation:
 Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. The data is checked against the code's validator, so a throw site cannot send a field the catalog does not list.
 
 ```ts
-function backendError<C extends 'unauthenticated' | 'forbidden' | 'reauthentication_required' | …>(code: C, ...args: BackendErrorArgs<C>): ConvexError<BackendErrorPayload<C>>
+function backendError<C extends 'unavailable' | 'unauthenticated' | 'forbidden' | …>(code: C, ...args: BackendErrorArgs<C>): ConvexError<BackendErrorPayload<C>>
 ```
 
 ### getBackendError()
@@ -36,14 +36,6 @@ Check that a call comes from a person.
 
 ```ts
 function verifyHuman(ctx: object, token: string | null | undefined, options: { action: string, subject?: string }): Promise<void>
-```
-
-### isReportable()
-
-Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). Every other catalog code is a refusal, the app working as designed: nobody signed in, a role it lacks, an argument it refuses, credits that ran out.
-
-```ts
-function isReportable(error: unknown): boolean
 ```
 
 ### reportError()
@@ -134,7 +126,7 @@ const BACKEND_ERRORS: {
   }
   forbidden: {
     status: 403
-    data: VObject<{ … }, { … }, 'required', 'message' | 'reason' | 'phase' | 'invite' | 'kind' | 'until' | 'waitlist' | 'waitlist.position' | 'waitlist.total' | 'waitlist.token'>
+    data: VObject<{ … }, { … }, 'required', 'waitlist' | 'invite' | 'kind' | 'until' | 'message' | 'reason' | 'phase' | 'waitlist.total' | 'waitlist.token' | 'waitlist.position'>
   }
   reauthentication_required: {
     status: 403
@@ -146,45 +138,32 @@ const BACKEND_ERRORS: {
   }
   rate_limited: {
     status: 429
-    data: VObject<{ … }, { … }, 'required', 'message' | 'retryAfter' | 'limit' | 'plans'>
+    data: VObject<{ … }, { … }, 'required', 'limit' | 'message' | 'plans' | 'retryAfter'>
   }
   insufficient_credits: {
     status: 402
-    data: VObject<{ … }, { … }, 'required', 'message' | 'meter' | 'balance' | 'need'>
+    data: VObject<{ … }, { … }, 'required', 'balance' | 'message' | 'meter' | 'need'>
   }
   feature_required: {
     status: 402
-    data: VObject<{ … }, { … }, 'required', 'message' | 'plans' | 'feature'>
+    data: VObject<{ … }, { … }, 'required', 'feature' | 'message' | 'plans'>
   }
   quota_exceeded: {
     status: 402
-    data: VObject<{ … }, { … }, 'required', 'message' | 'limit' | 'plans' | 'quota' | 'used' | 'amount'>
+    data: VObject<{ … }, { … }, 'required', 'quota' | 'limit' | 'used' | 'message' | 'plans' | 'amount'>
   }
   invalid_input: {
     status: 400
-    data: VObject<{ … }, { … }, 'required', 'message' | 'reason' | 'need' | 'field' | 'units'>
+    data: VObject<{ … }, { … }, 'required', 'units' | 'message' | 'reason' | 'need' | 'field'>
   }
   not_ready: {
     status: 409
-    data: VObject<{ … }, { … }, 'required', 'message' | 'reason' | 'until'>
+    data: VObject<{ … }, { … }, 'required', 'until' | 'message' | 'reason'>
   }
   unavailable: {
     status: 503
-    data: VObject<{ … }, { … }, 'required', 'message' | 'reason' | 'service'>
+    data: VObject<{ … }, { … }, 'required', 'service' | 'message' | 'reason'>
   }
-}
-```
-
-### MONITORING_TAGS
-
-The tags an event about a backend call carries.
-
-```ts
-const MONITORING_TAGS: {
-  function: 'backend.function'
-  code: 'backend.code'
-  reason: 'backend.reason'
-  source: 'backend.source'
 }
 ```
 
@@ -397,12 +376,12 @@ interface BackendHooks {
   }) => unknown
   // After an event is recorded on the audit trail, the package's own and yours
   'event:recorded'?: (ctx: GenericActionCtx<GenericDataModel>, event: {
-    data?: Record<string, string | number | boolean | string[]>
     actorId?: string
     impersonatorId?: string
     subjectId?: string
     entityId?: string
     targetId?: string
+    data?: Record<string, string | number | boolean | string[]>
     type: string
     id: string
     at: number

@@ -49,23 +49,11 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 |---|---|
 | `default` | The router of an app `defineBackend` wires: the auth routes, the billing and email webhooks, the AI stream, the file route and the health, mounted from the instance in `backend/backend.ts`. |
 
-### `nuxt-backend/flags`
-
-| Export | What it is |
-|---|---|
-| `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
-| `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
-| `MAX_FLAG_TARGETS` | The most ids (or plan keys) one target list of an override names. |
-| `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1. |
-| `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
-
-Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`.
-
 ### `nuxt-backend/test`
 
 | Export | What it is |
 |---|---|
-| `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
+| `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component mounted, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
 | `fileExists()` | Whether a file is in the `backend` component's storage, by its storage id: what a test of a deletion, a sweep or an erasure checks. |
 | `stubStorage()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
 | `drain()` | Run every scheduled function to the end, one at a time: storage checks, the job queue and its steps, workflows, deliveries and retries. |
@@ -86,7 +74,6 @@ Types: `BackendTestOptions`, `TestUploadOptions`, `BackendTest`, `StubStorageOpt
 | `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `mockBackend`. |
 | `renderEmail()` | Render one of the emails the package sends, as your backend would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
 | `mockBackend()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
-| `unawaited()` | A composable's return without its `then`, for an `async` test helper that hands one back. |
 
 Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.
 
@@ -94,7 +81,6 @@ Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.
 
 | Export | What it is |
 |---|---|
-| `BACKEND_ESLINT_RULES` | The rules the preset turns on, at the levels of the plugin's own recommended config. |
 | `backendEslint()` | Two flat-config entries: `nuxt-backend:convex` applies the Convex rules to the functions directory (tests excluded), and `nuxt-backend:generated` ignores every `_generated` folder in it and the files the package writes there (`config.generated.ts`, `billing.generated.ts`, `convex.config.ts`, `auth.config.ts` and `http.ts`). |
 
 Types: `BackendEslintOptions`.

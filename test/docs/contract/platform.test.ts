@@ -9,7 +9,7 @@ import { AI_COST_RETENTION_MS } from '../../../src/convex/components/backend/cos
 import { LOG_LEVELS, REPLAY, tracesSampleRate } from '../../../src/runtime/monitoring/sdk/preset'
 import { LOCAL_LOG_LIMIT } from '../../../src/runtime/monitoring/report'
 import { repositoryFiles } from '../../helpers/repository-files'
-import { aheadOfCode, at, contentFile, documentedKeys, headingAnchors, interfaceKeys, read, walk } from '../helpers'
+import { at, contentFile, documentedKeys, headingAnchors, interfaceKeys, read, walk } from '../helpers'
 import { handWritten, prose } from './shared'
 
 // The docs contract (shared.ts says what it holds) for the platform: module
@@ -246,27 +246,23 @@ describe('templates', () => {
 describe('DevTools panel', () => {
   // The panel's tabs, read as text from its nav (this project imports
   // nothing from the app): the DevTools docs page describes each one, and
-  // the homepage drawing of the panel lists the same ones. A page ahead of
-  // the code (`status: changing`, website/shared/planned.ts) describes the
-  // panel its unit leaves, so it has a section for each tab that stays.
+  // the homepage drawing of the panel lists the same ones.
   const labels = [...read('devtools-client-app/app/nav.ts').matchAll(/label: '([^']+)'/g)].map(m => m[1]!)
   const file = contentFile('/docs/start/dev-loop')
   const page = read(file)
   const heading = (label: string) => `\n### The ${label.toLowerCase()} tab\n`
-  const described = aheadOfCode(file) ? labels.filter(label => page.includes(heading(label))) : labels
 
   it('reads the tabs', () => {
     expect(labels).toContain('Overview')
     expect(labels.length).toBeGreaterThan(4)
-    expect(described.length).toBeGreaterThan(4)
   })
 
-  it.each(described)('`%s` has a section on the DevTools page', (label) => {
+  it.each(labels)('`%s` has a section on the DevTools page', (label) => {
     expect(page).toContain(heading(label))
   })
 
   it('lists them in the order of the panel', () => {
-    const places = described.map(label => page.indexOf(heading(label)))
+    const places = labels.map(label => page.indexOf(heading(label)))
     expect(places).toEqual([...places].sort((a, b) => a - b))
   })
 })

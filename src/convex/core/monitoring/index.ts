@@ -32,7 +32,6 @@ import { readEnv } from '../delivery.js'
 import { logBackend } from '../log.js'
 import { type CronSchedule, checkInEnvelope, type CheckInStatus, errorEvent, eventEnvelope, isReportable, monitoringTags, monitorSlug, parseMonitoringDsn, postEnvelope, reportingDeployment } from './envelope.js'
 
-export { isReportable, MONITORING_TAGS } from './envelope.js'
 export type { CronSchedule, CheckInStatus } from './envelope.js'
 
 /** What a report says about where an error happened. */

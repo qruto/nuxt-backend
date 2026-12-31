@@ -84,21 +84,13 @@ async function rows(t: ReturnType<typeof testApp>, model: string) {
 }
 
 describe('backendTest', () => {
-  test('mounts the components the scaffold mounts, under their names', async () => {
+  test('mounts the backend component, with everything nested in it', async () => {
     const t = testApp()
+    const backend = (componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }).backend
     // A call into a component that is not registered throws.
-    const limiter = (componentsGeneric() as unknown as { rateLimiter: { lib: { rateLimit: FunctionReference<'mutation', 'internal'> } } }).rateLimiter
-    await expect(t.mutation(limiter.lib.rateLimit, { name: 'probe', config: { kind: 'token bucket', rate: 1, period: 1000 } } as never))
-      .resolves.toMatchObject({ ok: true })
+    await expect(t.mutation(backend.rateLimiter.lib.rateLimit, { name: 'probe', config: { kind: 'token bucket', rate: 1, period: 1000 } })).resolves.toMatchObject({ ok: true })
+    await expect(t.query(backend.workflow.workflow.list, { order: 'desc', paginationOpts: { numItems: 1, cursor: null } })).resolves.toMatchObject({ page: [] })
     await expect(rows(t, 'user')).resolves.toEqual([])
-    // The workpool and the action cache, as the scaffold has mounted them
-    // since F14.
-    const mounted = componentsGeneric() as unknown as {
-      workpool: { lib: { statusBatch: FunctionReference<'query', 'internal'> } }
-      actionCache: { lib: { get: FunctionReference<'query', 'internal'> } }
-    }
-    await expect(t.query(mounted.workpool.lib.statusBatch, { ids: [] } as never)).resolves.toEqual([])
-    await expect(t.query(mounted.actionCache.lib.get, { name: 'probe', args: {}, ttl: null } as never)).resolves.toEqual({ kind: 'miss' })
   })
 
   test('gives each call a fresh instance', async () => {

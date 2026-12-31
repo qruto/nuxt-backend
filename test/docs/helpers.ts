@@ -3,7 +3,6 @@ import { join, posix, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { frontmatter } from '../../scripts/lib/frontmatter.mjs'
 import { DOCS_SOURCES, REFERENCE_DIR } from '../../website/shared/docs-routes'
-import { isAheadOfCode } from '../../website/shared/planned'
 
 export { frontmatter }
 
@@ -27,15 +26,6 @@ export const headingAnchor = (heading: string): string =>
 /** The anchors the site gives a page's headings, a link in one counted as its text. */
 export const headingAnchors = (markdown: string): string[] =>
   [...markdown.matchAll(/^#{1,6} (.+)$/gm)].map(([, text]) => headingAnchor(text!.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')))
-
-/**
- * Whether a docs page is ahead of the code (website/shared/planned.ts): it
- * describes a feature that is not built yet (`status: planned`), or a built
- * one's API as the release reshapes it (`status: changing`). The pins that
- * hold a page to the code skip it: the names it uses arrive with its unit,
- * which test/docs/planned-pages.test.ts holds it to until then.
- */
-export const aheadOfCode = (file: string): boolean => isAheadOfCode(frontmatter(readFileSync(at(file), 'utf8')))
 
 /**
  * Every file under `dir` (relative to the repo root) with one of `exts`.

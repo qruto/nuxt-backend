@@ -19,13 +19,11 @@
         "DEFAULT_LIMITS",
         "HOUR",
         "MINUTE",
-        "MONITORING_TAGS",
         "SECOND",
         "backendError",
         "checkIn",
         "defineBackend",
         "getBackendError",
-        "isReportable",
         "reportError",
         "verifyHuman",
         "withCheckIn",
@@ -222,13 +220,9 @@
     },
     "nuxt-backend/auth": {
       "values": [
-        "ACCOUNT_DATA_SOURCES",
-        "IMPERSONATION_TTL",
-        "RECENT_SIGN_IN_TTL",
         "SENSITIVE_ACTIONS"
       ],
       "types": [
-        "AccountDataSource",
         "AccountDeletion",
         "AccountErasureTarget",
         "AccountExport",
@@ -257,10 +251,6 @@
     },
     "nuxt-backend/billing": {
       "values": [
-        "BILLING_CAPABILITIES",
-        "BILLING_EVENTS",
-        "BillingHttpError",
-        "BillingUnsupportedError",
         "DIGITAL_CONSENT",
         "DIGITAL_CONTENT_CONSENT",
         "PLAN_CONSENT",
@@ -343,9 +333,7 @@
     },
     "nuxt-backend/email": {
       "values": [
-        "EMAIL_EVENTS",
         "describeOrigin",
-        "forceColorScheme",
         "formatPrice",
         "html",
         "linkBlocks",
@@ -395,8 +383,6 @@
     },
     "nuxt-backend/ai": {
       "values": [
-        "DEFAULT_THRESHOLDS",
-        "MODERATION_CATEGORIES",
         "priceTokens",
         "retryable",
         "vJobEnd"
@@ -455,13 +441,7 @@
     },
     "nuxt-backend/data": {
       "values": [
-        "DEFAULT_ACCEPTED_TYPES",
-        "DEFAULT_MAX_FILE_SIZE",
-        "MAX_SIGNED_URL_TTL",
-        "SIGNED_URL_TTL",
-        "search",
-        "sniffContentType",
-        "stripImageMetadata"
+        "search"
       ],
       "types": [
         "AcceptUploadOptions",
@@ -479,17 +459,20 @@
       ]
     },
     "nuxt-backend/access": {
-      "values": [
-        "ACCESS_PHASES",
-        "MAX_MAINTENANCE_MESSAGE"
-      ],
+      "values": [],
       "types": [
         "AccessOptions",
         "AccessPhase",
         "AccessPhaseState",
         "AccessTicket",
         "AdminAccess",
+        "AdminFlag",
         "AdminWaitlist",
+        "BackendFlag",
+        "FlagDefinition",
+        "FlagOverride",
+        "FlagSubject",
+        "FlagValues",
         "InviteStatus",
         "MemberTicket",
         "MemberTicketsOptions",
@@ -501,26 +484,8 @@
         "WaitlistStatus"
       ]
     },
-    "nuxt-backend/flags": {
-      "values": [
-        "BACKEND_FLAGS",
-        "MAX_FLAG_TARGETS",
-        "ROLLOUT_BUCKETS",
-        "defineFlags",
-        "flagBucket"
-      ],
-      "types": [
-        "AdminFlag",
-        "BackendFlag",
-        "FlagDefinition",
-        "FlagOverride",
-        "FlagSubject",
-        "FlagValues"
-      ]
-    },
     "nuxt-backend/events": {
       "values": [
-        "BACKEND_EVENTS",
         "defineActivation",
         "vBackendEvent"
       ],
@@ -600,8 +565,7 @@
       "values": [
         "backendVitest",
         "mockBackend",
-        "renderEmail",
-        "unawaited"
+        "renderEmail"
       ],
       "types": [
         "MockBackend",
@@ -611,7 +575,6 @@
     },
     "nuxt-backend/eslint": {
       "values": [
-        "BACKEND_ESLINT_RULES",
         "backendEslint"
       ],
       "types": [
@@ -1170,7 +1133,6 @@
     "deployment-push-private-key": "notifications",
     "installable": "notifications",
     "ai-stream-route": "ai",
-    "ai-components": "ai",
     "ai-spend-limit": "ai",
     "ai-gateway-budget": "ai",
     "ai-moderation-images": "ai",

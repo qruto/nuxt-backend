@@ -9,7 +9,6 @@
  * A read of the source rather than of the deployment: a deployed function
  * cannot be asked which model it would call without calling it.
  */
-import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { definesWithAi, sourceFiles } from './backend-sources'
 // `model: 'openai/gpt-5-mini'` or `model('openai/gpt-5-mini')`, with the
@@ -399,24 +398,3 @@ export function aiFeatures(rootDir: string): { chat: boolean, knowledge: boolean
     spendLimit: keys.some(({ limit }) => limit !== undefined),
   }
 }
-
-/**
- * Whether the app's `convex.config.ts` mounts a component: it imports the
- * package's `convex.config` by name and passes that name to `app.use`.
- */
-export function mountsComponent(rootDir: string, pkg: '@convex-dev/agent' | '@convex-dev/rag'): boolean {
-  const path = join(rootDir, resolveFunctionsDir(rootDir), 'convex.config.ts')
-  if (!existsSync(path)) return false
-  const code = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
-  const imported = COMPONENT_IMPORT[pkg].exec(code)?.[1]
-  return imported !== undefined && [...code.matchAll(USE_CALL)].some(([, name]) => name === imported)
-}
-
-/** `import agent from '@convex-dev/agent/convex.config'`, and the RAG component's: the name each is imported by. */
-const COMPONENT_IMPORT = {
-  '@convex-dev/agent': /import\s+(\w+)\s+from\s+['"]@convex-dev\/agent\/convex\.config(?:\.js)?['"]/,
-  '@convex-dev/rag': /import\s+(\w+)\s+from\s+['"]@convex-dev\/rag\/convex\.config(?:\.js)?['"]/,
-} as const
-
-/** `app.use(name`: each component the config mounts, by the name it was imported by. */
-const USE_CALL = /\.use\(\s*(\w+)\b/g

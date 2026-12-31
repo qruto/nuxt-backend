@@ -131,7 +131,7 @@ export const TASK_SKILLS = [
     name: 'nuxt-backend-ship',
     covers: 'provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits',
     docs: ['/docs/test', '/docs/ship', '/docs/operate'],
-    entrypoints: ['nuxt-backend/http', 'nuxt-backend/flags', 'nuxt-backend/test', 'nuxt-backend/test-utils', 'nuxt-backend/eslint'],
+    entrypoints: ['nuxt-backend/http', 'nuxt-backend/test', 'nuxt-backend/test-utils', 'nuxt-backend/eslint'],
     composables: ['useFlag', 'useAdminFlags', 'useRateLimit', 'useReportForm', 'useReportAppeal', 'useLegalProcessors', 'useLegalStorage', 'useLegalDetail', 'useLegalVersion', 'useLegalContactPoints', 'useLegalModeration'],
     components: ['LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration'],
     commands: ['doctor', 'env push', 'env rotate', 'deploy', 'analyze', 'mcp'],

@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { packagedFunctions } from '../../src/api-lock'
 import { repairProjectFiles } from '../../src/cli/repair'
-import { convexConfigFinding } from '../../src/convex-config'
 import { scaffoldFindings } from '../../src/diagnostics/checks/data'
 import { appConfigLoader } from '../../src/diagnostics/context'
 import { MANAGED_MARKER, stamped } from '../../src/managed-files'
@@ -107,15 +106,11 @@ describe('the starter', () => {
 })
 
 describe('an app whose files are its own', () => {
-  it('keeps its convex.config.ts, and mounts what it lacks', async () => {
-    writeFileSync(join(dir, 'backend/convex.config.ts'), read('backend/convex.config.ts').split('\n').slice(1).join('\n'))
-    change('backend/convex.config.ts', 'import workpool from \'@convex-dev/workpool/convex.config\'\n', '')
-    change('backend/convex.config.ts', 'app.use(workpool)\n', '')
-    expect(await convexConfigFinding(dir)).not.toMatchObject({ status: 'pass' })
-    expect((await repairProjectFiles(dir)).changes).toContain('backend/convex.config.ts: mounted workpool')
-    expect(read('backend/convex.config.ts')).toContain('app.use(workpool)')
-    expect(read('backend/convex.config.ts')).not.toContain(MANAGED_MARKER)
-    expect(await convexConfigFinding(dir)).toMatchObject({ id: 'convex-config', status: 'pass' })
+  it('keeps its convex.config.ts, whatever it mounts', async () => {
+    const own = read('backend/convex.config.ts').split('\n').slice(1).join('\n')
+    writeFileSync(join(dir, 'backend/convex.config.ts'), own)
+    expect((await repairProjectFiles(dir)).changes).toEqual([])
+    expect(read('backend/convex.config.ts')).toBe(own)
   })
 
   it('keeps a functions.ts it had before the package', async () => {

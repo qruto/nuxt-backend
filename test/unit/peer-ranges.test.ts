@@ -77,7 +77,7 @@ describe('peer ranges', () => {
   })
 
   it('lists the Convex component packages', () => {
-    expect(convexDevPackages.length).toBeGreaterThanOrEqual(8)
+    expect(convexDevPackages.length).toBeGreaterThanOrEqual(7)
   })
 
   it.each(convexDevPackages)('%s is installed inside its declared range and accepts the installed convex', (name) => {

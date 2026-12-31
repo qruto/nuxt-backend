@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/auth"
-description: "The exports of nuxt-backend/auth, as TypeScript: ACCOUNT_DATA_SOURCES, RECENT_SIGN_IN_TTL, IMPERSONATION_TTL and 19 more."
+description: "The exports of nuxt-backend/auth, as TypeScript: SENSITIVE_ACTIONS, CookieChoice, Onboarding and 22 more."
 kind: reference
 navigation:
   title: "nuxt-backend/auth"
@@ -11,30 +11,6 @@ navigation:
 The names of sign-in, the account and the admin console: the options of the `auth`, `account` and `admin` keys, and the sensitive-action table.
 
 ## Constants
-
-### ACCOUNT_DATA_SOURCES
-
-The package's participants.
-
-```ts
-const ACCOUNT_DATA_SOURCES: { workspaces, auth, knownDevices, access, waitlistDeclines, consents, referrals, billing, welcomeCredits, billingProofs, gifts, billingCustomer, rateLimits, aiRequests, jobs, aiCosts, aiThreads, aiDocuments, aiFlags, aiProvenance, audit, notifications, pushSubscriptions, announcements, lifecycle, emailSequences, inbound, reports, flags, funnel, email, emailRecords, emailPreferences, emailContact, suppressions, files, exports, deletions, erasures, monitoringUser }
-```
-
-### RECENT_SIGN_IN_TTL
-
-How recent a sign-in a sensitive action takes.
-
-```ts
-const RECENT_SIGN_IN_TTL: number
-```
-
-### IMPERSONATION_TTL
-
-How long a session an administrator opens by impersonating an account lasts.
-
-```ts
-const IMPERSONATION_TTL: number
-```
 
 ### SENSITIVE_ACTIONS
 
@@ -54,20 +30,6 @@ A person's choice, by purpose.
 
 ```ts
 type CookieChoice = Partial<Record<StoragePurpose, boolean>>
-```
-
-### AccountDataSource
-
-One of your own tables, joining export and erasure.
-
-```ts
-interface AccountDataSource {
-  description: string // What it holds of a person, in a sentence
-  // Your internal query that reads its rows of one account for an export
-  export?: FunctionReference<'query'>
-  // Your internal mutation that erases one batch of its rows
-  forget?: FunctionReference<'mutation'>
-}
 ```
 
 ### Onboarding
@@ -139,6 +101,44 @@ interface Consents {
 
 Uses [`Consent`](#consent).
 
+### AccountExport
+
+An export: its link.
+
+```ts
+interface AccountExport {
+  url: string
+  createdAt: number
+  expiresAt: number
+  // The account's files as zip parts, behind links that stop working with the export's
+  parts: AccountExportPart[]
+}
+```
+
+### AccountDeletion
+
+A deletion waiting out its grace period.
+
+```ts
+interface AccountDeletion {
+  requestedAt: number
+  deletesAt: number
+}
+```
+
+### AccountExportStatus
+
+The account's exports.
+
+```ts
+interface AccountExportStatus {
+  latest: AccountExport | null // The newest export whose link still works
+  remaining: number // How many more exports the account may make in the day the limit counts
+}
+```
+
+Uses [`AccountExport`](#accountexport).
+
 ### AccountErasureTarget
 
 What an erasure is for: an account.
@@ -148,6 +148,28 @@ interface AccountErasureTarget {
   userId?: string
   email?: string
   workspaceId?: string
+}
+```
+
+### AdminUser
+
+One account, as the console lists it.
+
+```ts
+interface AdminUser {
+  id: string
+  email: string
+  name: string
+  image: string | null
+  role: string // The app-wide role
+  administrator: boolean // Whether it is an administrator
+  banned: boolean
+  banReason: string | null // Why it was banned, as the administrator wrote it
+  banExpires: number | null // When the ban lifts by itself, epoch ms
+  emailVerified: boolean
+  lastSignInMethod: string | null // How the account last signed in, or `null`
+  passkeyOnly: boolean // Whether the account signs in with passkeys only, refusing sign-in codes
+  createdAt: number // When the account was created, epoch ms
 }
 ```
 
@@ -163,7 +185,39 @@ interface AdminUserPage {
 }
 ```
 
-Uses [`AdminUser`](/docs/reference/api/composables#useadmindirectory).
+Uses [`AdminUser`](#adminuser).
+
+### AdminUserDetail
+
+An account in full, for the console's drawer.
+
+```ts
+interface AdminUserDetail {
+  user: AdminUser
+  workspaces: AdminMembership[]
+  sessions: AdminSession[] // Latest expiry first
+  // Whether the account has more workspaces or sessions than the first 100 of each listed here
+  truncated: boolean
+  // The ticket that admitted the account while the app was closed
+  ticket: { kind: string, label?: string } | null
+}
+```
+
+Uses [`AdminUser`](#adminuser).
+
+### AdminWorkspace
+
+One workspace, as the console lists it.
+
+```ts
+interface AdminWorkspace {
+  id: string
+  name: string
+  slug: string
+  logo: string | null
+  createdAt: number // When it was created, epoch ms
+}
+```
 
 ### AdminWorkspacePage
 
@@ -177,7 +231,23 @@ interface AdminWorkspacePage {
 }
 ```
 
-Uses [`AdminWorkspace`](/docs/reference/api/composables#useadmindirectory).
+Uses [`AdminWorkspace`](#adminworkspace).
+
+### AdminWorkspaceDetail
+
+A workspace in full, read-only.
+
+```ts
+interface AdminWorkspaceDetail {
+  workspace: AdminWorkspace
+  members: AdminWorkspaceMember[]
+  invitations: AdminInvitation[]
+  // Whether the workspace has more members or invitations than the first 100 of each read here
+  truncated: boolean
+}
+```
+
+Uses [`AdminWorkspace`](#adminworkspace).
 
 ### WebhookDelivery
 
@@ -296,7 +366,3 @@ interface SensitiveAction {
   limit: SensitiveLimit | null // The limits it spends, each keyed as its field says
 }
 ```
-
-## Also exported
-
-[`AccountDeletion`](/docs/reference/api/composables#useaccount), [`AccountExport`](/docs/reference/api/composables#useaccount), [`AccountExportStatus`](/docs/reference/api/composables#useaccount), [`AdminUser`](/docs/reference/api/composables#useadmindirectory), [`AdminUserDetail`](/docs/reference/api/composables#useadmindirectory), [`AdminWorkspace`](/docs/reference/api/composables#useadmindirectory), [`AdminWorkspaceDetail`](/docs/reference/api/composables#useadmindirectory).

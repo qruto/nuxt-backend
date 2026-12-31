@@ -3,8 +3,7 @@ import { LABELS } from '#hub/labels'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { AGENT_PROMPT } from '../../website/shared/agent-prompt'
-import { APP_CAPABILITY_IDS } from '../../website/shared/docs-capabilities'
-import { DOCS_FRAGMENT_MOVES } from '../../website/shared/docs-fragment-moves'
+import { APP_CAPABILITY_IDS, DOCS_CAPABILITIES } from '../../website/shared/docs-capabilities'
 import { DOCS_REDIRECTS } from '../../website/shared/docs-routes'
 import { contentFile, read } from './helpers'
 
@@ -75,8 +74,6 @@ describe('the Quickstart', () => {
 
   it('keeps the anchors other pages link, as a heading or a move', () => {
     expect(quickstart).toMatch(/^### Sign in with the code in the terminal$/m)
-    expect(DOCS_FRAGMENT_MOVES['/docs/start/quickstart#sign-in-with-the-console-otp']).toBe('/docs/start/quickstart#sign-in-with-the-code-in-the-terminal')
-    expect(DOCS_FRAGMENT_MOVES['/docs/start/quickstart#declare-a-billing-catalog-and-sync-it']).toBe('/docs/start/quickstart#checkpoint-2-credits-bought-and-spent')
   })
 })
 
@@ -99,10 +96,6 @@ describe('Installation', () => {
     expect(agentTab).toContain(`\`\`\`text\n${AGENT_PROMPT}\n\`\`\``)
     expect(agentTab).toContain(':agent-prompt-links')
   })
-
-  it('sends the old agent anchor to the tabs', () => {
-    expect(DOCS_FRAGMENT_MOVES['/docs/start/installation#with-an-ai-agent']).toBe('/docs/start/installation#install')
-  })
 })
 
 describe('the Start tab', () => {
@@ -110,7 +103,6 @@ describe('the Start tab', () => {
   const ROUTES = [
     '/docs/start',
     '/docs/start/quickstart',
-    '/docs/reference/feature-map',
     '/docs/start/roadmap',
     '/docs/start/installation',
     '/docs/start/templates',
@@ -147,7 +139,7 @@ describe('the Start tab', () => {
     const intro = read(contentFile('/docs/start'))
     for (const heading of ['Day one', 'Is it for you', 'What it is not']) expect(intro).toContain(`\n## ${heading}\n`)
     expect(intro).toContain('(/docs/reference/capabilities#what-powers-each)')
-    expect(intro).toContain('to="/docs/reference/feature-map"')
+    expect(intro).toContain('to="/docs/reference/capabilities"')
     expect(intro).toContain('(/docs/start/roadmap)')
   })
 
@@ -159,10 +151,11 @@ describe('the Start tab', () => {
     expect(APP_CAPABILITY_IDS.filter(id => !named.includes(id))).toEqual([])
   })
 
-  it('describes the release\'s twelve capabilities, in the Feature map\'s order', () => {
+  it('describes the release\'s twelve capabilities, in the registry\'s order', () => {
     const page = read(contentFile('/docs/reference/capabilities'))
-    const rows = [...section(page, '## Every capability').matchAll(/^\| \[`([a-z]+)`\]/gm)].map(([, name]) => name)
-    expect(rows).toEqual(APP_CAPABILITY_IDS)
+    const headings = [...page.matchAll(/^## (.+)$/gm)].map(([, title]) => title!)
+    expect(headings.slice(-DOCS_CAPABILITIES.length)).toEqual(DOCS_CAPABILITIES.map(({ title }) => title))
+    expect(DOCS_CAPABILITIES.slice(0, 12).map(({ id }) => id)).toEqual(APP_CAPABILITY_IDS)
   })
 
   it('names each service-app feature the release defers, and the upstream holds, on the Roadmap', () => {

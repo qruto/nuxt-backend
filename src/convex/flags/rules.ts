@@ -4,7 +4,7 @@
 // the flags domain that reads them inside queries and mutations, the admin tab
 // that edits them and the docs read one definition.
 //
-// A flag is declared in code (`defineFlags`), with its default; an
+// A flag is declared in code (`defineBackend({ flags })`), with its default; an
 // administrator stores an override for it from the admin console. An
 // override turns it on or off for everyone, or, while it is off, on for
 // some: named accounts, named workspaces, the plans a billing entity is on,
@@ -121,25 +121,16 @@ export function isBackendFlag(key: string): key is BackendFlag {
 }
 
 /**
- * Declare the app's flags: each key with its default and what it turns on.
- * Returned as given, typed, so `isEnabled` and `requireFlag` take only
- * these keys. A key is a lower-case letter, then letters, digits and
+ * The app's flags, checked when `backend.ts` is evaluated and returned as
+ * given. A key is a lower-case letter, then letters, digits and
  * underscores, at most 64 characters, none of the package's own, and
  * never starting with `pause_` or `backend_`, which the package keeps for
  * flags it may add.
- *
- * @example
- * ```ts
- * const definitions = defineFlags({
- *   newEditor: { default: false, description: 'The rewritten editor.' },
- *   teamInvites: { default: true, description: 'Inviting people to a workspace.', by: 'workspace' },
- * })
- * ```
  */
-export function defineFlags<const T extends FlagDefinitions>(flags: T): T {
+export function checkFlags<const T extends FlagDefinitions>(flags: T): T {
   for (const [key, definition] of Object.entries(flags)) {
     const problem = keyProblem(key) ?? definitionProblem(definition)
-    if (problem) throw new Error(`[nuxt-backend] defineFlags: \`${key}\` ${problem}.`)
+    if (problem) throw new Error(`[nuxt-backend] defineBackend: \`flags.${key}\` ${problem}.`)
   }
   return flags
 }

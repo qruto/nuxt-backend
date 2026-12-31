@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/billing"
-description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, BillingUnsupportedError, BillingHttpError and 64 more."
+description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT and 73 more."
 kind: reference
 navigation:
   title: "nuxt-backend/billing"
@@ -19,41 +19,6 @@ Declare the billing catalog (typed identity: its keys stay literal, so `keyof ty
 ```ts
 function defineCatalog<T extends Catalog>(catalog: T): T
 ```
-
-## Classes
-
-### BillingUnsupportedError
-
-**Experimental.** A call a provider's API does not offer.
-
-```ts
-class BillingUnsupportedError extends Error {
-  readonly name: 'BillingUnsupportedError'
-  readonly provider: BillingProviderName
-  readonly operation: string
-  constructor(provider: BillingProviderName, operation: string, hint: string)
-}
-```
-
-Uses [`BillingProviderName`](#billingprovidername).
-
-### BillingHttpError
-
-**Experimental.** A provider's HTTP answer that was not a success.
-
-```ts
-class BillingHttpError extends Error {
-  readonly name: 'BillingHttpError'
-  readonly provider: BillingProviderName
-  readonly operation: string
-  readonly statusCode: number
-  readonly code: string | undefined
-  readonly retryable: boolean // Whether the same request may pass later
-  constructor(provider: BillingProviderName, operation: string, statusCode: number, code?: string)
-}
-```
-
-Uses [`BillingProviderName`](#billingprovidername).
 
 ## Constants
 
@@ -89,24 +54,6 @@ const PLAN_CONSENT: {
   version: '2026-12-29'
 }
 ```
-
-### BILLING_EVENTS
-
-Polar's webhook event names, every one it sends.
-
-```ts
-const BILLING_EVENTS: readonly ['checkout.created', 'checkout.updated', 'checkout.expired', 'customer.created', 'customer.updated', 'customer.deleted', 'customer.state_changed', 'customer_seat.assigned', 'customer_seat.claimed', 'customer_seat.revoked', 'member.created', 'member.updated', 'member.deleted', 'order.created', 'order.updated', 'order.paid', 'order.refunded', 'subscription.created', 'subscription.updated', 'subscription.active', 'subscription.canceled', 'subscription.uncanceled', 'subscription.revoked', 'subscription.past_due', 'refund.created', 'refund.updated', 'product.created', 'product.updated', 'benefit.created', 'benefit.updated', 'benefit_grant.created', 'benefit_grant.cycled', 'benefit_grant.updated', 'benefit_grant.revoked', 'organization.updated', 'subscription.paused', 'subscription.resumed', 'dispute.created', 'dispute.updated']
-```
-
-### BILLING_CAPABILITIES
-
-**Experimental.** What each provider's API can do, as values.
-
-```ts
-const BILLING_CAPABILITIES: Readonly<Record<BillingProviderName, BillingCapabilities>>
-```
-
-Uses [`BillingProviderName`](#billingprovidername), [`BillingCapabilities`](/docs/reference/api/composables#usebilling).
 
 ## Types
 
@@ -233,6 +180,40 @@ Whether billing sells on a deployment.
 type BillingLaunch = { launched: true } | { launched: false, reason: BillingLaunchReason }
 ```
 
+### BillingCapabilities
+
+What a provider's API can do, as values.
+
+```ts
+interface BillingCapabilities {
+  // `until-date`: a pause always carries the date it ends
+  pause: 'none' | 'until-resumed' | 'until-date'
+  refunds: 'partial' | 'none' | 'full' // `partial`: any amount up to the order's
+  invoices: 'link' | 'none' | 'pdf' // `link`: a hosted page
+  // `signed`: the provider signs the query it appends to the success URL
+  redirect: 'plain' | 'signed'
+  // Whether the provider itself keeps a plan change that waits for the period's end
+  scheduledChanges: boolean
+  trialChanges: boolean // Whether a plan can be changed while its trial runs
+  trials: boolean // Whether a plan can start with a trial
+  // `'codes'` where a buyer's code can be passed to, or typed at, the checkout
+  discounts: 'catalog' | 'none' | 'codes'
+  meters: boolean // Whether the adapter keeps usage meters at the provider
+  // Whether the adapter keeps the catalog's features at the provider, attached to its products,
+  // so its own customer portal lists them
+  features: boolean
+  catalog: boolean // Whether `catalog.upsert` and `catalog.archive` are implemented
+  // Whether one product can be priced in several currencies and the checkout can pick one
+  currencies: boolean
+  gifts: boolean // Whether a credit pack or a plan pass can be sold as a gift
+  prefillName: boolean // Whether the checkout takes the buyer's name to prefill beside the email
+  erasure: boolean // Whether `customers.delete` exists
+  replay: boolean // Whether the provider's API sends a webhook delivery again
+  // The day the column was last checked against the provider's docs or sandbox, `YYYY-MM-DD`
+  checkedAt: string
+}
+```
+
 ### BillingProvider
 
 The calls every billing provider answers.
@@ -241,7 +222,7 @@ The calls every billing provider answers.
 interface BillingProvider {
   name: BillingProviderName // Which of the four
   environment: ProviderEnvironment // The provider's sandbox or test mode, or production
-  capabilities: BillingCapabilities // This provider's column of `BILLING_CAPABILITIES`
+  capabilities: BillingCapabilities // What this provider can do
   // Open a hosted checkout for one product
   createCheckout: (input: CheckoutInput) => Promise<Checkout>
   getCheckout: (checkoutId: string) => Promise<{ … }> // Read a checkout back by id
@@ -350,7 +331,15 @@ interface BillingProvider {
 }
 ```
 
-Uses [`BillingProviderName`](#billingprovidername), [`BillingCapabilities`](/docs/reference/api/composables#usebilling), [`Checkout`](#checkout), [`ProviderSubscription`](#providersubscription), [`ProviderOrder`](#providerorder), [`Refund`](#refund), [`Invoice`](#invoice), [`VerifiedDelivery`](#verifieddelivery).
+Uses [`BillingProviderName`](#billingprovidername), [`BillingCapabilities`](#billingcapabilities), [`Checkout`](#checkout), [`ProviderSubscription`](#providersubscription), [`ProviderOrder`](#providerorder), [`Refund`](#refund), [`Invoice`](#invoice), [`VerifiedDelivery`](#verifieddelivery).
+
+### SubscriptionStatus
+
+Where a subscription stands.
+
+```ts
+type SubscriptionStatus = 'incomplete' | 'trialing' | 'active' | 'past_due' | 'paused' | 'ended'
+```
 
 ### ProviderSubscription
 
@@ -381,7 +370,7 @@ interface ProviderSubscription {
 }
 ```
 
-Uses [`SubscriptionStatus`](/docs/reference/api/composables#usebilling).
+Uses [`SubscriptionStatus`](#subscriptionstatus).
 
 ### OrderReason
 
@@ -655,6 +644,74 @@ type RefundReason
   | 'other'
 ```
 
+### SaveOffer
+
+The save offer `cancel` answered with, its real terms included.
+
+```ts
+type SaveOffer
+  = {
+    id: string
+    reason: CancellationReason
+    kind: 'pause'
+    months: number
+    resumesAt: number
+    plan: string | null
+  }
+  | {
+    id: string
+    reason: CancellationReason
+    kind: 'downgrade'
+    plan: string
+    appliesAt: number | null
+  }
+  | {
+    id: string
+    reason: CancellationReason
+    kind: 'discount'
+    discount: string
+    name: string
+    percentOff?: number
+    amountOff?: Record<string, number>
+    duration: 'once' | 'forever' | 'repeating'
+    months?: number
+  }
+```
+
+Uses [`CancellationReason`](#cancellationreason).
+
+### CancelFlow
+
+What `getCancelFlow` reads before the cancel flow asks its question.
+
+```ts
+interface CancelFlow {
+  offers: boolean
+  reasons: CancellationReason[]
+}
+```
+
+Uses [`CancellationReason`](#cancellationreason).
+
+### Withdrawal
+
+A purchase and its withdrawal period.
+
+```ts
+type Withdrawal = { startedAt: number, endsAt: number } & ({
+  kind: 'plan'
+  subscriptionId: string
+  plan: string | null
+} | {
+  kind: 'pack'
+  orderId: string
+  pack: string | null
+  credits: { total: number, unused: number }
+  refund: number | null
+  currency: string
+})
+```
+
 ### AdminBilling
 
 The billing lifecycle's records as the admin console's Billing tab reads them, newest first, the latest 50 of each.
@@ -754,6 +811,34 @@ interface OrdersOptions {
 }
 ```
 
+### Order
+
+A past charge.
+
+```ts
+interface Order {
+  id: string
+  reason: OrderReason // Why it was charged
+  // `partially_refunded` and `refunded` once money went back, `disputed` while a chargeback is
+  // open or lost
+  status: OrderStatus
+  amount: number // What was charged, tax included, in the currency's minor unit
+  taxAmount: number | null // The tax in it, `null` where the provider reported none
+  refundedAmount: number // How much of it was given back
+  currency: string
+  paidAt: number // When it was paid, in epoch milliseconds
+  periodStart: number | null // The first day it paid for, in epoch milliseconds
+  periodEnd: number | null // The end of what it paid for
+  productId: string | null // The provider's product it bought
+  name: string | null // That product's name in your catalog
+  subscriptionId: string | null // The subscription it paid for; `null` for a one-time purchase
+  invoiceNumber: string | null // The number on its invoice
+  hasInvoice: boolean // Whether `backend.billing.getInvoiceUrl` has an invoice to link
+}
+```
+
+Uses [`OrderReason`](#orderreason), [`OrderStatus`](#orderstatus).
+
 ### BillingPage
 
 A page of provider records, plus the token that reads the next one.
@@ -842,7 +927,7 @@ What a checkout takes.
 type CheckoutOptions = unknown
 ```
 
-Uses [`CatalogInterval`](#cataloginterval), [`Campaign`](/docs/reference/api/composables#usebilling).
+Uses [`CatalogInterval`](#cataloginterval), [`Campaign`](/docs/reference/api/events#campaign).
 
 ### FeatureCheckOptions
 
@@ -1015,6 +1100,104 @@ interface Gift {
 }
 ```
 
+### Price
+
+One of a plan's prices.
+
+```ts
+interface Price {
+  productId: string
+  amount: number // What one interval costs, in the currency's smallest unit
+  currency: string // Lower-case ISO 4217 code
+  monthly: number // The same price per month
+  // How many percent a yearly price saves against twelve monthly ones of the same plan and
+  // currency, rounded down
+  savings?: number
+  credits?: PricedCredits
+  trial?: PricedTrial
+  archived?: true // This price's product is archived, or its plan retired
+  promotion?: PricedOffer // The asked-for promotion on this price
+}
+```
+
+### Plan
+
+A plan as a pricing page shows it.
+
+```ts
+interface Plan {
+  key: string // The catalog key
+  name: string // The product's name at the provider
+  description: string | null
+  retired: boolean // A retired plan
+  free?: true // The catalog's free plan
+  welcome?: Omit<PricedCredits, 'rollover'> // The free plan's welcome credits
+  prices: Partial<Record<CatalogInterval, Price>> // One entry per interval the plan is priced at
+  features: string[] // The names of the feature benefits the plan grants
+  featureKeys: string[] // The key of every benefit the plan grants, its credits included
+  // Experimental. How many of each quota the plan allows
+  quotas?: Record<string, number | 'unlimited'>
+  gift?: PricedPlanGift // Experimental. The plan as a gift
+}
+```
+
+Uses [`CatalogInterval`](#cataloginterval), [`Price`](#price).
+
+### Pack
+
+A credit pack as a pricing page shows it.
+
+```ts
+interface Pack {
+  key: string
+  productId: string
+  name: string
+  description: string | null
+  amount: number
+  currency: string
+  credits?: PricedCredits
+  perCredit?: number // What one credit costs, in the currency's smallest unit
+  // How many percent less per credit than the costliest pack on the same meter and currency,
+  // rounded down
+  lessPerCredit?: number
+  isBestValue: boolean // The one pack whose credits cost least, among two or more comparable ones
+  promotion?: PricedOffer // The asked-for promotion on this pack
+}
+```
+
+### Quota
+
+**Experimental.** One quota of a billing entity.
+
+```ts
+interface Quota {
+  limit: number | 'unlimited'
+  used: number // How many are counted
+  description?: string // What the quota counts
+}
+```
+
+### Pricing
+
+What `getPricing` answers.
+
+```ts
+interface Pricing {
+  plans: Plan[]
+  packs: Pack[]
+  currency?: string // The currency the prices are in, lower-case ISO 4217
+  currencies?: string[] // Every currency the catalog prices its products in, its own first
+  // The public promotion `getPricing` was asked for, when the catalog has one by that name
+  promotion?: PricedPromotion
+  // Experimental. What the catalog's quotas count, in catalog order
+  quotas?: { key: string, description: string }[]
+  launched?: boolean // Whether billing sells on this deployment yet
+  capabilities?: BillingCapabilities // What the provider can do, as `getBilling` returns it
+}
+```
+
+Uses [`Plan`](#plan), [`Pack`](#pack), [`BillingCapabilities`](#billingcapabilities).
+
 ### PlanChange
 
 A plan change scheduled for a later date.
@@ -1043,6 +1226,34 @@ interface PlanPass {
   trial?: true // The reverse trial's pass, not a gift
 }
 ```
+
+### Subscription
+
+A subscription as `getBilling` reads it, the same on every provider.
+
+```ts
+interface Subscription {
+  id: string // The provider's subscription id
+  plan: string // The plan's catalog key
+  // The interval its price bills at; `null` for a product the catalog does not name
+  interval: CatalogInterval | null
+  status: SubscriptionStatus // `ended` is final
+  cancelAtPeriodEnd: boolean // It ends at the period's end instead of renewing
+  startedAt: number // When it started, epoch ms
+  currentPeriodStart: number
+  currentPeriodEnd: number | null // When the period ends and the next charge falls
+  trialEnd: number | null // When the trial ends
+  endedAt: number | null // When it ended
+  resumesAt: number | null // When a paused subscription resumes
+  amount: number | null // What each renewal charges before tax
+  currency: string | null
+  pendingChange: PlanChange | null // The plan change scheduled for a later date
+  free?: true // The catalog's free plan
+  pass?: PlanPass // A plan pass, read as the plan it holds
+}
+```
+
+Uses [`CatalogInterval`](#cataloginterval), [`SubscriptionStatus`](#subscriptionstatus), [`PlanChange`](#planchange), [`PlanPass`](#planpass).
 
 ### CreditBalance
 
@@ -1073,6 +1284,31 @@ interface OpenCheckout {
 ```
 
 Uses [`CatalogInterval`](#cataloginterval).
+
+### Billing
+
+What `getBilling` reads.
+
+```ts
+interface Billing {
+  provider: BillingProviderName
+  capabilities: BillingCapabilities // What the provider can do
+  canManage: boolean // The caller may buy and manage the billing
+  canTrial: boolean // A checkout of a plan with a trial starts it
+  saveOffers: boolean // The cancel flow has a save offer for some reason
+  softOptIn: boolean // A paid checkout joins email topics with `softOptIn`
+  plan: string | null // The current plan's catalog key
+  subscription: Subscription | null // The current subscription, a plan pass read as one
+  subscriptions: Subscription[] // Every live subscription
+  pass: PlanPass | null // The plan pass the entity holds, `null` for none
+  // The paid plan the entity still has at a former provider, `null` for none
+  former: FormerPlan | null
+  credits: CreditBalance[]
+  checkout: OpenCheckout | null // The newest checkout the caller opened and can still pay through
+}
+```
+
+Uses [`BillingProviderName`](#billingprovidername), [`BillingCapabilities`](#billingcapabilities), [`Subscription`](#subscription), [`PlanPass`](#planpass), [`CreditBalance`](#creditbalance), [`OpenCheckout`](#opencheckout).
 
 ### RevenueMetric
 
@@ -1179,7 +1415,3 @@ The referral program, the `referrals` key of `defineBackend`.
 ```ts
 type ReferralsOptions = Omit<SetupReferralsOptions, 'billing'>
 ```
-
-## Also exported
-
-[`Order`](/docs/reference/api/composables#usebilling), [`Price`](/docs/reference/api/composables#usepricing), [`Plan`](/docs/reference/api/composables#usepricing), [`Pack`](/docs/reference/api/composables#usepricing), [`Pricing`](/docs/reference/api/composables#usepricing), [`Quota`](/docs/reference/api/composables#usefeatures), [`Billing`](/docs/reference/api/composables#usebilling), [`Subscription`](/docs/reference/api/composables#usebilling), [`CancelFlow`](/docs/reference/api/composables#usebilling), [`SaveOffer`](/docs/reference/api/composables#usebilling), [`Withdrawal`](/docs/reference/api/composables#usebilling), [`BillingCapabilities`](/docs/reference/api/composables#usebilling), [`SubscriptionStatus`](/docs/reference/api/composables#usebilling).

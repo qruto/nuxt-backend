@@ -251,7 +251,7 @@ export function componentSection(name, file) {
     ['Registered from', code(`${file}`)],
     ['Rendered by', renderedBy(name)],
     ['Family', row.family ? code(`data-${row.family}`) : `none: ${lowerFirst(row.why ?? 'it renders only your slots')}`],
-    ['Labels', row.labels ? link(code(row.labels), `${PAGES.labels}#${row.labels.toLowerCase()}`) : `none: ${lowerFirst(row.why ?? 'every word is yours')}`],
+    ['Labels', row.labels ? link(code(row.labels), `${PAGES.labels}#groups`) : `none: ${lowerFirst(row.why ?? 'every word is yours')}`],
     ['Slots', codes(row.slots)],
     ['Events', codes(row.emits)],
     ['States', row.states.join(', ')],

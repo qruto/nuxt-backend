@@ -59,7 +59,6 @@ On your machine, a missing key is fine: without an email key, for example, sign-
 | `email-webhook-route`, `billing-webhook-route` | The webhook's address answers `503`, something unexpected, or nothing |
 | `billing-webhook-enabled`, `email-webhook-enabled` | The provider turned the webhook off after too many failures. `doctor --fix` turns it on again |
 | `deployment-ai-gateway-api-key` | Your app calls a model, and has no gateway to reach it through |
-| `ai-components` | Chat or knowledge search is declared, but its component isn't in `convex.config.ts` |
 | `ai-spend-limit` | A public demo has no daily AI limit, so every AI call is refused |
 | `deployment-content-safety-endpoint`, `deployment-content-safety-key`, `deployment-second-opinion-key` | A moderation provider has no key, so all content it should check is refused |
 | `ai-moderation-providers` | Images are checked without a match against known abuse material, or outside the EU although you asked for the EU |
@@ -69,7 +68,7 @@ On your machine, a missing key is fine: without an email key, for example, sign-
 | `storage-bucket` | Only some of the four `STORAGE_` names are set, so [large files](/docs/build/data/files/large-files) don't go to your bucket |
 | `api-overrides` | Your `backend.ts` replaces a packaged function, and `api.lock.json` doesn't say so |
 
-Everything else keeps its normal weight. `deployment-auth-secret` and `deployment-site-url` fail in every environment.
+Everything else keeps its normal weight. `deployment-auth-secret`, `deployment-site-url` and `convex-config` fail in every environment.
 
 ### What it reads and probes
 

@@ -225,8 +225,6 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `getBackendError()` | Read a refusal out of anything a call threw or resolved with. |
 | `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
 | `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
-| `isReportable()` | Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). |
-| `MONITORING_TAGS` | The tags an event about a backend call carries. |
 | `reportError()` | Report an error to the monitoring service, from an action. |
 | `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `reportAnonymousGlobal`, `write` and `upload` — guarding the flows the package itself drives. |
 | `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
@@ -412,25 +410,18 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 
 | Export | What it is |
 |---|---|
-| `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
-| `IMPERSONATION_TTL` | How long a session an administrator opens by impersonating an account lasts, in milliseconds: thirty minutes, the longest the package allows. |
-| `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/billing`
 
 | Export | What it is |
 |---|---|
 | `defineCatalog()` | Declare the billing catalog (typed identity: its keys stay literal, so `keyof typeof catalog.discounts` names its promotions). |
-| `BILLING_EVENTS` | Polar's webhook event names, every one it sends: an email event under one of them is a billing event, which email never tracks. |
 | `DIGITAL_CONSENT` | The checkbox for a credit pack whose credits arrive at once: the buyer keeps their 14 days for the credits they don't use. |
 | `DIGITAL_CONTENT_CONSENT` | The checkbox for digital content delivered at once, such as an e-book: the buyer loses the right to withdraw. |
 | `PLAN_CONSENT` | The checkbox for a plan, which starts as soon as it is paid: the buyer keeps their 14 days, and pays for what they used by then. |
-| `BILLING_CAPABILITIES` | What each provider's API can do, as values: the one source the runtime, the doctor and the docs read. |
-| `BillingHttpError` | A provider's HTTP answer that was not a success. |
-| `BillingUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |
 
 Types: `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `OrdersOptions`, `Order`, `BillingPage`, `UsageOptions`, `UsageEvent`, `RefundOrderOptions`, `DiscountListOptions`, `ApplyDiscountOptions`, `CheckoutOptions`, `FeatureCheckOptions`, `Entitlements`, `CatalogIds`, `Discount`, `SpendCreditsOptions`, `Reservation`, `RefundCreditsOptions`, `Gift`, `Price`, `Plan`, `Pack`, `Pricing`, `Quota`, `Billing`, `Subscription`, `PlanChange`, `PlanPass`, `CreditBalance`, `OpenCheckout`, `BillingEntity`, `BillingEvent`, `CancelFlow`, `AdminBilling`, `SaveOffer`, `Withdrawal`, `RevenueMetric`, `RevenueOptions`, `AdminRevenue`, `Catalog`, `CatalogDiscount`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPlan`, `CatalogQuota`, `BillingCapabilities`, `BillingProvider`, `BillingProviderName`, `Checkout`, `Invoice`, `OrderReason`, `OrderStatus`, `ProviderOrder`, `ProviderSubscription`, `Refund`, `SubscriptionStatus`, `VerifiedDelivery`, `BillingLaunch`, `ReferralCode`, `AdminReferrals`, `Referral`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralOffer`, `BillingOptions`, `ReferralsOptions`.
 
@@ -438,9 +429,7 @@ Types: `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `CancelSubscri
 
 | Export | What it is |
 |---|---|
-| `EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
 | `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, on 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
-| `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
 | `formatPrice()` | A price in the reader's language, as the billing provider states it: an `amount` in the currency's smallest unit (`1999` in USD is $19.99, in JPY ¥1,999). |
 | `html()` | A tagged template for an email's HTML: every value it interpolates is escaped, so a name or anything else a user typed cannot put markup into an email your domain sends. |
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
@@ -452,8 +441,6 @@ Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `Em
 
 | Export | What it is |
 |---|---|
-| `DEFAULT_THRESHOLDS` | The score at or above which a category flags the content. |
-| `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
 | `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
 | `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |
@@ -465,41 +452,17 @@ Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, 
 | Export | What it is |
 |---|---|
 | `search()` | A fluent, type-safe builder over Convex's native full-text search. |
-| `DEFAULT_ACCEPTED_TYPES` | The types the storage domain keeps by default: raster images whose metadata it strips. |
-| `DEFAULT_MAX_FILE_SIZE` | The largest file the storage domain keeps by default: 10 MB. |
-| `MAX_SIGNED_URL_TTL` | The longest a signed URL works: seven days. |
-| `SIGNED_URL_TTL` | How long a signed URL works by default: an hour. |
-| `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
-| `stripImageMetadata()` | An image's bytes without the data hidden in it, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
 
 Types: `RoomMember`, `PresenceOptions`, `SearchOptions`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
 
 ### `nuxt-backend/access`
 
-| Export | What it is |
-|---|---|
-| `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
-| `MAX_MAINTENANCE_MESSAGE` | The longest maintenance message, in characters. |
-
-Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `PausableService`, `AccessOptions`.
-
-### `nuxt-backend/flags`
-
-| Export | What it is |
-|---|---|
-| `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
-| `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
-| `MAX_FLAG_TARGETS` | The most ids (or plan keys) one target list of an override names. |
-| `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1. |
-| `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
-
-Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`.
+Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`, `PausableService`, `AccessOptions`.
 
 ### `nuxt-backend/events`
 
 | Export | What it is |
 |---|---|
-| `BACKEND_EVENTS` | The package's event kinds, by type. |
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
 
@@ -538,7 +501,7 @@ Types: `AuthConfigOptions`.
 
 | Export | What it is |
 |---|---|
-| `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
+| `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component mounted, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
 | `fileExists()` | Whether a file is in the `backend` component's storage, by its storage id: what a test of a deletion, a sweep or an erasure checks. |
 | `stubStorage()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
 | `drain()` | Run every scheduled function to the end, one at a time: storage checks, the job queue and its steps, workflows, deliveries and retries. |
@@ -559,7 +522,6 @@ Types: `BackendTestOptions`, `TestUploadOptions`, `BackendTest`, `StubStorageOpt
 | `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `mockBackend`. |
 | `renderEmail()` | Render one of the emails the package sends, as your backend would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
 | `mockBackend()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
-| `unawaited()` | A composable's return without its `then`, for an `async` test helper that hands one back. |
 
 Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.
 
@@ -567,7 +529,6 @@ Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.
 
 | Export | What it is |
 |---|---|
-| `BACKEND_ESLINT_RULES` | The rules the preset turns on, at the levels of the plugin's own recommended config. |
 | `backendEslint()` | Two flat-config entries: `nuxt-backend:convex` applies the Convex rules to the functions directory (tests excluded), and `nuxt-backend:generated` ignores every `_generated` folder in it and the files the package writes there (`config.generated.ts`, `billing.generated.ts`, `convex.config.ts`, `auth.config.ts` and `http.ts`). |
 
 Types: `BackendEslintOptions`.
@@ -879,7 +840,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `api-overrides` | data | Replaced functions |
 | `api-exports` | data | Unchecked exports |
 | `dev-script` | data | Dev script |
-| `convex-config` | data | Mounts and routes |
+| `convex-config` | data | Component mounts |
 | `function-contract` | data | Function contract |
 | `agent-files` | data | Agent files |
 | `env-example` | data | .env.example |
@@ -943,7 +904,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `deployment-push-private-key` | notifications | Deployment PUSH_PRIVATE_KEY |
 | `installable` | notifications | Installable app |
 | `ai-stream-route` | ai | AI stream route |
-| `ai-components` | ai | Chat and knowledge components |
 | `ai-spend-limit` | ai | AI spend limit on a sandbox |
 | `ai-gateway-budget` | ai | AI gateway budget |
 | `ai-moderation-images` | ai | Image checks and the safety classifier |

@@ -1,10 +1,7 @@
-// nuxt-backend: managed c84e0530857f
+// nuxt-backend: managed 832f870c3c16
 import { defineApp } from 'convex/server'
 import { env, forwardEnv } from 'nuxt-backend/app'
 import backend from 'nuxt-backend/convex.config'
-import rateLimiter from '@convex-dev/rate-limiter/convex.config'
-import workflow from '@convex-dev/workflow/convex.config'
-import workpool from '@convex-dev/workpool/convex.config'
 
 // The package keeps this file. To mount a component of your own, delete the
 // first line and the file is yours. Convex finds components by the imports
@@ -12,8 +9,5 @@ import workpool from '@convex-dev/workpool/convex.config'
 const app = defineApp({ env })
 
 app.use(backend, { env: forwardEnv(app.env) })
-app.use(rateLimiter)
-app.use(workflow)
-app.use(workpool)
 
 export default app

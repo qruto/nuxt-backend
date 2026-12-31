@@ -26,20 +26,12 @@ export default defineContentConfig({
         })).optional(),
         /** What the page is for: the docs keep one kind per page. */
         kind: z.enum(['landing', 'tutorial', 'how-to', 'concept', 'recipe', 'reference']),
+        /** The STABILITY.md tier of what the page documents. */
+        status: z.enum(['stable', 'experimental', 'deprecated']).optional(),
         /**
-         * The STABILITY.md tier of what the page documents, or a release
-         * marker (shared/planned.ts): `planned`, not built yet, or
-         * `changing`, built with an API the release reshapes.
-         */
-        status: z.enum(['stable', 'experimental', 'deprecated', 'planned', 'changing']).optional(),
-        /** The unit of the release plan that builds a planned page's feature: set exactly when `status` is `planned`. */
-        plannedBy: z.string().optional(),
-        /** The unit of the release plan that brings the code to a changing page's API: set exactly when `status` is `changing`. */
-        changedBy: z.string().optional(),
-        /**
-         * The Feature map's section the page is a row of: a capability, or
+         * The section of the Capabilities page this page is a row of: a capability, or
          * `ui` and `tools` for what spans them (shared/docs-capabilities.ts).
-         * A page without it is not on the map.
+         * A page without it is not listed there.
          */
         capability: z.enum(DOCS_CAPABILITY_IDS).optional(),
         /** Routes of the pages a reader goes to next: the aside's Related list. */

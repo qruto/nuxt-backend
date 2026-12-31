@@ -6,7 +6,6 @@ import type { BillingProvider, BillingProviderOptions } from './provider.js'
 import { createStripeProvider } from './stripe/index.js'
 import { BILLING_PROVIDER_NAMES, type BillingProviderName } from './types.js'
 
-export { BILLING_CAPABILITIES } from './capabilities.js'
 export type { BillingCapabilities, BillingProvider } from './provider.js'
 export * from './types.js'
 

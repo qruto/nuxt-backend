@@ -107,10 +107,11 @@ Delete a person's schedule when their account is deleted, in the [`user:deleted`
 
 Twenty scheduled calls all start together. If the service you call allows only three at once, put them in a workpool, with Convex's [workpool component](https://www.convex.dev/components/workpool). It runs a few at a time, and can try again when one fails.
 
-The package uses one pool itself. Give your work its own, so that neither waits for the other: install `@convex-dev/workpool`, and [mount it](/docs/build/data/convex#add-a-component) a second time, with a name:
+Give each kind of work a pool of its own, so that neither waits for the other: install `@convex-dev/workpool`, and [mount it](/docs/build/data/convex#add-a-component) with a name:
 
 ```ts [backend/convex.config.ts]
-// `workpool` is imported here already.
+import workpool from '@convex-dev/workpool/convex.config'
+
 app.use(workpool, { name: 'feedImports' })
 ```
 

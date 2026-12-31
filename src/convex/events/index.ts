@@ -22,8 +22,6 @@ export { defineActivation } from './activation.js'
 export type { Campaign } from './funnel.js'
 export type { Activation, ActivationTask } from './activation.js'
 
-/** The event catalog: every kind the package records, with its fields, who reads it and what it derives. */
-export { BACKEND_EVENTS } from './catalog.js'
 export type {
   AppEventType,
   BackendEventData,
@@ -51,7 +49,7 @@ export interface BackendEventActor {
 
 /** One event to record. */
 export interface BackendEventInput<T extends BackendEventType | AppEventType> {
-  /** A kind of the catalog (`BACKEND_EVENTS`), or one of your own under `app.`: `app.project_archived`. */
+  /** A kind the package records, or one of your own under `app.`: `app.project_archived`. */
   type: T
   /**
    * Who acted. Left out, it is the caller's identity: the account, the
