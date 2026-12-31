@@ -144,7 +144,7 @@ describe('defineBackend()', () => {
   })
 
   it('builds every domain from no options', () => {
-    expect(Object.keys(backend).sort()).toEqual(['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'functions', 'limits', 'notifications', 'presence', 'referrals', 'retention', 'search', 'storage', 'webhooks', 'workflows'])
+    expect(Object.keys(backend).sort()).toEqual(['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'functions', 'limits', 'notifications', 'presence', 'referrals', 'retention', 'search', 'storage', 'webhooks', 'workflows', 'workspaces'])
     expect(Object.keys(backend.functions)).toEqual(['user', 'member', 'admin'])
     expect(typeof backend.email.defineSequence).toBe('function')
     expect(typeof backend.access.waitlist.api.joinWaitlist).toBe('function')

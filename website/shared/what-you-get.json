@@ -149,6 +149,10 @@
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
         {
+          "name": "/join",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
+        {
           "name": "/account/keep",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
@@ -230,6 +234,10 @@
           "to": "/docs/reference/components/workspaces#acceptinvitation"
         },
         {
+          "name": "<JoinWorkspace>",
+          "to": "/docs/reference/components/workspaces#joinworkspace"
+        },
+        {
           "name": "<AuditLog>",
           "to": "/docs/reference/components/workspaces#auditlog"
         },
@@ -265,6 +273,10 @@
         {
           "name": "useWorkspace",
           "to": "/docs/reference/api/composables#useworkspace"
+        },
+        {
+          "name": "useWorkspaceInviteLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
           "name": "useAdminReferrals",
@@ -384,6 +396,10 @@
         },
         {
           "name": "useAcceptInvitation",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useJoinWorkspace",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -1280,6 +1296,10 @@
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
         {
+          "name": "/join",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
+        {
           "name": "/account/keep",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
@@ -1387,6 +1407,10 @@
         {
           "name": "<AcceptInvitation>",
           "to": "/docs/reference/components/workspaces#acceptinvitation"
+        },
+        {
+          "name": "<JoinWorkspace>",
+          "to": "/docs/reference/components/workspaces#joinworkspace"
         },
         {
           "name": "<AuditLog>",
@@ -1672,9 +1696,9 @@
       "kind": "Pages",
       "items": [
         {
-          "name": "19 in all",
+          "name": "20 in all",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app",
-          "label": "19 in all: pages"
+          "label": "20 in all: pages"
         }
       ]
     },
@@ -1682,9 +1706,9 @@
       "kind": "Components",
       "items": [
         {
-          "name": "41 in all",
+          "name": "42 in all",
           "to": "/docs/reference/components",
-          "label": "41 in all: components"
+          "label": "42 in all: components"
         }
       ]
     },
@@ -1692,9 +1716,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "103 in all",
+          "name": "105 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "103 in all: composables"
+          "label": "105 in all: composables"
         }
       ]
     },

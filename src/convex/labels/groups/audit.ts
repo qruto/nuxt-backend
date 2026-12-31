@@ -71,6 +71,9 @@ const AUDIT_LABELS = {
       invitation_accepted: '{actor} joined {workspace} as {role}',
       member_removed: '{actor} removed {subject} from {workspace}',
       member_role_changed: '{actor} made {subject} {role} of {workspace}',
+      invite_link_created: '{actor} made an invite link to {workspace}',
+      invite_link_revoked: '{actor} closed the invite link to {workspace}',
+      transferred: '{actor} handed {workspace} over to {subject}',
     },
     admin: {
       impersonation_started: '{actor} began acting as {subject}',

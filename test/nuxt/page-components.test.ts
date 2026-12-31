@@ -187,6 +187,7 @@ const organization = {
   member: computed(() => null),
   role: computed(() => 'owner'),
   members: computed(() => []),
+  invitations: computed(() => []),
   isLoading: computed(() => false),
   setActive: vi.fn(async () => {}),
   create: vi.fn(async () => ({ id: 'ws3', name: 'New', slug: 'new', createdAt: 3 })),

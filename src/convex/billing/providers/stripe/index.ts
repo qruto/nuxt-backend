@@ -1,7 +1,7 @@
 import { backendError } from '../../../core/errors.js'
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
-import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs, stripeForm } from '../http.js'
+import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, sameAddress, sameUrl, str, strs, stripeForm } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, CheckoutInput, ProviderPage } from '../provider.js'
 import type { Invoice, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
@@ -270,6 +270,10 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       create: async (entity, idempotencyKey) => {
         const created = await post('customer creation', 'customers', { email: entity.email, metadata: { [ENTITY_METADATA_KEY]: entity.id, entity_kind: entity.kind } }, idempotencyKey)
         return { id: readAs('customer creation', str(created?.id)) }
+      },
+      handOver: async (customerId, { email, from }) => {
+        const customer = await get('customer read', `customers/${id(customerId)}`)
+        if (sameAddress(customer?.email, from)) await post('customer hand-over', `customers/${id(customerId)}`, { email })
       },
       delete: async (customerId) => {
         try {

@@ -352,6 +352,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Ваша роль в пространстве {workspace} изменена',
           body: 'Ваша новая роль: {role}.',
         },
+        transferred: {
+          title: 'Теперь вы владелец пространства {workspace}',
+          body: 'Его передаёт вам {actor}, вместе с тарифом и кредитами.',
+        },
       },
       admin: {
         role_changed: {
@@ -883,6 +887,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         member_role_changed: {
           title: 'Ihre Rolle in {workspace} hat sich geändert',
           body: 'Ihre Rolle ist jetzt: {role}.',
+        },
+        transferred: {
+          title: '{workspace} gehört jetzt Ihnen',
+          body: 'Übergeben von {actor}, mit Tarif und Guthaben.',
         },
       },
       admin: {
@@ -1416,6 +1424,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Tu rol en {workspace} cambió',
           body: 'Ahora tu rol es {role}.',
         },
+        transferred: {
+          title: '{workspace} ahora es tuyo',
+          body: 'Te lo traspasó {actor}, con su plan y sus créditos.',
+        },
       },
       admin: {
         role_changed: {
@@ -1947,6 +1959,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         member_role_changed: {
           title: 'Votre rôle dans {workspace} a changé',
           body: 'Votre rôle est désormais : {role}.',
+        },
+        transferred: {
+          title: 'Vous êtes désormais propriétaire de {workspace}',
+          body: 'Transfert effectué par {actor}, forfait et crédits compris.',
         },
       },
       admin: {

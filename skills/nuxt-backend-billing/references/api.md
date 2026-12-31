@@ -28,7 +28,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 |---|---|
 | `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the credit packs, and what each card's button does. |
 | `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, and what that state calls for. |
-| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the plan and the credits. |
+| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the members, the plan and the credits. |
 | `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
 | `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
@@ -173,4 +173,4 @@ A sweep runs on the deployment, which logs each entity it gives up on (`billing.
 
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line. The core skill, `nuxt-backend`, has in its `references/backend.md` what each public one takes and answers, and the methods of `backend`.
 
-- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
+- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `handOverCustomer`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`

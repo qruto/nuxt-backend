@@ -239,7 +239,19 @@
       "declining": "Wird abgelehnt…",
       "accepted": "Sie sind {workspace} beigetreten.",
       "theWorkspace": "dem Workspace",
-      "declined": "Einladung abgelehnt."
+      "declined": "Einladung abgelehnt.",
+      "join": {
+        "signInFirst": "Sie sind eingeladen, {workspace} beizutreten. Melden Sie sich zuerst an oder erstellen Sie ein Konto.",
+        "signIn": "Weiter zur Anmeldung",
+        "ready": "Sie sind eingeladen, {workspace} beizutreten.",
+        "accept": "Beitreten",
+        "member": "Sie sind bereits in {workspace}.",
+        "open": "Workspace öffnen",
+        "opening": "Wird geöffnet…",
+        "missing": "Dieser Einladungslink funktioniert nicht. Bitten Sie die Person, die ihn geschickt hat, um einen neuen.",
+        "expired": "Dieser Einladungslink ist abgelaufen. Bitten Sie die Person, die ihn geschickt hat, um einen neuen.",
+        "usedUp": "Alle Plätze dieses Einladungslinks sind belegt. Bitten Sie die Person, die ihn geschickt hat, um einen neuen."
+      }
     },
     "pricing": {
       "title": "Preise",
@@ -350,6 +362,64 @@
       "create": "Workspace erstellen",
       "creating": "Wird erstellt…",
       "created": "Workspace „{name}“ erstellt.",
+      "confirmAccept": "Bestätigen",
+      "confirmBack": "Abbrechen",
+      "members": {
+        "title": "Mitglieder",
+        "you": "Sie",
+        "roles": {
+          "owner": "Inhaber",
+          "admin": "Admin",
+          "member": "Mitglied"
+        },
+        "roleOf": "Rolle von {name}",
+        "transferNamed": "Zum Inhaber machen: {name}",
+        "removeNamed": "Entfernen: {name}",
+        "cancelInvitationNamed": "Zurückziehen: Einladung an {email}",
+        "changingRole": "Rolle wird geändert…",
+        "roleChanged": "Neue Rolle von {name}: {role}.",
+        "remove": "Entfernen",
+        "removing": "Wird entfernt…",
+        "removeConfirm": "{name} aus {workspace} entfernen? Der Zugriff endet sofort.",
+        "removed": "{name} wurde entfernt.",
+        "transfer": "Zum Inhaber machen",
+        "transferring": "Wird übergeben…",
+        "transferConfirm": "{name} zum Inhaber von {workspace} machen? Sie bleiben als Admin dabei. Tarif und Guthaben bleiben beim Workspace.",
+        "transferred": "{workspace} gehört jetzt {name}.",
+        "leave": "Verlassen",
+        "leaving": "Wird verlassen…",
+        "leaveConfirm": "{workspace} verlassen? Ihr Zugriff endet sofort.",
+        "left": "Sie haben {workspace} verlassen.",
+        "email": "Per E-Mail einladen",
+        "role": "Rolle",
+        "invite": "Einladung senden",
+        "inviting": "Wird gesendet…",
+        "invited": "Einladung an {email} gesendet.",
+        "invitations": "Einladungen ohne Antwort",
+        "cancelInvitation": "Zurückziehen",
+        "canceling": "Wird zurückgezogen…",
+        "invitationCanceled": "Die Einladung an {email} ist zurückgezogen."
+      },
+      "inviteLink": {
+        "title": "Einladungslink",
+        "intro": "Wer den Link öffnet, kann als Mitglied beitreten. Teilen Sie ihn nur mit Personen, die dabei sein sollen.",
+        "create": "Link erstellen",
+        "creating": "Link wird erstellt…",
+        "created": "Der Link kann geteilt werden.",
+        "label": "Link",
+        "copy": "Link kopieren",
+        "copied": "Kopiert",
+        "copiedHint": "Der Link ist in Ihrer Zwischenablage.",
+        "copyFailed": "Ihr Browser hat den Link nicht kopiert. Markieren Sie ihn und kopieren Sie ihn von Hand.",
+        "state": "{uses} von {places} Plätzen belegt. Gültig bis {date}.",
+        "expired": "Der letzte Link ist abgelaufen.",
+        "usedUp": "Alle Plätze des letzten Links sind belegt.",
+        "replace": "Neuen Link erstellen",
+        "replaceConfirm": "Neuen Link erstellen? Der bisherige funktioniert dann sofort nicht mehr.",
+        "revoke": "Link schließen",
+        "revoking": "Wird geschlossen…",
+        "revoked": "Der Link ist geschlossen."
+      },
       "plan": "Tarif",
       "free": "Kostenlos",
       "unknownPlan": "Unbekannter Tarif",
@@ -543,7 +613,10 @@
           "member_invited": "{actor}: jemanden als {role} zu {workspace} eingeladen",
           "invitation_accepted": "{actor}: {workspace} als {role} beigetreten",
           "member_removed": "{actor}: {subject} aus {workspace} entfernt",
-          "member_role_changed": "{actor}: {subject} in {workspace} zum {role} gemacht"
+          "member_role_changed": "{actor}: {subject} in {workspace} zum {role} gemacht",
+          "invite_link_created": "{actor}: Einladungslink für {workspace} erstellt",
+          "invite_link_revoked": "{actor}: Einladungslink für {workspace} geschlossen",
+          "transferred": "{actor}: {workspace} an {subject} übergeben"
         },
         "admin": {
           "impersonation_started": "{actor}: Handeln für {subject} begonnen",
@@ -2473,6 +2546,10 @@
         "member_role_changed": {
           "title": "Ihre Rolle in {workspace} hat sich geändert",
           "body": "Ihre Rolle ist jetzt: {role}."
+        },
+        "transferred": {
+          "title": "{workspace} gehört jetzt Ihnen",
+          "body": "Übergeben von {actor}, mit Tarif und Guthaben."
         }
       },
       "admin": {
@@ -2802,6 +2879,10 @@
       "forbidden_flag_off": "Das ist für Sie noch nicht verfügbar.",
       "forbidden_passkey_required": "Speichern Sie einen neuen Passkey, um die Anmeldung abzuschließen.",
       "forbidden_invitation_refused": "Diese Einladung kann nicht gesendet werden.",
+      "forbidden_workspace_refused": "Sie können keinen weiteren Workspace erstellen.",
+      "forbidden_join_refused": "Mit diesem Link können Sie diesem Workspace nicht beitreten.",
+      "forbidden_workspace_full": "Dieser Workspace hat bereits so viele Mitglieder, wie er aufnehmen kann.",
+      "forbidden_invite_links_off": "Einladungslinks sind hier ausgeschaltet.",
       "forbidden_ticket_required": "Für die Registrierung ist derzeit eine Einladung nötig.",
       "forbidden_consent_required": "Akzeptieren Sie die aktualisierten Bedingungen, um fortzufahren.",
       "forbidden_two_factor_required": "Geben Sie den Code aus Ihrer Authenticator-App ein, um die Anmeldung abzuschließen.",
@@ -2835,6 +2916,10 @@
       "invalid_input_invite_expired": "Dieser Einladungscode ist abgelaufen.",
       "invalid_input_invite_used_up": "Dieser Einladungscode ist aufgebraucht.",
       "invalid_input_invite_revoked": "Dieser Einladungscode ist nicht mehr gültig.",
+      "invalid_input_inviteLink": "Dieser Einladungslink funktioniert nicht. Bitten Sie um einen neuen.",
+      "invalid_input_link_expired": "Dieser Einladungslink ist abgelaufen. Bitten Sie um einen neuen.",
+      "invalid_input_link_used_up": "Alle Plätze dieses Einladungslinks sind belegt. Bitten Sie um einen neuen.",
+      "invalid_input_memberId": "Wählen Sie ein anderes Mitglied dieses Workspaces.",
       "invalid_input_twoFactorCode": "Dieser Code stimmt nicht. Prüfen Sie Ihre Authenticator-App und versuchen Sie es erneut.",
       "invalid_input_backup_code": "Dieser Backup-Code stimmt nicht oder wurde bereits verwendet.",
       "invalid_input_two_factor_expired": "Diese Anmeldung hat zu lange gedauert. Beginnen Sie mit einem neuen Anmeldecode von vorn.",

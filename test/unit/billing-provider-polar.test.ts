@@ -701,6 +701,40 @@ describe('polar on the wire', () => {
     expect(`${last().method} ${last().url.pathname}${last().url.search}`).toBe('DELETE /v1/customers/cus_1?anonymize=true')
   })
 
+  describe('handing a customer over', () => {
+    const to = { email: 'delivered+new@resend.dev', name: 'Grace Hopper', from: 'Delivered+Owner@resend.dev' }
+    /** Polar's customer `cus_1` and its members, and what a hand-over asked of them. */
+    async function handedOver(customer: Json, members: Json[] = [], owner = to) {
+      const asked: Array<[string, Json]> = []
+      const provider = createPolarProvider({ apiKey: token, environment: 'sandbox', fetch: (async (input: URL | RequestInfo, init?: RequestInit) => {
+        const path = new URL(String(input)).pathname.replace('/v1/', '')
+        if (init?.method === 'PATCH') asked.push([path, JSON.parse(init.body as string) as Json])
+        return Response.json(path.endsWith('/members') ? { items: members, pagination: { total_count: members.length, max_page: 1 } } : { id: 'cus_1', ...customer })
+      }) as typeof fetch })
+      await provider.customers.handOver!('cus_1', owner)
+      return asked
+    }
+    const owner = { id: 'mem_owner', role: 'owner', email: 'delivered+owner@resend.dev' }
+
+    it('puts a team\'s new owner in the last one\'s place', async () => {
+      expect(await handedOver({ type: 'team', email: null }, [owner])).toEqual([['customers/cus_1/members/mem_owner', { email: to.email, name: to.name }]])
+      expect(await handedOver({ type: 'team', email: null }, [owner], { ...to, name: '' })).toEqual([['customers/cus_1/members/mem_owner', { email: to.email }]])
+    })
+
+    // Polar refuses an address a team holds twice.
+    it('makes a member who has the address already the owner, and asks nothing for the owner it has', async () => {
+      expect(await handedOver({ type: 'team', email: null }, [owner, { id: 'mem_new', role: 'member', email: 'Delivered+New@resend.dev' }])).toEqual([['customers/cus_1/members/mem_new', { role: 'owner' }]])
+      expect(await handedOver({ type: 'team', email: null }, [{ ...owner, email: to.email }])).toEqual([])
+      expect(await handedOver({ type: 'team', email: null })).toEqual([])
+    })
+
+    it('changes the address of a customer of one person only while it is the last owner\'s', async () => {
+      expect(await handedOver({ type: 'individual', email: 'delivered+owner@resend.dev' })).toEqual([['customers/cus_1', { email: to.email, name: to.name }]])
+      expect(await handedOver({ type: 'individual', email: 'billing@acme.example' })).toEqual([])
+      expect(await handedOver({ type: 'individual', email: 'delivered+owner@resend.dev' }, [], { ...to, from: null } as never)).toEqual([])
+    })
+  })
+
   it('changes, schedules, cancels, revokes, pauses and resumes with one PATCH each', async () => {
     const patches: unknown[] = []
     const patched = async (call: Promise<unknown>) => {

@@ -492,7 +492,9 @@ interface UseWorkspaceReturn {
   error: ComputedRef<BackendError | null>
   setActive: (workspaceId: string) => Promise<void>
   create: (args: { name: string, slug: string, logo?: string }) => Promise<Workspace>
-  rename: (name: string, workspaceId?: string) => Promise<void>
+  update: (changes: WorkspaceUpdate, workspaceId?: string) => Promise<void>
+  remove: (workspaceId?: string) => Promise<void>
+  transfer: (memberId: string) => Promise<void>
   invite: (args: {
     email: string
     role?: string
@@ -515,7 +517,6 @@ interface Workspace {
   slug: string
   logo?: string | null
   createdAt: number | Date
-  metadata?: unknown
 }
 
 // The active workspace with its members and invitations
@@ -548,6 +549,13 @@ interface WorkspaceInvitation {
   workspaceId: string
   inviterId: string
   expiresAt: string | number | Date
+}
+
+// What UseWorkspaceReturn.update changes
+interface WorkspaceUpdate {
+  name?: string
+  slug?: string
+  logo?: string
 }
 
 // A single invitation with its workspace/inviter context
@@ -2063,6 +2071,7 @@ type BackendPageKey
   | 'admin'
   | 'gifts'
   | 'invite'
+  | 'join'
   | 'keepAccount'
   | 'login'
   | 'pricing'

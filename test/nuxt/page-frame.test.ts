@@ -48,7 +48,7 @@ const { useHead } = vi.hoisted(() => ({ useHead: vi.fn() }))
 mockNuxtImport('useHead', () => useHead)
 
 // The pages' own components are someone else's test: here they are stubs.
-const stubs = Object.fromEntries(['AuthForm', 'ProfileSettings', 'SecuritySettings', 'AcceptInvitation', 'PricingTable', 'WorkspaceSettings', 'AdminConsole', 'InviteRedeem', 'WaitlistStatus', 'KeepAccount', 'EmailUnsubscribe', 'OnboardingFlow', 'ReportNotice', 'GiftList', 'ReferralLanding', 'LegalDocument']
+const stubs = Object.fromEntries(['AuthForm', 'ProfileSettings', 'SecuritySettings', 'AcceptInvitation', 'JoinWorkspace', 'PricingTable', 'WorkspaceSettings', 'AdminConsole', 'InviteRedeem', 'WaitlistStatus', 'KeepAccount', 'EmailUnsubscribe', 'OnboardingFlow', 'ReportNotice', 'GiftList', 'ReferralLanding', 'LegalDocument']
 
   .map(name => [name, { name, render: () => h('div', { 'data-stub': name }) }]))
 
@@ -62,7 +62,7 @@ const pages = await Promise.all(BACKEND_PAGE_DEFS.map(async def => ({
 
 describe('the module-page frame', () => {
   it('covers every page in the registry', () => {
-    expect(pages.map(page => page.key).sort()).toEqual(['acceptInvitation', 'accessibility', 'admin', 'gifts', 'invite', 'keepAccount', 'login', 'pricing', 'privacy', 'profile', 'referral', 'report', 'security', 'settings', 'subprocessors', 'terms', 'unsubscribe', 'waitlist', 'welcome'])
+    expect(pages.map(page => page.key).sort()).toEqual(['acceptInvitation', 'accessibility', 'admin', 'gifts', 'invite', 'join', 'keepAccount', 'login', 'pricing', 'privacy', 'profile', 'referral', 'report', 'security', 'settings', 'subprocessors', 'terms', 'unsubscribe', 'waitlist', 'welcome'])
   })
 
   it.each(pages)('$key declares the document\'s language: the labels\' own without @nuxtjs/i18n', ({ Page }) => {

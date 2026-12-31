@@ -239,7 +239,19 @@
       "declining": "Rechazando…",
       "accepted": "Te uniste a {workspace}.",
       "theWorkspace": "el espacio de trabajo",
-      "declined": "Invitación rechazada."
+      "declined": "Invitación rechazada.",
+      "join": {
+        "signInFirst": "Tienes una invitación para unirte a {workspace}. Primero inicia sesión o crea una cuenta.",
+        "signIn": "Continuar para iniciar sesión",
+        "ready": "Tienes una invitación para unirte a {workspace}.",
+        "accept": "Unirme",
+        "member": "Ya estás en {workspace}.",
+        "open": "Abrir el espacio de trabajo",
+        "opening": "Abriendo…",
+        "missing": "Este enlace de invitación no funciona. Pide uno nuevo a quien te lo envió.",
+        "expired": "Este enlace de invitación ha caducado. Pide uno nuevo a quien te lo envió.",
+        "usedUp": "Todas las plazas de este enlace de invitación están ocupadas. Pide uno nuevo a quien te lo envió."
+      }
     },
     "pricing": {
       "title": "Precios",
@@ -350,6 +362,64 @@
       "create": "Crear espacio de trabajo",
       "creating": "Creando…",
       "created": "Espacio de trabajo «{name}» creado.",
+      "confirmAccept": "Confirmar",
+      "confirmBack": "Cancelar",
+      "members": {
+        "title": "Miembros",
+        "you": "Tú",
+        "roles": {
+          "owner": "Propietario",
+          "admin": "Administrador",
+          "member": "Miembro"
+        },
+        "roleOf": "Rol de {name}",
+        "transferNamed": "Hacer propietario a {name}",
+        "removeNamed": "Quitar a {name}",
+        "cancelInvitationNamed": "Cancelar la invitación a {email}",
+        "changingRole": "Cambiando el rol…",
+        "roleChanged": "Nuevo rol de {name}: {role}.",
+        "remove": "Quitar",
+        "removing": "Quitando…",
+        "removeConfirm": "¿Quitar a {name} de {workspace}? Perderá el acceso al instante.",
+        "removed": "Quitaste a {name}.",
+        "transfer": "Hacer propietario",
+        "transferring": "Traspasando…",
+        "transferConfirm": "¿Hacer a {name} propietario de {workspace}? Tú seguirás como administrador. El plan y los créditos se quedan en el espacio de trabajo.",
+        "transferred": "{workspace} ahora es de {name}.",
+        "leave": "Salir",
+        "leaving": "Saliendo…",
+        "leaveConfirm": "¿Salir de {workspace}? Perderás el acceso al instante.",
+        "left": "Saliste de {workspace}.",
+        "email": "Invitar por correo",
+        "role": "Rol",
+        "invite": "Enviar invitación",
+        "inviting": "Enviando…",
+        "invited": "Invitación enviada a {email}.",
+        "invitations": "Invitaciones sin respuesta",
+        "cancelInvitation": "Cancelar",
+        "canceling": "Cancelando…",
+        "invitationCanceled": "La invitación a {email} está cancelada."
+      },
+      "inviteLink": {
+        "title": "Enlace de invitación",
+        "intro": "Cualquiera que abra el enlace puede unirse como miembro. Compártelo solo con quien quieras que entre.",
+        "create": "Crear un enlace",
+        "creating": "Creando el enlace…",
+        "created": "El enlace está listo para compartir.",
+        "label": "Enlace",
+        "copy": "Copiar enlace",
+        "copied": "Copiado",
+        "copiedHint": "El enlace está en tu portapapeles.",
+        "copyFailed": "Tu navegador no copió el enlace. Selecciónalo y cópialo a mano.",
+        "state": "{uses} de {places} plazas ocupadas. Funciona hasta el {date}.",
+        "expired": "El último enlace ha caducado.",
+        "usedUp": "Todas las plazas del último enlace están ocupadas.",
+        "replace": "Crear un enlace nuevo",
+        "replaceConfirm": "¿Crear un enlace nuevo? El que tienes ahora dejará de funcionar al instante.",
+        "revoke": "Cerrar enlace",
+        "revoking": "Cerrando…",
+        "revoked": "El enlace está cerrado."
+      },
       "plan": "Plan",
       "free": "Gratis",
       "unknownPlan": "Plan desconocido",
@@ -543,7 +613,10 @@
           "member_invited": "{actor} invitó a alguien a {workspace} como {role}",
           "invitation_accepted": "{actor} se unió a {workspace} como {role}",
           "member_removed": "{actor} quitó a {subject} de {workspace}",
-          "member_role_changed": "{actor} asignó a {subject} el rol de {role} en {workspace}"
+          "member_role_changed": "{actor} asignó a {subject} el rol de {role} en {workspace}",
+          "invite_link_created": "{actor} creó un enlace de invitación a {workspace}",
+          "invite_link_revoked": "{actor} cerró el enlace de invitación a {workspace}",
+          "transferred": "{actor} traspasó {workspace} a {subject}"
         },
         "admin": {
           "impersonation_started": "{actor} empezó a actuar como {subject}",
@@ -2473,6 +2546,10 @@
         "member_role_changed": {
           "title": "Tu rol en {workspace} cambió",
           "body": "Ahora tu rol es {role}."
+        },
+        "transferred": {
+          "title": "{workspace} ahora es tuyo",
+          "body": "Te lo traspasó {actor}, con su plan y sus créditos."
         }
       },
       "admin": {
@@ -2802,6 +2879,10 @@
       "forbidden_flag_off": "Esto aún no está disponible para ti.",
       "forbidden_passkey_required": "Guarda una llave de acceso nueva para terminar de iniciar sesión.",
       "forbidden_invitation_refused": "Esta invitación no se puede enviar.",
+      "forbidden_workspace_refused": "No puedes crear otro espacio de trabajo.",
+      "forbidden_join_refused": "No puedes unirte a este espacio de trabajo con este enlace.",
+      "forbidden_workspace_full": "Este espacio de trabajo ya tiene todos los miembros que admite.",
+      "forbidden_invite_links_off": "Los enlaces de invitación están desactivados aquí.",
       "forbidden_ticket_required": "Por ahora, para registrarte necesitas una invitación.",
       "forbidden_consent_required": "Acepta las condiciones actualizadas para continuar.",
       "forbidden_two_factor_required": "Introduce el código de tu app de autenticación para terminar de iniciar sesión.",
@@ -2835,6 +2916,10 @@
       "invalid_input_invite_expired": "Ese código de invitación ha caducado.",
       "invalid_input_invite_used_up": "Ese código de invitación ya se agotó.",
       "invalid_input_invite_revoked": "Ese código de invitación ya no es válido.",
+      "invalid_input_inviteLink": "Este enlace de invitación no funciona. Pide uno nuevo.",
+      "invalid_input_link_expired": "Este enlace de invitación ha caducado. Pide uno nuevo.",
+      "invalid_input_link_used_up": "Todas las plazas de este enlace de invitación están ocupadas. Pide uno nuevo.",
+      "invalid_input_memberId": "Elige a otro miembro de este espacio de trabajo.",
       "invalid_input_twoFactorCode": "Ese código no es correcto. Revisa tu app de autenticación e inténtalo de nuevo.",
       "invalid_input_backup_code": "Ese código de respaldo no es correcto o ya se usó.",
       "invalid_input_two_factor_expired": "Este inicio de sesión tardó demasiado. Empieza de nuevo con un código nuevo.",

@@ -40,6 +40,7 @@ import type * as monitoring from "../monitoring.js";
 import type * as notifications from "../notifications.js";
 import type * as onboarding from "../onboarding.js";
 import type * as parties from "../parties.js";
+import type * as people from "../people.js";
 import type * as pipeline from "../pipeline.js";
 import type * as posture from "../posture.js";
 import type * as preferences from "../preferences.js";
@@ -58,6 +59,7 @@ import type * as usage from "../usage.js";
 import type * as waitlist from "../waitlist.js";
 import type * as wake from "../wake.js";
 import type * as webhooks from "../webhooks.js";
+import type * as workspaces from "../workspaces.js";
 
 import type {
   ApiFromModules,
@@ -99,6 +101,7 @@ const fullApi: ApiFromModules<{
   notifications: typeof notifications;
   onboarding: typeof onboarding;
   parties: typeof parties;
+  people: typeof people;
   pipeline: typeof pipeline;
   posture: typeof posture;
   preferences: typeof preferences;
@@ -117,6 +120,7 @@ const fullApi: ApiFromModules<{
   waitlist: typeof waitlist;
   wake: typeof wake;
   webhooks: typeof webhooks;
+  workspaces: typeof workspaces;
 }> = anyApi as any;
 
 /**

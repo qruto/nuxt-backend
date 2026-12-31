@@ -196,6 +196,14 @@ const ROWS = {
   '/organization/update-member-role': STEP_UP,
   '/organization/delete': STEP_UP,
 
+  // The workspace's invite link lets people in as an invitation does, so making one asks for as much.
+  'backend:createInviteLink': { ...STEP_UP, limit: WRITE },
+  // Closing it lets nobody new in: a drained bucket, or an old sign-in, never keeps it open.
+  'backend:revokeInviteLink': VISIT,
+  // Joining is the person's own to do.
+  'backend:joinWorkspace': { ...OWN, limit: WRITE },
+  'backend:transferWorkspace': { ...STEP_UP, limit: WRITE },
+
   // ── Administration ─────────────────────────────────────────────────────
   // Every administrator route spends the per-caller `admin` limit, but the
   // way out of an impersonation and the read-only permission check the

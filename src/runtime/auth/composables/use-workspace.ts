@@ -1,13 +1,16 @@
 import { computed, type ComputedRef } from 'vue'
-import { useConvex } from 'nuxt-convex-module/client'
+import type { FunctionReference } from 'convex/server'
+import { useMutation } from 'nuxt-convex-module/client'
 import { unwrapAuth } from '../utils/auth-result'
 import { useActions } from '../../core/utils/actions'
 import { type BackendError, failureOf, getBackendError } from '../../core/utils/backend-error'
-import { claimsRefreshed } from '../../core/utils/reader'
+import { missingFunction } from '../../core/utils/missing-function'
+import { useApiNamespace } from '../../core/utils/namespace'
 import { useAccountReads } from '../utils/account-reads'
 import { useActiveWorkspace } from '../utils/active-workspace'
 import { useAuthRead } from '../utils/auth-read'
 import { useAuthSession } from '../utils/auth-session'
+import { useWorkspaceClaim } from '../utils/workspace-claim'
 import { useLabels } from '../../core/composables/use-labels'
 
 /** A workspace. */
@@ -17,7 +20,15 @@ export interface Workspace {
   slug: string
   logo?: string | null
   createdAt: Date | number
-  metadata?: unknown
+}
+
+/** What {@link UseWorkspaceReturn.update} changes: only the fields given. */
+export interface WorkspaceUpdate {
+  name?: string
+  /** Stored in lower case with hyphens; one another workspace has or had is refused. */
+  slug?: string
+  /** An address of a picture; `''` takes it off. */
+  logo?: string
 }
 
 /** A workspace member row. */
@@ -92,10 +103,25 @@ export interface UseWorkspaceReturn {
   /** Create a workspace (users can own several); it becomes the active one. Resolves with it: its `slug` is stored in lower case with hyphens, and one another workspace has or had is refused. */
   create: (args: { name: string, slug: string, logo?: string }) => Promise<Workspace>
   /**
-   * Rename a workspace (the active one unless `workspaceId` names another),
-   * keeping its address. Owners and admins only.
+   * Change a workspace's name, slug or logo (the active one unless
+   * `workspaceId` names another). Owners and admins only.
    */
-  rename: (name: string, workspaceId?: string) => Promise<void>
+  update: (changes: WorkspaceUpdate, workspaceId?: string) => Promise<void>
+  /**
+   * Delete a workspace for good (the active one unless `workspaceId` names
+   * another), and with it its memberships and invitations. Its owner's
+   * alone, refused while it has a paid plan (`forbidden`, reason
+   * `paid_subscription`), and it takes a recent sign-in: wrap it in
+   * `useReauthentication().withReauthentication`.
+   */
+  remove: (workspaceId?: string) => Promise<void>
+  /**
+   * Make a member of the active workspace its owner in your place: you stay
+   * on as an admin, and its plan and credits stay where they are. Its
+   * owner's alone, and it takes a recent sign-in: wrap it in
+   * `useReauthentication().withReauthentication`.
+   */
+  transfer: (memberId: string) => Promise<void>
   /** Invite someone to the active workspace (they receive an accept-link email). Resolves with the invitation. */
   invite: (args: { email: string, role?: string, workspaceId?: string }) => Promise<WorkspaceInvitation>
   /** Leave a workspace (defaults to the active one). The last owner can't leave. */
@@ -136,6 +162,11 @@ export interface UseWorkspaceReturn {
 function invitationNotFound(cause: unknown): boolean {
   const body = (cause as { cause?: { status?: unknown, code?: unknown } } | null)?.cause
   return body?.status === 400 && (!body.code || body.code === 'INVITATION_NOT_FOUND')
+}
+
+/** The function `backend/backend.ts` deploys beside the auth client's routes. */
+interface WorkspaceApi {
+  transferWorkspace?: FunctionReference<'mutation', 'public', { memberId: string }, null>
 }
 
 /** Better Auth's names a membership or an invitation arrives with. */
@@ -188,8 +219,9 @@ function invitationOf<T extends WorkspaceInvitation>(row: T & UpstreamRow): T {
  */
 export function useWorkspace(): UseWorkspaceReturn {
   const auth = useAuthSession()
-  const convex = useConvex()
   const { client } = auth
+  const api = useApiNamespace<WorkspaceApi>('auth')
+  const runTransfer = api?.transferWorkspace ? useMutation(api.transferWorkspace) : null
 
   const list = useAuthRead(auth, 'useListOrganizations')
   const active = useAuthRead(auth, 'useActiveOrganization')
@@ -217,16 +249,7 @@ export function useWorkspace(): UseWorkspaceReturn {
     return cause ? failureOf(cause) : null
   })
 
-  // The active workspace is a token claim: refresh the cached token, then
-  // re-authenticate the live connection so subscriptions re-run with the new
-  // workspace (the session id doesn't change on a switch, so nothing else
-  // would trigger re-auth until the token expires).
-  const refreshWorkspaceClaim = async (): Promise<void> => {
-    await auth.fetchAccessToken({ forceRefreshToken: true })
-    convex.setAuth(auth.fetchAccessToken)
-    // What is asked from here on waits for the new token.
-    claimsRefreshed.value++
-  }
+  const refreshWorkspaceClaim = useWorkspaceClaim(auth)
 
   // The session is one for every tab: a switch in another moves this one too,
   // or its header would name one workspace and its queries answer for the other.
@@ -236,6 +259,13 @@ export function useWorkspace(): UseWorkspaceReturn {
     unwrapAuth(await client.organization.setActive({ organizationId: workspaceId }))
     movedTo(workspaceId)
     await refreshWorkspaceClaim()
+  }
+
+  /** The workspace an action is about: the one named, else the active one. */
+  const targetOf = (workspaceId: string | undefined, action: string): string => {
+    const target = workspaceId ?? active.value.data?.id
+    if (!target) throw new Error(`[nuxt-backend] No workspace to ${action}: pass its id, or set an active workspace.`)
+    return target
   }
 
   const current = computed((): ActiveWorkspace | null => {
@@ -268,19 +298,27 @@ export function useWorkspace(): UseWorkspaceReturn {
       const { members: _members, ...workspace } = created
       return workspace
     }),
-    rename: (name, workspaceId) => run(async () => {
-      const target = workspaceId ?? active.value.data?.id
-      if (!target) throw new Error('[nuxt-backend] No workspace to rename: pass its id, or set an active workspace.')
-      unwrapAuth(await client.organization.update({ data: { name: name.trim() }, organizationId: target }))
+    update: ({ name, slug, logo }, workspaceId) => run(async () => {
+      const data = { ...(name === undefined ? {} : { name: name.trim() }), ...(slug === undefined ? {} : { slug }), ...(logo === undefined ? {} : { logo }) }
+      unwrapAuth(await client.organization.update({ data, organizationId: targetOf(workspaceId, 'update') }))
+    }),
+    // The session's active workspace goes with it, and so does the claim.
+    remove: workspaceId => run(async () => {
+      unwrapAuth(await client.organization.delete({ organizationId: targetOf(workspaceId, 'delete') }))
+      await refreshWorkspaceClaim()
+    }),
+    // The package's own function, so the auth client's reads are told of it here.
+    transfer: memberId => run(async () => {
+      if (!runTransfer) throw missingFunction('transferWorkspace', 'useWorkspace()')
+      await runTransfer({ memberId })
+      await refetch()
     }),
     // Each action names the workspace on screen: without an id the server
     // takes the session's, which another tab may just have changed.
     invite: ({ email, role = 'member', workspaceId }) => run(async () =>
       invitationOf(unwrapAuth<WorkspaceInvitation & UpstreamRow>(await client.organization.inviteMember({ email, role: role as 'member', organizationId: workspaceId ?? active.value.data?.id })))),
     leave: workspaceId => run(async () => {
-      const target = workspaceId ?? active.value.data?.id
-      if (!target) throw new Error('[nuxt-backend] No workspace to leave: pass its id, or set an active workspace.')
-      unwrapAuth(await client.organization.leave({ organizationId: target }))
+      unwrapAuth(await client.organization.leave({ organizationId: targetOf(workspaceId, 'leave') }))
       await refreshWorkspaceClaim()
     }),
     updateMemberRole: (memberId, role) => run(async () => {

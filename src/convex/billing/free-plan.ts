@@ -1,4 +1,4 @@
-import { type FunctionReference, makeFunctionReference, type Scheduler } from 'convex/server'
+import { type DefaultFunctionArgs, type FunctionReference, makeFunctionReference, type Scheduler } from 'convex/server'
 import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
 import { Workpool } from '@convex-dev/workpool'
 import type { BillingContext } from './context.js'
@@ -50,7 +50,7 @@ interface AdapterPage { page: Array<{ _id?: string, id?: string }>, isDone: bool
 export interface EntityPage { ids: string[], isDone: boolean, continueCursor: string }
 
 /** A function of the backend's, run by name for one billing entity or one page of them. */
-export type EntityFunction = FunctionReference<'action', 'internal', { entityId?: string, kind?: CreatedEntityKind, cursor?: string, personalOf?: string }>
+type EntityFunction = FunctionReference<'action', 'internal', { entityId?: string, kind?: CreatedEntityKind, cursor?: string, personalOf?: string }>
 
 /**
  * One page of every existing billing entity, workspaces or users as
@@ -84,17 +84,17 @@ export function createFreePlan(
     ? new Workpool(components.workpool, { retryActionsByDefault: true, defaultRetryBehavior: START_RETRIES })
     : null
   /**
-   * Run `fn` for one billing entity: on the workpool, which retries one
-   * that failed, else on the scheduler. The pool writes
-   * through `runMutation`, which a mutation's and an action's context both
-   * have. `created`: the entity was just made, as this kind, `personalOf`
-   * the account it is the personal workspace of.
+   * Run one of billing's own actions soon: on the workpool, which retries
+   * one that failed, else on the scheduler. The pool writes through
+   * `runMutation`, which a mutation's and an action's context both have.
    */
-  const enqueue = async (ctx: QueueCtx, fn: EntityFunction, entityId: string, created?: CreatedEntityKind, personalOf?: string): Promise<void> => {
-    const args = { entityId, ...(created ? { kind: created } : {}), ...(personalOf ? { personalOf } : {}) }
-    if (pool) await pool.enqueueAction(ctx as never, fn, args)
-    else await ctx.scheduler.runAfter(0, fn, args)
+  const later = async <Args extends DefaultFunctionArgs>(ctx: QueueCtx, fn: FunctionReference<'action', 'internal', Args>, args: Args): Promise<void> => {
+    if (pool) await pool.enqueueAction(ctx as never, fn as FunctionReference<'action', 'internal'>, args)
+    else await ctx.scheduler.runAfter(0, fn as FunctionReference<'action', 'internal'>, args)
   }
+  /** Queue one entity's start. `created`: the entity was just made, as this kind, `personalOf` the account it is the personal workspace of. */
+  const enqueue = (ctx: QueueCtx, entityId: string, created?: CreatedEntityKind, personalOf?: string): Promise<void> =>
+    later(ctx, reference, { entityId, ...(created ? { kind: created } : {}), ...(personalOf ? { personalOf } : {}) })
   const billedKind: CreatedEntityKind = billTo === 'user' ? 'user' : 'workspace'
   /** What the free plan's start runs: the credit cycle, the welcome credits. */
   const hooks: {
@@ -136,15 +136,8 @@ export function createFreePlan(
     return false
   }
 
-  /**
-   * Queue the welcome credits for one entity: on the workpool, which
-   * retries a grant that failed, else on the scheduler. Each run
-   * is the same grant under the same key, so a retry never grants twice.
-   */
-  const queueWelcome = async (ctx: QueueCtx, entityId: string): Promise<void> => {
-    if (pool) await pool.enqueueAction(ctx as never, welcomeReference, { entityId, welcome: true })
-    else await ctx.scheduler.runAfter(0, welcomeReference, { entityId, welcome: true })
-  }
+  /** Queue the welcome credits for one entity. Each run is the same grant under the same key, so a retry never grants twice. */
+  const queueWelcome = (ctx: QueueCtx, entityId: string): Promise<void> => later(ctx, welcomeReference, { entityId, welcome: true })
 
   /**
    * Run one entity's welcome grant now: what a queued
@@ -163,7 +156,7 @@ export function createFreePlan(
    * Never throws for the caller's sake beyond the queue's own write.
    */
   const queue = async (ctx: QueueCtx, entityId: string): Promise<void> => {
-    if (freePlan) await enqueue(ctx, reference, entityId)
+    if (freePlan) await enqueue(ctx, entityId)
   }
 
   /**
@@ -245,7 +238,7 @@ export function createFreePlan(
 
   /** A new entity the auth layer made: queued as its creation's start when it is the kind billing bills. */
   const entityCreated = async (ctx: QueueCtx, entity: { kind: CreatedEntityKind, id: string, personalOf?: string }): Promise<void> => {
-    if (freePlan && entity.kind === billedKind) await enqueue(ctx, reference, entity.id, entity.kind, entity.personalOf)
+    if (freePlan && entity.kind === billedKind) await enqueue(ctx, entity.id, entity.kind, entity.personalOf)
   }
 
   /**
@@ -262,7 +255,7 @@ export function createFreePlan(
     return null
   }
 
-  return { isFreeProduct, queue, enqueue, queueWelcome, welcome, start, backfill, restartAfterRevoke, entityCreated, deletionRefusal, hooks }
+  return { isFreeProduct, later, queue, queueWelcome, welcome, start, backfill, restartAfterRevoke, entityCreated, deletionRefusal, hooks }
 }
 
 /** The free plan of one billing instance. */

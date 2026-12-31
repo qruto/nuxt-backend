@@ -239,7 +239,19 @@
       "declining": "Declining…",
       "accepted": "You joined {workspace}.",
       "theWorkspace": "the workspace",
-      "declined": "Invitation declined."
+      "declined": "Invitation declined.",
+      "join": {
+        "signInFirst": "You're invited to join {workspace}. Sign in or create an account first.",
+        "signIn": "Continue to sign in",
+        "ready": "You're invited to join {workspace}.",
+        "accept": "Join",
+        "member": "You're already in {workspace}.",
+        "open": "Open the workspace",
+        "opening": "Opening…",
+        "missing": "This invite link doesn't work. Ask whoever sent it for a new one.",
+        "expired": "This invite link has expired. Ask whoever sent it for a new one.",
+        "usedUp": "Every place on this invite link is taken. Ask whoever sent it for a new one."
+      }
     },
     "pricing": {
       "title": "Pricing",
@@ -350,6 +362,64 @@
       "create": "Create workspace",
       "creating": "Creating…",
       "created": "Workspace “{name}” created.",
+      "confirmAccept": "Confirm",
+      "confirmBack": "Cancel",
+      "members": {
+        "title": "Members",
+        "you": "You",
+        "roles": {
+          "owner": "Owner",
+          "admin": "Admin",
+          "member": "Member"
+        },
+        "roleOf": "Role of {name}",
+        "transferNamed": "Make owner: {name}",
+        "removeNamed": "Remove {name}",
+        "cancelInvitationNamed": "Cancel the invitation to {email}",
+        "changingRole": "Changing the role…",
+        "roleChanged": "{name} is now: {role}.",
+        "remove": "Remove",
+        "removing": "Removing…",
+        "removeConfirm": "Remove {name} from {workspace}? They lose access at once.",
+        "removed": "{name} was removed.",
+        "transfer": "Make owner",
+        "transferring": "Handing over…",
+        "transferConfirm": "Make {name} the owner of {workspace}? You stay on as an admin. The plan and the credits stay with the workspace.",
+        "transferred": "{name} now owns {workspace}.",
+        "leave": "Leave",
+        "leaving": "Leaving…",
+        "leaveConfirm": "Leave {workspace}? You lose access at once.",
+        "left": "You left {workspace}.",
+        "email": "Invite by email",
+        "role": "Role",
+        "invite": "Send invitation",
+        "inviting": "Sending…",
+        "invited": "Invitation sent to {email}.",
+        "invitations": "Invitations waiting for an answer",
+        "cancelInvitation": "Cancel",
+        "canceling": "Canceling…",
+        "invitationCanceled": "The invitation to {email} is canceled."
+      },
+      "inviteLink": {
+        "title": "Invite link",
+        "intro": "Anyone who opens the link can join as a member. Share it only with people you want in.",
+        "create": "Create a link",
+        "creating": "Creating the link…",
+        "created": "The link is ready to share.",
+        "label": "Link",
+        "copy": "Copy link",
+        "copied": "Copied",
+        "copiedHint": "The link is on your clipboard.",
+        "copyFailed": "Your browser refused to copy. Select the link and copy it by hand.",
+        "state": "{uses} of {places} places taken. Works until {date}.",
+        "expired": "The last link has expired.",
+        "usedUp": "Every place on the last link is taken.",
+        "replace": "Create a new link",
+        "replaceConfirm": "Create a new link? The one you have now stops working at once.",
+        "revoke": "Close link",
+        "revoking": "Closing…",
+        "revoked": "The link is closed."
+      },
       "plan": "Plan",
       "free": "Free",
       "unknownPlan": "Unknown plan",
@@ -543,7 +613,10 @@
           "member_invited": "{actor} invited someone to {workspace} as {role}",
           "invitation_accepted": "{actor} joined {workspace} as {role}",
           "member_removed": "{actor} removed {subject} from {workspace}",
-          "member_role_changed": "{actor} made {subject} {role} of {workspace}"
+          "member_role_changed": "{actor} made {subject} {role} of {workspace}",
+          "invite_link_created": "{actor} made an invite link to {workspace}",
+          "invite_link_revoked": "{actor} closed the invite link to {workspace}",
+          "transferred": "{actor} handed {workspace} over to {subject}"
         },
         "admin": {
           "impersonation_started": "{actor} began acting as {subject}",
@@ -2077,8 +2150,8 @@
       },
       "data": {
         "workspaces": {
-          "holds": "The workspaces an account belongs to, with its role in each, and the invitations it sent or was sent.",
-          "kept": "As long as the account; an invitation, answered or not, 30 days past its expiry."
+          "holds": "The workspaces an account belongs to, with its role in each, the invitations it sent or was sent, and the invite links it made (a keyed hash of each, its uses and its end).",
+          "kept": "As long as the account; an invitation, answered or not, and an invite link, 30 days past their expiry."
         },
         "auth": {
           "holds": "The account itself: its name, its image, its address and the addresses it had before, its language, app role and ban. Whether it finished the first run and dismissed the activation checklist. Its passkeys, and its sessions with their browser and network address. Its authenticator app's secret and backup codes, encrypted under the auth secret. A keyed hash of its recovery code. How it last signed in, and whether it signs in with passkeys only or with an authenticator app too. The sign-in and email-change codes waiting for its address, stored as keyed hashes.",
@@ -2473,6 +2546,10 @@
         "member_role_changed": {
           "title": "Your role in {workspace} changed",
           "body": "You are now {role}."
+        },
+        "transferred": {
+          "title": "You own {workspace} now",
+          "body": "{actor} handed it over to you, with its plan and credits."
         }
       },
       "admin": {
@@ -2802,6 +2879,10 @@
       "forbidden_flag_off": "This isn't available to you yet.",
       "forbidden_passkey_required": "Save a new passkey to finish signing in.",
       "forbidden_invitation_refused": "This invitation can't be sent.",
+      "forbidden_workspace_refused": "You can't create another workspace.",
+      "forbidden_join_refused": "You can't join this workspace with this link.",
+      "forbidden_workspace_full": "This workspace has as many members as it can take.",
+      "forbidden_invite_links_off": "Invite links are turned off here.",
       "forbidden_ticket_required": "Signing up needs an invite right now.",
       "forbidden_consent_required": "Accept the updated terms to continue.",
       "forbidden_two_factor_required": "Enter the code from your authenticator app to finish signing in.",
@@ -2835,6 +2916,10 @@
       "invalid_input_invite_expired": "That invite code has expired.",
       "invalid_input_invite_used_up": "That invite code has been used up.",
       "invalid_input_invite_revoked": "That invite code is no longer valid.",
+      "invalid_input_inviteLink": "This invite link doesn't work. Ask for a new one.",
+      "invalid_input_link_expired": "This invite link has expired. Ask for a new one.",
+      "invalid_input_link_used_up": "Every place on this invite link is taken. Ask for a new one.",
+      "invalid_input_memberId": "Choose another member of this workspace.",
       "invalid_input_twoFactorCode": "That code isn't right. Check your authenticator app and try again.",
       "invalid_input_backup_code": "That backup code isn't right, or it was used already.",
       "invalid_input_two_factor_expired": "That sign-in took too long. Start again with a new sign-in code.",

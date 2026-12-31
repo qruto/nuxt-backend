@@ -973,7 +973,7 @@ describe('one trial per owner, across workspaces', () => {
   function workspaceBilling(profile: Record<string, unknown>, extra: Partial<SetupBillingConfig> = {}) {
     const billing = make({ billTo: 'workspace', ...extra })
     records.customer = null
-    records.answers.entityProfile = { name: 'Acme', personal: false, owner, ownedEntityIds: ['org-0', 'org-1'], ...profile }
+    records.answers.entityProfile = { name: 'Acme', owner, ownedEntityIds: ['org-0', 'org-1'], ...profile }
     return { billing, ctx: makeCtx() }
   }
 
@@ -1614,7 +1614,7 @@ describe('registered actions', () => {
     expect(Object.keys(make().api).sort()).toEqual([
       'acceptSaveOffer', 'cancelGift', 'cancelPlanChange', 'cancelSubscription', 'changeGiftRecipient', 'changePlan', 'claimGift', 'createCheckout', 'createGiftCheckout',
       'createPortal', 'getAdminBilling', 'getAdminRevenue', 'getBilling', 'getCancelFlow', 'getCredits', 'getFeatures', 'getInvoiceUrl', 'getPricing',
-      'getWithdrawal', 'listGifts', 'listOrders', 'listUsageEvents', 'pauseSubscription', 'refundOrder', 'rescheduleGift', 'resendGift', 'resumeSubscription',
+      'getWithdrawal', 'handOverCustomer', 'listGifts', 'listOrders', 'listUsageEvents', 'pauseSubscription', 'refundOrder', 'rescheduleGift', 'resendGift', 'resumeSubscription',
       'resyncEntitlements', 'runBillingEffects', 'runGiftSweep', 'startFreePlan', 'syncEntitlements', 'uncancelSubscription', 'withdraw',
     ])
   })

@@ -336,6 +336,15 @@ export interface BillingProvider {
      * checkout and throws `BillingUnsupportedError`.
      */
     create: (entity: ProviderEntity, idempotencyKey: string) => Promise<{ id: string }>
+    /**
+     * Put a workspace's new owner on its customer in place of the account at
+     * `from`, so receipts and the portal are theirs: Polar the owner member
+     * of a team (`PATCH /v1/customers/{id}/members/{id}`), Stripe the
+     * customer's email. An address that was never `from`'s, one kept for the
+     * company's invoices say, is left as it is; so is the payment method.
+     * Absent on Dodo and Creem, which know a customer by the address.
+     */
+    handOver?: (customerId: string, owner: { email: string, name?: string, from: string | null }) => Promise<void>
     /** Delete the customer for an account's erasure, where `capabilities.erasure`: Polar `DELETE /v1/customers/{id}?anonymize=true`, Stripe `DELETE /v1/customers/{id}`. Dodo and Creem throw `BillingUnsupportedError`. */
     delete: (customerId: string) => Promise<void>
     /**

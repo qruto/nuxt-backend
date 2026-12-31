@@ -253,6 +253,29 @@ export const accountTables = {
     /** The workspace it still leads to; absent once that is deleted, or when two lay claim to it. */
     workspaceId: v.optional(v.id('organization')),
   }).index('slug', ['slug']),
+  /**
+   * Each workspace's invite link, one at a time (workspaces.ts): whoever
+   * opens it joins as a member, until it ends, its uses run out or someone
+   * closes it, which deletes the row.
+   */
+  workspaceInviteLinks: defineTable({
+    workspaceId: v.string(),
+    /** The keyed hash of the link's token (`inviteHash`); the token itself is never stored. */
+    tokenHash: v.string(),
+    /** The owner or admin who made it: the link works while they are one. */
+    createdBy: v.string(),
+    /** What the token is derived from, with the workspace: the owner's page reads the link again without the database keeping it. */
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    maxUses: v.number(),
+    /** How many people joined through it. */
+    uses: v.number(),
+  })
+    .index('workspaceId', ['workspaceId'])
+    .index('tokenHash', ['tokenHash'])
+    .index('createdBy', ['createdBy'])
+    // Maintenance: links long past their end.
+    .index('expiresAt', ['expiresAt']),
   /** The addresses an account moved away from: what was kept by one of them alone is still the account's (addresses.ts). */
   accountAddresses: defineTable({
     userId: v.string(),

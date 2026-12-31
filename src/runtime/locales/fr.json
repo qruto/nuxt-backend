@@ -239,7 +239,19 @@
       "declining": "Refus…",
       "accepted": "Vous avez rejoint {workspace}.",
       "theWorkspace": "l’espace de travail",
-      "declined": "Invitation refusée."
+      "declined": "Invitation refusée.",
+      "join": {
+        "signInFirst": "Vous êtes invité à rejoindre {workspace}. Connectez-vous ou créez d’abord un compte.",
+        "signIn": "Continuer vers la connexion",
+        "ready": "Vous êtes invité à rejoindre {workspace}.",
+        "accept": "Rejoindre",
+        "member": "Vous êtes déjà membre de {workspace}.",
+        "open": "Ouvrir l’espace de travail",
+        "opening": "Ouverture…",
+        "missing": "Ce lien d’invitation ne fonctionne pas. Demandez-en un nouveau à la personne qui vous l’a envoyé.",
+        "expired": "Ce lien d’invitation a expiré. Demandez-en un nouveau à la personne qui vous l’a envoyé.",
+        "usedUp": "Toutes les places de ce lien d’invitation sont prises. Demandez-en un nouveau à la personne qui vous l’a envoyé."
+      }
     },
     "pricing": {
       "title": "Tarifs",
@@ -350,6 +362,64 @@
       "create": "Créer un espace de travail",
       "creating": "Création…",
       "created": "Espace de travail « {name} » créé.",
+      "confirmAccept": "Confirmer",
+      "confirmBack": "Annuler",
+      "members": {
+        "title": "Membres",
+        "you": "Vous",
+        "roles": {
+          "owner": "Propriétaire",
+          "admin": "Administrateur",
+          "member": "Membre"
+        },
+        "roleOf": "Rôle de {name}",
+        "transferNamed": "Nommer propriétaire : {name}",
+        "removeNamed": "Retirer {name}",
+        "cancelInvitationNamed": "Annuler l’invitation envoyée à {email}",
+        "changingRole": "Modification du rôle…",
+        "roleChanged": "Nouveau rôle de {name} : {role}.",
+        "remove": "Retirer",
+        "removing": "Retrait…",
+        "removeConfirm": "Retirer {name} de {workspace} ? Son accès prend fin immédiatement.",
+        "removed": "{name} ne fait plus partie des membres.",
+        "transfer": "Nommer propriétaire",
+        "transferring": "Transfert…",
+        "transferConfirm": "Nommer {name} propriétaire de {workspace} ? Vous restez administrateur. Le forfait et les crédits restent dans l’espace de travail.",
+        "transferred": "{name} est désormais propriétaire de {workspace}.",
+        "leave": "Quitter",
+        "leaving": "Départ…",
+        "leaveConfirm": "Quitter {workspace} ? Votre accès prend fin immédiatement.",
+        "left": "Vous avez quitté {workspace}.",
+        "email": "Inviter par e-mail",
+        "role": "Rôle",
+        "invite": "Envoyer l’invitation",
+        "inviting": "Envoi…",
+        "invited": "Invitation envoyée à {email}.",
+        "invitations": "Invitations sans réponse",
+        "cancelInvitation": "Annuler",
+        "canceling": "Annulation…",
+        "invitationCanceled": "L’invitation envoyée à {email} est annulée."
+      },
+      "inviteLink": {
+        "title": "Lien d’invitation",
+        "intro": "Toute personne qui ouvre le lien peut devenir membre. Ne le partagez qu’avec les personnes que vous voulez accueillir.",
+        "create": "Créer un lien",
+        "creating": "Création du lien…",
+        "created": "Le lien est prêt à être partagé.",
+        "label": "Lien",
+        "copy": "Copier le lien",
+        "copied": "Copié",
+        "copiedHint": "Le lien est dans votre presse-papiers.",
+        "copyFailed": "Votre navigateur n’a pas copié le lien. Sélectionnez-le et copiez-le à la main.",
+        "state": "{uses} places sur {places} prises. Valable jusqu’au {date}.",
+        "expired": "Le dernier lien a expiré.",
+        "usedUp": "Toutes les places du dernier lien sont prises.",
+        "replace": "Créer un nouveau lien",
+        "replaceConfirm": "Créer un nouveau lien ? L’actuel cesse de fonctionner immédiatement.",
+        "revoke": "Fermer le lien",
+        "revoking": "Fermeture…",
+        "revoked": "Le lien est fermé."
+      },
       "plan": "Forfait",
       "free": "Gratuit",
       "unknownPlan": "Forfait inconnu",
@@ -543,7 +613,10 @@
           "member_invited": "{actor} : invitation d’une personne dans {workspace} en tant que {role}",
           "invitation_accepted": "{actor} : arrivée dans {workspace} en tant que {role}",
           "member_removed": "{actor} : retrait de {subject} de {workspace}",
-          "member_role_changed": "{actor} : rôle {role} attribué à {subject} dans {workspace}"
+          "member_role_changed": "{actor} : rôle {role} attribué à {subject} dans {workspace}",
+          "invite_link_created": "{actor} : création d’un lien d’invitation à {workspace}",
+          "invite_link_revoked": "{actor} : fermeture du lien d’invitation à {workspace}",
+          "transferred": "{actor} : transfert de {workspace} à {subject}"
         },
         "admin": {
           "impersonation_started": "{actor} : début d’une session en tant que {subject}",
@@ -2473,6 +2546,10 @@
         "member_role_changed": {
           "title": "Votre rôle dans {workspace} a changé",
           "body": "Votre rôle est désormais : {role}."
+        },
+        "transferred": {
+          "title": "Vous êtes désormais propriétaire de {workspace}",
+          "body": "Transfert effectué par {actor}, forfait et crédits compris."
         }
       },
       "admin": {
@@ -2802,6 +2879,10 @@
       "forbidden_flag_off": "Cette fonctionnalité n’est pas encore disponible pour vous.",
       "forbidden_passkey_required": "Enregistrez une nouvelle clé d’accès pour terminer la connexion.",
       "forbidden_invitation_refused": "Cette invitation ne peut pas être envoyée.",
+      "forbidden_workspace_refused": "Vous ne pouvez pas créer d’autre espace de travail.",
+      "forbidden_join_refused": "Vous ne pouvez pas rejoindre cet espace de travail avec ce lien.",
+      "forbidden_workspace_full": "Cet espace de travail a déjà autant de membres qu’il peut en accueillir.",
+      "forbidden_invite_links_off": "Les liens d’invitation sont désactivés ici.",
       "forbidden_ticket_required": "L’inscription nécessite une invitation pour le moment.",
       "forbidden_consent_required": "Acceptez les conditions mises à jour pour continuer.",
       "forbidden_two_factor_required": "Saisissez le code de votre application d’authentification pour terminer la connexion.",
@@ -2835,6 +2916,10 @@
       "invalid_input_invite_expired": "Ce code d’invitation a expiré.",
       "invalid_input_invite_used_up": "Ce code d’invitation a atteint sa limite d’utilisations.",
       "invalid_input_invite_revoked": "Ce code d’invitation n’est plus valide.",
+      "invalid_input_inviteLink": "Ce lien d’invitation ne fonctionne pas. Demandez-en un nouveau.",
+      "invalid_input_link_expired": "Ce lien d’invitation a expiré. Demandez-en un nouveau.",
+      "invalid_input_link_used_up": "Toutes les places de ce lien d’invitation sont prises. Demandez-en un nouveau.",
+      "invalid_input_memberId": "Choisissez un autre membre de cet espace de travail.",
       "invalid_input_twoFactorCode": "Ce code est incorrect. Vérifiez votre application d’authentification et réessayez.",
       "invalid_input_backup_code": "Ce code de secours est incorrect ou a déjà été utilisé.",
       "invalid_input_two_factor_expired": "Cette connexion a pris trop de temps. Recommencez avec un nouveau code de connexion.",

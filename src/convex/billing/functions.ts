@@ -5,6 +5,7 @@ import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import { benefitKindOf, type BillingEntitlements } from './entitlements.js'
 import { currentGrants } from './grants.js'
+import type { HandOver } from './hand-over.js'
 import type { BillingHistory } from './history.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { heldPass } from './passes.js'
@@ -55,6 +56,8 @@ export function createBillingFunctions(
   { getRevenue }: BillingRevenue,
   /** Read a returned checkout from the provider, and apply its order once it is paid (ledger-events.ts). */
   finishCheckout: (ctx: RunWriteCtx, entityId: string, key: string, callerId?: string) => Promise<void>,
+  /** Put a workspace's owner on its customer at the provider (hand-over.ts). */
+  handOver: (ctx: RunWriteCtx, handOver: HandOver) => Promise<void>,
 ) {
   /**
    * Subscription rows marked `free: true` when on a free plan's product
@@ -316,6 +319,17 @@ export function createBillingFunctions(
     },
   })
 
+  // A workspace's transfer queues this: the provider's customer follows the owner. Internal.
+  const handOverCustomer = fn.action('handOverCustomer', {
+    policy: { access: 'internal' },
+    args: { entityId: v.string(), from: v.string() },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+      await handOver(ctx, args)
+      return null
+    },
+  })
+
   // --- Ready-made subscription-lifecycle / order actions ---
   //
   // Registered so `useBilling()` reaches them by name. Each one resolves the
@@ -533,6 +547,7 @@ export function createBillingFunctions(
     getAdminBilling,
     syncEntitlements,
     startFreePlan,
+    handOverCustomer,
     changePlan,
     cancelSubscriptionFn,
     getCancelFlow,

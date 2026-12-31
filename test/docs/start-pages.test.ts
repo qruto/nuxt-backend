@@ -167,7 +167,7 @@ describe('the Start tab', () => {
 
   it('names each service-app feature the release defers, and the upstream holds, on the Roadmap', () => {
     const page = read(contentFile('/docs/start/roadmap'))
-    for (const feature of ['API keys', 'Outgoing webhooks', 'An MCP endpoint for your users\' agents', 'Custom workspace roles', 'Workspace ownership transfer', 'Workspace billing permissions', 'The full workspace API', 'Workspace invite links']) expect(page, feature).toContain(`\n| ${feature} |`)
+    for (const feature of ['API keys', 'Outgoing webhooks', 'An MCP endpoint for your users\' agents', 'Custom workspace roles', 'Workspace billing permissions']) expect(page, feature).toContain(`\n| ${feature} |`)
     expect(page).toContain('**Nuxt 5.**')
     // Gone with the Polar SDK: billing calls Polar over fetch.
     expect(page).not.toContain('Polar SDK')

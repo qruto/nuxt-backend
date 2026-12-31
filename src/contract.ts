@@ -16,7 +16,7 @@
  * @internal
  */
 export const REQUIRED_FUNCTION_EXPORTS = {
-  auth: ['getAuthUser', 'authConfig', 'updateProfile', 'listSessions', 'revokeSession', 'listSignInAlerts'],
+  auth: ['getAuthUser', 'authConfig', 'updateProfile', 'listSessions', 'revokeSession', 'listSignInAlerts', 'getInviteLink', 'createInviteLink', 'revokeInviteLink', 'previewInviteLink', 'joinWorkspace', 'transferWorkspace'],
   billing: [
     'getBilling',
     'getPricing',
@@ -27,6 +27,7 @@ export const REQUIRED_FUNCTION_EXPORTS = {
     'getCredits',
     'syncEntitlements',
     'startFreePlan',
+    'handOverCustomer',
     'listGifts',
     'claimGift',
     'resendGift',
