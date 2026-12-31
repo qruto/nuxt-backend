@@ -118,23 +118,14 @@ describe('the flagged queue', () => {
     expect((await t.query(api.referrals.due, { now: Date.now() + 15 * DAY })).ids).not.toContain(friend.id)
   })
 
-  test('loses a flagged referral the referrer paid for, and lets go of one that was voided while it waited', async () => {
+  test('loses a flagged referral the referrer paid for', async () => {
     const ada = await account('ada@example.com')
     const code = await codeOf(ada)
     for (const name of ['a', 'b', 'c', 'd', 'e']) await claimed(code, `${name}@example.com`)
     const friend = await claimed(code, 'grace@example.com')
     expect((await t.query(api.referrals.consoleRows, {})).totals.flagged).toBe(1)
     await t.mutation(api.referrals.orderPaid, { ownerId: friend.userId, entityId: ada, orderId: 'order-self' })
-    const empty = { flagged: [], totals: expect.objectContaining({ voided: 1, flagged: 0 }) }
-    expect(await t.query(api.referrals.consoleRows, {})).toMatchObject(empty)
-    // One left in the queue by an earlier version.
-    await t.run(async (ctx) => {
-      await ctx.db.patch(ctx.db.normalizeId('referrals', friend.id)!, { review: true })
-      const counter = await ctx.db.query('referralCounters').filter(q => q.eq(q.field('key'), 'total:flagged')).first()
-      await ctx.db.patch(counter!._id, { count: 1 })
-    })
-    expect(await t.mutation(api.referrals.resolveFlag, { id: friend.id, resolution: 'void' })).toBe(true)
-    expect(await t.query(api.referrals.consoleRows, {})).toMatchObject(empty)
+    expect(await t.query(api.referrals.consoleRows, {})).toMatchObject({ flagged: [], totals: expect.objectContaining({ voided: 1, flagged: 0 }) })
   })
 
   test('lists a flagged referral however many claims came after it', async () => {

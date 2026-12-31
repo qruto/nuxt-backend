@@ -55,10 +55,8 @@ export interface SurfaceManifest {
 
 export declare function collect(): GuidanceData
 export declare function surfaceManifest(data: GuidanceData): SurfaceManifest & { $comment: string }
-export declare function headingAnchor(heading: string): string
 export declare function bareName(text: string): string
 export declare function knownNames(data: GuidanceData): Set<string>
-export declare function renamedNames(data: GuidanceData): Array<{ wrong: string, right: string, note?: string }>
 export declare function fillRegions(text: string, blocks: Record<string, string>, file?: string): string
 /** The skill a docs route belongs to: the one whose `docs` holds the longest prefix of it. */
 export declare function skillOf(route: string): AgentSkill | undefined

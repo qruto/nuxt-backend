@@ -1024,19 +1024,11 @@
       "--prod",
       "--json"
     ],
-    "upgrade": [
-      "--cwd",
-      "--dry-run",
-      "--diff",
-      "<name>",
-      "--prod",
-      "--yes",
-      "--json"
-    ],
     "eject": [
       "--cwd",
       "<target>",
       "--list",
+      "--diff",
       "--force",
       "--dry-run",
       "--json"

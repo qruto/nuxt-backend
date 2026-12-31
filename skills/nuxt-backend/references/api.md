@@ -4,9 +4,8 @@
 
 Every public name of the installed package, with the first sentence of its doc comment. The file
 ships inside the package, so it describes exactly the version in `node_modules`.
-[surface.json](surface.json) holds the same names as data, and [renames.json](renames.json) the
-names a release renamed or removed; the `nuxt-backend-upgrade` skill lists them as a table. Each task
-skill's own `references/api.md` has the part it covers. The docs: https://nuxt-backend.dev/docs/reference.
+[surface.json](surface.json) holds the same names as data. Each task skill's own
+`references/api.md` has the part it covers. The docs: https://nuxt-backend.dev/docs/reference.
 
 ## Auto-imported composables
 
@@ -751,24 +750,6 @@ Print the sign-in codes a dev deployment sent to a sandbox address (default deli
 
 `--json`: the envelope, whose `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`. The newest message comes first, and `code` is its code. Bodies are never printed.
 
-### `npx nuxt-backend upgrade`
-
-Move the app to the installed version: repair the scaffold as doctor --fix does, rewrite api.lock.json, run the package's data migrations, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app's code, and names the steps left in order, billing resync among them, without running them.
-
-- `--cwd`: Project directory
-- `--dry-run`: Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing
-- `--diff`: Print the upstream changes to each ejected file, or to the one named after it (`--diff PricingTable`), as a unified diff; write nothing
-- `<name>`: With --diff: the ejected file to diff
-- `--prod`: Run the data migrations on the production deployment
-- `--yes`: Confirm the write to production: the production data is migrated, and the accounts whose deletion an earlier release left past its date are erased
-- `--json`: Print one JSON document, the envelope; progress goes to stderr
-
-`--json`: the envelope, whose `data` is `{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`.
-
-`migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`. `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`. `erasures` counts accounts and never names one, and its counts are 0 until the deployment is read. `scaffold.diffs` is there with `--dry-run` only.
-
-With `--diff`, `data` is `{ ejected: [{ target, file, from, to, changes, diff }] }`.
-
 ### `npx nuxt-backend eject`
 
 Copy a part's, a page's or an email's packaged source into the app, stamped with its version, so the app owns it; api lists the packaged functions backend.ts exports, by name.
@@ -776,20 +757,21 @@ Copy a part's, a page's or an email's packaged source into the app, stamped with
 - `--cwd`: Project directory
 - `<target>`: A part or a component (`PricingPlanCard`), `page:<key>`, `email:<name>`, or `api`: backend.ts's star as the list of the functions it exports
 - `--list`: Print every name it can eject, and change nothing
+- `--diff`: Print what changed in the packaged source of each file the app ejected, or of the one named, since the version it was ejected from, and change nothing
 - `--force`: Overwrite a file of that name already in the app
 - `--dry-run`: Name the files it would write, and write none
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`.
+`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`. With `--diff`, it is `[{ target, file, from, to, changes, removed?, diff? }]`.
 
 ### `npx nuxt-backend deploy`
 
-Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, run the package's data migrations, register both webhooks, write the app's env into the Vercel project, then run doctor --prod. Safe to run again.
+Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, register both webhooks, write the app's env into the Vercel project, then run doctor --prod. Safe to run again.
 
 - `--cwd`: Project directory
 - `--dry-run`: Print every step it would take, and change nothing
 - `--sandbox`: A demo or staging app: set BACKEND_ENVIRONMENT=sandbox instead of production, and sync to the providers' test modes
-- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on production, then run the package's data migrations, and on a new preview put its env there first
+- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on a new preview, put its env there first
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
 `--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`. `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`. `doctor` is `{ pass, warn, fail, failing }` or null. Values never appear.

@@ -1,7 +1,7 @@
 /**
  * The managed files of an app's functions directory: `convex.config.ts`,
  * `auth.config.ts` and `http.ts`. The package owns their text and the CLI
- * keeps it current (`init`, `dev`, `deploy`, `upgrade`, `doctor --fix`); the
+ * keeps it current (`init`, `dev`, `deploy`, `doctor --fix`); the
  * Nuxt module never writes one.
  *
  * A managed file opens with the marker line, which carries a hash of the
@@ -81,7 +81,7 @@ export function stamped(text: string): string {
  * The state of an app's file against the package's text for it (`wanted`,
  * stamped). A marker without a hash is one written by hand: its file is
  * `current` when it holds this version's text and `edited` otherwise, since
- * nothing tells an older version's text from a person's.
+ * nothing tells the package's text from a person's.
  */
 export function managedState(found: string | undefined, wanted: string): ManagedState {
   if (found === undefined) return 'missing'
@@ -159,7 +159,7 @@ function managedProblems(missing: string[], stale: string[], edited: string[]): 
     ...edited.length > 0 ? [`${said(edited, 'carries', 'carry')} the managed marker over text that was edited by hand, so no command rewrites it and a later version's changes do not arrive.`] : [],
   ]
   const fixes = [
-    ...missing.length + stale.length > 0 ? ['Run: npx nuxt-backend doctor --fix (`dev`, `deploy` and `upgrade` write them too).'] : [],
+    ...missing.length + stale.length > 0 ? ['Run: npx nuxt-backend doctor --fix (`dev` and `deploy` write them too).'] : [],
     ...edited.length > 0 ? [`To own an edited file, delete its first line (\`${MANAGED_MARKER} …\`). To take the package's text back, delete the file and run: npx nuxt-backend doctor --fix`] : [],
   ]
   return { problems, fixes }

@@ -74,10 +74,10 @@ const MIB = 1024 * 1024
 
 /**
  * How many bytes of rows that read takes at most, and the read owner by
- * owner after it again half as many. A transaction reads 16 MiB, every
- * write of a row reads it again, and a job queued before its arguments had
- * a limit (`JOB_ARGS_MAX`) is up to 1 MiB on its own: with the running jobs
- * and a start that fails, a pick of such jobs stays below it.
+ * owner after it again half as many. A transaction reads 16 MiB, and every
+ * write of a row reads it again. A job carries up to 64 KiB of arguments
+ * (`JOB_ARGS_MAX`): with the running jobs and a start that fails, a pick of
+ * the largest stays below that.
  */
 const LINE_BYTES = 2.5 * MIB
 /** The dead refunds one run takes over, and the bytes it reads of them: the next sweep takes the rest. */
@@ -86,15 +86,6 @@ const REFUND_BYTES = MIB / 2
 
 /** The same for a read that starts and writes nothing. */
 const VIEW_BYTES = 8 * MIB
-
-/** How many bytes of running jobs a pick reads. Twenty with the largest arguments that join now are 1.3 MiB. */
-const RUNNING_BYTES = 2 * MIB
-
-/** A row past this was queued before arguments had a limit: one such job runs at a time, and takes no slot from the others while it waits. */
-const LARGE_ROW = 128 * 1024
-
-/** What a row must have left of a document's 1 MiB for its job to run and end: its times, its usage, why it failed. */
-const ROW_ROOM = 8 * 1024
 
 /** The finished jobs the average length leans on: each new one weighs this much. */
 const AVERAGE_WEIGHT = 0.2
@@ -218,22 +209,9 @@ export const readJobs: (rows: AsyncIterable<Doc<'jobs'>>, count: number, bytes: 
 /** How many bytes the rows of some jobs hold. */
 export const bytesOf = (jobs: Doc<'jobs'>[]): number => jobs.reduce((sum, job) => sum + getDocumentSize(job), 0)
 
-/** Whether a job was queued with more than may join now ({@link LARGE_ROW}). */
-const isLarge = (job: Doc<'jobs'>): boolean => getDocumentSize(job) > LARGE_ROW
-
-/** The waiting jobs a pick may start: every one, but of the large ones only the first, while no other runs. */
-function startable(running: Doc<'jobs'>[], waiting: Doc<'jobs'>[]): Doc<'jobs'>[] {
-  if (bytesOf(running) >= RUNNING_BYTES) return []
-  const large = running.some(isLarge) ? undefined : waiting.find(isLarge)
-  return waiting.filter(job => job === large || !isLarge(job))
-}
-
-/** Whether a job's row can still take what its run and its end write on it. */
-const hasRoom = (job: Doc<'jobs'>): boolean => getDocumentSize(job) <= MIB - ROW_ROOM
-
-/** Running jobs, all of them: never more than the concurrency, at most twenty. Large ones may be cut at {@link RUNNING_BYTES}: a pick that reads that many starts nothing. */
+/** Running jobs, all of them: never more than the concurrency, at most twenty. */
 async function runningJobs(ctx: QueryCtx): Promise<Doc<'jobs'>[]> {
-  return await readJobs(ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'running')), 100, RUNNING_BYTES)
+  return await ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'running')).take(100)
 }
 
 /**
@@ -575,7 +553,7 @@ async function leaveRemovedTiers(ctx: MutationCtx, policy: QueuePolicy, tiers: R
   let moved = 0
   for (const job of waiting) {
     if (moved >= MIB / 2) break
-    if (isGuest(job) || job.tier === undefined || tiers.some(tier => tier.name === job.tier) || isLarge(job)) continue
+    if (isGuest(job) || job.tier === undefined || tiers.some(tier => tier.name === job.tier)) continue
     moved += getDocumentSize(job)
     const placed = await ownerTier(ctx, tiers, job.owner, policy.plans)
     const tier = tiers.find(entry => entry.name === placed.tier)
@@ -610,10 +588,9 @@ export const pick = mutation({
     await leaveRemovedTiers(ctx, policy, tiers, waiting)
     const now = Date.now()
     const started: Array<{ jobId: string, kind: string, args: unknown }> = []
-    for (const id of pickStarts(pickState(policy, row, tiers, running, startable(running, waiting), pausedAi))) {
+    for (const id of pickStarts(pickState(policy, row, tiers, running, waiting, pausedAi))) {
       const job = waiting.find(entry => entry._id === id)!
-      // A row filled to the brim lets its arguments go: its workflow has them, and the job could neither run nor fail with them here.
-      await ctx.db.patch('jobs', job._id, { status: 'running', startedAt: now, leaseUntil: now + policy.stallAfter, ...(hasRoom(job) ? {} : { args: {} }) })
+      await ctx.db.patch('jobs', job._id, { status: 'running', startedAt: now, leaseUntil: now + policy.stallAfter })
       started.push({ jobId: id, kind: job.kind, args: job.args })
     }
     if (started.length > 0) await armSweep(ctx)
@@ -1221,7 +1198,7 @@ export async function retierOwner(ctx: MutationCtx, owner: string): Promise<void
   const placed = await ownerTier(ctx, plan, owner)
   for (const job of waiting) {
     // A claimed guest job keeps the guest rank until it starts.
-    if (isGuest(job) || placed.rank >= job.rank || !hasRoom(job)) continue
+    if (isGuest(job) || placed.rank >= job.rank) continue
     // Past the last tier, for an owner whose plan gives none: only the rank, which a longer list of tiers left higher.
     const tier = plan[placed.rank]
     await ctx.db.patch('jobs', job._id as Id<'jobs'>, { rank: placed.rank, ...(tier ? { tier: tier.name, score: job.joinedAt - tier.headStart } : {}) })

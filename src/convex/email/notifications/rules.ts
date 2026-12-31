@@ -356,7 +356,7 @@ export const vEventData = v.record(v.string(), v.union(v.string(), v.number(), v
  * of one notification: ids and the kind's few values, never an address or
  * words, which the app reads and writes as it sends. `attempt` and
  * `deviceIds` are a push retried on the devices whose push service was
- * busy; `deviceId` is one such device, as 0.7 scheduled it.
+ * busy.
  */
 export const vScheduledDelivery = v.object({
   userId: v.string(),
@@ -373,6 +373,5 @@ export const vScheduledDelivery = v.object({
   }),
   link: v.union(v.string(), v.null()),
   attempt: v.optional(v.number()),
-  deviceId: v.optional(v.string()),
   deviceIds: v.optional(v.array(v.string())),
 })

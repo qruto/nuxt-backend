@@ -86,9 +86,9 @@ npx nuxt-backend billing sync   # creates the products, writes backend/billing.g
 ```
 
 The files in `backend/` whose first line is `// nuxt-backend: managed` are rewritten by the CLI when
-a version of the package changes them (`init`, `dev`, `deploy`, `upgrade`, `doctor --fix`). Delete
+a version of the package changes them (`init`, `dev`, `deploy`, `doctor --fix`). Delete
 that line and the file is yours: the way to mount a Convex component of your own in
-`convex.config.ts`. `api.lock.json` lists the public functions this version deploys; `upgrade`
+`convex.config.ts`. `api.lock.json` lists the public functions this version deploys; `doctor --fix`
 rewrites it and says what a version adds.
 
 `npx nuxt-backend doctor` checks the whole setup and says what is missing.

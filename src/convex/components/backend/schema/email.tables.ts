@@ -385,10 +385,10 @@ export const inboundTables = {
     /** The sender's address, lower-cased. */
     from: v.string(),
     fromName: v.optional(v.string()),
-    /** What the provider's DMARC check of the sender answered (`pass`, `gray`…); absent when it gave no result, and on rows from before 0.8. */
+    /** What the provider's DMARC check of the sender answered (`pass`, `gray`…); absent when it gave no result. */
     dmarc: v.optional(v.string()),
-    /** Where an answer goes: the message's `Reply-To`, else its sender. Absent on rows from before 0.8. */
-    replyTo: v.optional(v.array(v.string())),
+    /** Where an answer goes: the message's `Reply-To`, else its sender. */
+    replyTo: v.array(v.string()),
     subject: v.string(),
     text: v.optional(v.string()),
     attachments: v.array(v.object({ name: v.string(), size: v.optional(v.number()) })),

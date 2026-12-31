@@ -3,10 +3,10 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../../src/guidance/skills'
-import { checkSurfaces, contentPages, headerLine, LLMS_HEADINGS, MANIFESTS, NOT_FOUND_LINKS, parseLlms, pageRedirects, rawTwin, twinFrontmatter, twinRedirects } from '../../scripts/check-website-agents.mjs'
+import { checkSurfaces, contentPages, headerLine, LLMS_HEADINGS, MANIFEST, NOT_FOUND_LINKS, parseLlms, pageRedirects, rawTwin, twinFrontmatter, twinRedirects } from '../../scripts/check-website-agents.mjs'
 import { readDocsPages } from '../../website/modules/docs-pages'
 import { openTwin } from '../../website/shared/agent-markdown'
-import { AGENT_LINKS, CORE_SKILL_URL, DOCS_FOR_AGENTS, isGeneratedReference, journeyOrder, LLMS_DETAILS, LLMS_SECTIONS, llmsSectionOf, llmsSections, RENAMES_URL, SITEMAP_LABELS, sitemapByTab, skillsAddCommand, SURFACE_URL, tabOf, twinRoute, VERSION_LINE, type AgentPage } from '../../website/shared/agent-surfaces'
+import { AGENT_LINKS, CORE_SKILL_URL, DOCS_FOR_AGENTS, isGeneratedReference, journeyOrder, LLMS_DETAILS, LLMS_SECTIONS, llmsSectionOf, llmsSections, SITEMAP_LABELS, sitemapByTab, skillsAddCommand, SURFACE_URL, tabOf, twinRoute, VERSION_LINE, type AgentPage } from '../../website/shared/agent-surfaces'
 import { DOCS_MCP_CARD, DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_ROUTE, DOCS_MCP_TOOLS, DOCS_MCP_URL, MCP_SERVER_CARD_PATH } from '../../website/shared/docs-mcp'
 import { DOCS_REDIRECTS, DOCS_TABS, REFERENCE_ROUTE } from '../../website/shared/docs-routes'
 import { DOCS_VERSION } from '../../website/shared/docs-version'
@@ -113,7 +113,7 @@ describe('llms.txt', () => {
     it('says how an agent works on an app', () => {
       const how = LLMS_DETAILS.find(block => block.startsWith('How to work on an app'))!
       for (const { name } of TASK_SKILLS) expect(how, name).toContain(`\`${name === TASK_SKILLS[0]!.name ? name : name.slice(CORE_SKILL.name.length)}\``)
-      for (const phrase of ['install the skills first', '`.md` twin', 'Never edit `backend/_generated/`', 'Keep `export * from \'nuxt-backend/api\'`', 'neutral names', `\`${SURFACE_URL}\``, `\`${RENAMES_URL}\``, 'never author or rename a `CONVEX_*` variable', '`npx nuxt-backend doctor --json`', '`/d/<finding-id>`']) {
+      for (const phrase of ['install the skills first', '`.md` twin', 'Never edit `backend/_generated/`', 'Keep `export * from \'nuxt-backend/api\'`', 'neutral names', `\`${SURFACE_URL}\``, 'never author or rename a `CONVEX_*` variable', '`npx nuxt-backend doctor --json`', '`/d/<finding-id>`']) {
         expect(how, phrase).toContain(phrase)
       }
       const skill = read('skills/nuxt-backend/SKILL.md')
@@ -379,14 +379,12 @@ describe('discovery', () => {
   })
 
   // The skills route (`agentDiscovery.skills`) serves and prerenders every
-  // file of each skill, the core's manifest and rename map among them.
-  it('serves the manifest and the rename map as the core skill\'s own files', () => {
+  // file of each skill, the core's manifest among them.
+  it('serves the manifest as the core skill\'s own file', () => {
     expect(config).toContain('skills: { dir: \'../skills\' },')
-    expect([SURFACE_URL, RENAMES_URL]).toEqual([MANIFESTS.surface, MANIFESTS.renames])
-    for (const url of [SURFACE_URL, RENAMES_URL]) {
-      expect(url).toMatch(new RegExp(`^/\\.well-known/skills/${CORE_SKILL.name}/references/\\w+\\.json$`))
-      expect(existsSync(at(`skills/${url.slice('/.well-known/skills/'.length)}`)), url).toBe(true)
-    }
+    expect(SURFACE_URL).toBe(MANIFEST)
+    expect(SURFACE_URL).toBe(`/.well-known/skills/${CORE_SKILL.name}/references/surface.json`)
+    expect(existsSync(at(`skills/${CORE_SKILL.name}/references/surface.json`))).toBe(true)
     // No hand-written route stands in for the module's: the site's only route
     // file is the docs assistant's (test/docs/site-vercel.test.ts).
     expect(existsSync(at('website/server/routes/.well-known'))).toBe(false)
@@ -396,7 +394,6 @@ describe('discovery', () => {
   it('links documents that exist, which the Markdown 404 lists', () => {
     const files: Record<string, () => boolean> = {
       [SURFACE_URL]: () => existsSync(at('skills/nuxt-backend/references/surface.json')),
-      [RENAMES_URL]: () => existsSync(at('skills/nuxt-backend/references/renames.json')),
       '/schemas/doctor.json': () => Boolean(read('website/public/schemas/doctor.json')),
       [DOCS_FOR_AGENTS]: () => Boolean(contentFile(DOCS_FOR_AGENTS)),
     }
@@ -513,7 +510,7 @@ describe('the build-output check', () => {
       expect(said).toContain('/raw/getting-started/installation.md answered 404')
       expect(said).toContain('a missing twin answered 404 text/html, not a Markdown 404')
       expect(said).toContain(`/.well-known/skills/index.json does not list ${TASK_SKILLS[0]!.name}`)
-      expect(said).toContain(`${MANIFESTS.surface} answered 404`)
+      expect(said).toContain(`${MANIFEST} answered 404`)
       expect(said).toContain(`the site's MCP server card does not point at the docs MCP, ${DOCS_MCP_URL}, with no sign-in`)
       expect(said).toContain('the docs host\'s MCP server card does not point at the docs MCP, https://mcp.nuxt-backend.dev/mcp, with no sign-in and its tools: it lists no tools')
       expect(said).toContain('the docs MCP at /mcp on mcp.nuxt-backend.dev answered initialize 200, not its server info')

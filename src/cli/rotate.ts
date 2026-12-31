@@ -100,18 +100,8 @@ async function deploymentValue(rootDir: string, name: string, prod: boolean): Pr
 }
 
 async function runKeys(rootDir: string, fn: 'rotate' | 'retire', keyVersion: number, prod: boolean): Promise<{ expired?: number, removed?: number }> {
-  const run = async (args: Record<string, unknown>) => {
-    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `keys:${fn}`, JSON.stringify(args)])
-    return JSON.parse(stdout) as { expired?: number, removed?: number }
-  }
-  try {
-    return await run({ keyVersion })
-  }
-  catch (error) {
-    // A deployment not pushed since 0.7.1 takes no version, and rotates every key: a leaked secret must not wait for a deploy.
-    if (error instanceof Error && error.message.includes('extra field `keyVersion`')) return run({})
-    throw error
-  }
+  const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `keys:${fn}`, JSON.stringify({ keyVersion })])
+  return JSON.parse(stdout) as { expired?: number, removed?: number }
 }
 
 async function staleInvites(rootDir: string, keyVersion: number, now: number, prod: boolean): Promise<{ count: number, more: boolean }> {

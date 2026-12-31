@@ -60,6 +60,12 @@
           }
         },
         {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EjectedChange"
+          }
+        },
+        {
           "type": "null"
         }
       ]
@@ -137,6 +143,49 @@
         "ejected": {
           "description": "Whether the app holds its own copy, or for `api` its own list.",
           "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EjectedChange": {
+      "description": "One ejected file as `eject --diff` reports it: the upstream changes since the version in its stamp.",
+      "type": "object",
+      "required": [
+        "target",
+        "file",
+        "from",
+        "to",
+        "changes"
+      ],
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "from": {
+          "description": "The version in its stamp.",
+          "type": "string"
+        },
+        "to": {
+          "description": "The installed version.",
+          "type": "string"
+        },
+        "changes": {
+          "description": "How many hunks the packaged source changed by; `null` when the old source could not be read.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "removed": {
+          "description": "This version ships no part, page or email by that name any more.",
+          "const": true
+        },
+        "diff": {
+          "description": "The upstream diff, when there is one.",
+          "type": "string"
         }
       },
       "additionalProperties": false
