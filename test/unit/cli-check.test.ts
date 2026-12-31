@@ -131,6 +131,15 @@ describe('the types step', () => {
     ])
   })
 
+  it('counts several errors, and names every file it could not see', async () => {
+    installNuxt('error TS1: one\nerror TS2: two\n')
+    for (const name of ['notes', 'later', 'latest']) put(`backend/${name}.ts`, 'export const list = 1\n')
+    generated('notes')
+    const { data, errors } = await types()
+    expect(data.steps[0]!.summary).toBe('2 type errors; part of backend/ was not checked')
+    expect(errors![0]!.message).toMatch(/^backend\/later\.ts, backend\/latest\.ts are newer than backend\/_generated, so they went unchecked/)
+  })
+
   it('quotes the checker when it failed without a type error', async () => {
     installNuxt('ERROR  Cannot read nuxt.config\n')
     expect((await types()).errors).toEqual([{ code: 'type-check-failed', message: '`nuxt typecheck` failed: ERROR  Cannot read nuxt.config' }])
@@ -181,6 +190,10 @@ describe('the tests step', () => {
   it('never counts a test marked to be skipped as checked', async () => {
     installVitest({ numTotalTests: 2, numPassedTests: 0, testResults: [] })
     expect((await tests()).data.steps[0]).toMatchObject({ status: 'skipped', summary: 'all 2 tests are marked to be skipped, so no test ran' })
+    installVitest({ numTotalTests: 1, numPassedTests: 0, testResults: [] })
+    expect((await tests()).data.unchecked).toEqual(['Tests: the one test is marked to be skipped, so no test ran.'])
+    installVitest({ numTotalTests: 3, numPassedTests: 1, testResults: [] })
+    expect((await tests()).data.unchecked).toEqual(['Tests: 2 of 3 are marked to be skipped and did not run.'])
     installVitest({ numTotalTests: 3, numPassedTests: 2, testResults: [] })
     expect((await tests()).data).toEqual({ steps: [{ name: 'tests', status: 'pass', summary: '2 of 3 tests passed' }], unchecked: ['Tests: 1 of 3 is marked to be skipped and did not run.'] })
   })
@@ -203,6 +216,16 @@ describe('the tests step', () => {
 
   it('names a file that failed before its tests ran', () => {
     expect(testFailures({ numTotalTests: 0, numPassedTests: 0, testResults: [{ name: '/app/a.test.ts', status: 'failed', message: 'Cannot find module \'./b\'', assertionResults: [] }] }, '/app')).toEqual([{ code: 'test-failed', message: 'a.test.ts: Cannot find module \'./b\'' }])
+    expect(testFailures({ numTotalTests: 1, numPassedTests: 0, testResults: [{ name: '/app/a.test.ts', status: 'failed', assertionResults: [{ fullName: 'adds', status: 'failed', failureMessages: null }] }] }, '/app')).toEqual([{ code: 'test-failed', message: 'a.test.ts › adds: it failed without a message' }])
+  })
+})
+
+describe('the setup step', () => {
+  it('says that a configured deployment did not answer, and does not ask for a new one', async () => {
+    put('.env.local', 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
+    const { data, deployment } = await runCheck(rootDir, { only: ['setup'] }, () => {})
+    expect(deployment).toMatchObject({ kind: 'cloud-dev' })
+    expect(data.unchecked).toEqual(['The deployment: it did not answer, so its variables and functions were not read.'])
   })
 })
 
