@@ -15,7 +15,7 @@ const turned = ref(false)
 </script>
 
 <template>
-  <div class="socket h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
+  <div class="socket socket-line h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
     <div class="bank">
       <button
         type="button"

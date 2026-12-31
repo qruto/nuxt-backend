@@ -55,7 +55,7 @@ usePlayOnce(root, { blank: () => (at.value = 0), play })
 <template>
   <div
     ref="root"
-    class="socket @container grid-cols-[minmax(0,1fr)]"
+    class="socket socket-line @container grid-cols-[minmax(0,1fr)]"
   >
     <div
       class="lcd grid min-h-[30rem] grid-cols-[minmax(0,1fr)] content-start gap-6 p-6 sm:min-h-[29rem] sm:p-8"

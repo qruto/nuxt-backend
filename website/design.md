@@ -71,7 +71,8 @@ shines. What carries it differs:
   shows on a pale page only as colour. Code, which is read line by line in
   colours of its own, takes `lcd-page`: the same lit green by day, a few tones
   paler, with the lines of its pixels drawn both ways. It has no bezel: one line
-  round it, a pixel wide on every side, with no light or wall beside it.
+  round it, a pixel wide on every side, with no light or wall beside it. The
+  homepage's screens have that line in place of the bezel too.
 
 Every neutral has the green's hue. At night it is at almost no chroma, so the
 metal reads as one material with the screens. By day a grey beside green glass
@@ -339,7 +340,7 @@ of what it does:
 | --- | --- | --- |
 | **−1** a well | what a reader fills or has chosen, and what a value sits in: `slot`, `field`, the chosen row | a deeper tint of the very face it is cut in, shade under its top edge, a lit lip below |
 | **0** the ground | the page, a place to go | nothing |
-| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, its floor in the shade of the screen's own colour: darkest for a few pixels under its upper wall, even below that, with a crisp dark edge over it and a lit lip under it. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket; nor has a block of code, which stands in the middle of a text: it has a 1px `--frame`, round its filename plate too, and nothing beside that line. A screen that shares a frame with code takes the same line (`socket-line`) |
+| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, its floor in the shade of the screen's own colour: darkest for a few pixels under its upper wall, even below that, with a crisp dark edge over it and a lit lip under it. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket; nor has a block of code, which stands in the middle of a text: it has a 1px `--frame`, round its filename plate too, and nothing beside that line. **Every screen of the homepage is drawn the same way:** one line round it (`lcd-line`), and round a device of several pieces and between them (`socket-line`) |
 | **2** a key | what a reader presses: `k`, `cap`, the keys of a list | a 1px wall under its face, whatever its size; a key as large as a card (`keycap`) and a maker's `cap` stand on 2px |
 
 **A material has six colours, and a level has one recipe.** What a part is made
@@ -436,7 +437,8 @@ pieces stand at one height: a strip of keys has no wall and no cast there, only
 the lit top edge and the shaded foot the glass has, and a key of it goes down
 when it is pressed. The socket's floor is one width around them (`--socket`,
 8px) and half that between them (`--split`): a screen is nearer to its keys than
-to the edge, because the two are one instrument. The words under a socket start 12px in: where the screen starts, and
+to the edge, because the two are one instrument. On the homepage both widths are
+one pixel (`socket-line`), and the pieces are one device with a line through it. The words under a socket start 12px in: where the screen starts, and
 4px more for its round corner. Two things stay out: those words, and a control that
 changes one line on the glass, which stands on the glass beside that line.
 
@@ -532,8 +534,8 @@ properties its part reads, so parts and modifiers compose in any order
 | `tab` | a tab standing on the well it fills. The open one is one piece with the well: one floor, one rim, and a curve where the two meet. It is a radio's label, so it takes the arrow keys and answers before the page is alive | on what holds both, `tabbed` (a floor nothing shows through, so the two can overlap); `--tab-h`, `--tab-px`, `--tab-fs` |
 | `led` | an LED: a dome lit from above, a thin ring of its own colour, deeper, and no halo | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat: a 3px tube, white along its middle and deeper at both walls. Every lit line of the chrome is one, and each lies on an edge: beside the section in the contents, under an h2, at the edge of a callout | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
-| `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (code: a paler green glass by day, with its pixels drawn, in one thin line; it scrolls sideways), `lcd-mark` (the house mark: a matrix as small as a key, a pixel to a unit of the chest), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-bare` (no socket, edge to edge: the homepage's last block) |
-| `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around them and `--split` (half of it) between them. The corners where they meet are `--joint`; pieces side by side say which side meets (`--top`, `--end`, `--bottom`, `--start`). A hue is set on it, and a signal on it and on the glass | `socket-line` (one of the screens is code: a 1px `--frame` round both and between them, in place of the recess) |
+| `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (code: a paler green glass by day, with its pixels drawn, in one thin line; it scrolls sideways), `lcd-mark` (the house mark: a matrix as small as a key, a pixel to a unit of the chest), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-line` (one thin line in place of the socket), `lcd-bare` (no socket, edge to edge: the homepage's last block) |
+| `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around them and `--split` (half of it) between them. The corners where they meet are `--joint`; pieces side by side say which side meets (`--top`, `--end`, `--bottom`, `--start`). A hue is set on it, and a signal on it and on the glass | `socket-line` (the homepage's: a 1px `--frame` round the pieces and between them, in place of the recess) |
 | `lcd-row` | one line of the LCD | — |
 | `dots` | the unlit dots of a matrix display, `--dot` apart | — |
 | `px` | Handjet glyphs in each signal's `--glyph`, which glow. Never code or a small figure: its zero reads as an eight | the LED signals (`px led-warn`), `px-big` (from 24px up, in the brighter green), `px-soft` (large too, a tone lighter: a command under a title), `px-ghost` (a segment that is not lit, never words) |

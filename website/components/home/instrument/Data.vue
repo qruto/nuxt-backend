@@ -73,11 +73,11 @@ usePlayOnce(root, {
     class="h-full"
   >
     <HomeInstrumentShell :said="said">
-      <div class="grid gap-(--split) sm:grid-cols-2">
+      <div class="grid gap-(--split) overflow-clip rounded-(--lcd-r) sm:grid-cols-2">
         <div
           v-for="screen in SCREENS"
           :key="screen"
-          class="lcd lcd-hue grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-5 p-4 pt-5"
+          class="lcd lcd-hue grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-5 rounded-none! p-4 pt-5"
           role="group"
           :aria-label="`${PEOPLE[screen]}'s screen`"
         >

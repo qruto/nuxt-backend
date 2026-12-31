@@ -25,7 +25,7 @@ const picked = computed(() => skills[at.value]!)
 </script>
 
 <template>
-  <div class="lcd grid h-full min-h-72 content-center px-2">
+  <div class="lcd lcd-line grid h-full min-h-72 content-center px-2">
     <div
       class="relative h-[232px]"
       role="group"

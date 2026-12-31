@@ -477,6 +477,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             with a screen
           </p>
         </div>
+        <span class="lcd lcd-line px p-4">A screen in one line</span>
         <Mark class="lcd-mark" />
         <div class="search-screen lcd menu">
           <p class="search-line flex h-14 items-center px-4 font-display text-2xl text-(--lcd-ok)">

@@ -19,7 +19,7 @@ function decide(to: boolean | undefined) {
 
 <template>
   <div
-    class="lcd grid h-full min-h-72 content-between gap-6 p-6 sm:p-7"
+    class="lcd lcd-line grid h-full min-h-72 content-between gap-6 p-6 sm:p-7"
     :class="{ 'lcd-warn': answer === undefined }"
   >
     <p class="flex items-center gap-2.5 font-mono text-sm text-(--lcd-ink)">

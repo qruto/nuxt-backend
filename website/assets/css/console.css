@@ -294,13 +294,13 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 1px;
   overflow: clip;
-  border: 1px solid var(--seam);
+  border: var(--bank-rim, 1px) solid var(--seam);
   border-radius: var(--bank-r, var(--r-sm));
   background: var(--seam);
 
   & > :not(.k) {
     background: var(--key-face);
-    box-shadow: var(--raised);
+    box-shadow: var(--bank-relief, var(--raised));
   }
 
   & > .k {
@@ -309,7 +309,7 @@
     --k-px: 5px;
     --k-gap: 7px;
     --k-drop: 0px;
-    --k-shadow: var(--raised);
+    --k-shadow: var(--bank-relief, var(--raised));
     --k-shadow-down: inset 0 1px 0 var(--dent), inset 0 -1px 0 var(--lip);
     --k-leak: 0 0 #0000, 0 0 #0000;
 
@@ -666,15 +666,25 @@
     0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
 }
 
-/* Where one of the screens is code, the two are drawn as a block of code is
-   (`lcd-page`): one line a pixel wide round both and one between them, and
-   nothing beside it. */
+/* A device drawn as a block of code is (`lcd-page`): one line a pixel wide round
+   its pieces and one between them, in their own colour, and no light, shade or
+   second line beside it. At night it still lights the page round it. */
 @utility socket-line {
   --socket: 1px;
   --socket-split: 1px;
   --socket-joint: 0px;
   --socket-floor: var(--frame);
-  --socket-relief: 0 0 #0000;
+  --socket-relief: 0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent));
+  --lcd-relief: 0 0 #0000;
+  --bank-rim: 0px;
+  --bank-relief: 0 0 #0000;
+}
+
+/* The same line round a screen that stands alone. */
+@utility lcd-line {
+  --lcd-rim: 1px;
+  --lcd-edge: linear-gradient(var(--frame) 0 0);
+  --lcd-frame: 0 0 #0000;
   --lcd-relief: 0 0 #0000;
 }
 
