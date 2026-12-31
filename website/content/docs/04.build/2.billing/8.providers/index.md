@@ -106,7 +106,7 @@ After the change, your app works with the new provider only:
 
 - **Ids are kept apart.** `billing.generated.ts` holds the ids of each provider, for test and for live. Commit it.
 - **A plan change that can't be paid doesn't happen.** It is refused as `not_ready` with `payment_declined` (on Stripe `not_paid`), and the old plan stays.
-- **A refund the provider won't make** is refused as `unavailable` with `refund_refused`. Your log has its reason.
+- **A refund the provider won't make** is refused as `unavailable`: `refund_balance_low` when your balance there is too low, else `refund_refused`. Your log has its reason.
 
 ## Related
 

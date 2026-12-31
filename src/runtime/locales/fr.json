@@ -2886,6 +2886,7 @@
       "unavailable_checkout_paused": "Les achats sont suspendus pour le moment. Réessayez plus tard.",
       "unavailable_not_launched": "Les forfaits arrivent bientôt. Rien ne peut encore être acheté.",
       "unavailable_ai_paused": "Les fonctionnalités d’IA sont suspendues pour le moment. Réessayez plus tard.",
+      "unavailable_refund_balance_low": "Votre solde chez le prestataire de paiement ne couvre pas ce remboursement, donc rien n’a été remboursé. Réessayez quand de nouveaux paiements y seront arrivés.",
       "unavailable_refund_refused": "Le prestataire de paiement a refusé ce remboursement, donc cette demande n’a rien remboursé.",
       "unavailable_provider_unsupported": "Le prestataire de paiement ne peut pas faire cela, rien n’a donc changé.",
       "unavailable_stalled": "Cette tâche a cessé de répondre. Vos crédits ont été remboursés.",

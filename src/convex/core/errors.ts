@@ -69,11 +69,12 @@ const personMessage = v.optional(v.string())
  *   (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`,
  *   `checkout` or `ai`), which an administrator turns off, billing's
  *   `not_launched` (a production deployment with no provider token or
- *   production catalog yet), which launching it ends, and its
+ *   production catalog yet), which launching it ends, its
+ *   `refund_balance_low` (your balance at the provider doesn't cover an
+ *   administrator's refund, which passes once it does) and its
  *   `refund_refused` (the provider declined this refund request, which
- *   refunded nothing more: a balance short of it, which passes once it is
- *   topped up, or a payment refunded already, still being refunded, past
- *   its window, disputed, or one whose refund failed before (Stripe takes
+ *   refunded nothing more: a payment refunded already, still being refunded,
+ *   past its window, disputed, or one whose refund failed before (Stripe takes
  *   no other); the server error names which, by the provider's code, and
  *   what to settle there: a gift refund that failed at once has no code,
  *   and its error points to the refund on the payment in the provider's

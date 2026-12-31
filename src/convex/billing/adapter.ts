@@ -1,5 +1,5 @@
 import { type Catalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
-import { backendError } from '../core/errors.js'
+import { backendError, getBackendError } from '../core/errors.js'
 import { LOCAL_ID_PREFIX } from './grants.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import { billingProviderName, createBillingProvider } from './providers/index.js'
@@ -364,9 +364,15 @@ const REFUND_REFUSALS: Readonly<Record<string, string>> = {
   charge_disputed: 'the customer disputed it: the dispute settles it.',
 }
 
+/** The refusals that a balance too low for the refund explains: more money there lets the same refund through. */
+const BALANCE_REFUSALS: ReadonlySet<string> = new Set(['INSUFFICIENT_WALLET_FUNDS', 'balance_insufficient', 'insufficient_balance'])
+
 /**
  * A refund the provider turned down: what {@link REFUND_REFUSALS} says of its
- * code, else its answer as it is. `undefined` for a failure that says nothing
+ * code, else its answer as it is. An administrator's refund that the balance
+ * is too low for has its own reason, which their screen can explain; a gift's
+ * is asked for by its buyer, whom the merchant's balance is no business of.
+ * `undefined` for a failure that says nothing
  * of the refund: no answer, a rate limit, an outage, the same request still
  * under way (409), or a key the provider rejects.
  */
@@ -375,7 +381,14 @@ function refundDeclined(error: BillingHttpError, operation: string): Error | und
   const final = !(error instanceof ProviderAnswerError) && !error.retryable && ![401, 403, 409].includes(error.statusCode)
   if (!known && !final) return undefined
   const why = known ? `(${error.code}): ${known}` : `(HTTP ${error.statusCode}${error.code ? `, ${error.code}` : ''}), so nothing was paid back: look at the payment in its dashboard, which says what stands in the way.`
-  return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${error.provider} declined the ${operation} ${why}`)
+  const reason = operation === 'refund' && error.code && BALANCE_REFUSALS.has(error.code) ? 'refund_balance_low' : 'refund_refused'
+  return backendError('unavailable', { service: 'billing', reason }, `[nuxt-backend] ${error.provider} declined the ${operation} ${why}`)
+}
+
+/** Whether a refund's failure is a refusal the provider stands by, rather than no answer or an outage. */
+export function refundWasDeclined(failure: Error): boolean {
+  const reason = (getBackendError(failure)?.data as { reason?: string } | undefined)?.reason
+  return reason === 'refund_refused' || reason === 'refund_balance_low'
 }
 
 /** The refusal of a plan change on a subscription whose discount the provider lets no change past (Creem). */
@@ -405,7 +418,8 @@ const DECLINED: Readonly<Record<string, (error: BillingHttpError, operation: str
  * What an adapter's refusal reads as at the package boundary:
  * `unavailable`, reason
  * `provider_unsupported` for a call the provider has no API for (its hint
- * kept, which names what to do instead), `refund_refused` for a refund the
+ * kept, which names what to do instead), `refund_balance_low` for a refund the
+ * balance at the provider doesn't cover, `refund_refused` for one the
  * provider declines for good (its code and what to do in the message: a
  * retry changes nothing), else `provider_refused`. A plan change whose
  * payment was declined is `not_ready`, reason `payment_declined`.

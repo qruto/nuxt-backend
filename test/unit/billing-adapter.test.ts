@@ -96,6 +96,9 @@ describe('an adapter at the package boundary', () => {
     const declined = (status: number, code?: string, operation = 'refund') => adapterFailure(new BillingHttpError('creem', operation, status, code), operation)
     const reasonOf = (error: Error) => (getBackendError(error)?.data as { reason?: string }).reason
     expect(declined(400, 'insufficient_balance').message).toContain('creem declined the refund (insufficient_balance): Creem pays a refund from your store\'s balance')
+    // A balance too low is the administrator's to read about, and never the buyer's who cancels a gift.
+    for (const code of ['insufficient_balance', 'INSUFFICIENT_WALLET_FUNDS', 'balance_insufficient']) expect(reasonOf(declined(400, code))).toBe('refund_balance_low')
+    expect(reasonOf(declined(400, 'insufficient_balance', 'gift refund'))).toBe('refund_refused')
     // A code the package has no word for still says which it was.
     expect(declined(400, 'transaction_too_old').message).toContain('creem declined the refund (HTTP 400, transaction_too_old), so nothing was paid back')
     expect(reasonOf(declined(400, 'transaction_too_old'))).toBe('refund_refused')

@@ -135,7 +135,9 @@ const ERROR_LABELS = {
   unavailable_checkout_paused: 'Purchases are paused for now. Try again later.',
   unavailable_not_launched: 'Plans open soon. Nothing can be bought yet.',
   unavailable_ai_paused: 'AI features are paused for now. Try again later.',
-  // The payment provider declines a refund for good (its balance is short, the payment is past its refund window): a retry changes nothing.
+  // The merchant's balance at the payment provider doesn't cover an administrator's refund: it passes once there is money on it.
+  unavailable_refund_balance_low: 'Your balance at the payment provider is too low for this refund, so nothing was refunded. Try again once new payments have settled there.',
+  // The payment provider declines a refund for good (the payment is past its refund window, or refunded already): a retry changes nothing.
   unavailable_refund_refused: 'The payment provider declined this refund, so this request refunded nothing.',
   // The provider's API has no such call (`BILLING_PROVIDER` decides): a retry changes nothing.
   unavailable_provider_unsupported: 'The payment provider can\'t do this, so nothing changed.',

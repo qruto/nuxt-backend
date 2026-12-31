@@ -3120,7 +3120,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
       const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
       api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
-      expect(await refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
+      expect(await refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: fixture.name === 'polar' ? 'refund_refused' : 'refund_balance_low' } })
       expect(await credits(ada)).toBe(130)
     })
 
@@ -3155,7 +3155,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
         const refundOrder = () => admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' })
         api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
-        expect(await refusal(refundOrder())).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
+        expect(await refusal(refundOrder())).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_balance_low' } })
         expect((await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId: 'refund:pi_pack_1:500:0:0' })).refund).toBeNull()
         // Once the balance is topped up, the retry is a new request; a second click before its delivery is refused.
         delete api.objects.refundAnswer

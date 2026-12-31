@@ -845,6 +845,7 @@
   "errors.unavailable_checkout_paused": [],
   "errors.unavailable_not_launched": [],
   "errors.unavailable_ai_paused": [],
+  "errors.unavailable_refund_balance_low": [],
   "errors.unavailable_refund_refused": [],
   "errors.unavailable_provider_unsupported": [],
   "errors.unavailable_stalled": [],
