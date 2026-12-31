@@ -27,7 +27,10 @@ function createDocsMcpServer(tools: readonly McpToolDefinitionListItem[]): McpSe
     { name: DOCS_MCP_NAME, title: 'Nuxt backend docs', version: DOCS_VERSION.line },
     { instructions: DOCS_MCP_INSTRUCTIONS },
   )
-  for (const tool of tools) registerToolFromDefinition(server, tool)
+  // The toolkit's types name the server of the SDK before this one. It calls
+  // only `registerTool` on it, which both have.
+  const target = server as unknown as Parameters<typeof registerToolFromDefinition>[0]
+  for (const tool of tools) registerToolFromDefinition(target, tool)
   return server
 }
 
