@@ -107,7 +107,7 @@ Beside them it writes `backend/api.lock.json`, the committed list of your public
 | Flag | Effect |
 |---|---|
 | `--force` | Overwrite `backend.ts`, the lock, an edited managed file and `.env.example`, and replace the agent files another version wrote |
-| `--catalog <name>` | Turn billing on too, as [`add billing`](#add) does, with a [first catalog](/docs/build/billing/setup#pick-a-first-catalog): `subscription`, `ai-credits` or `team`. A catalog you have is kept, with `--force` too |
+| `--catalog <name>` | Turn billing on too, as [`add billing`](#add) does, with a [first catalog](/docs/build/billing/setup#pick-a-first-catalog): `subscription`, `ai-credits`, `lifetime` or `team`. A catalog you have is kept, with `--force` too |
 | `--agents` | Rewrite only the agent files; `--no-agents` skips them |
 
 <!-- generated:cli-init (pnpm docs:lookups, from src/cli/contract.ts) -->
@@ -137,7 +137,7 @@ npx nuxt-backend add email --from "Acme <hello@example.com>"
 
 | Flag | Effect |
 |---|---|
-| `--catalog <name>` | With `billing`: the [first catalog](/docs/build/billing/setup#pick-a-first-catalog) to write, `subscription`, `ai-credits` (the default) or `team` |
+| `--catalog <name>` | With `billing`: the [first catalog](/docs/build/billing/setup#pick-a-first-catalog) to write, `subscription`, `ai-credits` (the default), `lifetime` or `team` |
 | `--provider <name>` | With `billing`: `polar` (the default), `stripe`, `dodo` or `creem`, written to `.env.local` as `BILLING_PROVIDER` |
 | `--from <sender>` | With `email`: written to `.env.local` as `EMAIL_FROM` |
 

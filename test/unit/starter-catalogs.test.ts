@@ -85,6 +85,13 @@ describe('what each sells', () => {
     expect(perCredit.pack).toBeGreaterThan(perCredit.plan)
   })
 
+  it('access for life: Pro for one payment, above two years of it, with no credits to give forever', () => {
+    const { plans, packs, meters } = catalogs.lifetime
+    expect(packs).toEqual({ lifetime: { name: 'Pro for life', description: 'Pay once and keep it.', price: 24900, plan: 'pro' } })
+    expect(packs!.lifetime!.price).toBeGreaterThan(2 * (plans!.pro!.prices as { year: number }).year)
+    expect([meters, plans!.pro!.credits]).toEqual([undefined, undefined])
+  })
+
   it('a team: one price per workspace, whose limits count what a team makes', () => {
     const { plans, packs, meters } = catalogs.team
     expect(Object.values(plans!).map(plan => plan.quotas!.projects)).toEqual([1, 20, 'unlimited'])

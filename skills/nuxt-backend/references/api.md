@@ -578,7 +578,7 @@ Scaffold the backend files, .env.example, and nuxt.config wiring (re-run to rest
 
 - `--cwd`: Project directory
 - `--force`: Overwrite backend.ts, the lock, a managed file edited under its marker (one without the marker is yours and kept) and .env.example, replace AGENTS.md's nuxt-backend section, and replace or remove agent skill copies another version wrote
-- `--catalog`: Turn billing on with a first catalog, by what the app sells: subscription, ai-credits, team. A catalog the app has is kept, with --force too
+- `--catalog`: Turn billing on with a first catalog, by what the app sells: subscription, ai-credits, lifetime, team. A catalog the app has is kept, with --force too
 - `--agents`: Coding-agent files: --agents rewrites only AGENTS.md's nuxt-backend section, .mcp.json and the agent skills in .agents/skills for the installed version, and adds the MCP SDK to devDependencies when missing; --no-agents skips them all
 - `--no-agents`: Coding-agent files: --agents rewrites only AGENTS.md's nuxt-backend section, .mcp.json and the agent skills in .agents/skills for the installed version, and adds the MCP SDK to devDependencies when missing; --no-agents skips them all
 - `--dry-run`: Print the plan, and write nothing
@@ -592,7 +592,7 @@ Turn a capability on: write its config, its env names and the files it cannot do
 
 - `--cwd`: Project directory
 - `<capability>`: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting
-- `--catalog`: With billing: the first catalog to write, by what the app sells: subscription, ai-credits, team (ai-credits without it). A catalog the app has is kept
+- `--catalog`: With billing: the first catalog to write, by what the app sells: subscription, ai-credits, lifetime, team (ai-credits without it). A catalog the app has is kept
 - `--provider`: With billing: polar, stripe, dodo, creem (polar without it), written to .env.local as BILLING_PROVIDER
 - `--from`: With email: the sender, "Acme <hello@example.com>", written to .env.local as EMAIL_FROM
 - `--dry-run`: Name the files it would write, write none, and run the checks
