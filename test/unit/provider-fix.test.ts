@@ -108,7 +108,7 @@ describe('applyProviderChanges', () => {
       const request = new Request(input, init)
       sent.push(`${request.method} ${new URL(request.url).pathname}`)
       if (request.method === 'GET') return Response.json({ items: listed, pagination: { max_page: 1 } })
-      return request.method === 'POST' ? Response.json({ id: 'we_new', secret: 'made-up' }) : Response.json({ detail: 'Not found' }, { status: 404 })
+      return request.method === 'POST' ? Response.json({ id: 'we_new', secret: 'made-up' }) : Response.json({ error: 'ResourceNotFound', detail: 'Not found' }, { status: 404, headers: { 'polar-version': '2026-10' } })
     })
     const changes = planEndpointChanges(read, { routeHealthy: true })
     const provider = polarProvider({ provider: 'polar', accessToken: 'polar_oat_test', environment: 'sandbox' })

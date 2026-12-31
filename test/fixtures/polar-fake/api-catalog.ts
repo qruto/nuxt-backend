@@ -264,18 +264,19 @@ export function catalogRoutes(context: ApiContext): Route[] {
     const endpoint = find(state.endpoints, params.id, 'WebhookEndpoint')
     if (typeof body.enabled === 'boolean') endpoint.enabled = body.enabled
     if (Array.isArray(body.events)) endpoint.events = strings(body.events)
+    endpoint.apiVersion = text(body, 'api_version') ?? endpoint.apiVersion
     return reply(200, 'webhook-endpoint', models.endpoint(endpoint))
   }
 
   const resetEndpointSecret: Route[2] = ({ params }) => {
     const endpoint = find(state.endpoints, params.id, 'WebhookEndpoint')
     endpoint.secret = newWebhookSecret()
-    return reply(200, 'webhook-endpoint', models.endpoint(endpoint))
+    return reply(200, 'webhook-endpoint', models.endpoint(endpoint, true))
   }
 
   const listEndpoints: Route[2] = ({ query }) => {
     const page = paginate(Object.values(state.endpoints), query)
-    return reply(200, 'webhook-endpoints', { ...page, items: page.items.map(models.endpoint) })
+    return reply(200, 'webhook-endpoints', { ...page, items: page.items.map(item => models.endpoint(item)) })
   }
 
   /** The deliveries the fake attempted, newest first, as the provider's delivery log lists them. */
@@ -285,9 +286,9 @@ export function catalogRoutes(context: ApiContext): Route[] {
   }
 
   const createEndpoint: Route[2] = ({ body }) => {
-    const endpoint: EndpointRecord = { id: newId(), url: requiredText(body, 'url'), secret: newWebhookSecret(), format: (text(body, 'format') ?? 'raw') as EndpointRecord['format'], events: strings(body.events), enabled: true, createdAt: now() }
+    const endpoint: EndpointRecord = { id: newId(), url: requiredText(body, 'url'), secret: newWebhookSecret(), apiVersion: text(body, 'api_version') ?? '2026-10', format: (text(body, 'format') ?? 'raw') as EndpointRecord['format'], events: strings(body.events), enabled: true, createdAt: now() }
     state.endpoints[endpoint.id] = endpoint
-    return reply(201, 'webhook-endpoint', models.endpoint(endpoint))
+    return reply(201, 'webhook-endpoint', models.endpoint(endpoint, true))
   }
 
   return [

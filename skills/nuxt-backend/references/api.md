@@ -668,7 +668,7 @@ Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Po
 - `--prod`: Sync the live catalog to the provider's production, and write the production deployment
 - `--env`: The billing environment to sync, where it is not the target's own: `--prod --env sandbox` syncs the test catalog for a demo app's production deployment (sandbox | production; default: production with --prod, else the one the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
 - `--webhook`: Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)
-- `--force`: Store the webhook endpoint's secret even over a BILLING_WEBHOOK_SECRET the deployment already holds
+- `--force`: Store the webhook endpoint's secret even over a BILLING_WEBHOOK_SECRET the deployment already holds (on Polar, which shows a secret only as it makes one, the endpoint gets a new one)
 - `--adopt`: Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched
 - `--dry-run`: Print the plan, and write nothing
 - `--yes`: Confirm the write to production
