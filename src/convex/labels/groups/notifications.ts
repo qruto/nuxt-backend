@@ -29,7 +29,7 @@ const NOTIFICATIONS_LABELS = {
   markRead: 'Mark as read',
   // Visually hidden before an unread notification's words.
   unreadMark: 'Unread',
-  emptyInbox: 'You are all caught up.',
+  emptyInbox: 'You\'re all caught up.',
   loadMore: 'Show older',
   loadingInbox: 'Loading notifications…',
   closeInbox: 'Close',
@@ -45,17 +45,18 @@ const NOTIFICATIONS_LABELS = {
   emailOpen: 'Open',
   emailNote: 'You can choose which notifications reach you by email on your profile.',
   auth: {
-    passkey_added: { title: 'A passkey was added', body: 'If this was not you, remove it in your security settings.' },
-    passkey_removed: { title: 'A passkey was removed', body: 'If this was not you, review your security settings.' },
+    passkey_added: { title: 'A passkey was added', body: 'If this wasn\'t you, remove it in your security settings.' },
+    passkey_removed: { title: 'A passkey was removed', body: 'If this wasn\'t you, review your security settings.' },
     passkey_only_changed: { title: 'Passkey-only sign-in changed', body: 'Review how you sign in in your security settings.' },
-    two_factor_changed: { title: 'Your authenticator app was turned on or off', body: 'If this was not you, review your security settings right away.' },
-    email_changed: { title: 'Your email address changed', body: 'If this was not you, review your security settings right away.' },
-    new_device: { title: 'New sign-in to your account', body: 'A device you had not used before signed in. If this was not you, sign it out in your security settings.' },
+    two_factor_changed: { title: 'Your authenticator app was turned on or off', body: 'If this wasn\'t you, review your security settings right away.' },
+    email_changed: { title: 'Your email address changed', body: 'If this wasn\'t you, review your security settings right away.' },
+    new_device: { title: 'New sign-in to your account', body: 'A new device signed in. If this wasn\'t you, sign it out in your security settings.' },
   },
   workspace: {
     invitation_accepted: { title: '{actor} joined {workspace}', body: 'They accepted your invitation.' },
     member_removed: { title: 'You were removed from {workspace}', body: 'You no longer have access to it.' },
     member_role_changed: { title: 'Your role in {workspace} changed', body: 'You are now {role}.' },
+    transferred: { title: 'You own {workspace} now', body: '{actor} handed it over to you, with its plan and credits.' },
   },
   admin: {
     role_changed: { title: 'Your role changed', body: 'An administrator set your role to {role}.' },
@@ -77,7 +78,7 @@ const NOTIFICATIONS_LABELS = {
   },
   gift: {
     purchased: { title: 'A gift was bought', body: 'Its recipient was told.' },
-    claimed: { title: 'A gift was claimed', body: 'It landed in {workspace}.', bodyYours: 'It landed on your account.' },
+    claimed: { title: 'A gift was claimed', body: 'It went to {workspace}.', bodyYours: 'It went to your account.' },
     pass_started: { title: 'A plan pass started', body: '{workspace} has the gifted plan, with no card and no renewal.', bodyYours: 'You have the gifted plan, with no card and no renewal.' },
     pass_ending: { title: 'A plan pass ends in a week', body: 'Choose the plan for {workspace} to keep it.', bodyYours: 'Choose the plan to keep it.' },
     pass_ended: { title: 'A plan pass ended', body: 'The gifted plan of {workspace} is over.', bodyYours: 'Your gifted plan is over.' },

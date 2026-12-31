@@ -20,10 +20,10 @@ export interface DeployHost {
   addEnv: (name: string, value: string) => Promise<void>
 }
 
-/** The build command the host runs: the backend first, then the app against it, then production's data migrations. It needs the host's deploy key. */
+/** The build command the host runs: the backend first, then the app against it. It needs the host's deploy key. */
 export const BUILD_COMMAND = 'npx nuxt-backend deploy --build'
 
-/** Production's deploy from a person's machine, where there is no deploy key: the backend, its data migrations, and the checks. */
+/** Production's deploy from a person's machine, where there is no deploy key: the backend and the checks. */
 export const DEPLOY_COMMAND = 'npx nuxt-backend deploy'
 
 /** Whether `vercel link` linked this folder to a Vercel project. */
@@ -34,8 +34,8 @@ function isVercelLinked(rootDir: string): boolean {
 /**
  * Why the host's build would not ship the backend, or null when it does:
  * `vercel.json`'s `buildCommand` runs `convex deploy` (or `nuxt-backend
- * deploy --build`, which runs it and production's data migrations after). Without a `vercel.json` build command the
- * project's dashboard setting decides, which only the dashboard shows.
+ * deploy --build`, which runs it after the first push's env). Without a `vercel.json` build
+ * command the project's dashboard setting decides, which only the dashboard shows.
  */
 export function buildCommandAdvice(rootDir: string): string | null {
   const path = join(rootDir, 'vercel.json')

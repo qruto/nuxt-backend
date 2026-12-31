@@ -7,14 +7,14 @@ import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides, type
 import { usePagePath } from '../../core/composables/use-page-path'
 import { asWritten } from '../../core/utils/as-written'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { formatDate, formatMoney, formatPercent, formatUnitPrice } from '../../core/utils/format'
+import { capitalized, formatDate, formatMoney, formatNumber, formatPercent, formatUnitPrice } from '../../core/utils/format'
 import type { PlanAction, PlanTrial, ResolvedPack, ResolvedPlan } from '../components/pricing-table'
 import { type CancelConfirm, createCancelConfirm } from '../utils/cancel-confirm'
 import { createPlanChangeConfirm, type PlanChangeConfirm } from '../utils/plan-change-confirm'
 import { useDigitalConsent } from '../utils/digital-consent'
 import { usePlanSwitch } from '../utils/plan-switch'
 import { onSite, pricingBindings, shownInterval, type PricingBindings } from '../utils/pricing-bindings'
-import { pricingCheckout } from '../utils/pricing-checkout'
+import { pageDiscounts, pricingCheckout } from '../utils/pricing-checkout'
 import { shownSubscription } from '../utils/shown-subscription'
 import { useBilling, type UseBillingReturn } from './use-billing'
 import { useCampaign } from './use-campaign'
@@ -184,14 +184,16 @@ export interface UsePricingTableReturn {
 }
 
 /**
- * `<PricingTable>` without its markup: the plan cards, the app's copy
- * joined with the live prices (`usePricing`) at the interval shown, each
- * marked current, requested, an upgrade or a downgrade against the
- * subscription (`useBilling`) by its plan and interval; the packs; what
- * each card's button does (a checkout with the address's campaign, a
- * subscriber's switch confirmed in one step, a cancellation, a sign-in
- * link that comes back to the plan picked); and the actions themselves,
- * one at a time, a failure held in `error` rather than thrown.
+ * `<PricingTable>` without its markup: the plan cards, the credit packs, and
+ * what each card's button does. A card joins the app's copy with the live
+ * price (`usePricing`) at the interval shown. It is marked current,
+ * requested, an upgrade or a downgrade against the subscription
+ * (`useBilling`), by its plan and interval.
+ *
+ * A card's button opens a checkout with the address's campaign, confirms a
+ * subscriber's switch in one step, or cancels. For a visitor it is a sign-in
+ * link that comes back to the plan they picked. Actions run one at a time,
+ * and a failure is kept in `error` instead of thrown.
  *
  * @example
  * ```vue
@@ -214,9 +216,9 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   const billing = useBilling()
   const credits = useCredits()
   const campaign = useCampaign()
-  /** The promotion the table shows: the option's, else the campaign link's code. */
-  const asked = () => toValue(options.discount) ?? campaign.discountCode.value
-  const pricing = usePricing({ discount: asked })
+  // The promotion the table shows: the option's, else the campaign link's code.
+  const discounts = pageDiscounts(campaign, () => toValue(options.discount))
+  const pricing = usePricing({ discount: discounts.asked })
   // A subscriber's switch keeps the subscription's currency (the provider's
   // rule), so its confirmation states the price in it: the page's where it is
   // in it, else read apart, in the browser, only while the page shows another.
@@ -255,8 +257,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     return given === undefined ? (config.billing.contact ? asWritten<PricingContact>(config.billing.contact) : null) : given
   })
 
-  // The promotion that runs now, by the page's clock.
-  const promotion = computed(() => pricing.activePromotion.value)
+  // The promotion that runs now, by the page's clock: none from the moment the server refuses it.
+  const promotion = computed(() => (discounts.offers() ? pricing.activePromotion.value : undefined))
 
   // The plan and interval the subscription is on: a price the catalog no
   // longer sells still reads as its plan's key, so its card stays current.
@@ -280,6 +282,20 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   /** The currency a plan's price reads in. The free plan is free in every one: in the page's, whatever its product's. */
   const currencyOf = (offer: Plan, own: string) => (offer.free ? pricing.currency.value ?? own : own)
 
+  /** The plan's limits in words, in catalog order: "Projects: 3". One it allows none of is left out. */
+  const limitsOf = ({ quotas }: Plan) => pricing.quotas.value.flatMap(({ key, description }) => {
+    const limit = quotas && Object.hasOwn(quotas, key) ? quotas[key] : undefined
+    if (!limit) return []
+    const quota = capitalized(description, locale.value)
+    return [limit === 'unlimited' ? t('unlimited', { quota }) : t('limit', { quota, limit: formatNumber(limit, undefined, locale.value) })]
+  })
+
+  /** A card's line of copy: the app's own, else the catalog's description. */
+  const blurbOf = (card: { blurb?: string }, offer: { description: string | null }) => {
+    const blurb = card.blurb ?? offer.description
+    return blurb ? { blurb } : {}
+  }
+
   function resolvePlan(card: PricingPlan, offer: Plan): ResolvedPlan | null {
     // The interval the card shows: an archived price only to its subscriber.
     const at = shownInterval(offer, interval.value, held.value?.plan === offer.key ? held.value.interval ?? undefined : undefined)
@@ -290,6 +306,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     const scheduledFor = planSwitch.scheduledFor(offer.key, at) ?? undefined
     return {
       ...card,
+      ...blurbOf(card, offer),
       offer,
       name: offer.name,
       interval: at,
@@ -298,7 +315,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
       ...(priceAt.credits ? { credits: priceAt.credits } : {}),
       ...(priceAt.savings === undefined ? {} : { savings: priceAt.savings }),
       ...(priceAt.trial ? { trial: priceAt.trial } : {}),
-      features: card.features ?? offer.features,
+      features: card.features ?? [...limitsOf(offer), ...offer.features],
       isCurrent,
       isCurrentPrice: isCurrent && held.value?.interval === at,
       ...(scheduledFor ? { scheduledFor } : {}),
@@ -330,6 +347,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
       if (!offer) return []
       return [{
         ...card,
+        ...blurbOf(card, offer),
         offer,
         name: offer.name,
         price: formatMoney(offer.amount, offer.currency, locale.value),
@@ -385,11 +403,12 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
    * A checkout with the address's campaign, its discount code and UTM, in the
    * currency the card's price shows in: the table's own promotion goes in
    * the code's place on a price it is offered on, one discount per
-   * checkout, and a discount the server refuses never blocks the purchase.
+   * checkout. One the server refuses leaves the cards, and the next press
+   * buys at the regular price.
    */
   const { payIn, withCampaign } = pricingCheckout({
     campaign,
-    asked,
+    discounts,
     active: () => pricing.activePromotion.value,
     currencies: () => pricing.currencies.value,
   })

@@ -25,13 +25,11 @@ import type { BillingProviderName } from './types.js'
  * - Creem: docs.creem.io/api-reference. Its API refunds a transaction in
  *   full (`POST /v1/refunds`, checked 2026-12-08; part of one is refunded in
  *   the dashboard) and has no invoice endpoint: Creem emails every receipt.
- *
- * @experimental
  */
 export const BILLING_CAPABILITIES: Readonly<Record<BillingProviderName, BillingCapabilities>> = {
   polar: { pause: 'until-date', refunds: 'partial', invoices: 'link', redirect: 'plain', scheduledChanges: true, trialChanges: true, trials: true, discounts: 'catalog', meters: true, features: true, catalog: true, currencies: true, gifts: true, prefillName: true, erasure: true, replay: true, checkedAt: '2026-12-15' },
   stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', scheduledChanges: true, trialChanges: true, trials: true, discounts: 'catalog', meters: false, features: false, catalog: true, currencies: true, gifts: true, prefillName: false, erasure: true, replay: false, checkedAt: '2026-12-28' },
-  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', scheduledChanges: true, trialChanges: true, trials: true, discounts: 'codes', meters: false, features: false, catalog: true, currencies: false, gifts: true, prefillName: true, erasure: false, replay: false, checkedAt: '2026-12-15' },
+  dodo: { pause: 'until-date', refunds: 'partial', invoices: 'pdf', redirect: 'plain', scheduledChanges: true, trialChanges: true, trials: true, discounts: 'codes', meters: false, features: false, catalog: true, currencies: false, gifts: true, prefillName: true, erasure: false, replay: false, checkedAt: '2026-12-31' },
   creem: { pause: 'until-resumed', refunds: 'full', invoices: 'none', redirect: 'signed', scheduledChanges: false, trialChanges: false, trials: true, discounts: 'codes', meters: false, features: false, catalog: true, currencies: false, gifts: false, prefillName: false, erasure: false, replay: false, checkedAt: '2026-12-15' },
 }
 

@@ -61,6 +61,12 @@ describe('setupRateLimiter', () => {
     expect(DEFAULT_LIMITS.passkeySignInGlobal).toMatchObject({ kind: 'fixed window', rate: 3000, period: 60 * 60 * 1000 })
     // Codes to new addresses spend their own ceiling, so a rush of joins leaves existing people's codes alone.
     expect(DEFAULT_LIMITS.signUpOtpGlobal).toMatchObject({ kind: 'fixed window', rate: 200, period: 60 * 60 * 1000 })
+    // The busiest ceilings are split, so callers rarely meet on one row, and none counts late.
+    for (const limit of [DEFAULT_LIMITS.emailOtpGlobal, DEFAULT_LIMITS.signUpOtpGlobal, DEFAULT_LIMITS.aiGlobal, DEFAULT_LIMITS.passkeySignInGlobal]) {
+      expect(limit.shards).toBeGreaterThan(2)
+      expect(limit.rate / limit.shards).toBeGreaterThanOrEqual(10)
+    }
+    expect(Object.values(DEFAULT_LIMITS).filter(limit => 'applyUpdates' in limit)).toEqual([])
     // The scaffold's createFunctions spends `write` on every authed write, per account.
     expect(DEFAULT_LIMITS.write).toMatchObject({ kind: 'token bucket', rate: 120, period: 60 * 1000, capacity: 60 })
   })

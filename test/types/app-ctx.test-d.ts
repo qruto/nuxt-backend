@@ -2,6 +2,7 @@ import type { FunctionReference, GenericActionCtx, GenericDataModel, GenericMuta
 import { describe, expectTypeOf, test } from 'vitest'
 import type { Backend } from 'nuxt-backend/server'
 import type { JobQueue, Knowledge } from 'nuxt-backend/ai'
+import type { WorkspaceOptions } from 'nuxt-backend/auth'
 import type { JobRecord } from '../../src/convex/ai/jobs/queue'
 import type { DataModel } from '../fixtures/zero-scaffold/backend/_generated/dataModel'
 
@@ -45,6 +46,13 @@ describe('a helper that takes a ctx', () => {
     expectTypeOf<Refusing<Backend['referrals']>>().toBeNever()
     expectTypeOf<Refusing<Backend['storage']>>().toBeNever()
     expectTypeOf<Refusing<Backend['workflows']>>().toBeNever()
+    expectTypeOf<Refusing<Backend['workspaces']>>().toBeNever()
+  })
+
+  test('the reads a rule for new workspaces needs take the ctx it is asked with, a mutation\'s or an action\'s', () => {
+    type RuleCtx = Parameters<NonNullable<WorkspaceOptions<DataModel>['canCreate']>>[0]
+    expectTypeOf<RuleCtx>().toExtend<Parameters<Backend['workspaces']['list']>[0]>()
+    expectTypeOf<RuleCtx>().toExtend<Parameters<Backend['billing']['activePlans']>[0]>()
   })
 
   test('knowledge.addDocument takes an action\'s', () => {

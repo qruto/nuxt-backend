@@ -18,9 +18,9 @@ import type { AppLabels } from '../convex/labels/index.js'
  */
 export interface PricingPlan {
   key: string
-  /** One-line marketing blurb. */
+  /** One line under the price. Default: the plan's `description` in the catalog. */
   blurb?: string
-  /** What the plan unlocks, in your words (display only; grants come from billing). Default: its feature benefits' names. */
+  /** What the plan gives, in your words (display only; grants come from billing). Default: its limits and its features, as the catalog names them. */
   features?: string[]
   /** Visually emphasize this plan. */
   highlight?: boolean
@@ -29,6 +29,7 @@ export interface PricingPlan {
 /** How a credit pack reads on the pricing page; `key` is its catalog key. Its price and credits come live from billing. */
 export interface CreditPack {
   key: string
+  /** One line on the card. Default: the pack's `description` in the catalog. */
   blurb?: string
 }
 
@@ -137,35 +138,39 @@ export interface BackendAppConfig {
     lowCreditsThreshold: number
     /**
      * Ask a credit pack's buyer to tick the EU box first
-     * ([Credit packs](/docs/ship/compliance/subscriptions#credit-packs)):
-     * they want the credits at once, and keep 14 days to withdraw for the
-     * ones they don't use. The order keeps the proof. Default `true`.
-     * `'content'` for packs that are digital content, such as an e-book:
-     * the buyer loses the right to withdraw. With `false`, a buyer in the
-     * EU may withdraw for 14 days, whatever they used.
+     * ([Credit packs](/docs/ship/compliance/subscriptions#credit-packs)).
+     * With it they ask for the credits at once, and keep 14 days to withdraw
+     * for the ones they don't use. The order keeps the proof. Default `true`.
+     *
+     * Use `'content'` for packs that are digital content, such as an e-book:
+     * the buyer loses the right to withdraw. With `false`, a buyer in the EU
+     * may withdraw for 14 days, whatever they used.
      */
     digitalConsent: boolean | 'content'
     /**
      * Ask a plan's buyer to tick a box first
-     * ([Plans](/docs/ship/compliance/subscriptions#ask-before-a-plan-starts)):
-     * the plan starts as soon as it is paid, and someone who withdraws
-     * within 14 days pays for what they used. The proof is kept. Default
-     * `false`: no box shows, and a buyer in the EU who withdraws gets
-     * everything back.
+     * ([Plans](/docs/ship/compliance/subscriptions#ask-before-a-plan-starts)).
+     * With it the plan starts as soon as it is paid, and someone who
+     * withdraws within 14 days pays for what they used. The proof is kept.
+     * Default `false`: no box shows, and a buyer in the EU who withdraws
+     * gets everything back.
      */
     planConsent: boolean
   }
   /** The consent manager for optional storage ([Record consents](/docs/build/auth/accounts/consents#ask-before-optional-storage)). */
   consent: {
     /**
-     * The purposes of optional storage the app uses, which `<ConsentPrompt>`
-     * asks about once per browser, each off until allowed: `preferences` (the
-     * last-sign-in-method cookie behind **Last used**, and a dismissed upgrade
-     * prompt kept past the tab), `replay` (session
-     * replay in error monitoring, which listing it turns on) and `analytics` (an analytics tool of yours
-     * that stores an identifier). Empty (the default): the app uses only
-     * strictly necessary storage, the manager stays off and nothing renders.
-     * `preferences` is asked whenever another purpose is.
+     * The optional storage the app uses, each off until a person allows it:
+     * `preferences`, `replay` (session replay) and `analytics` (a tool of
+     * yours). `<ConsentPrompt>` asks about them once per browser.
+     * `preferences` is the last-sign-in-method cookie behind **Last used**,
+     * and a dismissed upgrade prompt kept past the tab. `replay` is session
+     * replay in error monitoring, which listing it turns on. `analytics` is
+     * an analytics tool of yours that stores an identifier.
+     *
+     * Empty (the default): the app uses only strictly necessary storage, the
+     * manager stays off and nothing renders. `preferences` is asked whenever
+     * another purpose is.
      */
     purposes: StoragePurpose[]
   }
@@ -351,6 +356,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'labels.quota',
   'labels.gift',
   'labels.access',
+  'labels.unavailable',
   'labels.waitlist',
   'labels.report',
   'labels.legal',

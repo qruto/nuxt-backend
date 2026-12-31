@@ -1,7 +1,7 @@
 import type { BillingContext } from './context.js'
 import { currentGrants } from './grants.js'
 import { heldPass } from './passes.js'
-import { LIVE_STATUSES } from './reads.js'
+import { isHeld } from './reads.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { Entitlements } from './types/records.js'
 import type { BillingDomain } from './types/surface.js'
@@ -21,7 +21,7 @@ export function createLedgerEntitlements(context: BillingContext) {
 
   /**
    * The products the entity's plan is now: its live subscriptions', else the
-   * plan of a pass it holds, else the free plan's. A trial keeps its plan until it ends; a paused plan until
+   * plan of a pass it holds, else the free plan's. A trial keeps its plan until the provider says that it ended; a paused plan until
    * the period it paid for ends, then none until it resumes, whether the
    * provider pauses until a date or until resumed (`keepsPlan`): the wake at
    * the period's end writes the plan again.
@@ -29,8 +29,7 @@ export function createLedgerEntitlements(context: BillingContext) {
   const activeProducts = async (ctx: RunQueryCtx, userId: string): Promise<string[]> => {
     const now = Date.now()
     const live = (await reads.subscriptions(ctx, userId))
-      .filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status)
-        && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now)
+      .filter(subscription => isHeld(subscription)
         && !(subscription.status === 'paused' && (subscription.currentPeriodEnd == null || subscription.currentPeriodEnd <= now)))
       .map(subscription => subscription.productId)
     if (live.length > 0) return [...new Set(live)]

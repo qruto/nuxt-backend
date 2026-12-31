@@ -1,8 +1,9 @@
 import { defineComponent } from 'convex/server'
 import { v } from 'convex/values'
 import aggregate from '@convex-dev/aggregate/convex.config'
-import migrations from '@convex-dev/migrations/convex.config'
+import rateLimiter from '@convex-dev/rate-limiter/convex.config'
 import resend from '@convex-dev/resend/convex.config'
+import workflow from '@convex-dev/workflow/convex.config'
 import workpool from '@convex-dev/workpool/convex.config'
 
 /**
@@ -23,11 +24,6 @@ import workpool from '@convex-dev/workpool/convex.config'
  * Resend client runs in `backend`'s own functions (see `email.ts`), so it stays
  * encapsulated behind this component's API.
  *
- * Migrations — the package's own data migrations (`migrations.ts`) run on
- * the migrations component nested here, so its record of how far each got
- * stays beside the tables they migrate, apart from the app's own migrations
- * component; `nuxt-backend upgrade` starts them.
- *
  * Waitlist — the order people wait in is an aggregate (`waitlistRank`, queued
  * writes), and the mirror of launch-news contacts to the email provider runs
  * on a workpool (`waitlistMirror`) with retries and backoff, both nested here
@@ -40,10 +36,12 @@ import workpool from '@convex-dev/workpool/convex.config'
  * (`funnelCounts`) nested here, so the funnel needs nothing mounted beside
  * `backend` and nothing leaves the deployment.
  *
- * Billing — only the entitlement cache + gift records live here. The Polar
- * component operates over the app's auth + HTTP routes and can't be nested, so
- * it mounts at the app level (the scaffolded root `convex.config.ts` does
- * this — see `DEFAULT_CONVEX_CONFIG` in `src/templates.ts`).
+ * Limits, workflows and the free plan's queue — the app's code runs on these,
+ * and an app calls only the functions of what it mounts itself. So
+ * `rateLimiter/` and `workflow/` hold one forwarding function for each of the
+ * child's (see `forward.ts`), and the package hands `components.backend.rateLimiter`
+ * and `components.backend.workflow` to the children's own clients. An app
+ * that wants a queue or limits of its own mounts another.
  *
  * Components are isolated from the app's environment variables, so `backend`
  * declares the email config it needs here; the mounting app forwards the
@@ -56,7 +54,9 @@ import workpool from '@convex-dev/workpool/convex.config'
  * `EMAIL_API_KEY` is set. `MONITORING_DSN` is where the component's cron checks
  * in (see `monitoring.ts`), from a deployment whose `BACKEND_ENVIRONMENT`
  * says it is neither a dev nor a preview one; unset, it checks in nowhere.
- * `BACKEND_ENVIRONMENT` also decides the email test mode.
+ * `BACKEND_ENVIRONMENT` also decides the email test mode. `STORAGE_*` names
+ * the bucket large files go to (see `bucket.ts`); without it they stay in
+ * the component's storage.
  */
 const component = defineComponent('backend', {
   env: {
@@ -65,13 +65,19 @@ const component = defineComponent('backend', {
     EMAIL_FROM: v.optional(v.string()),
     EMAIL_WEBHOOK_SECRET: v.optional(v.string()),
     MONITORING_DSN: v.optional(v.string()),
+    STORAGE_ACCESS_KEY_ID: v.optional(v.string()),
+    STORAGE_BUCKET: v.optional(v.string()),
+    STORAGE_ENDPOINT: v.optional(v.string()),
+    STORAGE_SECRET_ACCESS_KEY: v.optional(v.string()),
   },
 })
 
 component.use(resend)
-component.use(migrations)
 component.use(aggregate, { name: 'waitlistRank' })
 component.use(workpool, { name: 'waitlistMirror' })
 component.use(aggregate, { name: 'funnelCounts' })
+component.use(rateLimiter)
+component.use(workflow)
+component.use(workpool, { name: 'planStarts' })
 
 export default component

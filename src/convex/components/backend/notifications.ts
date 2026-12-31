@@ -157,14 +157,23 @@ async function managersOf(ctx: MutationCtx, workspaceId: string): Promise<string
   return [...managers].slice(0, NOTIFICATION_RECIPIENTS_MAX)
 }
 
-/** The account that sent the invitation an event names, while it is still a member of the workspace the invitation is for. */
-async function inviterOf(ctx: MutationCtx, invitationId: string | undefined): Promise<string[]> {
-  const id = invitationId ? ctx.db.normalizeId('invitation', invitationId) : null
-  const invitation = id ? await ctx.db.get('invitation', id) : null
-  if (!invitation) return []
+/** Who invited: the sender of the invitation an id names, or the maker of the invite link it names, with the workspace. */
+async function invitedBy(ctx: MutationCtx, targetId: string): Promise<{ userId: string, workspaceId: string } | null> {
+  const invitationId = ctx.db.normalizeId('invitation', targetId)
+  const invitation = invitationId ? await ctx.db.get('invitation', invitationId) : null
+  if (invitation) return { userId: invitation.inviterId, workspaceId: invitation.organizationId }
+  const linkId = ctx.db.normalizeId('workspaceInviteLinks', targetId)
+  const link = linkId ? await ctx.db.get('workspaceInviteLinks', linkId) : null
+  return link && { userId: link.createdBy, workspaceId: link.workspaceId }
+}
+
+/** The account that invited whom an event is about, while it is still a member of the workspace the invitation is for. */
+async function inviterOf(ctx: MutationCtx, targetId: string | undefined): Promise<string[]> {
+  const inviter = targetId ? await invitedBy(ctx, targetId) : null
+  if (!inviter) return []
   // Someone who left, or was taken out, hears nothing more of the workspace.
-  const member = await ctx.db.query('member').withIndex('organizationId_userId', q => q.eq('organizationId', invitation.organizationId).eq('userId', invitation.inviterId)).first()
-  return member ? [invitation.inviterId] : []
+  const member = await ctx.db.query('member').withIndex('organizationId_userId', q => q.eq('organizationId', inviter.workspaceId).eq('userId', inviter.userId)).first()
+  return member ? [inviter.userId] : []
 }
 
 /** Who a kind notifies for one event. */

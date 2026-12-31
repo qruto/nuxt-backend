@@ -4,10 +4,11 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#app'
 import { backendError } from '#hub/errors'
-import { mockBackend, unawaited } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { useAdminAccess, useAccessPhase, useInvite, useMemberTicket } from '../../src/runtime/access/composables/use-access'
 import { forgetInvite, keepInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
+import { unawaited } from '../helpers/unawaited'
 
 // The launch-access composables over the backend mock: the phase a page
 // offers its sign-up by, an invite check with nothing to check and with no
@@ -114,7 +115,7 @@ describe('useInvite', () => {
     const invite = await inPage(() => useInvite({ api: {} }))
     expect(await invite.check('7KQ2M-XW9PA')).toBeNull()
     // Production words it for a person; development says what to export.
-    expect(invite.error.value?.message).toBe('Something went wrong.')
+    expect(invite.error.value?.message).toBe('Something went wrong. Try again in a moment.')
     diagnostics.enabled = true
     expect(await invite.check('7KQ2M-XW9PA')).toBeNull()
     expect(invite.error.value?.message).toContain('`checkInvite`')
@@ -133,7 +134,7 @@ describe('useAdminAccess', () => {
     await expect(admin.revoke('i1')).rejects.toThrow('`revokeInvite`')
     await expect(admin.admit(['ada@example.org'])).rejects.toThrow('`admitEmails`')
     // Production words it for a person; development says what to export.
-    expect(admin.error.value?.message).toBe('Something went wrong.')
+    expect(admin.error.value?.message).toBe('Something went wrong. Try again in a moment.')
     diagnostics.enabled = true
     await expect(admin.admit(['ada@example.org'])).rejects.toThrow('`admitEmails`')
     expect(admin.error.value?.message).toContain('`admitEmails`')

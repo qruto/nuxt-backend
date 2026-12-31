@@ -1,10 +1,11 @@
 import type { LabelTree } from '../format.js'
 
 /**
- * The `/report` page: the public notice form (DSA Art. 16, with the TAKE IT
- * DOWN Act's intimate-image removal request), and the author's appeal
- * against a decision on the same page; and `content`, the words of a
- * signed-in person's report beside the thing itself (`useReportForm`).
+ * The `/report` page, with the public notice form and the author's appeal
+ * against a decision, and `content`, a signed-in person's report. The form is
+ * for DSA Art. 16 notices and the TAKE IT DOWN Act's intimate-image removal
+ * requests. `content` holds the words of a report made beside the thing itself
+ * (`useReportForm`).
  */
 const REPORT_LABELS = {
   page: {
@@ -18,6 +19,7 @@ const REPORT_LABELS = {
     illegal: 'It is illegal',
     intimate: 'It is an intimate image of me shared without my consent',
     child_abuse: 'It sexually exploits a child',
+    copyright: 'It uses my work without permission',
     abuse: 'Harassment or bullying',
     sexual: 'Sexual content',
     violence: 'Violence or threats',
@@ -32,6 +34,7 @@ const REPORT_LABELS = {
   signature: 'Your full name, as your signature',
   signatureHint: 'Signing confirms that you are the person shown, or may act for them.',
   intimateNote: 'We decide a request to remove an intimate image shared without consent within 48 hours. When we accept it, we remove identical copies too.',
+  copyrightNote: 'Name the work, tell us where the original is, and say whether you own the rights or act for the owner.',
   goodFaith: 'I believe in good faith that this report is accurate and complete.',
   send: 'Send report',
   sending: 'Sending…',
@@ -50,8 +53,8 @@ const REPORT_LABELS = {
     checking: 'Checking the link…',
     unknown: 'This appeal link doesn\'t work. Check that you copied all of it.',
     error: 'We couldn\'t open your appeal. Try again later.',
-    hidden: 'On {date} we removed "{title}".',
-    dismissed: 'On {date} we decided to keep "{title}".',
+    hidden: 'On {date} we removed “{title}”.',
+    dismissed: 'On {date} we decided to keep “{title}”.',
     untitled: 'your content',
     reason: 'Our reason: {reason}',
     until: 'You can appeal until {date}.',

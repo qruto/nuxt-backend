@@ -14,9 +14,9 @@
 [![License][license-src]][license-href]
 [![OpenSSF Scorecard][scorecard-src]][scorecard-href]
 
-One [Nuxt](https://nuxt.com) module that gives an app its complete backend: sign-in, workspaces, plans and credits, email, notifications, metered AI, and the pages that use them. Install it, and people can sign in to your app and pay for it before you write your first feature.
+One [Nuxt](https://nuxt.com) module that gives an app its complete backend: sign-in, workspaces, plans and credits, email, notifications, metered AI, and the pages that use them. Install it, and people can sign in to your app. Add a price list and a billing provider's token, and they can pay for it.
 
-It runs on [Convex](https://convex.dev), [Better Auth](https://www.better-auth.com), [Polar](https://polar.sh), [Resend](https://resend.com), [Vercel](https://vercel.com) and [Sentry](https://sentry.io). Your code calls `useBilling()` or `api.backend.<name>`, never a provider's API. In development each provider runs in its own test mode, so you build against the real thing and no money moves.
+It runs on [Convex](https://convex.dev), a live database with server functions, with [Better Auth](https://www.better-auth.com) inside. Add the others when you need them: [Polar](https://polar.sh) to sell, [Resend](https://resend.com) for email, [Vercel](https://vercel.com) or another host to go live, and [Sentry](https://sentry.io) for error reports. Your code calls `useBilling()` or `api.backend.<name>`, never a provider's API. In development each provider runs in its own test mode, so you build against the real thing and no money moves.
 
 **Documentation:** [nuxt-backend.dev](https://nuxt-backend.dev/docs/start), with a [playground](https://nuxt-backend.dev/docs/start/playground), a finished app that you run on your own machine.
 
@@ -32,9 +32,9 @@ It runs on [Convex](https://convex.dev), [Better Auth](https://www.better-auth.c
 - **Growth:** launch phases, a waitlist, invites, referrals, promotions and announcements.
 - **Protection and operations:** rate limits, bot checks, feature flags, error reports and revenue metrics.
 - **The pages:** `/login`, `/pricing`, `/settings`, `/admin` and more. Change them with CSS tokens, words, slots or your own page at the same path.
-- **Tools:** a CLI with `doctor`, a DevTools tab, test helpers, and skills for coding agents.
+- **Tools:** a CLI with `doctor` and encrypted weekly backups, a DevTools tab, test helpers, and skills for coding agents.
 
-The [Feature map](https://nuxt-backend.dev/docs/reference/feature-map) lists every feature with its status, and the [Roadmap](https://nuxt-backend.dev/docs/start/roadmap) what waits for a later release.
+[Capabilities](https://nuxt-backend.dev/docs/reference/capabilities) lists every feature with its status, and the [Roadmap](https://nuxt-backend.dev/docs/start/roadmap) what waits for a later release.
 
 <!-- START: Include on https://convex.dev/components -->
 
@@ -52,7 +52,7 @@ npx nuxt-backend dev --anonymous
 
 ```bash
 npx nuxt module add nuxt-backend
-npm run dev
+npx nuxt-backend dev --anonymous
 ```
 
 Open `http://localhost:3000/login` and sign in. With no email provider connected, the code prints in your terminal. The first run sets the variables it needs, so there is nothing to copy into `.env`.
@@ -65,13 +65,11 @@ run `npx -y skills@1.7.0 add https://nuxt-backend.dev --skill nuxt-backend -y`,
 then follow .agents/skills/nuxt-backend/references/install.md.
 ```
 
-> **Strict pnpm:** add `publicHoistPattern: ['@convex-dev/*']` to `pnpm-workspace.yaml`, so Convex finds the bundled components ([Using strict pnpm](https://nuxt-backend.dev/docs/start/installation#using-strict-pnpm)).
-
 The [Quickstart](https://nuxt-backend.dev/docs/start/quickstart) goes on to sell credits in Polar's sandbox.
 
 ## How it works
 
-One file sets up the whole backend. `init` writes it for you:
+`backend/` is your Convex functions folder, and one file in it sets up the whole backend. `init` writes it for you:
 
 ```ts
 // backend/backend.ts
@@ -148,7 +146,7 @@ The live queries, server rendering and auth plumbing underneath come from [`nuxt
 
 Create any of them with `npm create nuxt@latest my-app -- -t gh:qruto/nuxt-backend/<path>`:
 
-- [`templates/starter`](./templates/starter): the app to build on, with the files `init` writes and nothing else.
+- [`templates/starter`](./templates/starter): the app to build on. It has a home page with your prices, a blog, a page for signed-in people, and the files `init` writes.
 - [`templates/panels`](./templates/panels): the app the [tutorial](https://nuxt-backend.dev/docs/start/tutorial) builds, and the [playground](https://nuxt-backend.dev/docs/start/playground). An idea and a photo become a comic strip.
 - [`examples/advanced`](./examples/advanced): every customization in one app.
 

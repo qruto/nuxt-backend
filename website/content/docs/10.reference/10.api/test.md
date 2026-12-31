@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/test"
-description: "The exports of nuxt-backend/test, as TypeScript: stubBilling, backendTest, upload and 18 more."
+description: "The exports of nuxt-backend/test, as TypeScript: stubBilling, backendTest, fileExists and 17 more."
 kind: reference
 navigation:
   title: "nuxt-backend/test"
@@ -24,23 +24,13 @@ Uses [`StubBillingOptions`](#stubbillingoptions).
 
 ### backendTest()
 
-**Experimental.** Your app under test.
+**Experimental.** Your app under test: a fresh convex-test instance per call, with the `backend` component mounted, and the Agent and RAG components (`agent`, `rag`) when the app installs them. Call it once per test, so no test sees another's rows.
 
 ```ts
 function backendTest<Schema extends AnySchema>(appSchema: Schema, appModules: Record<string, () => Promise<unknown>>, options?: BackendTestOptions): () => BackendTest<Schema>
 ```
 
 Uses [`BackendTest`](#backendtest-1), [`BackendTestOptions`](#backendtestoptions).
-
-### upload()
-
-**Experimental.** Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. With no file, a valid 64 × 64 PNG (`fixtures.png`).
-
-```ts
-function upload<Schema extends AnySchema>(t: TestConvex<Schema>, file?: TestFile, options?: TestUploadOptions, name?: string): Promise<Id<'_storage'>>
-```
-
-Uses [`TestUploadOptions`](#testuploadoptions).
 
 ### fileExists()
 
@@ -150,14 +140,13 @@ interface StubBillingOptions {
 
 ```ts
 interface BackendTestOptions {
-  // Components your app mounts under a name of its own, beside the ones the scaffold mounts
-  mounts?: Record<string, ComponentTestKit>
+  mounts?: Record<string, ComponentTestKit> // The components your app mounts beside `backend`
 }
 ```
 
 ### TestUploadOptions
 
-**Experimental.** How [`upload`](#upload) sends a file.
+**Experimental.** How [`TestUser.upload`](#testuser) sends a file.
 
 ```ts
 interface TestUploadOptions {
@@ -171,12 +160,9 @@ interface TestUploadOptions {
 
 ```ts
 type BackendTest<Schema extends AnySchema = AnySchema> = TestConvex<Schema> & {
-  upload: (file?: TestFile, options?: TestUploadOptions) => Promise<GenericId<'_storage'>>
   fileExists: (storageId: string) => Promise<boolean>
 }
 ```
-
-Uses [`TestUploadOptions`](#testuploadoptions).
 
 ### StubStorageOptions
 
@@ -244,5 +230,9 @@ interface TestUser {
   email: string
   workspaceId?: string // The active workspace
   sessionId?: string // The session the identity carries
+  // Send a file as this person, the way `useUpload` does, and return its id
+  upload: (file?: TestFile, options?: TestUploadOptions) => Promise<string>
 }
 ```
+
+Uses [`TestUploadOptions`](#testuploadoptions).

@@ -17,9 +17,10 @@ import { AI_CONTEXTS } from '../context.js'
 import { catalogPayload } from '../job-errors.js'
 import type { ModerationInput, ModerationSubject } from '../moderation.js'
 import type { AiImageModel, meteredImageModel } from '../images.js'
+import type { AiSpeechModel, AiTranscriptionModel, AiVideoModel, SpeechModelObject, TranscriptionModelObject, VideoModelObject } from '../media.js'
 import { modelRefusal, requireModelId, routeModel } from '../models.js'
 import { provenVisitor } from '../../core/visitor.js'
-import type { ImageStoreContext, JobProvenance, ProvenanceRefs } from '../provenance/index.js'
+import type { ImageStoreContext, JobProvenance, MediaStoreContext, ProvenanceRefs } from '../provenance/index.js'
 import type { BalanceChange } from '../balance.js'
 
 export type { JobTier } from '../jobs-policy.js'
@@ -72,14 +73,12 @@ export const CATALOG_MARK = 'nuxt-backend:job-error:'
 
 /** The components `backend.ai.defineQueue` reads from your generated `components` object. */
 export interface JobQueueComponents {
-  /** The `backend` component: the queue's rows live there. */
+  /** The `backend` component: the queue's rows live there, and the jobs run on its workflows. */
   backend: object
-  /** The Workflow component the jobs run on, as the scaffold mounts it. */
-  workflow?: WorkflowComponent
 }
 
 /** The backend component's handles the queue calls. */
-type JobBackend = Pick<ComponentApi<'backend'>, 'jobs' | 'adapter' | 'billing'> & Partial<Pick<ComponentApi<'backend'>, 'flags' | 'audit'>>
+type JobBackend = Pick<ComponentApi<'backend'>, 'jobs' | 'adapter' | 'billing' | 'workflow'> & Partial<Pick<ComponentApi<'backend'>, 'flags' | 'audit'>>
 
 /** Jobs a signed-out visitor may start (`backend.ai.defineQueue({ guest })`). */
 export interface GuestJobs {
@@ -165,7 +164,7 @@ export interface JobQueueOptions {
   models?: Record<string, JobModelLimit>
   /** How long a running job may go without a sign of life before it fails and is refunded, in ms. Default 5 minutes. */
   stallAfter?: number
-  /** The Workflow component the jobs run on. Default `components.workflow`. */
+  /** The Workflow component the jobs run on. Default: the package's own. */
   workflow?: WorkflowComponent
   /**
    * Let a signed-out visitor start jobs of the kinds defined with
@@ -276,7 +275,7 @@ export interface JobDefinition<Args extends PropertyValidators, Result> {
 }
 
 /** What a step's handler gets beside the action context. */
-export interface JobStepContext extends ImageStoreContext {
+export interface JobStepContext extends ImageStoreContext, MediaStoreContext {
   /** The model to call: the step's own, or another by id or object. */
   model: (model?: AiModel) => MeteredModel
   /**
@@ -287,11 +286,31 @@ export interface JobStepContext extends ImageStoreContext {
    * `ctx.storeImage` names it in the image's provenance.
    */
   image: (model?: AiImageModel) => ImageModelOf
-  /** Aborted when the step's `timeout` runs out: every `ctx.model()` and `ctx.image()` call gets it unless it brings its own. */
+  /**
+   * The video model to call with the AI SDK's `experimental_generateVideo`:
+   * the step's own, or another by id or object, routed and metered as
+   * `ctx.image()` is. A video takes minutes: give the step a `timeout` to
+   * match, under the queue's `stallAfter`.
+   */
+  video: (model?: AiVideoModel) => VideoModelObject
+  /**
+   * The text-to-speech model to call with the AI SDK's `generateSpeech`:
+   * the step's own, or another by id or object, routed and metered as
+   * `ctx.image()` is. The Convex AI Gateway reports no cost for speech, so
+   * a call through it counts nothing in the cost report.
+   */
+  speech: (model?: AiSpeechModel) => SpeechModelObject
+  /**
+   * The speech-to-text model to call with the AI SDK's `transcribe`: the
+   * step's own, or another by id or object, routed and metered as
+   * `ctx.image()` is.
+   */
+  transcription: (model?: AiTranscriptionModel) => TranscriptionModelObject
+  /** Aborted when the step's `timeout` runs out: every call through `ctx.model()`, `ctx.image()` and the others gets it, beside any signal of its own. */
   signal: AbortSignal
   /**
-   * Settings to spread into `generateText`, `streamText` or
-   * `generateImage`: no retries of the AI SDK's own (the queue retries the
+   * Settings to spread into the AI SDK's call (`generateText`,
+   * `generateImage`, `generateSpeech`, …): no retries of the AI SDK's own (the queue retries the
    * step, under the model's limit), and the step's `signal`.
    */
   callSettings: { maxRetries: 0, abortSignal: AbortSignal }
@@ -320,9 +339,10 @@ export type ImageModelOf = ReturnType<typeof meteredImageModel>
 /** A step of a job: `jobs.step`. */
 export interface JobStepDefinition<Args extends PropertyValidators, Result> {
   /**
-   * The model its calls go to, a language or an image model's id: the step
-   * takes a turn from this model's limit before it runs, and `ctx.model()`
-   * or `ctx.image()` calls it when named no other.
+   * The model its calls go to, by its id, whatever it makes: the step
+   * takes a turn from this model's limit before it runs, and `ctx.model()`,
+   * `ctx.image()`, `ctx.video()`, `ctx.speech()` and `ctx.transcription()`
+   * call it when named no other.
    */
   model?: AiModel
   /**
@@ -586,10 +606,8 @@ export function createQueueCore(components: JobQueueComponents, options: QueueOp
   const context = AI_CONTEXTS.get(options.ai)
   if (!context) throw new TypeError('[nuxt-backend] backend.ai.defineQueue: no AI domain to run jobs on. Set the `ai` key in defineBackend.')
   const { billing, rateLimiter, paused, refuseAi, config: aiConfig, routing } = context
-  const workflowComponent = options.workflow ?? components.workflow
-  if (!workflowComponent) throw new TypeError('[nuxt-backend] backend.ai.defineQueue: no Workflow component. Mount `@convex-dev/workflow` in convex.config.ts as `workflow`, or pass `workflow`.')
-  const workflow = new WorkflowManager(workflowComponent)
   const backend = components.backend as JobBackend
+  const workflow = new WorkflowManager(options.workflow ?? backend.workflow)
   const queue = backend.jobs
   const provenanceRows = (components.backend as unknown as { ai: ProvenanceRefs }).ai
 

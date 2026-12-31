@@ -1,11 +1,12 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { claimFor, ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
+import { claimFor, ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameAddress, sameUrl, str, strs } from '../http.js'
 import type { BillingProvider, BillingProviderOptions } from '../provider.js'
 import type { ProviderEntity, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
-import { BillingHttpError, BillingUnsupportedError } from '../types.js'
+import { BillingHttpError, BillingUnsupportedError, orMissing } from '../types.js'
 import { type PolarCatalog, polarCatalog } from './catalog.js'
-import { everyPolarPage, notFound, type Page, pageOf, type Raw, readAs } from './pages.js'
+import { everyPolarPage, type Page, pageOf, type Raw, readAs } from './pages.js'
 import { polarDispute, polarEvent, polarOrder, polarOrderPaid, polarRefund, polarSubscription } from './read.js'
+import { olderVersion, versionedFetch } from './version.js'
 import { verifyPolarSignature } from './webhook.js'
 
 export { POLAR_READ_EVENTS } from './read.js'
@@ -15,10 +16,11 @@ export { POLAR_READ_EVENTS } from './read.js'
 //
 // - API: https://docs.polar.sh/api-reference, under `/v1` on
 //   `sandbox-api.polar.sh` and `api.polar.sh`. Lists are pages
-//   (`page`, `limit`, `pagination.max_page`). Polar dates its API: a webhook
-//   endpoint keeps the version it was made with and every delivery says
-//   which (`api_version`: `2026-04` and `2026-10` on the sandbox). The
-//   fields read here are in both.
+//   (`page`, `limit`, `pagination.max_page`). Polar dates its API: every
+//   request names one version (version.ts), a webhook endpoint keeps the one
+//   it was made with, and every delivery says which (`api_version`:
+//   `2026-04` and `2026-10` on the sandbox). The fields read here are in
+//   both, and in `2027-01`.
 // - Webhooks: Standard Webhooks, under either reading of the secret
 //   (webhook.ts). A delivery is `{ type, timestamp, data }`, `data` the
 //   object as the API returns it.
@@ -54,12 +56,12 @@ const REFUND_REASONS = new Set(['duplicate', 'fraudulent', 'customer_request', '
 /** The Polar adapter, with what it has beyond the calls every provider answers. */
 export interface PolarProvider extends Omit<BillingProvider, keyof PolarCatalog>, PolarCatalog {
   readonly webhooks: NonNullable<BillingProvider['webhooks']>
-  readonly customers: BillingProvider['customers'] & Required<Pick<BillingProvider['customers'], 'known'>>
 }
 
 /** The Polar adapter. */
 export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS, onRefusal }: BillingProviderOptions): PolarProvider {
-  const call = providerClient('polar', BASE_URLS[environment], { authorization: `Bearer ${apiKey}` }, fetchImpl, { timeoutMs, onRefusal })
+  const versioned = versionedFetch(fetchImpl)
+  const call = providerClient('polar', BASE_URLS[environment], { authorization: `Bearer ${apiKey}` }, versioned.fetch, { timeoutMs, onRefusal })
   const id = pathSegment
   const patchSubscription = async (operation: string, subscriptionId: string, body: Raw): Promise<ProviderSubscription> =>
     readAs(operation, polarSubscription(await call(operation, { method: 'PATCH', path: `subscriptions/${id(subscriptionId)}`, body })))
@@ -78,16 +80,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
   const patchEndpoint = (endpointId: string, body: Raw) => call<Raw>('webhook endpoint update', { method: 'PATCH', path: `webhooks/endpoints/${id(endpointId)}`, body })
 
   const customers: PolarProvider['customers'] = {
-    find: async (entity) => {
-      try {
-        const found = await call<Raw>('customer read', { method: 'GET', path: `customers/external/${id(entity.id)}` })
-        return { id: readAs('customer read', str(found?.id)) }
-      }
-      catch (error) {
-        if (notFound(error)) return null
-        throw error
-      }
-    },
+    find: entity => orMissing(call<Raw>('customer read', { method: 'GET', path: `customers/external/${id(entity.id)}` }).then(found => ({ id: readAs('customer read', str(found?.id)) })), null),
     // No idempotency key: Polar refuses a second customer with the same external id, and the first one is the answer.
     create: async (entity) => {
       const make = async (team: boolean) => {
@@ -106,34 +99,28 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         throw error
       }
     },
-    delete: async (customerId) => {
-      try {
-        await call('customer erasure', { method: 'DELETE', path: `customers/${id(customerId)}`, query: { anonymize: true } })
+    handOver: async (customerId, { email, name, from }) => {
+      const path = `customers/${id(customerId)}`
+      const person = { email, name: name?.slice(0, 256) || undefined }
+      const customer = await call<Raw>('customer read', { method: 'GET', path })
+      if (customer?.type !== 'team') {
+        if (sameAddress(customer?.email, from)) await call('customer hand-over', { method: 'PATCH', path, body: person })
+        return
       }
-      catch (error) {
-        // Already gone is what was asked for.
-        if (!notFound(error)) throw error
-      }
+      const listed = await call<Page>('customer members', { method: 'GET', path: `${path}/members`, query: { limit: 100 } })
+      const members = (Array.isArray(listed?.items) ? listed.items : []) as Raw[]
+      const owner = members.find(member => member.role === 'owner')
+      // A team holds an address once: a member of it already becomes the owner, anyone else takes the owner's place.
+      const held = members.find(member => sameAddress(member.email, email))
+      const member = held ?? owner
+      if (!member || held === owner) return
+      await call('customer hand-over', { method: 'PATCH', path: `${path}/members/${id(readAs('customer members', str(member.id)))}`, body: held ? { role: 'owner' } : person })
     },
-    known: async (customerId) => {
-      try {
-        await call('customer read', { method: 'GET', path: `customers/${id(customerId)}` })
-        return true
-      }
-      catch (error) {
-        if (notFound(error)) return false
-        throw error
-      }
-    },
-    deleteByEntity: async (entityId) => {
-      try {
-        await call('customer erasure', { method: 'DELETE', path: `customers/external/${id(entityId)}`, query: { anonymize: true } })
-      }
-      catch (error) {
-        // No customer under the entity's id: none was ever made, or it is gone already.
-        if (!notFound(error)) throw error
-      }
-    },
+    // Already gone is what was asked for.
+    delete: async customerId => void await orMissing(call('customer erasure', { method: 'DELETE', path: `customers/${id(customerId)}`, query: { anonymize: true } }), null),
+    known: customerId => orMissing(call('customer read', { method: 'GET', path: `customers/${id(customerId)}` }).then(() => true), false),
+    // No customer under the entity's id: none was ever made, or it is gone already.
+    deleteByEntity: async entityId => void await orMissing(call('customer erasure', { method: 'DELETE', path: `customers/external/${id(entityId)}`, query: { anonymize: true } }), null),
   }
 
   return {
@@ -252,14 +239,23 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     webhooks: {
       find: async (url) => {
         const endpoint = await endpointAt(url)
-        // Polar reveals an endpoint's secret on every read.
-        return endpoint ? { id: readAs('webhook endpoint list', str(endpoint.id)), enabled: endpoint.enabled !== false, events: strs(endpoint.events), secret: str(endpoint.secret) } : null
+        if (!endpoint) return null
+        const wanted = versioned.version()
+        return {
+          id: readAs('webhook endpoint list', str(endpoint.id)),
+          enabled: endpoint.enabled !== false,
+          events: strs(endpoint.events),
+          // Polar shows a secret only as it makes one: a read answers an empty one, and none from 2027-01 on.
+          secret: str(endpoint.secret),
+          ...(wanted && olderVersion(endpoint.api_version, wanted) ? { outdated: { from: endpoint.api_version, to: wanted } } : {}),
+        }
       },
       ensure: async (url, events) => {
         const existing = await endpointAt(url)
         const endpoint = existing
-          ? await patchEndpoint(String(existing.id), { events, enabled: true })
-          : await call<Raw>('webhook endpoint creation', { method: 'POST', path: 'webhooks/endpoints', body: { url, format: 'raw', events } })
+          // One in a later version than the adapter's was put there by hand, and stays.
+          ? await patchEndpoint(String(existing.id), { events, enabled: true, api_version: olderVersion(existing.api_version, versioned.version()) ? versioned.version() : undefined })
+          : await call<Raw>('webhook endpoint creation', { method: 'POST', path: 'webhooks/endpoints', body: { url, format: 'raw', events, api_version: versioned.version() } })
         return { id: readAs('webhook endpoint write', str(endpoint?.id)), secret: str(endpoint?.secret) }
       },
       update: async (endpointId, change) => {

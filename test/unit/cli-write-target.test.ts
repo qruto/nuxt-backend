@@ -85,7 +85,7 @@ const reached = () => vi.mocked(runConvex).mock.calls.map(([, args]) => args).fi
 
 await loadCommandTree(main)
 /** What a command needs to get as far as its write. */
-const INPUT: Readonly<Record<string, string[]>> = { 'access admit': ['ada@acme.dev'], 'env rotate': ['AUTH_SECRET'] }
+const INPUT: Readonly<Record<string, string[]>> = { 'access admit': ['ada@acme.dev'], 'backup restore': ['copy.zip.age'], 'env rotate': ['AUTH_SECRET'] }
 /** Each run that writes the dev deployment, by its command line. */
 const writers = [...COMMAND_CONTRACTS].flatMap(([path, contract]) => contract.data === null
   ? []
@@ -95,7 +95,7 @@ const writers = [...COMMAND_CONTRACTS].flatMap(([path, contract]) => contract.da
 
 describe('a command that writes the dev deployment', () => {
   it('is each of these', () => {
-    expect(writers.map(args => args.join(' ')).sort()).toEqual(['access admit ada@acme.dev', 'billing reset', 'billing resync', 'billing sync', 'doctor --fix', 'email sync', 'env push', 'env rotate AUTH_SECRET', 'upgrade'])
+    expect(writers.map(args => args.join(' ')).sort()).toEqual(['access admit ada@acme.dev', 'backup restore copy.zip.age', 'billing reset', 'billing resync', 'billing sync', 'doctor --fix', 'email sync', 'env push', 'env rotate AUTH_SECRET'])
     // The two that run until stopped hold themselves: cli-dev.test.ts, and the tools below.
     expect([...COMMAND_CONTRACTS].filter(([, contract]) => contract.data === null).map(([path]) => path).sort()).toEqual(['dev', 'mcp'])
   })
@@ -137,7 +137,7 @@ describe('an MCP tool that writes', () => {
   const tools = [...projectTools(), ...docsTools(), ...writeTools()].filter(tool => !tool.readOnly)
 
   it('is each of these', () => {
-    expect(tools.map(tool => tool.name).sort()).toEqual(['env_push', 'fix', 'upgrade'])
+    expect(tools.map(tool => tool.name).sort()).toEqual(['env_push', 'fix'])
   })
 
   describe.each(tools.map(tool => [tool.name, tool] as const))('%s', (_name, tool) => {

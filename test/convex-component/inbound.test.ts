@@ -48,8 +48,9 @@ const hooks = vi.hoisted(() => ({ onReply: vi.fn(), onWorkspaceMail: vi.fn() }))
 
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const inbound = { domain: 'in.panels.example', onReply: hooks.onReply, onWorkspaceMail: hooks.onWorkspaceMail }
+const rateLimiter = setupRateLimiter(components as never)
 /** The full setup: a receiving domain, hooks, and a support inbox that test mode holds back from. */
-const email = setupEmail(components as never, { inbound: { ...inbound, support: 'support@panels.example' } })
+const email = setupEmail(components as never, { rateLimiter, inbound: { ...inbound, support: 'support@panels.example' } })
 /** Only a contact mailbox: the copy goes there. */
 const copyOnly = setupEmail(components as never, { contact: { to: 'team@panels.example' } })
 /** A contact mailbox that is a test address: test mode lets the copy through. */
@@ -894,18 +895,7 @@ describe('what the component keeps', () => {
   })
 
   const message = (extra: Record<string, unknown> = {}) => ({
-    emailId: 'em_1', route: 'support' as const, to: 'support@panels.example', from: 'steve@example.com', subject: 'Hi', attachments: [], receivedAt: NOW, threadId: 'th', inboxEmailId: 'em_1', ...extra,
-  })
-
-  test('lists a message from before the check and the reply address were stored, as not proven', async () => {
-    await root.mutation(api.inbound.recordInbound, { message: message() })
-    await root.mutation(api.inbound.recordInbound, { message: message({ emailId: 'em_2', route: 'reply', to: 'reply-aaaaaaaaaaaaaaaa@in.panels.example' }) })
-    const rows = await root.query(api.inbound.consoleRows, {})
-    expect(rows.map(({ kind, verified, replyTo }) => ({ kind, verified, replyTo }))).toEqual(expect.arrayContaining([
-      { kind: 'support', verified: false, replyTo: null },
-      // A reply is stored only once its sender passed DMARC.
-      { kind: 'reply', verified: true, replyTo: null },
-    ]))
+    emailId: 'em_1', route: 'support' as const, to: 'support@panels.example', from: 'steve@example.com', replyTo: [], subject: 'Hi', attachments: [], receivedAt: NOW, threadId: 'th', inboxEmailId: 'em_1', ...extra,
   })
 
   test('stores a received email once for each recipient', async () => {
@@ -950,7 +940,7 @@ describe('what the component keeps', () => {
     for (let part = 0; part < 6; part++) {
       await limited.run(async (ctx) => {
         for (let n = 0; n < 50; n++) {
-          await ctx.db.insert('inboundMessages', { emailId: `em_${part}_${n}`, route: 'reply', to: 'reply-aaaaaaaaaaaaaaaa@in.panels.example', from: 'ana@example.com', subject: 'Re: a comment', text, attachments: [], receivedAt: NOW + part * 50 + n, userId, thread: 'strip:1' })
+          await ctx.db.insert('inboundMessages', { emailId: `em_${part}_${n}`, route: 'reply', to: 'reply-aaaaaaaaaaaaaaaa@in.panels.example', from: 'ana@example.com', replyTo: [], subject: 'Re: a comment', text, attachments: [], receivedAt: NOW + part * 50 + n, userId, thread: 'strip:1' })
         }
       })
     }

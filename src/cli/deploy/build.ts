@@ -1,8 +1,7 @@
 import { deployKeyType, mintsDeployKey, missingDeployKey } from '../../deployment'
 import { CommandFailure, refusal } from '../failure'
 import { execBinary, type PackageManager, runScript } from './package-manager'
-import type { DeploymentMigrations } from '../upgrade/data'
-import { generateSecret, migrationsOutcome, migrationsUnanswered, productionOrigin, type DeployBackend } from './run'
+import { generateSecret, productionOrigin, type DeployBackend, type DeployStep } from './run'
 
 // `nuxt-backend deploy --build`: the host's build command for an app that
 // starts on the host, such as the deploy template. The Convex Marketplace
@@ -12,20 +11,20 @@ import { generateSecret, migrationsOutcome, migrationsUnanswered, productionOrig
 // that env there, then runs the build command every host uses: the backend
 // first, then the app against it, with the project's own package manager.
 // A preview sells from the catalog and billing.generated.ts the push
-// carries, so it needs no step of its own for products; production runs the
-// package's data migrations on the backend it pushed, as
-// `upgrade --prod --yes` does, and fails the build only on a migration that
-// failed.
+// carries, so it needs no step of its own for products; production gets the
+// warnings on its usage.
 
 export interface BuildDeps {
   backend: Pick<DeployBackend, 'envNames' | 'setEnv'>
   /** `convex deploy` with these arguments, its output the build's; resolves with its exit code. */
   convexDeploy: (args: string[]) => Promise<number>
   env: Readonly<Record<string, string | undefined>>
+  /** The functions folder's `_generated/` when the build has none, or null: `convex deploy` builds the app before it writes the folder. */
+  missingCodegen: string | null
   /** The project's package manager: what runs the app's build and the package's CLI. */
   packageManager: PackageManager
-  /** Production's data migrations, once the push is up. Absent: not run. */
-  migrate?: () => Promise<DeploymentMigrations>
+  /** The warnings on production's usage, once the push is up. Absent: not set. */
+  usageWarnings?: () => Promise<Pick<DeployStep, 'outcome' | 'detail'>>
   print: (line: string) => void
 }
 
@@ -90,33 +89,23 @@ function shipsPreview(env: Readonly<Record<string, string | undefined>>): boolea
 /** Run as the host's build command. Resolves with the exit code the build ended with; a build that can't start throws. */
 export async function runBuild(deps: BuildDeps): Promise<number> {
   const preview = shipsPreview(deps.env)
+  if (deps.missingCodegen) {
+    throw new CommandFailure({
+      code: 'missing-codegen',
+      message: `${deps.missingCodegen}/ is not in this build, and the app imports its API from it. Commit the folder: npx nuxt-backend dev writes it, and .gitignore must not name it.`,
+    })
+  }
   if (!preview) {
     const lacking = await firstPushEnv(deps)
     if (lacking) throw new CommandFailure({ code: 'first-push-env', message: lacking })
   }
   const code = await deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
-  if (code !== 0 || preview || !deps.migrate) return code
-  return migrateProduction(deps.migrate, deps.print)
+  if (code === 0 && !preview) await warnOfUsage(deps)
+  return code
 }
 
-/**
- * Production's data migrations, after `convex deploy` pushed the backend
- * that runs them and built the app against it. The new backend is live by
- * now whatever they answer, so a failed build holds back only the app: the
- * host keeps the previous one, against the new backend. A production that
- * did not answer is a warning, then: the build passes and
- * `upgrade --prod --yes` finishes them. A migration
- * that reports it failed still fails the build, as it needs a person, and a
- * failed build is where the host shows one.
- */
-async function migrateProduction(migrate: () => Promise<DeploymentMigrations>, print: (line: string) => void): Promise<number> {
-  let outcome: ReturnType<typeof migrationsOutcome>
-  try {
-    outcome = migrationsOutcome(await migrate(), false)
-  }
-  catch (error) {
-    outcome = migrationsUnanswered(error instanceof Error ? error.message : String(error))
-  }
-  print(`[nuxt-backend] deploy --build: the data migrations${outcome.outcome === 'skipped' ? ' (warning)' : ''}: ${outcome.detail}`)
-  return outcome.outcome === 'failed' ? 1 : 0
+/** Set the warnings production lacks. Silent once it has them, and never what fails a build. */
+async function warnOfUsage({ usageWarnings, print }: BuildDeps): Promise<void> {
+  const step = await usageWarnings?.()
+  if (step && step.outcome !== 'unchanged') print(`[nuxt-backend] deploy --build: the usage warnings${step.outcome === 'skipped' ? ' (warning)' : ''}: ${step.detail}`)
 }

@@ -4,7 +4,7 @@ import { backendError } from '#hub/errors'
 import { failureOf, getBackendError, isTransient, isUnexpected, isUnworded, type BackendError } from '../../src/runtime/core/utils/backend-error'
 import { diagnostics, logOriginal } from '../../src/runtime/core/utils/diagnostics'
 
-const GENERIC = 'Something went wrong.'
+const GENERIC = 'Something went wrong. Try again in a moment.'
 const UNEXPECTED = { code: 'unavailable', data: { service: 'backend', reason: 'unexpected' } }
 
 /** What an auth call rejects with: the envelope's error as the cause (`unwrapAuth`). */

@@ -35,9 +35,9 @@ export const CAPABILITIES = {
   data: {
     title: 'Data',
     purpose: 'The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage.',
-    providers: [{ name: 'Convex', gives: 'the database, realtime queries, search and file storage' }],
+    providers: [{ name: 'Convex', gives: 'the database, realtime queries, search and file storage' }, { name: 'Cloudflare R2', gives: 'the storage bucket for files over 8 MB, when you name one' }],
     development: 'a dev deployment of your own, or a local one on this machine',
-    env: ['NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'BACKEND_ENVIRONMENT'],
+    env: ['NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'BACKEND_ENVIRONMENT', 'STORAGE_ENDPOINT', 'STORAGE_BUCKET', 'STORAGE_ACCESS_KEY_ID', 'STORAGE_SECRET_ACCESS_KEY'],
     dotenvTitle: 'Backend',
     findings: ['deployment', 'scaffold'],
     docs: '/docs/build/data',
@@ -48,7 +48,7 @@ export const CAPABILITIES = {
   jobs: {
     title: 'Jobs',
     purpose: 'Scheduled jobs, durable workflows, queued work, cached action results, migrations and the backend\'s own hourly maintenance.',
-    providers: [{ name: 'Convex', gives: 'the scheduler, and the crons, workflow, workpool, action cache and migrations components' }],
+    providers: [{ name: 'Convex', gives: 'the scheduler, and the crons and workflow components' }],
     development: 'the dev deployment\'s scheduler',
     env: [],
     findings: [],
@@ -88,7 +88,7 @@ export const CAPABILITIES = {
   },
   notifications: {
     title: 'Notifications',
-    purpose: 'An in-app inbox for every event the backend records about a person and for events of your own, live and in each person\'s language, with the unread count and marking read; the kinds that allow it by email, and as web push to each device a person allowed, under their channel choices.',
+    purpose: 'An in-app inbox for every event the backend records about a person, and for events of your own. It is live and in each person\'s language, with the unread count and marking read. The kinds that allow it also go out by email, and as web push to each device a person allowed, under their channel choices.',
     providers: [{ name: 'Web Push', gives: 'notifications on a phone or a desktop with the app closed, through the browsers\' own push services, signed and encrypted inside the deployment; no account' }],
     development: 'the same code on your dev deployment: events recorded there reach the inbox at once, and a push reaches a browser that subscribed on the dev app',
     env: ['PUSH_PUBLIC_KEY', 'PUSH_PRIVATE_KEY'],
@@ -104,10 +104,10 @@ export const CAPABILITIES = {
     providers: [
       { name: 'AI SDK', gives: 'model calls and streams, by provider/model id' },
       { name: 'Convex AI Gateway', gives: 'every provider\'s models on a paid Convex plan, billed to the team with no key, and the cost of each call' },
-      { name: 'Vercel AI Gateway', gives: 'one key for every provider\'s models, and the cost of each call; defineBackend({ ai: { gateway } }) picks between the two' },
+      { name: 'Vercel AI Gateway', gives: 'one key for every provider\'s models, and the cost of each call (`defineBackend({ ai: { gateway } })` picks between the two gateways)' },
     ],
     development: 'the models themselves, through the Convex AI Gateway or a Vercel AI Gateway key, and credits from the billing sandbox',
-    env: ['AI_GATEWAY_API_KEY', 'PROVENANCE_PRIVATE_KEY', 'PROVENANCE_CERTIFICATE', 'CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY', 'SECOND_OPINION_KEY', 'KNOWN_ABUSE_KEY'],
+    env: ['AI_GATEWAY_API_KEY', 'PROVENANCE_PRIVATE_KEY', 'PROVENANCE_CERTIFICATE', 'CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY', 'SECOND_OPINION_KEY'],
     findings: ['ai'],
     docs: '/docs/build/ai',
     devtools: 'billing',
@@ -129,8 +129,8 @@ export const CAPABILITIES = {
     title: 'Protection',
     purpose: 'Bot checks on the requests that send a sign-in code or create an account, and on the calls of your own that verifyHuman guards.',
     providers: [
-      { name: 'Vercel BotID', gives: 'an invisible bot check on the app\'s server, on Vercel' },
-      { name: 'Cloudflare Turnstile', gives: 'a challenge the browser answers wherever the app has a site key, verified through Better Auth\'s captcha plugin' },
+      { name: 'Vercel BotID', gives: 'an invisible bot check on the app\'s server on Vercel' },
+      { name: 'Cloudflare Turnstile', gives: 'a challenge in the browser once the app has a site key, verified by Better Auth\'s captcha plugin' },
     ],
     development: 'test mode: the dev server\'s bot check answers human, and the challenge provider\'s test keys',
     env: ['PROTECTION_PROOF_SECRET', 'PROTECTION_CLIENT_IP_HEADER', 'PROTECTION_CHALLENGE_SECRET_KEY', 'NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY'],
@@ -154,7 +154,7 @@ export const CAPABILITIES = {
   },
   flags: {
     title: 'Flags',
-    purpose: 'Feature flags read inside queries and mutations, targeted by account, workspace, plan or a stable percentage, and the kill switches that pause sign-ups, checkout and AI or put up a maintenance banner.',
+    purpose: 'Feature flags read inside queries and mutations, targeted by account, workspace, plan or a stable percentage. Kill switches pause sign-ups, checkout and AI, or put up a maintenance banner.',
     providers: [{ name: 'Convex', gives: 'the stored overrides, read in the same transaction as the function that asks' }],
     development: 'nothing: flags are the package\'s own code, the same in dev, tests and production',
     env: [],

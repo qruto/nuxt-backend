@@ -120,7 +120,7 @@ const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: 
 const sent = (caller: Caller) => caller.query(fn<'query'>('backend:listGifts'), { direction: 'sent' }) as Promise<Sent[] | null>
 const received = (caller: Caller) => caller.query(fn<'query'>('backend:listGifts'), { direction: 'received' }) as Promise<Received[] | null>
 const current = async (caller: Caller): Promise<Current> => ((await caller.query(fn<'query'>('backend:getBilling'), {})) as Billing | null)?.subscription ?? null
-const sweep = () => t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
+const sweep = () => t.action(internalFn('backend:runGiftSweep'), {})
 const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
 const granted = (externalId: string) => t.query(components.backend.ledger.grantedTo, { externalId })
 /** The catalog features the caller holds, its credit grants left out. */

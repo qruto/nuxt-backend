@@ -143,20 +143,20 @@ function isFailure(error: unknown): error is { code: string, data: Record<string
 
 /**
  * The labels of one packaged component's group, resolved for the person
- * reading them. Every word a packaged component or page renders comes
- * through here, and so can an app's own: a page rebuilt from the composables
- * keeps the package's copy, its overrides and its translations.
+ * reading them. Every word a packaged component or page renders is read
+ * here, and an app's own can be too. A page rebuilt from the composables
+ * therefore keeps the package's copy, its overrides and its translations.
  *
- * A page loads the English of the groups its code names: write the group
- * out, `useLabels('pricing')` or `lookup('cancelFlow.reasons.price')`, and
- * the module loads that group with the module that names it, for the
- * server's render and the browser's alike. A group named only through a
- * variable shows its keys, and development says so.
+ * A page loads the English of the groups its code names, for the server's
+ * render and the browser's alike. Write the group out,
+ * `useLabels('pricing')` or `lookup('cancelFlow.reasons.price')`, and the
+ * module loads that group with the code that names it. A group named only
+ * through a variable shows its keys, and development says so.
  *
- * Works without `@nuxtjs/i18n`. With it, a `backend.<group>.<key>` message in
- * the active locale replaces the English default (the module registers the
- * package's own messages for the app's English, Russian, German, Spanish and
- * French locales), and `locale` follows it.
+ * Works without `@nuxtjs/i18n`. With it, a `backend.<group>.<key>` message
+ * in the active locale replaces the English default, and `locale` follows
+ * it. The module registers the package's own messages for the app's English,
+ * Russian, German, Spanish and French locales.
  *
  * @example
  * ```ts

@@ -50,6 +50,8 @@ export const createCheckout: PackagedApi['createCheckout'] = /* @__PURE__ */ for
 export const createGiftCheckout: PackagedApi['createGiftCheckout'] = /* @__PURE__ */ forward('billing', 'createGiftCheckout', 'action', 'public', 'billing')
 /** `backend:createInvite`: a public mutation of access. */
 export const createInvite: PackagedApi['createInvite'] = /* @__PURE__ */ forward('access', 'createInvite', 'mutation', 'public')
+/** `backend:createInviteLink`: a public mutation of auth. */
+export const createInviteLink: PackagedApi['createInviteLink'] = /* @__PURE__ */ forward('auth', 'createInviteLink', 'mutation', 'public')
 /** `backend:createPortal`: a public action of billing, with the `billing` key. */
 export const createPortal: PackagedApi['createPortal'] = /* @__PURE__ */ forward('billing', 'createPortal', 'action', 'public', 'billing')
 /** `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. */
@@ -72,10 +74,10 @@ export const endAnnouncement: PackagedApi['endAnnouncement'] = /* @__PURE__ */ f
 export const ensureReferralCode: PackagedApi['ensureReferralCode'] = /* @__PURE__ */ forward('referrals', 'ensureReferralCode', 'mutation', 'public', 'referrals')
 /** `backend:exportAccountData`: a public action of account. */
 export const exportAccountData: PackagedApi['exportAccountData'] = /* @__PURE__ */ forward('account', 'exportAccountData', 'action', 'public')
+/** `backend:finishUpload`: a public mutation of storage. */
+export const finishUpload: PackagedApi['finishUpload'] = /* @__PURE__ */ forward('storage', 'finishUpload', 'mutation', 'public')
 /** `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. */
 export const flagCrime: PackagedApi['flagCrime'] = /* @__PURE__ */ forward('admin', 'flagCrime', 'mutation', 'public', 'admin.reports')
-/** `backend:generateUploadUrl`: a public mutation of storage. */
-export const generateUploadUrl: PackagedApi['generateUploadUrl'] = /* @__PURE__ */ forward('storage', 'generateUploadUrl', 'mutation', 'public')
 /** `backend:getAccessPhase`: a public query of access. */
 export const getAccessPhase: PackagedApi['getAccessPhase'] = /* @__PURE__ */ forward('access', 'getAccessPhase', 'query', 'public')
 /** `backend:getAccountDeletion`: a public query of account. */
@@ -136,6 +138,8 @@ export const getFeatures: PackagedApi['getFeatures'] = /* @__PURE__ */ forward('
 export const getFileUrl: PackagedApi['getFileUrl'] = /* @__PURE__ */ forward('storage', 'getFileUrl', 'query', 'public')
 /** `backend:getFlags`: a public query of flags. */
 export const getFlags: PackagedApi['getFlags'] = /* @__PURE__ */ forward('flags', 'getFlags', 'query', 'public')
+/** `backend:getInviteLink`: a public query of auth. */
+export const getInviteLink: PackagedApi['getInviteLink'] = /* @__PURE__ */ forward('auth', 'getInviteLink', 'query', 'public')
 /** `backend:getInvoiceUrl`: a public action of billing, with the `billing` key. */
 export const getInvoiceUrl: PackagedApi['getInvoiceUrl'] = /* @__PURE__ */ forward('billing', 'getInvoiceUrl', 'action', 'public', 'billing')
 /** `backend:getMemberTicket`: a public query of access, with the `access.memberTickets` key. */
@@ -172,10 +176,14 @@ export const getWaitlistStatus: PackagedApi['getWaitlistStatus'] = /* @__PURE__ 
 export const getWithdrawal: PackagedApi['getWithdrawal'] = /* @__PURE__ */ forward('billing', 'getWithdrawal', 'query', 'public', 'billing')
 /** `backend:grantConsent`: a public mutation of account. */
 export const grantConsent: PackagedApi['grantConsent'] = /* @__PURE__ */ forward('account', 'grantConsent', 'mutation', 'public')
+/** `backend:handOverCustomer`: an internal action of billing, with the `billing` key. */
+export const handOverCustomer: PackagedApi['handOverCustomer'] = /* @__PURE__ */ forward('billing', 'handOverCustomer', 'action', 'internal', 'billing')
 /** `backend:issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key. */
 export const issueMemberTicket: PackagedApi['issueMemberTicket'] = /* @__PURE__ */ forward('access', 'issueMemberTicket', 'mutation', 'public', 'access.memberTickets')
 /** `backend:joinWaitlist`: a public action of waitlist. */
 export const joinWaitlist: PackagedApi['joinWaitlist'] = /* @__PURE__ */ forward('waitlist', 'joinWaitlist', 'action', 'public')
+/** `backend:joinWorkspace`: a public mutation of auth. */
+export const joinWorkspace: PackagedApi['joinWorkspace'] = /* @__PURE__ */ forward('auth', 'joinWorkspace', 'mutation', 'public')
 /** `backend:leaveRoom`: a public mutation of presence, with the `presence` key. */
 export const leaveRoom: PackagedApi['leaveRoom'] = /* @__PURE__ */ forward('presence', 'leaveRoom', 'mutation', 'public', 'presence')
 /** `backend:leaveWaitlist`: a public mutation of waitlist. */
@@ -228,6 +236,8 @@ export const planWaitlistWave: PackagedApi['planWaitlistWave'] = /* @__PURE__ */
 export const previewAnnouncement: PackagedApi['previewAnnouncement'] = /* @__PURE__ */ forward('email', 'previewAnnouncement', 'mutation', 'public')
 /** `backend:previewEmails`: an internal query of email. */
 export const previewEmails: PackagedApi['previewEmails'] = /* @__PURE__ */ forward('email', 'previewEmails', 'query', 'internal')
+/** `backend:previewInviteLink`: a public query of auth. */
+export const previewInviteLink: PackagedApi['previewInviteLink'] = /* @__PURE__ */ forward('auth', 'previewInviteLink', 'query', 'public')
 /** `backend:publishAnnouncement`: a public mutation of email. */
 export const publishAnnouncement: PackagedApi['publishAnnouncement'] = /* @__PURE__ */ forward('email', 'publishAnnouncement', 'mutation', 'public')
 /** `backend:receiveNotice`: an internal mutation of admin, with the `admin.reports` key. */
@@ -256,6 +266,8 @@ export const resumeSubscription: PackagedApi['resumeSubscription'] = /* @__PURE_
 export const resyncEntitlements: PackagedApi['resyncEntitlements'] = /* @__PURE__ */ forward('billing', 'resyncEntitlements', 'action', 'internal', 'billing')
 /** `backend:revokeInvite`: a public mutation of access. */
 export const revokeInvite: PackagedApi['revokeInvite'] = /* @__PURE__ */ forward('access', 'revokeInvite', 'mutation', 'public')
+/** `backend:revokeInviteLink`: a public mutation of auth. */
+export const revokeInviteLink: PackagedApi['revokeInviteLink'] = /* @__PURE__ */ forward('auth', 'revokeInviteLink', 'mutation', 'public')
 /** `backend:revokeSession`: a public mutation of auth. */
 export const revokeSession: PackagedApi['revokeSession'] = /* @__PURE__ */ forward('auth', 'revokeSession', 'mutation', 'public')
 /** `backend:revokeShareLink`: a public mutation of storage. */
@@ -296,6 +308,8 @@ export const setReferralSharing: PackagedApi['setReferralSharing'] = /* @__PURE_
 export const setUserRole: PackagedApi['setUserRole'] = /* @__PURE__ */ forward('auth', 'setUserRole', 'mutation', 'internal')
 /** `backend:startFreePlan`: an internal action of billing, with the `billing` key. */
 export const startFreePlan: PackagedApi['startFreePlan'] = /* @__PURE__ */ forward('billing', 'startFreePlan', 'action', 'internal', 'billing')
+/** `backend:startUpload`: a public mutation of storage. */
+export const startUpload: PackagedApi['startUpload'] = /* @__PURE__ */ forward('storage', 'startUpload', 'mutation', 'public')
 /** `backend:submitContactMessage`: a public action of email, with the `email.contact` key. */
 export const submitContactMessage: PackagedApi['submitContactMessage'] = /* @__PURE__ */ forward('email', 'submitContactMessage', 'action', 'public', 'email.contact')
 /** `backend:subscribePush`: a public mutation of notifications. */
@@ -308,6 +322,8 @@ export const syncEmail: PackagedApi['syncEmail'] = /* @__PURE__ */ forward('emai
 export const syncEntitlements: PackagedApi['syncEntitlements'] = /* @__PURE__ */ forward('billing', 'syncEntitlements', 'action', 'public', 'billing')
 /** `backend:syncInbound`: an internal action of email. */
 export const syncInbound: PackagedApi['syncInbound'] = /* @__PURE__ */ forward('email', 'syncInbound', 'action', 'internal')
+/** `backend:transferWorkspace`: a public mutation of auth. */
+export const transferWorkspace: PackagedApi['transferWorkspace'] = /* @__PURE__ */ forward('auth', 'transferWorkspace', 'mutation', 'public')
 /** `backend:uncancelSubscription`: a public action of billing, with the `billing` key. */
 export const uncancelSubscription: PackagedApi['uncancelSubscription'] = /* @__PURE__ */ forward('billing', 'uncancelSubscription', 'action', 'public', 'billing')
 /** `backend:unsubscribeAllTopics`: a public mutation of email. */

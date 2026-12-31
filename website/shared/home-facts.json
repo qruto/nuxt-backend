@@ -6,12 +6,12 @@
     "access": 9,
     "waitlist": 10,
     "admin": 13,
-    "auth": 6,
+    "auth": 12,
     "account": 11,
     "email": 22,
     "referrals": 7,
     "events": 7,
-    "storage": 5,
+    "storage": 6,
     "ai": 3,
     "flags": 3,
     "notifications": 8,
@@ -20,10 +20,10 @@
     "webhooks": 2
   },
   "findings": {
-    "all": 120,
-    "failProduction": 29
+    "all": 119,
+    "failProduction": 28
   },
-  "taskSkills": 9,
+  "taskSkills": 8,
   "files": {
     "own": [
       "backend.ts"
@@ -60,7 +60,7 @@
     {
       "id": "dodo",
       "name": "Dodo Payments",
-      "pause": "until-resumed",
+      "pause": "until-date",
       "refunds": "partial",
       "invoices": "pdf",
       "meters": false,

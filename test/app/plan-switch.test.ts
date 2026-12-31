@@ -327,14 +327,14 @@ describe('usePlanSwitch: the confirmation', () => {
     change.open(change.targetFor('team', 'month')!)
     expect(change.applies.value).toBe('checkout')
     expect(change.preview.value).toBeNull()
-    expect(change.when.value).toBe('$29/mo from checkout on. Your gifted plan stops once you check out, and the time left on it does not carry over.')
+    expect(change.when.value).toBe('$29/mo from checkout on. Your gifted plan stops once you check out, and the time left on it doesn\'t carry over.')
     await change.confirm({ redirect: false })
     expect(backend.callsTo('backend:changePlan')).toEqual([])
     // In the currency its card shows, as the catalog prices more than one.
     expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ plan: 'team', interval: 'month', currency: 'usd' })])
   })
 
-  it('checks a gifted plan out with the address\'s campaign, as the pricing table does, and drops a refused code', async () => {
+  it('checks a gifted plan out with the address\'s campaign, as the pricing table does, and says a refused code before it goes without it', async () => {
     const backend = subscribedTo('prod_pass', { pass: { plan: 'pro', months: 3, startedAt: Date.parse('2099-01-15T00:00:00.000Z'), endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
     let refusals = 1
     backend.stub('backend:createCheckout', (args: { discountCode?: string }) => {
@@ -343,6 +343,9 @@ describe('usePlanSwitch: the confirmation', () => {
     })
     const change = await planChange({}, '/pricing?discount=FRIEND10&utm_source=newsletter')
     change.open(change.targetFor('team', 'month')!)
+    await expect(change.confirm({ redirect: false })).rejects.toThrow()
+    expect(change.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'discountCode' } })
+    expect(change.target.value).toMatchObject({ plan: 'team', interval: 'month' })
     await change.confirm({ redirect: false })
     expect(backend.callsTo('backend:createCheckout')).toEqual([
       expect.objectContaining({ plan: 'team', interval: 'month', discountCode: 'FRIEND10', utm: { source: 'newsletter' } }),

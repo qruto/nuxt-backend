@@ -5,7 +5,8 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
 import type { ReferralPreview } from '#hub/referrals'
-import { mockBackend, type MockBackend, unawaited } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
+import { unawaited } from '../helpers/unawaited'
 import type { UseReferralInviteOptions, UseReferralInviteReturn } from '../../src/runtime/billing/composables/use-referral-invite'
 import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { registerComponents } from '../helpers/register-components'
@@ -335,7 +336,7 @@ describe('the referral link\'s page', () => {
     await flushPromises()
     expect(state(used)).toBe('ignored')
     expect(part(used, 'landing-status').attributes('role')).toBe('status')
-    expect(part(used, 'landing-status').text()).toBe('This invitation could not be used, and you can go on without it.')
+    expect(part(used, 'landing-status').text()).toBe('This invitation couldn\'t be used. You can go on without it.')
     expect(part(used, 'landing-continue').exists()).toBe(true)
   })
 
@@ -347,7 +348,7 @@ describe('the referral link\'s page', () => {
     await flushPromises()
     expect(state(wrapper)).toBe('ignored')
     expect(part(wrapper, 'landing-status').attributes('role')).toBe('alert')
-    expect(part(wrapper, 'landing-status').text()).not.toBe('This invitation could not be used, and you can go on without it.')
+    expect(part(wrapper, 'landing-status').text()).not.toBe('This invitation couldn\'t be used. You can go on without it.')
   })
 
   it('claims once on its own when the sign-in it sent the visitor to returns here', async () => {

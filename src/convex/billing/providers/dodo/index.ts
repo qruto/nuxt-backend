@@ -1,9 +1,9 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { claimFor, ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs, TRIAL_CHECKOUT_MS } from '../http.js'
+import { claimFor, ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, millis, pathSegment, providerClient, providerUrl, sameUrl, str, strs, TRIAL_CHECKOUT_MS } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type CheckoutInput, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
-import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError, orMissing } from '../types.js'
 import { dodoCardUpdate, dodoEvent, inPaidCurrency, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
 import { verifyDodoSignature } from './webhook.js'
 
@@ -119,8 +119,25 @@ function refundableLine(lines: Raw | undefined): Raw | null {
   return items.reduce<Raw | null>((most, line) => Number(line?.refundable_amount ?? 0) > Number(most?.refundable_amount ?? Number.NEGATIVE_INFINITY) ? line : most, null)
 }
 
+/** How long a plan change waits between two looks at its payment, and how many times it looks: some eight seconds, which a card's answer fits in. */
+const PLAN_CHANGE_WAIT_MS = 1000
+const PLAN_CHANGE_LOOKS = 8
+/** How much earlier than this backend's clock a payment asked for just now may be dated. */
+const CLOCK_SLACK_MS = 2000
+
+/** The statuses of a payment that did not go through and will not without another try. */
+const DECLINED = new Set(['failed', 'cancelled', 'requires_payment_method'])
+
+const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
+
+/** The latest of a list's payments that is a plan change's, or none. */
+function latestPlanChange(listed: Raw | null): Raw | null {
+  const items = (Array.isArray(listed?.items) ? listed.items : []) as Array<Raw | null>
+  return items.filter(item => item?.charge_type === 'plan_change').reduce<Raw | null>((latest, item) => (millis(item?.created_at) ?? 0) > (millis(latest?.created_at) ?? 0) ? item : latest, null)
+}
+
 /** The Dodo Payments adapter. */
-export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS, onRefusal }: BillingProviderOptions, paging: { subscriptions?: number, orders?: number } = {}): BillingProvider {
+export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS, onRefusal }: BillingProviderOptions, paging: { subscriptions?: number, orders?: number, planChangeMs?: number } = {}): BillingProvider {
   const base = BASE_URLS[environment]
   const call = providerClient('dodo', base, { authorization: `Bearer ${apiKey}` }, fetchImpl, { timeoutMs, onRefusal })
   const id = pathSegment
@@ -165,6 +182,40 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     if (!itemId) throw new BillingUnsupportedError('dodo', 'refund part of this payment', 'it has no line item to refund part of: refund the whole order.')
     return { items: [{ item_id: itemId, amount }], currency: str(lines?.currency) ?? str(payment.currency) }
   }
+
+  /** The payment of a plan change asked for at `since`: by the id the change answered, else the latest one made from then on. `null` while there is none, and when it could not be read. */
+  const planChangePayment = async (subscriptionId: string, paymentId: string | null, since: number): Promise<Raw | null> => {
+    try {
+      if (paymentId) return await getPayment('plan change payment read', paymentId)
+      return latestPlanChange(await call<Raw>('plan change payment read', { method: 'GET', path: 'payments', query: { subscription_id: subscriptionId, created_at_gte: new Date(since - CLOCK_SLACK_MS).toISOString(), page_size: PAGE_SIZE } }))
+    }
+    catch {
+      // The change was accepted: a payment that can't be read says nothing against it.
+      return null
+    }
+  }
+
+  /**
+   * The subscription a plan change made at once leaves. Dodo answers that it
+   * took the request, then charges, and moves the plan once that went
+   * through: so its payment is looked at until the plan is the new one. A
+   * declined one is refused as a 402, for Dodo keeps the old plan. One that
+   * takes longer (the bank asks the customer first) answers the subscription
+   * as it is, and the delivery brings the new plan.
+   */
+  const changedPlan = async (subscriptionId: string, productId: string, paymentId: string | null, since: number): Promise<ProviderSubscription> => {
+    let subscription = await getSubscription('plan change', subscriptionId)
+    for (let look = 0; look < PLAN_CHANGE_LOOKS && subscription.productId !== productId; look++) {
+      const payment = await planChangePayment(subscriptionId, paymentId, since)
+      if (DECLINED.has(String(payment?.status))) throw new BillingHttpError('dodo', 'plan change', 402, loggableId(payment?.error_code))
+      await wait(paging.planChangeMs ?? PLAN_CHANGE_WAIT_MS)
+      subscription = await getSubscription('plan change', subscriptionId)
+    }
+    return subscription
+  }
+
+  const emailOf = (customerId: string): Promise<string | null> =>
+    orMissing(call<Raw>('customer read', { method: 'GET', path: `customers/${id(customerId)}` }).then(customer => readAs('customer read', str(customer?.email))), null)
 
   return {
     name: 'dodo',
@@ -223,15 +274,8 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         const found = items.find(customer => str((customer.metadata as Raw | undefined)?.[ENTITY_METADATA_KEY]) === entity.id)
         return found ? { id: readAs('customer search', str(found.customer_id)) } : null
       },
-      emailOf: async (customerId) => {
-        try {
-          return readAs('customer read', str((await call<Raw>('customer read', { method: 'GET', path: `customers/${id(customerId)}` }))?.email))
-        }
-        catch (error) {
-          if (error instanceof BillingHttpError && error.statusCode === 404) return null
-          throw error
-        }
-      },
+      emailOf,
+      known: async customerId => await emailOf(customerId) !== null,
       // Under the entity's own key: Dodo answers a retry with the customer the first call made.
       create: async (entity, idempotencyKey) => {
         const created = await call<Raw>('customer creation', {
@@ -266,13 +310,14 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         return paymentId ? wholeOrder('order list', paymentId) : null
       },
     }, cursor),
-    // The change answers a payment, not the subscription, which is read after it. A change for the
-    // next period is scheduled at the next billing date, which takes `full_immediately` alone: the
-    // new plan's whole price is charged there in place of the renewal. With `prevent_change` a
-    // failed charge keeps the current plan. Either one replaces a change scheduled before it.
+    // The change answers that it was taken, not the subscription, which is read after it (`changedPlan`).
+    // A change for the next period is scheduled at the next billing date, which takes `full_immediately`
+    // alone: the new plan's whole price is charged there in place of the renewal. With `prevent_change`
+    // a failed charge keeps the current plan. Either one replaces a change scheduled before it.
     changePlan: async ({ subscriptionId, productId, proration, trial }) => {
       const now = trial === undefined ? 'prorated_immediately' : trial === 'keep' ? 'do_not_bill' : 'full_immediately'
-      await call('plan change', {
+      const since = Date.now()
+      const taken = await call<Raw | null>('plan change', {
         method: 'POST',
         path: `subscriptions/${id(subscriptionId)}/change-plan`,
         body: {
@@ -283,16 +328,11 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
           cancel_scheduled_change_plan: true,
         },
       })
-      return getSubscription('plan change', subscriptionId)
+      return proration === 'immediately' ? changedPlan(subscriptionId, productId, str(taken?.payment_id), since) : getSubscription('plan change', subscriptionId)
     },
     cancelPlanChange: async (subscriptionId) => {
-      try {
-        await call('plan change cancellation', { method: 'DELETE', path: `subscriptions/${id(subscriptionId)}/change-plan/scheduled` })
-      }
-      catch (error) {
-        // 404: no change is scheduled, which is what was asked for. A subscription that is not there fails the read below.
-        if (!(error instanceof BillingHttpError) || error.statusCode !== 404) throw error
-      }
+      // 404: no change is scheduled, which is what was asked for. A subscription that is not there fails the read below.
+      await orMissing(call('plan change cancellation', { method: 'DELETE', path: `subscriptions/${id(subscriptionId)}/change-plan/scheduled` }), null)
       return getSubscription('plan change cancellation', subscriptionId)
     },
     cancelSubscription: (subscriptionId, options) => patchSubscription('cancellation', subscriptionId, {
@@ -301,12 +341,15 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     }),
     // Clearing the flag a scheduled cancellation set (run on the test host, #292).
     uncancelSubscription: subscriptionId => patchSubscription('uncancellation', subscriptionId, { cancel_at_next_billing_date: false }),
-    // `paused` and `active` are sent alone, or Dodo answers 422. A pause has no end date.
+    // At the period's end, until the date, as on Polar: Dodo keeps the subscription `active` until the
+    // period is over, and charges a new one on the date. Its other pause starts at once, which takes away
+    // days already paid for until the plan resumes. The fields of a pause are sent alone, or Dodo answers 422.
     pauseSubscription: async (subscriptionId, options) => {
-      if (options?.until !== undefined) throw new BillingUnsupportedError('dodo', 'pause a subscription until a date', 'a pause on Dodo lasts until it is resumed: leave `until` out.')
-      return patchSubscription('pause', subscriptionId, { status: 'paused' })
+      if (options?.until === undefined) throw new BillingUnsupportedError('dodo', 'pause a subscription with no date', 'pass `until`: the package pauses a plan on Dodo until a date.')
+      return patchSubscription('pause', subscriptionId, { pause_at_next_billing_date: true, resumes_at: new Date(options.until).toISOString() })
     },
-    resumeSubscription: subscriptionId => patchSubscription('resume', subscriptionId, { status: 'active' }),
+    // Only a paused subscription resumes; one still running has its pause taken back.
+    resumeSubscription: (subscriptionId, options) => patchSubscription('resume', subscriptionId, options?.scheduled ? { pause_at_next_billing_date: false } : { status: 'active' }),
     refundOrder: async ({ orderId, amount, reason, idempotencyKey }) => {
       // The whole payment without an amount; a part names the line it comes off, tax included.
       const part = amount === undefined ? undefined : await partOf(orderId, amount)
@@ -324,10 +367,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     },
     // One id, two lists: a refund's, and when Dodo has no such refund, a dispute's. A refund's payment says what its amount is a part of.
     getRefund: async (refundId) => {
-      const found = await call('refund read', { method: 'GET', path: `refunds/${id(refundId)}` }).catch((error: unknown) => {
-        if (error instanceof BillingHttpError && error.statusCode === 404) return null
-        throw error
-      })
+      const found = await orMissing(call('refund read', { method: 'GET', path: `refunds/${id(refundId)}` }), null)
       if (found !== null) {
         const refund = readAs<Refund>('refund read', readDodoRefund(found))
         return refund.orderId ? inPaidCurrency(refund, await getPayment('refund read', refund.orderId)) : refund

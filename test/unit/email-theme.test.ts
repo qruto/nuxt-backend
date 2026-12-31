@@ -3,7 +3,8 @@ import { renderEmail } from '../../src/runtime/test-utils/email'
 import { contrastRatio, DEFAULT_EMAIL_COLORS, layoutStyles, resolveEmailTheme } from '../../src/convex/email/theme'
 import { renderBlocks } from '../../src/convex/email/blocks'
 import { createEmailRenderer, withLayout } from '../../src/convex/email/templates'
-import { type EmailMessage, forceColorScheme, html } from 'nuxt-backend/email'
+import { type EmailMessage, html } from 'nuxt-backend/email'
+import { forceColorScheme } from '../../src/convex/email/scheme'
 import type { EmailTemplateOverrides } from '../../src/convex/email/templates'
 import { setupEmail } from '#hub/email'
 
@@ -186,17 +187,21 @@ describe('an email of blocks', () => {
     expect(await themed.render('gift', { recipientEmail: 'a@b.com', item: 'x', claimUrl: 'https://app.example.com/' })).toEqual({ to: 'a@b.com', subject: 'Gift', html: '<p>mine</p>', text: 'mine' })
   })
 
-  it('says what goes back for a plan withdrawn from, by what its buyer agreed to at checkout', async () => {
+  it('tells the team why a withdrawal\'s refund is theirs to send, how much, and until when', async () => {
     const themed = renderer({ theme })
-    const refund = { paid: 2900, due: 2175 as number | null, currency: 'usd', credits: { total: 100, used: 25 }, asked: true }
-    const text = async (settled: typeof refund | 'unknown' | null) => (await themed.render('withdrawalReceived', { email: 'a@b.com', plan: 'Pro', withdrawnAt: 0, subscriptionId: 'sub_1', refund: settled })).text
-    expect(await text(refund)).toContain('They used 25 of 100 credits, so $21.75 goes back.')
-    expect(await text({ ...refund, due: null, credits: { total: 0, used: 0 } })).toContain('work out the share from the days it ran')
-    const whole = await text({ ...refund, due: 2900, asked: false })
-    expect(whole).toContain('so everything goes back: $29.')
-    expect(whole).not.toContain('25 of 100')
-    expect(await text('unknown')).toContain('Otherwise, refund everything.')
-    expect(await text(null)).toContain('No payment for it is on record.')
+    const data = { email: 'a@b.com', item: 'Pro', id: 'sub_1', withdrawnAt: 0, refund: { amount: 2175, currency: 'usd' } }
+    expect((await themed.render('withdrawalRefundDue', { ...data, reason: 'partial' })).text).toContain('refunds whole orders only, and only a part of this one goes back. The amount is $21.75.\n\nSend it by January 15, 1970. The purchase at your billing provider is sub_1.')
+    expect((await themed.render('withdrawalRefundDue', { ...data, reason: 'unconfirmed' })).text).toContain('Check there first whether it went out')
+    expect((await themed.render('withdrawalRefundDue', { ...data, refund: null, reason: 'unknown' })).text).not.toContain('The amount is')
+  })
+
+  it('tells who withdrew what goes back, where the amount is certain', async () => {
+    const themed = renderer({ theme })
+    const text = async (kind: 'plan' | 'pack', refund: { amount: number, currency: string } | null) => (await themed.render('withdrawalReceipt', { email: 'a@b.com', kind, item: 'Pro', withdrawnAt: 0, refund })).text
+    expect(await text('plan', { amount: 2175, currency: 'usd' })).toContain('The plan has ended. We refund $21.75 to the original payment method within 14 days.')
+    expect(await text('pack', { amount: 500, currency: 'usd' })).toContain('have left your balance. We refund $5 to')
+    expect(await text('plan', null)).toContain('The plan has ended. Any refund due is sent')
+    expect(await text('pack', null)).toContain('have left your balance. Any refund due is sent')
   })
 
   it('confirms to a plan\'s buyer what they agreed to, and until when they may withdraw', async () => {
@@ -209,7 +214,7 @@ describe('an email of blocks', () => {
     for (const preview of await themed.previews()) {
       expect(preview.html, preview.key).toContain('background:#fff7e6')
       // A notice with nothing to press or copy (a welcome, a changed address, a kept account, a withdrawal's receipt, a code not sent to a passkey-only account, a report's receipt or outcome, an appeal's outcome) wears no accent.
-      const plain = ['welcome', 'emailChanged', 'deletionCanceled', 'reportReceived', 'noticeReceived', 'noticeDecided', 'appealDecided', 'withdrawalReceipt', 'withdrawalReceived', 'purchaseConfirmation'].includes(preview.template) || preview.key === 'otp-passkey-only'
+      const plain = ['welcome', 'emailChanged', 'deletionCanceled', 'reportReceived', 'noticeReceived', 'noticeDecided', 'appealDecided', 'withdrawalReceipt', 'withdrawalRefundDue', 'purchaseConfirmation'].includes(preview.template) || preview.key === 'otp-passkey-only'
       expect(preview.html, preview.key).toContain(plain ? 'color:#1c1620' : 'background:#d500f9')
       expect(preview.html, preview.key).toContain('font-family:&#39;Helvetica Neue&#39;')
     }

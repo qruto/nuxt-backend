@@ -1,0 +1,97 @@
+/*
+ * WorkspaceMembers's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-settings='member-list'],
+  [data-settings='invitation-list'] {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  [data-settings='member'],
+  [data-settings='invitation'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    padding: 0.55rem 0.7rem;
+    border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
+    box-shadow: var(--bk-shadow);
+    border-radius: var(--bk-radius);
+    font-size: 0.88rem;
+  }
+
+  [data-settings='member-name'] {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  [data-settings='member-email'] {
+    color: var(--bk-muted);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+
+  [data-settings='self-badge'] {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: var(--bk-tracking-label, 0.06em);
+    text-transform: uppercase;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bk-muted) 15%, transparent);
+    color: var(--bk-muted);
+  }
+
+  /* The role and the row's buttons keep together, to its far side. */
+  [data-settings='member-actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: inherit;
+    margin-inline-start: auto;
+  }
+
+  [data-settings='member-role'] {
+    color: var(--bk-muted);
+  }
+
+  [data-settings='invitations-title'] {
+    margin: 0.4rem 0 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  [data-settings='invite-form'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem;
+  }
+
+  [data-settings='label-invite'],
+  [data-settings='label-invite-role'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--bk-muted);
+  }
+
+  [data-settings='label-invite'] {
+    flex: 1 1 14rem;
+  }
+
+  [data-settings='invite'] {
+    background: var(--bk-background-accent, var(--bk-accent));
+    border-color: var(--bk-accent);
+    color: var(--bk-on-accent);
+  }
+}

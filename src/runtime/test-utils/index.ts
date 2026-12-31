@@ -5,9 +5,8 @@
  * page test, with its `reset`, and its `provides` for a plain `mount()`;
  * {@link backendVitest}, the Vitest preset that points them at it, so a
  * test needs no `vi.mock`, and lets `nuxt-backend/test` run where the
- * package is installed; {@link unawaited}, a composable's return without
- * the wait for its server read; and {@link renderEmail}, which renders an email
- * the package sends with the `email` options of your `defineBackend`. Your
+ * package is installed; and {@link renderEmail}, which renders an email the
+ * package sends with the `email` options of your `defineBackend`. Your
  * Convex functions are tested with `nuxt-backend/test` instead.
  *
  * Experimental: the mock answers the way the auth and billing flows answer
@@ -19,4 +18,3 @@
 export { backendVitest } from './vitest.js'
 export { renderEmail, type RenderEmailOptions } from './email.js'
 export { mockBackend, type MockBackend, type MockBackendOptions } from './mock.js'
-export { unawaited } from './unawaited.js'

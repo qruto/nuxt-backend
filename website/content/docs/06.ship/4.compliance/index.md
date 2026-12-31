@@ -8,10 +8,10 @@ navigation:
   icon: i-pixelarticons-university
 ---
 
-An app where people sign in, pay and create things touches seven areas of law. For each one, this section says what the law asks, what the package does, and what you must decide or do yourself.
+An app where people sign in, pay and create things touches eight areas of law. For each one, this section says what the law asks, what the package does, and what you must decide or do yourself.
 
 ::warning
-**Not legal advice.** These pages summarize primary sources as they read on 2026-10-25, and link each one. Laws differ by country and change often. Confirm what applies to your app with a lawyer before you launch.
+**Not legal advice.** These pages summarize primary sources as they read on the date each page gives, and link each one. Laws differ by country and change often. Confirm what applies to your app with a lawyer before you launch.
 ::
 
 ## Which laws reach you, and when
@@ -24,6 +24,7 @@ An app where people sign in, pay and create things touches seven areas of law. F
 | Moderation | People upload or publish content in your app | [Digital Services Act Art. 16 to 18](https://eur-lex.europa.eu/eli/reg/2022/2065/oj), the US [TAKE IT DOWN Act](https://www.congress.gov/bill/119th-congress/senate-bill/146) | [Moderation](/docs/ship/compliance/moderation) |
 | Email | You send email, above all marketing email | The mailbox providers' sender rules, [CAN-SPAM](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business), [ePrivacy Art. 13](https://eur-lex.europa.eu/eli/dir/2002/58/oj) | [Email law](/docs/ship/compliance/email-law) |
 | Subscriptions | You sell plans that renew | [Consumer Rights Directive Art. 11a](https://eur-lex.europa.eu/eli/dir/2023/2673/oj), California's [automatic renewal law](https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=17602) | [Subscriptions](/docs/ship/compliance/subscriptions) |
+| Security of installed apps | People install your app from a store or a download. An app used only in the browser is not covered | [Cyber Resilience Act](https://eur-lex.europa.eu/eli/reg/2024/2847/oj), reports since 2026-09-11, the rest from 2027-12-11 | [Cyber Resilience Act](/docs/ship/security/cyber-resilience) |
 | Minimum age | Children could sign up | [COPPA Rule](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312), [GDPR Art. 8](https://eur-lex.europa.eu/eli/reg/2016/679/oj) | [Minimum age](/docs/build/auth/accounts/consents#what-the-law-asks-about-age) |
 
 These laws are out of scope here:
@@ -31,7 +32,6 @@ These laws are out of scope here:
 - sector rules, such as those for health, finance and education
 - the UK's children's code
 - US state privacy laws other than California's
-- the Cyber Resilience Act
 - export controls
 
 ## Who answers for what
@@ -73,4 +73,5 @@ Work through these before you launch:
 5. If people upload or publish, [set up reports](/docs/ship/compliance/moderation).
 6. Before the first marketing email, read [email law](/docs/ship/compliance/email-law).
 7. Before you sell a plan that renews, read [subscription law](/docs/ship/compliance/subscriptions).
-8. Then go on to [Prepare for launch](/docs/ship#prepare-for-launch).
+8. If people will install your app from a store, read [Cyber Resilience Act](/docs/ship/security/cyber-resilience).
+9. Then go on to [Prepare for launch](/docs/ship#prepare-for-launch).

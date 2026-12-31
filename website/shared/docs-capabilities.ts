@@ -1,12 +1,11 @@
-// THE FEATURE MAP'S SECTIONS. A docs page joins the Feature map
-// (/docs/reference/feature-map) by naming its section in frontmatter, `capability:`,
-// and `pnpm docs:lookups` writes the map from every page that does: one row
-// per page, from its title, description, status and unit
-// (scripts/docs-lookups/feature-map.mjs). Nobody edits the map's rows by
-// hand, so the writers of different tabs never edit one shared list.
+// THE SECTIONS OF THE CAPABILITIES PAGE (/docs/reference/capabilities). A docs
+// page gets a row there by naming its section in frontmatter, `capability:`,
+// and `pnpm docs:lookups` writes the tables from every page that does: one row
+// per page, from its title, description and status
+// (scripts/docs-lookups/capabilities.mjs). Nobody edits the rows by hand, so the
+// writers of different tabs never edit one shared list.
 //
-// The first twelve are the capabilities of the release these docs describe
-// (/docs/reference/capabilities). The last two are not capabilities: they
+// The first twelve are the package's capabilities. The last two are not: they
 // hold what spans every capability, the pages and components, and the tools
 // you build with. content.config.ts takes `capability` from this list only.
 //
@@ -15,13 +14,13 @@
 interface DocsCapability {
   /** The frontmatter value: `capability: billing`. */
   id: string
-  /** The section's heading on the Feature map. */
+  /** The section's heading. */
   title: string
   /** The sentence under the heading: what the section holds, what powers it, and its docs home. */
   intro: string
 }
 
-/** The Feature map's sections, in its order: the twelve capabilities, then what spans them. */
+/** The sections, in order: the twelve capabilities, then what spans them. */
 export const DOCS_CAPABILITIES: readonly DocsCapability[] = [
   { id: 'auth', title: 'Auth', intro: 'Accounts, sign-in, launch access and workspaces, on Better Auth running inside your deployment ([Auth](/docs/build/auth)).' },
   { id: 'data', title: 'Data', intro: 'The realtime database, files and retention, on Convex ([Data](/docs/build/data)).' },

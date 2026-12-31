@@ -102,15 +102,24 @@ export interface BillingDomain {
      */
     startFreePlan: ReturnType<typeof internalActionGeneric>
     /**
+     * Internal: put a workspace's new owner on its customer at the
+     * provider, where the provider lets one change (Polar, Stripe). Queued
+     * by `transferWorkspace`.
+     */
+    handOverCustomer: ReturnType<typeof internalActionGeneric>
+    /**
      * Internal: read every billing entity's entitlements again from the
      * provider into the cache, as `syncEntitlements` does for the caller's
      * own: after missed webhooks, say. Without an `entityId` it queues
      * every existing entity on the free plan's queue, a page at a time, and
      * answers `{ queued, more }`; with one it reads that entity's state
-     * (`'synced'`, or `'gone'` while an erasure deletes it). An app that
-     * bills entities of its own (`billTo: 'user'` and its own
-     * `resolveEntity`) has none it can page: the sweep answers
-     * `'custom_entities'`, and each is read by its `entityId`. Run by
+     * (`'synced'`, `'gone'` while an erasure deletes it, or `'unknown'` when
+     * the provider does not know its customer, whose records stay as they
+     * are). An app that bills entities of its own (`billTo: 'user'` and its
+     * own `resolveEntity`) has none it can page: the sweep answers
+     * `'custom_entities'`, and each is read by its `entityId`. It answers
+     * `'another_account'`, and reads nothing, when the provider knows none of
+     * the customers the records link. Run by
      * `npx nuxt-backend billing resync`; exported from `backend.ts`, where
      * each page finds it by name.
      */
@@ -333,8 +342,8 @@ export interface BillingDomain {
   launch: BillingLaunch
   /**
    * Queue the catalog's free plan for one billing entity: the app's own
-   * plan, with nothing at the provider, started through the scaffold's workpool
-   * (else the scheduler) by `backend:startFreePlan`. Nothing happens for
+   * plan, with nothing at the provider, started through the backend
+   * component's queue by `backend:startFreePlan`. Nothing happens for
    * an entity that holds a plan already, or when the catalog has no free
    * plan. Every workspace (or user, with `billTo: 'user'`) the auth layer
    * makes is queued — through `backend.routes()` where the auth routes
@@ -348,7 +357,7 @@ export interface BillingDomain {
    *
    * @guarantee
    * - Runs: in the mutation or action that calls it; the start runs later, as an internal action
-   * - Delivery: through the scaffold's workpool, retried up to five attempts; without one, once through the scheduler (re-run the backfill for any it missed)
+   * - Delivery: through the backend component's queue, up to five attempts (re-run the backfill for any it missed)
    * - Order: after the entity exists; whether it holds a plan is read from the backend's own records when the start runs
    * - When it throws: only when the queue can't be written to; the caller's work is not undone by a failed start
    * - Idempotency: safe to repeat; an entity on a plan, free or paid, is left as it is
@@ -362,6 +371,14 @@ export interface BillingDomain {
    * @internal
    */
   entityCreated: (ctx: RunWriteCtx & { scheduler: Scheduler }, entity: { kind: 'workspace' | 'user', id: string, personalOf?: string }) => Promise<void>
+  /**
+   * A workspace has a new owner in place of the account `from`: queue what
+   * follows at the provider. What `defineBackend` connects to
+   * `transferWorkspace`.
+   *
+   * @internal
+   */
+  ownerChanged: (ctx: RunWriteCtx & { scheduler: Scheduler }, change: { entityId: string, from: string }) => Promise<void>
   /**
    * Why the auth layer may not delete a workspace (or, with `billTo:
    * 'user'`, an account) now, or `null`: `paid_subscription` while it holds

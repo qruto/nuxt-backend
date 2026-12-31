@@ -83,9 +83,8 @@
     padding: 0.75rem;
     border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
     border-radius: var(--bk-radius);
-    /* It floats over the page: an opaque surface. */
-    background: Canvas;
-    color: var(--bk-ink);
+    background: var(--bk-background-overlay);
+    color: var(--bk-ink-overlay);
     box-shadow: var(--bk-shadow-overlay);
   }
 

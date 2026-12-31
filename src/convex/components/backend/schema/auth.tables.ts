@@ -234,15 +234,6 @@ export const deviceTables = {
 }
 
 /**
- * The call of the app's an erasure waits on: the function's name
- * (`backend:runErasure`), and when it was scheduled. Convex keeps the
- * name a call was scheduled under, and a call to a name the app no longer
- * deploys never runs: a row that names another function than today's, or
- * none, has lost its call (`erasures.lostDeletions`, `lostPlans`).
- */
-export const vErasureTimer = v.object({ name: v.string(), setAt: v.number() })
-
-/**
  * Export and erasure (see `account.ts`). `accountErasures` holds an
  * account's or a workspace's erasure while it runs (`account.forget`): the participant it
  * is at, the workspaces it deletes and the address its email-keyed
@@ -255,13 +246,36 @@ export const vErasureTimer = v.object({ name: v.string(), setAt: v.number() })
  * until it is cancelled or the erasure removes it.
  */
 export const accountTables = {
-  /** The slugs kept from other workspaces: those given up, and the lower-case form of the ones 0.7 stored with capitals (slugs.ts). */
+  /** The slugs kept from other workspaces: those given up (slugs.ts). */
   workspaceSlugs: defineTable({
     /** Lower-cased. */
     slug: v.string(),
     /** The workspace it still leads to; absent once that is deleted, or when two lay claim to it. */
     workspaceId: v.optional(v.id('organization')),
   }).index('slug', ['slug']),
+  /**
+   * Each workspace's invite link, one at a time (workspaces.ts): whoever
+   * opens it joins as a member, until it ends, its uses run out or someone
+   * closes it, which deletes the row.
+   */
+  workspaceInviteLinks: defineTable({
+    workspaceId: v.string(),
+    /** The keyed hash of the link's token (`inviteHash`); the token itself is never stored. */
+    tokenHash: v.string(),
+    /** The owner or admin who made it: the link works while they are one. */
+    createdBy: v.string(),
+    /** What the token is derived from, with the workspace: the owner's page reads the link again without the database keeping it. */
+    createdAt: v.number(),
+    expiresAt: v.number(),
+    maxUses: v.number(),
+    /** How many people joined through it. */
+    uses: v.number(),
+  })
+    .index('workspaceId', ['workspaceId'])
+    .index('tokenHash', ['tokenHash'])
+    .index('createdBy', ['createdBy'])
+    // Maintenance: links long past their end.
+    .index('expiresAt', ['expiresAt']),
   /** The addresses an account moved away from: what was kept by one of them alone is still the account's (addresses.ts). */
   accountAddresses: defineTable({
     userId: v.string(),
@@ -327,8 +341,6 @@ export const accountTables = {
     /** The rounds of retries it has run. */
     rounds: v.number(),
     failedAt: v.number(),
-    /** The function its next round is scheduled on; absent once the rounds ran out, and in a row written before it was kept. */
-    timer: v.optional(vErasureTimer),
   })
     .index('userId', ['userId'])
     .index('email', ['email'])
@@ -368,10 +380,9 @@ export const accountTables = {
     deletesAt: v.number(),
     /** SHA-256 (hex) of the token in the "keep my account" link, which works without a sign-in. */
     tokenHash: v.string(),
-    /** The function the end of its grace period is scheduled on; absent in a row written before it was kept. */
-    timer: v.optional(vErasureTimer),
   })
     .index('userId', ['userId'])
+    .index('deletesAt', ['deletesAt'])
     .index('tokenHash', ['tokenHash']),
 }
 

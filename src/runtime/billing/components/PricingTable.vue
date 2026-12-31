@@ -13,41 +13,46 @@ import { providePricingTableContext, type PlanAction, type PricingSlotContext, t
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
- * A complete pricing table, rendered on the server: plan cards from the
- * live pricing (`usePricing`, which reads `backend:getPricing`), a monthly /
- * yearly switch with what a year saves, subscribe / switch / cancel
- * actions, credit packs compared credit for credit, a contact card, and a
- * customer-portal link. The app's copy — which plans, their blurbs and
- * features, the highlight — comes from `appConfig.backend.billing` or the
- * `plans` / `packs` props; names, prices, trials and credits always come
- * live from billing, so the page cannot drift from what checkout charges.
+ * A complete pricing table with plans, credit packs and checkout, rendered
+ * on the server. It shows plan cards, a monthly and yearly switch with what
+ * a year saves, credit packs compared credit for credit, a contact card and
+ * a customer-portal link. A person can subscribe, switch plan or cancel from
+ * it. Which plans show, and the highlight, come from
+ * `appConfig.backend.billing` or the `plans` and `packs` props. So do their
+ * blurbs and features, in place of the descriptions, limits and features of
+ * the catalog. Names, prices, trials and credits always come live from
+ * billing (`usePricing`, which reads `backend:getPricing`), so the page
+ * matches what checkout charges.
  *
- * Built from parts (`PricingPeriodSwitch`, `PricingCurrencySelect`,
- * `PricingPlanCard`, `PricingPackCard`, `PricingCancelConfirm`) that a
- * same-named component of the app's replaces; every element carries a
- * `data-pricing` attribute, and each region has its slot.
+ * It's built from the parts `PricingPeriodSwitch`, `PricingCurrencySelect`,
+ * `PricingPlanCard`, `PricingPackCard` and `PricingCancelConfirm`, and a
+ * component of yours with the same name replaces one. Every element has a
+ * `data-pricing` attribute, and each region has its slot. To write your own
+ * markup, use `usePricingTable`.
  *
- * A subscriber's switch to another plan or billing period asks first, in
- * one step: the price it moves to, when the switch happens (a yearly price
- * left for a monthly one, or a dearer price for a cheaper one, waits for the paid period's end) and how the
- * period's difference is settled (`useBilling().changeOf`), then switches,
- * whatever the provider's default. The price it states is in the
- * subscription's own currency, which the provider keeps on a switch, and a
- * plan with no price in it is offered no switch. A gifted plan's holder is asked too: their switch is
- * a checkout of the new plan, which ends the gift in its place. The address
- * picks what shows: `?interval=year` the yearly prices, `?plan=<key>`
- * the card it marks and scrolls into view. A promotion runs by the
+ * A subscriber's switch to another plan or billing period asks first, in one
+ * step, whatever the provider's default. The step says the price it moves
+ * to, when the switch happens and how the period's difference is settled
+ * (`useBilling().changeOf`). A yearly price left for a monthly one, or a
+ * dearer price for a cheaper one, waits for the paid period's end. The price
+ * is in the subscription's own currency, which the provider keeps on a
+ * switch, and a plan with no price in it is offered no switch. The holder of
+ * a gifted plan is asked too: their switch is a checkout of the new plan,
+ * which ends the gift in its place.
+ *
+ * The address picks what shows: `?interval=year` the yearly prices,
+ * `?plan=<key>` the card it marks and scrolls into view. A promotion says
+ * its real terms and end date on each price it applies to. It runs by the
  * server's clock while the page hydrates, so its window reads the same in
- * the HTML and the browser, then by the browser's from the moment the page
- * is on screen or is entered again.
+ * the HTML and the browser. From the moment the page is on screen or is
+ * entered again, it runs by the browser's.
  *
- * Signed-out visitors get a sign-in link that returns to this very address
- * (a campaign link's discount and UTM included) with the plan and interval
- * they picked, instead of checkout actions, a checkout carries the address's campaign (`useCampaign`), a
- * promotion says its real terms and end date on each price it applies to,
- * and a workspace member who manages none of its billing sees the plans and
- * packs without their buttons, with one note (`data-pricing="managed"`).
- * The logic is `usePricingTable`, so markup of your own can do the same.
+ * A signed-out visitor gets a sign-in link instead of checkout actions. The
+ * link returns to this very address (a campaign link's discount and UTM
+ * included) with the plan and interval they picked. A checkout sends the
+ * address's campaign (`useCampaign`). A workspace member who manages none of
+ * its billing sees the plans and packs without their buttons, with one note
+ * (`data-pricing="managed"`).
  */
 defineOptions({ name: 'PricingTable' })
 
@@ -63,9 +68,9 @@ const props = withDefaults(defineProps<{
   /** A heading above the table; none by default. The shipped page passes the `pricing.title` label. */
   title?: string
   /**
-   * The element the title renders as. The shipped `/pricing` page passes
-   * `'h1'` — there the table is the page; embedded in an app page it stays
-   * the `'h2'` default under the page's own heading.
+   * The element the title renders as. Use `'h1'` where the table is the
+   * whole page, as the shipped `/pricing` page does. Keep `'h2'`, the
+   * default, under a heading of the page's own.
    */
   heading?: 'h1' | 'h2'
   showPacks?: boolean
@@ -73,10 +78,10 @@ const props = withDefaults(defineProps<{
   /** Same-tab redirect checkout (billing returns here). Default `true`. */
   redirect?: boolean
   /**
-   * A public promotion of the catalog to offer, by its key (`'launch'`):
-   * each price it applies to says its terms ("20% off for 3 months, then
-   * $10/mo") and its real end date, from its start to its end, and its
-   * checkout applies it. Not shown to a paying subscriber, whose plan
+   * A public promotion of the catalog to offer, by its key (`'launch'`).
+   * Each price it applies to shows its terms ("20% off for 3 months, then
+   * $10/mo") and its real end date, and its checkout applies it. It shows
+   * from its start to its end, and never to a paying subscriber, whose plan
    * change takes no discount. Default: the campaign link's code
    * (`?discount=`), when it is a promotion's.
    */
@@ -219,6 +224,8 @@ onMounted(() => {
 const { note: formerNote, contact: formerContact } = useFormerPlanNote(billing, plan => resolvedPlans.value.find(card => card.key === plan)?.name, () => t('formerPlan'))
 const formerText = computed(() => (onSale.value && !billing.isSubscribed.value && formerNote.value?.endsAt === null ? t('formerBilled', formerNote.value.words) : null))
 const listsPacks = computed(() => onSale.value && props.showPacks && resolvedPacks.value.length > 0)
+// Who buys here, for a member who can't: the plan, and the credits where some are sold.
+const managedText = computed(() => resolvedPacks.value.length > 0 ? t('managed', { unit: unit.word(credits.unit.value ?? resolvedPacks.value[0]!.offer.credits?.unit) }) : t('managedPlan'))
 const portalText = computed(() => t(pending.value === 'portal' ? 'openingPortal' : 'portal'))
 const busy = table.isLoading
 </script>
@@ -388,7 +395,7 @@ const busy = table.isLoading
       data-pricing="managed"
       role="note"
     >
-      {{ t('managed', { unit: unit.word(credits.unit.value ?? resolvedPacks[0]?.offer.credits?.unit) }) }}
+      {{ managedText }}
     </p>
     <template v-if="listsPacks">
       <PricingDigitalConsent

@@ -1,4 +1,4 @@
-import { aiSpendLimitFinding, aiGatewayBudgetFinding, aiComponentsFinding, convexGatewayProviderInstalled, namesConvex, routesNameConvex } from './ai'
+import { aiSpendLimitFinding, aiGatewayBudgetFinding, usesConvexGateway } from './ai'
 import { billingDeploymentFindings } from '../../api-doctor'
 import type { CapabilityName } from '../../convex/core/capabilities'
 import { adminBootstrapFindings, deploymentHasAdmin } from '../../cli/admin'
@@ -9,9 +9,8 @@ import { protectionFindings } from '../../cli/protection'
 import { isLocalDeploymentId } from '../../deployment'
 import { configuredDeployment } from '../../env-push'
 import { monitoringFindings, readUsageLimits, usageAlertsFinding } from '../../monitoring'
-import { chosenGateways, chosenRoutes } from '../../named-models'
 import { deploymentRoute } from '../context'
-import { FIRST_ADMINISTRATOR, PROVIDER_SETTINGS, PUSH_DEPLOYMENT_ENV, REPAIR_FILES, RESCHEDULE_ACCOUNT_DELETIONS, RETRY_BILLING_EFFECTS, SYNC_EMAIL } from '../repairs'
+import { ERASE_OVERDUE_ACCOUNTS, FIRST_ADMINISTRATOR, PROVIDER_SETTINGS, PUSH_DEPLOYMENT_ENV, REPAIR_FILES, RETRY_BILLING_EFFECTS, SYNC_EMAIL } from '../repairs'
 import { overdueDeletionFindings, pagePathFindings } from './auth'
 import { billingCatalogFindings, failedEffectFindings, readBillingLaunch, billingProviderFindings, meterUsageReader, productionAdapter, productionBillsIn, productionCatalogCheck, unreadableDeliveryFindings } from './billing'
 import { envDefaultsFindings, functionContractFindings, scaffoldFindings } from './data'
@@ -43,7 +42,7 @@ export const CHECKS: Readonly<Record<CapabilityName, readonly DoctorCheck[]>> = 
       ? []
       : adminBootstrapFindings(await deploymentHasAdmin(context.rootDir, { prod: context.prod }), { prod: context.prod, rootDir: context.rootDir }) },
     // The accounts people asked to delete that are still there a day past their date.
-    { id: 'auth.deletions', capability: 'auth', fix: RESCHEDULE_ACCOUNT_DELETIONS, run: async context => await context.deployed() === null ? [] : overdueDeletionFindings(context.rootDir, { prod: context.prod }) },
+    { id: 'auth.deletions', capability: 'auth', fix: ERASE_OVERDUE_ACCOUNTS, run: async context => await context.deployed() === null ? [] : overdueDeletionFindings(context.rootDir, { prod: context.prod }) },
     { id: 'auth.consents', capability: 'auth', run: context => consentFindings(context.rootDir, { prod: context.prod }) },
     // Under --prod, the origin production's SITE_URL names, compared and never printed.
     { id: 'auth.site-origin', capability: 'auth', run: async (context) => {
@@ -107,7 +106,6 @@ export const CHECKS: Readonly<Record<CapabilityName, readonly DoctorCheck[]>> = 
   ],
   ai: [
     deploymentEnvCheck('ai', PUSH_DEPLOYMENT_ENV),
-    { id: 'ai.components', capability: 'ai', run: context => [aiComponentsFinding(context.rootDir)] },
     webhookRouteCheck('ai'),
     // Under --prod, what caps what model calls cost there.
     { id: 'ai.production', capability: 'ai', run: async (context) => {
@@ -138,7 +136,7 @@ export const CHECKS: Readonly<Record<CapabilityName, readonly DoctorCheck[]>> = 
     { id: 'monitoring.app', capability: 'monitoring', run: async context => monitoringFindings(context.rootDir, { env: context.env, deployed: await context.deployed(), prod: context.prod }) },
     // Production's own usage warnings: Convex emails the team; the deployment cannot read its usage itself.
     { id: 'monitoring.usage-alerts', capability: 'monitoring', run: async context => context.prod
-      ? [usageAlertsFinding(await readUsageLimits(context.rootDir), { convexGateway: convexGatewayProviderInstalled(context.rootDir) && (namesConvex(chosenGateways(context.rootDir)) || routesNameConvex(chosenRoutes(context.rootDir))) })]
+      ? [usageAlertsFinding(await readUsageLimits(context.rootDir), { convexGateway: usesConvexGateway(context.rootDir) })]
       : [] },
     liveSiteCheck('monitoring'),
   ],

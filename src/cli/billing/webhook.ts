@@ -2,7 +2,7 @@ import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../convex/billing/catalog'
 import { DODO_WEBHOOK_EVENTS } from '../../convex/billing/providers/dodo/index'
 import type { BillingProvider, WebhookEndpoint } from '../../convex/billing/providers/provider'
 import { STRIPE_WEBHOOK_EVENTS } from '../../convex/billing/providers/stripe/index'
-import type { BillingProviderName } from '../../convex/billing/providers/types'
+import { type BillingProviderName, ProviderAnswerError } from '../../convex/billing/providers/types'
 import type { SyncLogEntry } from './provider'
 
 // The webhook endpoint step of `billing sync`, the same on every provider:
@@ -26,6 +26,8 @@ export interface ProvisionedWebhook {
   secret: string | undefined
   /** Created by this run, so the secret is new. */
   created: boolean
+  /** It was there, and this run made it a new secret: the one it had verifies nothing any more. */
+  reset?: true
 }
 
 export interface WebhookStepOptions {
@@ -38,6 +40,12 @@ export interface WebhookStepOptions {
    * replace one the deployment already holds.
    */
   blocked?: string
+  /**
+   * The deployment takes the endpoint's secret: it holds none, or `--force`
+   * replaces its own. Where the provider shows a secret only as it makes one
+   * (Polar), an endpoint that exists is made a new one.
+   */
+  takesSecret?: boolean
 }
 
 /** What an endpoint the provider holds lacks of what the sync wants, in words; empty when nothing. */
@@ -46,6 +54,7 @@ function endpointChanges(found: WebhookEndpoint, events: readonly string[]): str
   return [
     ...found.enabled ? [] : ['turned off at the provider, so it receives nothing'],
     ...missing.length > 0 ? [`not subscribed to ${missing.join(', ')}`] : [],
+    ...found.outdated ? [`its payloads come in API version ${found.outdated.from}, not ${found.outdated.to}`] : [],
   ].join('; ')
 }
 
@@ -60,11 +69,24 @@ async function createEndpoint(webhooks: Webhooks, events: readonly string[], { u
   return { id: made.id, secret: made.secret ?? undefined, created: true }
 }
 
+/** A new signing secret for the endpoint; `undefined` where the provider made one and its answer does not show it, which the sync reports. */
+async function newSecret({ rotateSecret }: BillingProvider, endpointId: string): Promise<string | undefined> {
+  try {
+    return (await rotateSecret?.(endpointId))?.secret
+  }
+  catch (error) {
+    if (error instanceof ProviderAnswerError) return undefined
+    throw error
+  }
+}
+
 /**
  * The endpoint at `url`: read, then created, or turned back on and
  * subscribed to the events it misses, through the adapter. An endpoint the
  * provider holds as the sync wants it is not written, unless only a write
- * reveals its secret (Dodo). One entry goes in the log. Creem's API makes
+ * reveals its secret (Dodo), or the deployment takes a secret the provider
+ * shows only as it makes one (Polar): the endpoint is made a new one then,
+ * the last write of the run. One entry goes in the log. Creem's API makes
  * endpoints too, but its adapter does not yet: the entry says what to do.
  */
 export async function syncWebhookEndpoint(client: BillingProvider, provider: BillingProviderName, options: WebhookStepOptions, log: SyncLogEntry[]): Promise<ProvisionedWebhook | undefined> {
@@ -76,11 +98,14 @@ export async function syncWebhookEndpoint(client: BillingProvider, provider: Bil
   }
   const found = await client.webhooks.find(url)
   if (!found) return createEndpoint(client.webhooks, events, options, log)
-  const changes = endpointChanges(found, events)
+  const lacking = endpointChanges(found, events)
+  const resets = found.secret === null && options.takesSecret === true && client.rotateSecret !== undefined
+  const changes = [lacking, ...resets ? ['a new signing secret for the deployment, as the provider does not show the one it has'] : []].filter(Boolean).join('; ')
   log.push(changes
     ? { action: dryRun ? 'would-update' : 'updated', kind: 'webhook', key: url, id: found.id, note: changes }
     : { action: 'exists', kind: 'webhook', key: url, id: found.id })
   if (dryRun) return undefined
-  const written = changes || found.secret === null ? await client.webhooks.ensure(url, events) : null
+  const written = lacking || (found.secret === null && !client.rotateSecret) ? await client.webhooks.ensure(url, events) : null
+  if (resets) return { id: found.id, secret: await newSecret(client, found.id), created: false, reset: true }
   return { id: found.id, secret: written?.secret ?? found.secret ?? undefined, created: false }
 }

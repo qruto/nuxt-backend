@@ -17,6 +17,7 @@ import type * as alerts from "../alerts.js";
 import type * as announcements from "../announcements.js";
 import type * as audit from "../audit.js";
 import type * as billing from "../billing.js";
+import type * as bucket from "../bucket.js";
 import type * as consents from "../consents.js";
 import type * as costs from "../costs.js";
 import type * as crons from "../crons.js";
@@ -26,6 +27,7 @@ import type * as email from "../email.js";
 import type * as erasures from "../erasures.js";
 import type * as exports from "../exports.js";
 import type * as flags from "../flags.js";
+import type * as forward from "../forward.js";
 import type * as funnel from "../funnel.js";
 import type * as gifts from "../gifts.js";
 import type * as inbound from "../inbound.js";
@@ -35,18 +37,20 @@ import type * as ledger from "../ledger.js";
 import type * as lifecycle from "../lifecycle.js";
 import type * as lifecycleActivity from "../lifecycleActivity.js";
 import type * as maintenance from "../maintenance.js";
-import type * as migrations from "../migrations.js";
 import type * as moderation from "../moderation.js";
 import type * as monitoring from "../monitoring.js";
 import type * as notifications from "../notifications.js";
 import type * as onboarding from "../onboarding.js";
 import type * as parties from "../parties.js";
+import type * as people from "../people.js";
 import type * as pipeline from "../pipeline.js";
+import type * as planStarts from "../planStarts.js";
 import type * as posture from "../posture.js";
 import type * as preferences from "../preferences.js";
 import type * as providerPool from "../providerPool.js";
 import type * as push from "../push.js";
 import type * as quotas from "../quotas.js";
+import type * as rateLimiter_lib from "../rateLimiter/lib.js";
 import type * as records from "../records.js";
 import type * as referrals from "../referrals.js";
 import type * as reports from "../reports.js";
@@ -59,6 +63,10 @@ import type * as usage from "../usage.js";
 import type * as waitlist from "../waitlist.js";
 import type * as wake from "../wake.js";
 import type * as webhooks from "../webhooks.js";
+import type * as workflow_event from "../workflow/event.js";
+import type * as workflow_journal from "../workflow/journal.js";
+import type * as workflow_workflow from "../workflow/workflow.js";
+import type * as workspaces from "../workspaces.js";
 
 import type {
   ApiFromModules,
@@ -77,6 +85,7 @@ const fullApi: ApiFromModules<{
   announcements: typeof announcements;
   audit: typeof audit;
   billing: typeof billing;
+  bucket: typeof bucket;
   consents: typeof consents;
   costs: typeof costs;
   crons: typeof crons;
@@ -86,6 +95,7 @@ const fullApi: ApiFromModules<{
   erasures: typeof erasures;
   exports: typeof exports;
   flags: typeof flags;
+  forward: typeof forward;
   funnel: typeof funnel;
   gifts: typeof gifts;
   inbound: typeof inbound;
@@ -95,18 +105,20 @@ const fullApi: ApiFromModules<{
   lifecycle: typeof lifecycle;
   lifecycleActivity: typeof lifecycleActivity;
   maintenance: typeof maintenance;
-  migrations: typeof migrations;
   moderation: typeof moderation;
   monitoring: typeof monitoring;
   notifications: typeof notifications;
   onboarding: typeof onboarding;
   parties: typeof parties;
+  people: typeof people;
   pipeline: typeof pipeline;
+  planStarts: typeof planStarts;
   posture: typeof posture;
   preferences: typeof preferences;
   providerPool: typeof providerPool;
   push: typeof push;
   quotas: typeof quotas;
+  "rateLimiter/lib": typeof rateLimiter_lib;
   records: typeof records;
   referrals: typeof referrals;
   reports: typeof reports;
@@ -119,6 +131,10 @@ const fullApi: ApiFromModules<{
   waitlist: typeof waitlist;
   wake: typeof wake;
   webhooks: typeof webhooks;
+  "workflow/event": typeof workflow_event;
+  "workflow/journal": typeof workflow_journal;
+  "workflow/workflow": typeof workflow_workflow;
+  workspaces: typeof workspaces;
 }> = anyApi as any;
 
 /**
@@ -149,8 +165,10 @@ export const internal: FilterApi<
 
 export const components = componentsGeneric() as unknown as {
   resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
-  migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
   waitlistRank: import("@convex-dev/aggregate/_generated/component.js").ComponentApi<"waitlistRank">;
   waitlistMirror: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"waitlistMirror">;
   funnelCounts: import("@convex-dev/aggregate/_generated/component.js").ComponentApi<"funnelCounts">;
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  workflow: import("@convex-dev/workflow/_generated/component.js").ComponentApi<"workflow">;
+  planStarts: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"planStarts">;
 };

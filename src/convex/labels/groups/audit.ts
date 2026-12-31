@@ -71,6 +71,9 @@ const AUDIT_LABELS = {
       invitation_accepted: '{actor} joined {workspace} as {role}',
       member_removed: '{actor} removed {subject} from {workspace}',
       member_role_changed: '{actor} made {subject} {role} of {workspace}',
+      invite_link_created: '{actor} made an invite link to {workspace}',
+      invite_link_revoked: '{actor} closed the invite link to {workspace}',
+      transferred: '{actor} handed {workspace} over to {subject}',
     },
     admin: {
       impersonation_started: '{actor} began acting as {subject}',
@@ -158,7 +161,7 @@ const AUDIT_LABELS = {
       rewarded: '{actor} granted a referral reward',
     },
     email: {
-      bounced: '{actor} could not deliver an email to {subject}',
+      bounced: '{actor} couldn\'t deliver an email to {subject}',
       suppression_lifted: '{actor} lifted an email suppression',
     },
     webhook: {
@@ -169,8 +172,8 @@ const AUDIT_LABELS = {
       activated: '{actor} got a first result',
       data_exported: '{actor} exported the account data',
       deletion_scheduled: '{actor} asked to delete the account',
-      deletion_canceled: '{actor} kept the account, cancelling its deletion',
-      erasure_failed: '{actor} could not finish erasing a deleted account',
+      deletion_canceled: '{actor} kept the account, canceling its deletion',
+      erasure_failed: '{actor} couldn\'t finish erasing a deleted account',
     },
   },
   other: '{actor}: {type}',

@@ -3,8 +3,6 @@
   "source": "src/convex/entries/ai.ts",
   "kind": "convex",
   "exports": [
-    "DEFAULT_THRESHOLDS",
-    "MODERATION_CATEGORIES",
     "priceTokens",
     "retryable",
     "vJobEnd"
@@ -17,6 +15,9 @@
     "AiImageModel",
     "AiModel",
     "AiOptions",
+    "AiSpeechModel",
+    "AiTranscriptionModel",
+    "AiVideoModel",
     "Appeal",
     "CancelOptions",
     "Chat",
@@ -37,6 +38,7 @@
     "KnowledgeDocument",
     "KnowledgeOptions",
     "KnowledgePassage",
+    "KnownAbuseProvider",
     "MeteredActionOptions",
     "MeteredContext",
     "MeteredCost",

@@ -212,6 +212,7 @@ export const vPricing = v.object({
     startsAt: v.optional(v.string()),
     endsAt: v.optional(v.string()),
   })),
+  quotas: v.optional(v.array(v.object({ key: v.string(), description: v.string() }))),
   launched: v.optional(v.boolean()),
   capabilities: v.optional(vBillingCapabilities),
 })
@@ -338,7 +339,7 @@ export const vAdminBilling = v.object({
     userId: v.string(),
     plan: v.string(),
     at: v.number(),
-    refund: v.union(v.null(), v.object({ due: v.union(v.number(), v.null()), currency: v.string(), sent: v.boolean() })),
+    refund: v.union(v.null(), v.object({ amount: v.union(v.number(), v.null()), currency: v.string(), status: v.union(v.literal('open'), v.literal('pending'), v.literal('sent'), v.literal('none')) })),
   })),
   consents: v.array(v.object({
     entityId: v.string(),

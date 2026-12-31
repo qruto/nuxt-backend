@@ -301,7 +301,7 @@ describe('useLoginFlow', () => {
 
     client.passkey.addPasskey.mockResolvedValueOnce({ data: null, error: { message: 'User cancelled', status: 400, statusText: 'Bad Request' } })
     await expect(flow.addPasskey()).resolves.toBeUndefined()
-    expect(flow.error.value?.message).toBe('Something went wrong.')
+    expect(flow.error.value?.message).toBe('Something went wrong. Try again in a moment.')
     expect(flow.isPending.value).toBe(false)
     expect(onSuccess).not.toHaveBeenCalled()
     // The passkey ceremony runs on the already-authenticated session — no
@@ -590,8 +590,8 @@ describe('AuthForm', () => {
     client.signIn.passkey.mockResolvedValueOnce({ data: null, error: { message: 'No passkey found', status: 400, statusText: 'Bad Request' } })
     const wrapper = mount(AuthForm)
     await wrapper.find('[data-auth="passkey-sign-in"]').trigger('click')
-    await vi.waitFor(() => expect(wrapper.find('[data-auth="error"]').text()).toBe('Something went wrong.'))
-    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong.' })]])
+    await vi.waitFor(() => expect(wrapper.find('[data-auth="error"]').text()).toBe('Something went wrong. Try again in a moment.'))
+    expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong. Try again in a moment.' })]])
   })
 
   it('is busy while a ceremony runs', async () => {
@@ -834,7 +834,7 @@ describe('useLoginFlow rate limits', () => {
     flow.otp.value = '000000'
     await flow.verifyCode()
     // No catalog code: unavailable/unexpected, in the catalog's sentence rather than the auth server's.
-    expect(flow.error.value).toMatchObject({ code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' })
+    expect(flow.error.value).toMatchObject({ code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong. Try again in a moment.' })
     expect(flow.retryAfter.value).toBeNull()
     expect(flow.step.value).toBe('verify-code')
   })

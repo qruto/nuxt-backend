@@ -517,9 +517,10 @@ never see it.
 **What the hooks leave to CI.** A green push is not a promise of a green pipeline. The `test`
 job and the type checks run in CI only (`pnpm gate` runs them locally), and these need CI itself:
 `e2e`, the end-to-end tests (they build the example apps and drive them with
-Playwright, minutes, and upload a screenshot of every module page as the
-`module-page-screenshots` artifact; `pnpm qa:screenshots` takes the same set locally into
-`.qa/module-pages/`), the run of it and of the Linux leg of `test` on the Node floor `engines`
+Playwright, minutes, once each in Chromium, Firefox and WebKit, the engine of Safari, and upload a
+screenshot of every module page as the `module-page-screenshots-<browser>` artifacts;
+`pnpm qa:screenshots` takes the same set locally into `.qa/module-pages/`. `E2E_BROWSER=webkit pnpm test:e2e`
+picks the browser, after `pnpm exec playwright-core install webkit`), the run of it and of the Linux leg of `test` on the Node floor `engines`
 promises, `pack` (the tarball gate,
 real npm and pnpm consumer installs side by side, a strict-pnpm one, a Convex codegen from the
 installed copy, the consumer type check, `npm audit signatures`), `website` (the docs site's
@@ -558,57 +559,16 @@ card. `kind` says what the page is for, one of `landing`, `tutorial`, `how-to`, 
 page documenting the experimental tier of STABILITY.md also sets `status: experimental`, which
 draws the page's Experimental chip and the navigation's badge.
 
-**Pages ahead of the code.** The docs describe the whole coming release before all of it is
-built, so a page says when the code is not there yet. Two frontmatter pairs do it, each naming
-the unit of the release plan that closes the gap:
+**The feature tables are generated.** A page gets a row on [Capabilities](https://nuxt-backend.dev/docs/reference/capabilities)
+by naming its section, `capability: <id>`: one of the twelve capabilities (`auth`, `data`, `jobs`,
+`billing`, `email`, `notifications`, `ai`, `protection`, `monitoring`, `flags`, `analytics`,
+`hosting`), or `ui` and `tools` for what spans them
+([`website/shared/docs-capabilities.ts`](./website/shared/docs-capabilities.ts) holds the list, and
+`content.config.ts` takes no other value). `pnpm docs:lookups` (part of `pnpm generate`) writes the
+row from the page's `title`, `description` and `status`: set the fields, regenerate, and commit both.
+A concept gets no `capability` and stays out of the tables.
 
-- `status: planned` and `plannedBy: <UNIT>`: the feature is not built yet. The page gets an
-  unlit Planned chip and a callout first in its body ("Arrives in 0.8.0: described here so you
-  can see the whole package").
-- `status: changing` and `changedBy: <UNIT>`: the feature is built, and the page shows its API
-  as the release reshapes it (renamed, simplified, moved). The page gets an amber Changing chip
-  and a callout ("Describes the 0.8.0 API. The code still has the previous one until RENAME
-  lands").
-
-```md
----
-title: Notify users about your own events
-description: …
-kind: how-to
-capability: notifications
-status: planned
-plannedBy: NOTIFY
----
-```
-
-The chip links to the statuses of the Feature map (`/docs/reference/feature-map`). The callout is
-also what the site's search and the Markdown twin carry; the sidebar shows a badge, the twin's
-header says `Status: planned` or `Status: changing`, and the page's `llms.txt` description
-opens with its marker (`website/shared/planned.ts` holds the wording). Write the page as the
-release will ship it, with the names its unit's spec gives; where the spec leaves a name open,
-describe the capability and say the name lands with the unit. A planned page gets no
-`api` or `source` key: they lead into code that does not exist yet. The pins
-that hold a page to the code (real names, published subpaths, the experimental chip) skip both
-kinds of page; the rest of the contract applies. When the unit lands, it makes the code match
-the page and drops both fields, and the page joins the pins. A page that shows a built part and
-a planned part takes the marker of what it mostly shows, and says which part arrives with which
-unit.
-
-**The Feature map is generated.** A page joins the map by naming its section, `capability: <id>`:
-one of the twelve capabilities (`auth`, `data`, `jobs`, `billing`, `email`, `notifications`,
-`ai`, `protection`, `monitoring`, `flags`, `analytics`, `hosting`), or `ui` and `tools` for
-what spans them ([`website/shared/docs-capabilities.ts`](./website/shared/docs-capabilities.ts) holds the
-list, and `content.config.ts` takes no other value). `pnpm docs:lookups` (part of
-`pnpm generate`) writes a row per page from its `title`, `description`, `status` and unit, so
-nobody edits the map's rows and parallel writers never touch one shared list: set the fields,
-regenerate, commit the page and the map together.
-[`test/docs/planned-pages.test.ts`](./test/docs/planned-pages.test.ts) holds the rules: a unit
-of the plan exactly when a page is planned or changing, a `capability` on every planned page, no
-code keys on a planned page, and a map in step with the frontmatter. A changing page that
-documents a feature names its `capability` too; a concept gets none and stays off the map. The
-tutorial's parts name `tools`, since they are planned.
-
-The page header's keys come from two more fields, each optional: `api` (its generated reference page)
+The page header's keys come from two more fields, each optional: `api` (its generated reference page, or its section on the Composables page)
 and `source` (the repository path of its code). `related` lists the routes the aside offers next. The
 aside's last-updated date comes from git at build time; no page writes it.
 [`test/docs/page-header.test.ts`](./test/docs/page-header.test.ts) holds each of these to a real
@@ -653,7 +613,7 @@ check, and `pnpm run docs:reference:check` runs it for the reference alone.
 
 **Generated lookups.** The reference's tables (the environment variables, labels, entrypoints,
 components, backend helpers, routes, events, errors, limits, the CLI's contract lines, Diagnostics,
-the cheat sheet) and each tab landing's "What you get" are written from the code's registries by
+Capabilities) and each tab landing's "What you get" are written from the code's registries by
 `pnpm run docs:lookups` (part of `pnpm generate`). A page keeps its prose and marks where a lookup
 goes with `<!-- generated:<name> … -->` and `<!-- /generated:<name> -->`; edit the registry, never
 the text between the markers, then regenerate. `test/docs/docs-lookups.test.ts` fails while a page
@@ -665,8 +625,8 @@ module's auto-imports), which plain Node loads with `scripts/lib/ts-resolve.mjs`
 guarantees are the `@guarantee` tag on its option's doc comment.
 
 **Capabilities.** The package describes an app as capabilities (`src/convex/core/capabilities/registry.ts`): `auth`,
-`data`, `jobs`, `billing`, `email`, `ai` and `agents`. A feature that adds an env name, a
-finding group, a playground page or an agent scope gives it to exactly one capability in the same change;
+`data`, `jobs`, `billing`, `email`, `notifications`, `ai`, `protection`, `monitoring`, `flags`, `analytics` and `hosting`. A feature that adds an env name, a
+finding group or a playground page gives it to exactly one capability in the same change;
 a new part of the app adds a capability of its own, with every field of `CapabilityDefinition` filled and a
 `detect` that reads the env and doctor's findings. `test/unit/capabilities.test.ts` fails until each
 entry is complete and each name belongs to one capability, and the docs' Capabilities page
@@ -688,7 +648,7 @@ change still gets. Add a case there when a page starts promising something the c
 about this package (the docs site publishes it at `/.well-known/skills/`), and an agent follows it
 to the letter: a small core skill, `nuxt-backend`, with the ground rules, install and version
 checks and the names that don't exist, which routes each task to a task skill beside it
-(`nuxt-backend-auth`, `-billing`, `-email`, `-ai`, `-data`, `-ui`, `-ship`, `-upgrade`).
+(`nuxt-backend-auth`, `-billing`, `-email`, `-ai`, `-data`, `-ui`, `-ship`).
 [`src/guidance/skills.ts`](./src/guidance/skills.ts) names them and what of the public surface
 each covers. They follow the public API: when you rename a composable or a component, change the
 install flow or move a docs page, update the skill that covers it in the same change.
@@ -702,30 +662,25 @@ The package ships the skills too (`files` lists `skills`), so an app's agent rea
 that list names are generated: `pnpm generate` runs
 [`scripts/agent-guidance.mjs`](./scripts/agent-guidance.mjs), which writes the core's router, its
 own tasks, the wrong-name list and the API at a glance, and each task skill's tasks, between the
-`<!-- generated:… -->` markers of each `SKILL.md`; the core's `references/api.md`,
-`references/surface.json` (the public-surface manifest) and `references/renames.json`; each task
-skill's `references/api.md`; and the upgrade skill's `references/upgrade.md`. Never edit those by
-hand: change the registry they read (a docs page's `source`, `src/guidance/skills.ts`,
+`<!-- generated:… -->` markers of each `SKILL.md`; the core's `references/api.md`
+and `references/surface.json` (the public-surface manifest); and each task skill's
+`references/api.md`. Never edit those by hand: change the registry they read (a docs page's `source`, `src/guidance/skills.ts`,
 `src/guidance/wrong-names.ts`, a doc comment) and regenerate.
 [`test/docs/agent-guidance.test.ts`](./test/docs/agent-guidance.test.ts) fails on a stale file, and
 on a public name, command, doctor finding or how-to page no skill covers. Agents load a
 `SKILL.md` whole, so the core stays within 12 kB and each task skill within 20 kB
 (`agent-skill.test.ts`): lists go to `references/`.
 
-**The rename map is reference data for the names a release renamed.** While a section of the
-[Upgrade page](./website/content/docs/07.operate/9.releases/3.upgrade.md) lists the names it renamed,
-reshaped or removed, [`src/guidance/renames/`](./src/guidance/renames/index.ts) has an entry for each,
-naming the section, in the fragment of its release and domain (`0.8/billing.ts`, `0.8/auth.ts`,
-…); `pnpm generate` writes the entries to `renames.json` and `upgrade.md`. The test fails while a
-section of the page has no entry, while an entry names something its section does not, and while a
-Gone column lists a removed composable, component, factory, type or constant that no entry carries. `nuxt-backend upgrade` reads none of it: it rewrites no code, so a breaking change
-goes in the changelog and on the Upgrade page, with the edit to make, and not in a codemod. The
-entries up to 0.7.2 left with their sections: the Upgrade page at the `v0.7.2` tag keeps them.
+**Before 1.0, a breaking change is one edit.** Rename or remove the name everywhere, keep no old one
+beside it, and give the edit an app makes in the commit's body: the changelog takes it from there. No
+shim, no codemod, and no branch in the code that reads what an older version wrote.
 
-A change that needs the data an earlier release wrote changed
-adds a package migration: an entry in
-[`src/convex/core/package-migrations.ts`](./src/convex/core/package-migrations.ts) and its definition in
-the component's `migrations.ts`, which the command runs on each deployment once.
+**A change to stored data needs a migration**, from the release after 0.9.0 on. The
+package has none today. To add one: give the `backend` component a `migrations.ts` that defines it
+with [`@convex-dev/migrations`](https://www.convex.dev/components/migrations), nested in its
+`convex.config.ts`; make the schema accept both shapes for that release; and have the hourly
+maintenance pass (`maintenance.ts`) start it until it reports done, so each deployment migrates itself
+and no person runs a command. The next release drops the old shape.
 
 ## Try Everything
 
@@ -829,6 +784,8 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Strips by workspace | `/strips` | Olive, then Milo, then Fern | The owner and the member both see Acme's two strips as cards, "Two pigeons open a café" with its three panels and **Ready**, and "The office plant plots a takeover" with three empty frames and **Not ready yet**; the free user sees only "A snail enters a marathon". Opening an Acme strip's address as the free user, or an address with a mistake in it, says "No strip here". |
 | Workspaces | `/settings` | Olive, then Milo | The shell's switcher holds Acme and the owner's other workspaces, and switching changes every page. The owner sees Milo among Acme's members and can invite a sandbox address, which appears as pending; the member sees the members and manages none. |
 | Accept an invitation | `/accept-invitation` | Olive, then Lee | Invite `delivered+leaving@resend.dev` to Acme from the settings page, then open the invitation email's link (Resend's dashboard lists the sent email) signed in as the leaving user: the page names Acme, and accepting adds the account to it. |
+| Join with a link | `/join` | Olive, then Anyone | Make an invite link on Acme's settings page and open it in a private window. Signed out, the page names Acme and offers one link to sign in; after that, one button joins. Opening it again as the same account offers to open Acme. A new link stops the old one at once, which then says that it no longer works. |
+| Hand a workspace over | `/settings` | Olive, then Milo | **Make owner** beside Milo's name asks first. Olive stays on as an admin, Milo gets an email, and Acme's plan and credits stay where they are. Milo can then hand it back. |
 | First run | `/welcome` | Olive, then Fern | Panels' own first run in place of the packaged page: name, workspace and team, then "How did you hear about us?". Fern answered it already, so that question is not asked again. |
 | Profile | `/profile` | Anyone | The packaged profile page: a name change saves and shows in the shell. |
 | Passkeys and sessions | `/security` | Anyone | Passkeys to add, the device sessions with this one marked, and **Sign in with passkeys only** once a passkey is added. |

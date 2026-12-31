@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncBillingCatalog } from '../../src/cli/billing'
-import { DISCOUNT_LIMIT_API_VERSION } from '../../src/convex/billing/providers/polar/catalog'
 import type { ProviderIds } from '../../src/cli/billing/provider'
 import type { Catalog, CatalogDiscount } from '#hub/catalog'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
@@ -29,7 +28,7 @@ const welcome: CatalogDiscount = { name: 'Welcome', amountOff: { USD: 500, eur: 
 const quarter: CatalogDiscount = { name: 'Quarter', percentOff: 20, duration: { months: 3 }, products: { plans: ['pro'] } }
 
 let fake: PolarFake
-/** Answers the raw per-customer calls with this status instead of the fake, when set. */
+/** Answers the per-customer calls, the only ones about one discount here, with this status instead of the fake, when set. */
 let rawStatus: number | null
 
 beforeEach(() => {
@@ -37,7 +36,7 @@ beforeEach(() => {
   fake = createPolarFake({ baseUrl: BASE, fetcher: async () => new Response('Accepted', { status: 202 }) })
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init)
-    if (rawStatus !== null && request.headers.get('polar-version') === DISCOUNT_LIMIT_API_VERSION) return Promise.resolve(new Response('{}', { status: rawStatus }))
+    if (rawStatus !== null && /\/v1\/discounts\/[^/?]+$/.test(request.url)) return Promise.resolve(new Response('{}', { status: rawStatus }))
     return fake.handle(request)
   })
 })

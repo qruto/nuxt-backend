@@ -30,6 +30,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           chain?: boolean;
           email?: string;
+          links?: boolean;
           members?: boolean;
           tokenHash?: string;
           workspaceInvitations?: number;
@@ -40,6 +41,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             label?: string;
             member?: boolean;
             status: "valid" | "expired" | "used-up" | "revoked" | "unknown";
+            workspace?: boolean;
           };
           phase: null | string;
           ticket: null | { kind: string; label?: string };
@@ -166,6 +168,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           chain?: boolean;
           email: string;
+          links?: boolean;
           members?: boolean;
           tokenHash?: string;
           unproven?: boolean;
@@ -310,7 +313,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { graceMs: number; tokenHash: string; userId: string },
-        { deletesAt: number; requestedAt: number; timer: string | null },
+        { created: boolean; deletesAt: number; requestedAt: number },
         Name
       >;
       soleOwnerships: FunctionReference<
@@ -3323,6 +3326,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           entityId: string;
           expireAfter?: number;
           externalId: string;
+          keepFor?: number;
           meterId?: string;
           name: string;
           userId: string;
@@ -3370,6 +3374,18 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      generatedUpload: FunctionReference<
+        "mutation",
+        "internal",
+        { contentType: string; size: number },
+        {
+          headers: Record<string, string>;
+          method: "POST" | "PUT";
+          uploadId?: string;
+          url: string;
+        },
+        Name
+      >;
       getByStream: FunctionReference<
         "query",
         "internal",
@@ -3378,6 +3394,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           args: string;
           cost: number;
           createdAt: number;
+          deleteAt?: number;
           entityId: string;
           externalId: string;
           meterId?: string;
@@ -3443,6 +3460,27 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { jobId: string },
         Array<string>,
+        Name
+      >;
+      keepGeneratedUpload: FunctionReference<
+        "action",
+        "internal",
+        {
+          contentType?: string;
+          inputs: Array<string>;
+          jobId?: string;
+          manifest?: string;
+          models: Array<string>;
+          owner?: string;
+          sha256: string;
+          size: number;
+          sourceType:
+            "trainedAlgorithmicMedia" | "compositeWithTrainedAlgorithmicMedia";
+          storageId?: string;
+          uploadId?: string;
+          userId?: string;
+        },
+        string,
         Name
       >;
       keyAuthors: FunctionReference<
@@ -3837,7 +3875,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             name: string;
             userId: string;
           };
-          personal: boolean;
         },
         Name
       >;
@@ -4419,54 +4456,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
-      lost: FunctionReference<
+      overdueDeletions: FunctionReference<
         "query",
         "internal",
-        { timer: string },
-        { deletions: number; due: number; retries: number },
-        Name
-      >;
-      lostDeletions: FunctionReference<
-        "query",
-        "internal",
-        { timer: string },
-        Array<{ deletesAt: number; userId: string }>,
-        Name
-      >;
-      lostPlans: FunctionReference<
-        "query",
-        "internal",
-        { timer: string },
-        Array<{
-          deleted: Array<string>;
-          done: Array<string>;
-          email?: string;
-          failed: Array<string>;
-          failedAt: number;
-          left: Array<string>;
-          rounds: number;
-          userId?: string;
-          workspaceId?: string;
-        }>,
-        Name
-      >;
-      timeDeletion: FunctionReference<
-        "mutation",
-        "internal",
-        { timer: string; userId: string },
-        null,
-        Name
-      >;
-      timePlan: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          email?: string;
-          timer: string;
-          userId?: string;
-          workspaceId?: string;
-        },
-        null,
+        {},
+        Array<string>,
         Name
       >;
     };
@@ -5158,7 +5152,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             fromName?: string;
             inboxEmailId?: string;
             receivedAt: number;
-            replyTo?: Array<string>;
+            replyTo: Array<string>;
             route: "reply" | "workspace" | "support";
             subject: string;
             text?: string;
@@ -5661,7 +5655,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           keep?: Array<string>;
           meterId: string;
           orderId?: string;
-          paidBy?: { since: number; subscriptionId: string };
+          paidBy?: { since: number; subscriptionId: string; trialEnd?: number };
           pass?: string;
           provider?: "polar" | "stripe" | "dodo" | "creem";
           rollover: boolean;
@@ -6561,6 +6555,15 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    planStarts: {
+      enqueue: FunctionReference<
+        "mutation",
+        "internal",
+        { args: Record<string, any>; start: string },
+        null,
+        Name
+      >;
+    };
     preferences: {
       choose: FunctionReference<
         "mutation",
@@ -6810,6 +6813,34 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    rateLimiter: {
+      lib: {
+        checkRateLimit: FunctionReference<"query", "internal", any, any, Name>;
+        creditRateLimit: FunctionReference<
+          "mutation",
+          "internal",
+          any,
+          any,
+          Name
+        >;
+        enqueueUpdates: FunctionReference<
+          "mutation",
+          "internal",
+          any,
+          any,
+          Name
+        >;
+        getValue: FunctionReference<"query", "internal", any, any, Name>;
+        rateLimit: FunctionReference<"mutation", "internal", any, any, Name>;
+        resetRateLimit: FunctionReference<
+          "mutation",
+          "internal",
+          any,
+          any,
+          Name
+        >;
+      };
+    };
     records: {
       askedRefund: FunctionReference<
         "query",
@@ -6992,6 +7023,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           provider: "polar" | "stripe" | "dodo" | "creem";
         },
         null | string,
+        Name
+      >;
+      linkedCustomers: FunctionReference<
+        "query",
+        "internal",
+        { limit: number; provider: "polar" | "stripe" | "dodo" | "creem" },
+        Array<string>,
         Name
       >;
       markMirrored: FunctionReference<
@@ -7618,6 +7656,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "spam"
             | "intimate"
             | "child_abuse"
+            | "copyright"
             | "illegal"
             | "other";
           signature?: string;
@@ -7639,6 +7678,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "spam"
             | "intimate"
             | "child_abuse"
+            | "copyright"
             | "illegal"
             | "other";
           reporterId: string;
@@ -7702,6 +7742,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               | "illegal"
               | "intimate"
               | "child_abuse"
+              | "copyright"
               | "abuse"
               | "sexual"
               | "violence"
@@ -7727,6 +7768,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 | "illegal"
                 | "intimate"
                 | "child_abuse"
+                | "copyright"
                 | "abuse"
                 | "sexual"
                 | "violence"
@@ -7775,7 +7817,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       bytes: FunctionReference<
         "action",
         "internal",
-        { storageId: string },
+        { storageId: string; userId?: string },
         ArrayBuffer | null,
         Name
       >;
@@ -7806,7 +7848,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       discard: FunctionReference<
         "mutation",
         "internal",
-        { storageId: string },
+        { storageId: string; userId?: string },
         boolean,
         Name
       >;
@@ -7824,11 +7866,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
-      generateUploadUrl: FunctionReference<
+      finishUpload: FunctionReference<
         "mutation",
         "internal",
-        {},
-        string,
+        { storageId?: string; uploadId: string; userId: string },
+        string | null,
         Name
       >;
       getShare: FunctionReference<
@@ -7836,13 +7878,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { rowId: string; table: string },
         { sharedAt: number; sharedBy: string } | null,
-        Name
-      >;
-      isReady: FunctionReference<
-        "query",
-        "internal",
-        { storageId: string },
-        boolean,
         Name
       >;
       release: FunctionReference<
@@ -7880,6 +7915,25 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { contentType: string; size: number; url: string } | null,
         Name
       >;
+      signable: FunctionReference<
+        "query",
+        "internal",
+        { expires: number; storageId: string },
+        { url?: string } | null,
+        Name
+      >;
+      startUpload: FunctionReference<
+        "mutation",
+        "internal",
+        { size?: number; type?: string; userId: string },
+        {
+          headers: Record<string, string>;
+          method: "POST" | "PUT";
+          uploadId: string;
+          url: string;
+        },
+        Name
+      >;
       store: FunctionReference<
         "mutation",
         "internal",
@@ -7906,7 +7960,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       unclaimable: FunctionReference<
         "query",
         "internal",
-        { storageId: string },
+        { storageId: string; userId?: string },
         null | "missing" | "claimed",
         Name
       >;
@@ -8010,7 +8064,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             entityId: string;
             orderId?: string;
             productId: string;
-            refund?: { currency: string; due: number | null; sent: boolean };
+            refund?: {
+              amount: number | null;
+              currency: string;
+              status: "open" | "pending" | "sent" | "none";
+            };
             subscriptionId?: string;
             userId: string;
           }>;
@@ -8089,6 +8147,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
+      refundLeft: FunctionReference<
+        "mutation",
+        "internal",
+        { provider: "polar" | "stripe" | "dodo" | "creem" },
+        null,
+        Name
+      >;
       releaseOffer: FunctionReference<
         "mutation",
         "internal",
@@ -8100,16 +8165,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          currency: string;
+          period: { end: number | null; start: number };
           provider: "polar" | "stripe" | "dodo" | "creem";
           since: number;
           subscriptionId: string;
+          trial: boolean;
         },
         null | {
-          asked: boolean;
-          credits: { total: number; used: number };
           currency: string;
           due: number | null;
-          paid: number;
+          orders: Array<{ amount: number; orderId: string; whole: boolean }>;
         },
         Name
       >;
@@ -8176,8 +8242,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           at: number;
           currency: string;
           due: number | null;
+          orders: Array<{ amount: number; orderId: string; whole: boolean }>;
           productId: string;
-          whole: boolean;
         },
         Name
       >;
@@ -8535,6 +8601,150 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           type?: string;
         },
         null,
+        Name
+      >;
+    };
+    workflow: {
+      event: {
+        create: FunctionReference<"mutation", "internal", any, any, Name>;
+        send: FunctionReference<"mutation", "internal", any, any, Name>;
+      };
+      journal: {
+        load: FunctionReference<"query", "internal", any, any, Name>;
+        startSteps: FunctionReference<"mutation", "internal", any, any, Name>;
+      };
+      workflow: {
+        cancel: FunctionReference<"mutation", "internal", any, any, Name>;
+        cleanup: FunctionReference<"mutation", "internal", any, any, Name>;
+        complete: FunctionReference<"mutation", "internal", any, any, Name>;
+        create: FunctionReference<"mutation", "internal", any, any, Name>;
+        getStatus: FunctionReference<"query", "internal", any, any, Name>;
+        list: FunctionReference<"query", "internal", any, any, Name>;
+        listByName: FunctionReference<"query", "internal", any, any, Name>;
+        listSteps: FunctionReference<"query", "internal", any, any, Name>;
+        restart: FunctionReference<"mutation", "internal", any, any, Name>;
+      };
+    };
+    workspaces: {
+      get: FunctionReference<
+        "query",
+        "internal",
+        { workspaceId: string },
+        null | { id: string; logo: null | string; name: string; slug: string },
+        Name
+      >;
+      inviteLink: FunctionReference<
+        "query",
+        "internal",
+        { workspaceId: string },
+        null | {
+          createdAt: number;
+          createdBy: string;
+          expiresAt: number;
+          maxUses: number;
+          status: "valid" | "expired" | "used-up" | "revoked" | "unknown";
+          tokenHash: string;
+          uses: number;
+        },
+        Name
+      >;
+      joinByLink: FunctionReference<
+        "mutation",
+        "internal",
+        { tokenHash: string; userId: string },
+        | {
+            joined: boolean;
+            linkId: string;
+            workspace: {
+              id: string;
+              logo: null | string;
+              name: string;
+              slug: string;
+            };
+          }
+        | {
+            refused:
+              "valid" | "expired" | "used-up" | "revoked" | "unknown" | "full";
+          },
+        Name
+      >;
+      linkTarget: FunctionReference<
+        "query",
+        "internal",
+        { tokenHash: string; userId?: string },
+        null | {
+          createdBy: string;
+          member: boolean;
+          status: "valid" | "expired" | "used-up" | "revoked" | "unknown";
+          workspace: {
+            id: string;
+            logo: null | string;
+            name: string;
+            slug: string;
+          };
+        },
+        Name
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        { userId: string },
+        Array<{
+          id: string;
+          logo: null | string;
+          name: string;
+          role: string;
+          slug: string;
+        }>,
+        Name
+      >;
+      members: FunctionReference<
+        "query",
+        "internal",
+        { workspaceId: string },
+        Array<{
+          email: string;
+          image: null | string;
+          joinedAt: number;
+          name: string;
+          role: string;
+          userId: string;
+        }>,
+        Name
+      >;
+      removeInviteLink: FunctionReference<
+        "mutation",
+        "internal",
+        { workspaceId: string },
+        boolean,
+        Name
+      >;
+      replaceInviteLink: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          createdAt: number;
+          createdBy: string;
+          expiresAt: number;
+          maxUses: number;
+          tokenHash: string;
+          workspaceId: string;
+        },
+        null,
+        Name
+      >;
+      role: FunctionReference<
+        "query",
+        "internal",
+        { userId: string; workspaceId: string },
+        null | string,
+        Name
+      >;
+      transferOwnership: FunctionReference<
+        "mutation",
+        "internal",
+        { from: string; memberId: string; workspaceId: string },
+        { to: string } | { refused: "not-owner" | "not-member" },
         Name
       >;
     };

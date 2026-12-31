@@ -380,15 +380,15 @@ export interface CheckoutOptions {
   /**
    * A discount code to apply up front — a campaign link's, say. The
    * provider checks it like one the customer typed; one it refuses rejects
-   * the checkout as `invalid_input` (`discountCode`).
+   * the checkout as `invalid_input`, reason `discount_refused`.
    */
   discountCode?: string
   /**
    * A public promotion of the catalog to apply, by its key (`'launch'`): a
    * discount with a code, for a product it applies to. Any other key, or
    * one the provider no longer redeems (ended, used up), rejects the
-   * checkout as `invalid_input` (`discount`): check out again without it
-   * to sell at the regular price. Not beside `discountCode`.
+   * checkout as `invalid_input`, reason `discount_refused`: say so, then
+   * check out again without it to sell at the regular price. Not beside `discountCode`.
    */
   discount?: string
   /** Campaign attribution (a campaign link's UTM parameters), stored as `utm_*` metadata. */
@@ -467,7 +467,7 @@ export interface UseBillingReturn {
    * (`plan` names it), with no plan at all, or signed out.
    */
   subscription: ComputedRef<Subscription | null | undefined>
-  /** Every live subscription of the billing entity, or `undefined` while loading: more than one only with `multipleSubscriptions`. Ended ones and expired trials are left out. */
+  /** Every live subscription of the billing entity, or `undefined` while loading: more than one only with `multipleSubscriptions`. Ended ones are left out. */
   subscriptions: ComputedRef<Subscription[] | undefined>
   /**
    * The catalog key of the current plan (`'pro'`), the free plan's when
@@ -543,8 +543,8 @@ export interface UseBillingReturn {
   softOptIn: ComputedRef<boolean>
   /**
    * Whether the provider pauses a plan until a date (`pause({ resumesAt })`),
-   * so the billing section of `/settings` offers its pause: Polar does.
-   * Stripe Managed Payments pauses nothing, and Dodo and Creem pause only
+   * so the billing section of `/settings` offers its pause: Polar and Dodo do.
+   * Stripe Managed Payments pauses nothing, and Creem pauses only
    * until `resume()`, so it is `false` there. `true` until known.
    */
   canPause: ComputedRef<boolean>
@@ -751,16 +751,17 @@ export interface GiftOptions {
 }
 
 /**
- * Reactive billing state plus the full subscription lifecycle — checkout,
- * portal, plan change and undoing a scheduled one, cancel (with its save
- * offer) and uncancel, pause/resume — linked to your auth user. Works with no arguments via the auto-provided `api.backend`
- * namespace; pass `{ api }` to override.
+ * The person's subscription, live, with checkout, the portal and every
+ * change to the plan. It changes plan and undoes a scheduled change, cancels
+ * (with its save offer) and undoes that, and pauses and resumes. The state
+ * is linked to your auth user. It works with no arguments through the
+ * auto-provided `api.backend` namespace. Pass `{ api }` to override it.
  *
- * Follows the composable conventions: the reads never throw (a failed read
- * shows in `error`), and every action resolves or rejects with the error the
- * call threw, mirrors it into `error` and counts toward `isPending`. Lifecycle
+ * Follows the composable conventions. The reads never throw: a failed read
+ * shows in `error`. Every action resolves or rejects with the error the call
+ * threw, mirrors it into `error` and counts toward `isPending`. Lifecycle
  * reads (`status`, `cancelAtPeriodEnd`, `trialEnd`, `resumesAt`,
- * `pendingChange`, …) come off the subscription record, and an action whose
+ * `pendingChange`, …) come off the subscription record. An action whose
  * function the backend has not deployed rejects only when it is called.
  *
  * @example

@@ -21,7 +21,7 @@ import { type ApiLock, deployedFunctions, lockDifference, lockLocation, lockOf, 
 import { BACKEND_MODULE, type BackendFile, backendFileName, PACKAGED_API, readBackendFile, setsOption } from './backend-file'
 import { loadedFiles, streamFiles } from './backend-sources'
 import { runConvex } from './convex-cli'
-import { ACCESS_INVITATION_FUNCTION, CLOSE_REPORTS_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_HOOKS_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, SEND_SEQUENCE_EMAIL_FUNCTION, START_FREE_PLAN_FUNCTION, SWEEP_SEQUENCE_FUNCTION } from './convex/core/function-names'
+import { ACCESS_INVITATION_FUNCTION, CLOSE_REPORTS_FUNCTION, ERASE_ACCOUNT_FUNCTION, HAND_OVER_CUSTOMER_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_HOOKS_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, SEND_SEQUENCE_EMAIL_FUNCTION, START_FREE_PLAN_FUNCTION, SWEEP_SEQUENCE_FUNCTION } from './convex/core/function-names'
 import { deploymentFlags } from './env-push'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import type { MeterIngested } from './cli/billing/doctor'
@@ -34,6 +34,7 @@ const CALLED_BY_NAME: ReadonlyMap<string, string> = new Map([
   [START_FREE_PLAN_FUNCTION, 'the queue that starts the free plan for each billing entity runs it'],
   [RESYNC_ENTITLEMENTS_FUNCTION, '`billing resync` runs it, and it queues itself page by page'],
   [RUN_GIFT_SWEEP_FUNCTION, 'the component\'s hourly sweep wakes it to deliver gifts'],
+  [HAND_OVER_CUSTOMER_FUNCTION, 'a workspace\'s transfer queues it to put the new owner on the provider\'s customer'],
   [RUN_HOOKS_FUNCTION, 'the trail schedules it to run the app\'s `event:recorded` hook'],
   [RUN_REFERRAL_SWEEP_FUNCTION, 'the component\'s hourly sweep wakes it to pay referral rewards'],
   [ERASE_ACCOUNT_FUNCTION, 'an account erasure starts it'],
@@ -72,15 +73,15 @@ function wantedLock(file: BackendFile | null, overrides: readonly string[]): Api
 /**
  * `api-lock`: the public functions the installed package deploys through
  * `backend.ts` are the ones the committed lock lists. It fails otherwise,
- * so a version that changes the app's public API cannot pass unreviewed;
- * `upgrade` rewrites the lock, `--fix` writes it only when it is missing.
+ * so a version that changes the app's public API shows as a diff of the
+ * lock; `--fix` writes it.
  */
 function apiLockFinding(rootDir: string, file: BackendFile | null): PreflightFinding[] {
   if (!file) return []
   const { name } = lockLocation(rootDir)
   const held = readLock(rootDir)
-  if (!held) return [finding('api-lock', 'fail', `${name} is missing: it lists the public functions the star of ${file.name} deploys, so a version that adds one shows as a diff.`, 'Run: npx nuxt-backend doctor --fix (it writes the lock only when it is missing), and commit it.')]
-  if ('unreadable' in held) return [finding('api-lock', 'fail', `Could not read ${name}: ${held.unreadable}.`, 'Run: npx nuxt-backend upgrade (it rewrites the lock), and commit it.')]
+  if (!held) return [finding('api-lock', 'fail', `${name} is missing: it lists the public functions the star of ${file.name} deploys, so a version that adds one shows as a diff.`, 'Run: npx nuxt-backend doctor --fix, and commit it.')]
+  if ('unreadable' in held) return [finding('api-lock', 'fail', `Could not read ${name}: ${held.unreadable}.`, 'Run: npx nuxt-backend doctor --fix (it rewrites the lock), and commit it.')]
   const wanted = wantedLock(file, held.overrides)
   const difference = lockDifference(held, wanted)
   if (sameLock(difference)) return [finding('api-lock', 'pass', `${name} lists the ${Object.keys(wanted.functions).length} public functions this version deploys.`)]
@@ -89,7 +90,7 @@ function apiLockFinding(rootDir: string, file: BackendFile | null): PreflightFin
     ...difference.removed.length > 0 ? [`it no longer has ${listed(difference.removed)}`] : [],
     ...difference.changed.length > 0 ? [`the arguments or the return of ${listed(difference.changed)} changed`] : [],
   ]
-  return [finding('api-lock', 'fail', `The installed nuxt-backend deploys other public functions than ${name} lists: ${parts.join('; ')}.`, 'Review them, then run: npx nuxt-backend upgrade (it rewrites the lock), and commit it. `doctor --fix` writes the lock only when it is missing.')]
+  return [finding('api-lock', 'fail', `The installed nuxt-backend deploys other public functions than ${name} lists: ${parts.join('; ')}.`, 'Review them, then run: npx nuxt-backend doctor --fix (it rewrites the lock), and commit it.')]
 }
 
 /** What `backend.ts` exports under packaged names, and the names its whole re-exports share. */
@@ -367,24 +368,6 @@ async function heldSweeps(rootDir: string, prod: boolean): Promise<string[] | nu
   catch {
     return null
   }
-}
-
-/** One of the component's sweeps, by what it delivers. */
-export type SweepName = typeof SWEEPS[number]['what']
-
-/**
- * The sweeps whose handle the component holds, each with the app's function
- * it wakes: what `upgrade` registers again, since the handle kept may name
- * a function an earlier release deployed. One whose domain `backend.ts`
- * leaves out is `billing-sweep-handle`'s to report, and not among them.
- */
-export async function liveSweeps(rootDir: string, prod: boolean): Promise<Array<{ name: SweepName, fn: string }>> {
-  const held = await heldSweeps(rootDir, prod) ?? []
-  if (held.length === 0) return []
-  const read = await readBackendFile(rootDir)
-  const file = read && !('unreadable' in read) ? read : null
-  return SWEEPS.filter(sweep => held.includes(sweep.table) && setsOption(file, sweep.needs) !== false)
-    .map(sweep => ({ name: sweep.what, fn: `${BACKEND_MODULE}:${sweep.wakes.slice(sweep.wakes.indexOf(':') + 1)}` }))
 }
 
 /**

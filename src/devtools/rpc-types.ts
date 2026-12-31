@@ -143,14 +143,12 @@ export interface DevtoolsCatalogSummary {
   synced: string[]
 }
 
-/** One component: the import it mounts from, and whether the app's `convex.config.ts` mounts it. */
+/** One component the backend needs or the app mounts: the import it mounts from, and whether `convex.config.ts` mounts it. */
 export interface DevtoolsMount {
   /** The component's name, `crons` for `@convex-dev/crons/convex.config`. */
   name: string
   from: string
   mounted: boolean
-  /** The scaffold mounts it (as opposed to one the app added). */
-  scaffold: boolean
 }
 
 /** One maintenance task's latest pass, as the backend component's `maintenance.status` reports it. */
@@ -168,7 +166,7 @@ export interface DevtoolsMaintenanceTask {
 
 /**
  * The backend's wiring and upkeep: the mounts, read from the app's
- * `convex.config.ts` against the managed one, and the component's
+ * `convex.config.ts`, and the component's
  * maintenance, read from a dev deployment with the Convex CLI.
  */
 export interface DevtoolsBackendHealth {

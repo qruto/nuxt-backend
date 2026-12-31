@@ -4,7 +4,6 @@ import type { Catalog, CatalogInterval } from '../catalog.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 import type { CallerRule } from '../../core/policy.js'
-import type { Workpool } from '@convex-dev/workpool'
 import type { Email } from '../../email/index.js'
 import type { EmailPreferences } from '../../email/preferences/index.js'
 import type { BillingAudit } from '../activity.js'
@@ -41,19 +40,17 @@ export interface SaveOfferTerms {
  *
  * - `backend` — the package's all-in-one component: `billing` is the reactive
  *   entitlement cache, `gifts` the gift-purchase records, `email` (optional)
- *   delivers gift notifications, and `adapter` reads the workspace members
- *   and the roles every call is checked against, fresh.
- * - `workpool` — the queue the scaffold mounts: the free plan starts for
- *   each new billing entity through it, a few provider requests at a time.
+ *   delivers gift notifications, `adapter` reads the workspace members and
+ *   the roles every call is checked against, fresh, and `planStarts` is the
+ *   queue the free plan starts through.
  */
 export interface BillingComponents {
-  /**
-   * The workpool component the scaffold mounts. The free plan is started
-   * through it, so a wave of sign-ups queues its provider requests and
-   * retries a refused one; without it, through the scheduler.
-   */
-  workpool?: ConstructorParameters<typeof Workpool>[0]
   backend: {
+    /**
+     * The queue the free plan starts through: a wave of sign-ups makes a few
+     * provider requests at a time, and a refused one is retried.
+     */
+    planStarts: { enqueue: unknown }
     /**
      * The auth tables' adapter: a member's role and an account's role are
      * read through `findOne`; the free plan's backfill pages the workspaces
@@ -188,13 +185,14 @@ export interface BillingComponents {
       markOnce: FunctionReference<'mutation', 'internal', { key: string, every?: number }, boolean>
       recordWithdrawal: FunctionReference<'mutation', 'internal', { entityId: string, subscriptionId: string, userId: string, productId: string, at: number }, boolean>
       dropWithdrawal: FunctionReference<'mutation', 'internal', { subscriptionId: string }, null>
-      settleWithdrawal: FunctionReference<'mutation', 'internal', { provider: BillingProviderName, subscriptionId: string, since: number }, { paid: number, due: number | null, currency: string, credits: { total: number, used: number }, asked: boolean } | null>
+      settleWithdrawal: FunctionReference<'mutation', 'internal', { provider: BillingProviderName, subscriptionId: string, since: number, period: { start: number, end: number | null }, currency: string, trial: boolean }, { due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
+      refundLeft: FunctionReference<'mutation', 'internal', { provider: BillingProviderName }, null>
       withdrawablePacks: FunctionReference<'query', 'internal', { entityId: string, provider: BillingProviderName, orderId?: string }, Array<{ orderId: string, productId: string | null, paidAt: number, currency: string, metadata: Record<string, string>, credits: { total: number, unused: number }, dueAtOnce: number | null, due: number | null }>>
-      withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, due: number | null, currency: string, whole: boolean } | null>
+      withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
       withdrawalOf: FunctionReference<'query', 'internal', { subscriptionId: string }, { at: number, userId: string } | null>
       lifecycleConsole: FunctionReference<'query', 'internal', { entityId?: string }, {
         saveOffers: Array<{ id: string, entityId: string, subscriptionId: string, reason: string, offer: SaveOfferTerms, madeAt: number, acceptedAt?: number }>
-        withdrawals: Array<{ entityId: string, subscriptionId?: string, orderId?: string, userId: string, productId: string, at: number, refund?: { due: number | null, currency: string, sent: boolean } }>
+        withdrawals: Array<{ entityId: string, subscriptionId?: string, orderId?: string, userId: string, productId: string, at: number, refund?: { amount: number | null, currency: string, status: 'open' | 'pending' | 'sent' | 'none' } }>
         consents: Array<{ entityId: string, subscriptionId?: string, productId: string, amount: number, currency: string, interval: string, intervalCount: number, termsVersion?: string, startConsent?: string, userId?: string, consentedAt: number }>
       }>
     }
@@ -237,7 +235,6 @@ export interface BillingComponents {
  */
 export interface EntityProfile {
   name: string
-  personal: boolean
   owner: { userId: string, email: string, name: string, emailVerified: boolean } | null
   ownedEntityIds: string[]
 }
@@ -439,10 +436,10 @@ export interface SetupBillingConfig {
   adminUserIds?: readonly string[]
   /**
    * Decide who may receive a gift, before `createGiftCheckout` opens the
-   * purchaser's checkout — only addresses on your own domain, say, or only
-   * sandbox addresses on a public demo. It adds to the package's own rules,
-   * which always hold: no gift to the purchaser's own address, an earlier
-   * paid order of the purchaser's first, and `billing.giftLimit`.
+   * purchaser's checkout. For example, allow only addresses on your own domain,
+   * or only sandbox addresses on a public demo. It adds to the package's own
+   * rules, which always hold: no gift to the purchaser's own address, an
+   * earlier paid order of the purchaser's first, and `billing.giftLimit`.
    * Return `true` to allow, or a refusal whose `message` `createGiftCheckout`
    * throws as a `ConvexError`, so it reaches the purchaser even where
    * production redacts other errors (default: "This address can't receive

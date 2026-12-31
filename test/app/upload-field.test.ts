@@ -9,9 +9,9 @@ import { useShareLink } from '../../src/runtime/data/composables/use-share-link'
 import { type UseUploadFieldReturn, useUploadField } from '../../src/runtime/data/composables/use-upload-field'
 
 // <UploadField> and useShareLink over the backend mock, the way an app tests
-// a page with an upload or a share button: the upload goes to the URL
-// `generateUploadUrl` mints (the browser's request faked here), then to the
-// app's claim, and v-model is set only once the claim went through.
+// a page with an upload or a share button: the upload goes where
+// `startUpload` says (the browser's request faked here), is finished, then
+// goes to the app's claim, and v-model is set only once the claim went through.
 
 let backend: MockBackend
 
@@ -44,7 +44,7 @@ class FakeUpload {
     queueMicrotask(() => {
       this.upload.onprogress?.({ lengthComputable: true, loaded: 5, total: 10 })
       this.status = 200
-      this.responseText = JSON.stringify({ storageId: 'kg2upload' })
+      this.responseText = JSON.stringify({ storageId: 'kg2sent' })
       this.onload?.()
     })
   }
@@ -66,7 +66,8 @@ beforeEach(() => {
   FakeUpload.sent = []
   vi.stubGlobal('XMLHttpRequest', FakeUpload)
   backend = mockBackend({ user: {} })
-  backend.stub('backend:generateUploadUrl', () => 'https://happy-otter-123.convex.cloud/api/storage/upload?token=t')
+  backend.stub('backend:startUpload', () => ({ uploadId: 'upload-1', url: 'https://happy-otter-123.convex.cloud/api/storage/upload?token=t', method: 'POST', headers: { 'Content-Type': 'image/jpeg' } }))
+  backend.stub('backend:finishUpload', () => 'kg2upload')
 })
 
 afterEach(() => {
@@ -85,6 +86,8 @@ describe('<UploadField>, on the backend mock', () => {
     // The keyboard path: a button named by the field's label and its own words.
     expect(field.find('button[data-upload="choose"]').text()).toBe('Choose a file')
     await choose(field, photo())
+    expect(backend.callsTo('backend:startUpload')).toEqual([{ size: 3, type: 'image/jpeg' }])
+    expect(backend.callsTo('backend:finishUpload')).toEqual([{ uploadId: 'upload-1', storageId: 'kg2sent' }])
     expect(claim).toHaveBeenCalledWith('kg2upload')
     expect(value.value).toBe('kg2upload')
     expect(field.find('[data-upload="field"]').attributes('data-state')).toBe('done')
@@ -212,7 +215,7 @@ describe('<UploadField>, on the backend mock', () => {
     await choose(refusing, photo())
     expect(refusing.find('[data-upload="field"]').attributes('data-state')).toBe('refused')
     expect(refusing.find('[role="alert"]').text()).toBe('That type of file isn\'t accepted. Pick another one.')
-    expect(backend.callsTo('backend:generateUploadUrl')).toHaveLength(1)
+    expect(backend.callsTo('backend:startUpload')).toHaveLength(1)
   })
 
   it('cancels an upload in flight and says so', async () => {

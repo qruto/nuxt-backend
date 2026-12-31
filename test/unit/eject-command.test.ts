@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ejectCommand, packagedSource } from '../../src/cli/eject'
+import { packagedSource } from '../../src/cli/eject'
+import { ejectCommand } from '../../src/cli/eject-command'
 import { packageVersion } from '../../src/dirs'
 import type { Envelope } from '../../src/cli/contract'
 
 // `nuxt-backend eject` at the terminal: what it prints, where, and its exit
-// codes, against a real app directory; and where `upgrade` reads the
+// codes, against a real app directory; and where `--diff` reads the
 // packaged source of an older version from. cli-eject.test.ts holds what
 // the copies contain.
 
@@ -73,6 +74,23 @@ describe('nuxt-backend eject, the command', () => {
     expect(JSON.parse(stdout.join('\n')).data).toEqual({ target: 'page:pricing', version, written: ['app/pages/pricing.vue'] })
   })
 
+  it('--diff says when every copy is of the installed version, and names a copy whose part is no longer shipped', async () => {
+    await run('PricingPlanCard')
+    stdout = []
+    await run('--diff')
+    expect(stdout.join('\n')).toBe('No ejected file names another version than the installed one.')
+
+    const file = join(root, 'app/components/PricingPlanCard.vue')
+    const ejected = readFileSync(file, 'utf8').replace(`PricingPlanCard@${version}`, 'RetiredCard@0.1.0')
+    writeFileSync(file, ejected)
+    stdout = []
+    await run('--diff')
+    expect(stdout.join('\n')).toMatch(/RetiredCard\s+0\.1\.0 → \S+\s+no longer shipped/)
+    await run('--diff', 'PricingTable', '--json')
+    expect(JSON.parse(stdout.at(-1)!).data).toEqual([])
+    expect(readFileSync(file, 'utf8')).toBe(ejected)
+  })
+
   it('names the line to add by hand when backend.ts has a shape it does not edit', async () => {
     writeFileSync(join(root, 'backend/backend.ts'), 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\nconst options = { ...config }\nexport const backend = defineBackend(options)\n')
     await run('email:invite')
@@ -103,7 +121,7 @@ describe('nuxt-backend eject, the command', () => {
   })
 })
 
-describe('the packaged source upgrade diffs against', () => {
+describe('the packaged source eject --diff compares against', () => {
   const path = 'src/runtime/pages/pricing.vue'
 
   it('is the installed package\'s own file at the installed version, with no download', async () => {

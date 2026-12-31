@@ -2,7 +2,7 @@ import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { tryUseNuxtApp, useRuntimeConfig } from '#imports'
 
 /** A ready-made page, by its key under the `pages` module option. */
-export type BackendPageKey = 'acceptInvitation' | 'accessibility' | 'admin' | 'gifts' | 'invite' | 'keepAccount' | 'login' | 'pricing' | 'privacy' | 'profile' | 'report' | 'referral' | 'security' | 'settings' | 'subprocessors' | 'terms' | 'unsubscribe' | 'waitlist' | 'welcome'
+export type BackendPageKey = 'acceptInvitation' | 'accessibility' | 'admin' | 'gifts' | 'invite' | 'join' | 'keepAccount' | 'login' | 'pricing' | 'privacy' | 'profile' | 'report' | 'referral' | 'security' | 'settings' | 'subprocessors' | 'terms' | 'unsubscribe' | 'waitlist' | 'welcome'
 
 /**
  * Where each ready-made page mounts unless the `pages` module option moves
@@ -18,6 +18,7 @@ export const DEFAULT_PAGE_PATHS = {
   admin: '/admin',
   gifts: '/gifts',
   invite: '/invite',
+  join: '/join',
   keepAccount: '/account/keep',
   login: '/login',
   pricing: '/pricing',
@@ -35,12 +36,12 @@ export const DEFAULT_PAGE_PATHS = {
 } satisfies Record<BackendPageKey, string>
 
 /**
- * Where a ready-made page lives, for a link to it: the path the module
- * mounted it at (the `pages` module option, else its default), in the
- * active locale when the app uses `@nuxtjs/i18n` (through its
- * `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy).
- * Reactive: it follows a locale switch. `null` for a page turned off
- * (`pages.<key>: false`): a link to it has nowhere to go.
+ * The path a ready-made page is mounted at, for a link to it. That is the
+ * path of the `pages` module option, else the page's default. With
+ * `@nuxtjs/i18n` it is in the active locale, through the app's `localePath`,
+ * so `/pricing` reads `/fr/pricing` under a prefix strategy. It is reactive,
+ * and follows a locale switch. For a page turned off (`pages.<key>: false`)
+ * it is `null`, because a link to it has nowhere to go.
  *
  * @example
  * ```ts

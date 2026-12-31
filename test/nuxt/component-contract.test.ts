@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, h, nextTick, reactive, ref, shallowRef, watch, type Component } from 'vue'
 import { config as testUtils, flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import type { StorageId, UploadQueueItem, UseUploadQueueOptions } from 'nuxt-convex-module/client'
+import type { StorageId } from 'nuxt-convex-module/client'
+import type { UploadQueueItem, UseUploadQueueOptions } from '../../src/runtime/data/composables/use-upload-queue'
 import type { Pack, Plan, PricedPromotion } from '#hub/billing-records'
 import { COMPONENT_CONTRACT, type ContractState, type ContractedComponent } from './component-contract'
 import { backendError } from '#hub/errors'
+import { failureOf, isTransient } from '../../src/runtime/core/utils/backend-error'
 
 // The component contract (component-contract.ts), held against every
 // component of the package's own: each is rendered in every state its row
@@ -57,6 +59,14 @@ const WORKSPACES = [
   { id: 'ws2', name: 'Acme', slug: 'acme', createdAt: 2 },
   { id: 'ws3', name: 'Acme', slug: 'acme-labs', createdAt: 3 },
 ]
+// Who is in it: the person, its owner, and two an owner may change.
+const MEMBERS = [
+  { id: 'm1', userId: 'u1', organizationId: 'ws1', role: 'owner', createdAt: 1, user: { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' } },
+  { id: 'm2', userId: 'u2', organizationId: 'ws1', role: 'admin', createdAt: 2, user: { id: 'u2', name: 'Grace Hopper', email: 'grace@example.com' } },
+  { id: 'm3', userId: 'u3', organizationId: 'ws1', role: 'member', createdAt: 3, user: { id: 'u3', name: '', email: 'joan@example.com' } },
+]
+/** Where an invite link leads, as anyone who holds it reads it. */
+const LINK_PREVIEW = { status: 'valid', workspace: { id: 'ws2', name: 'Acme', logo: null }, member: false }
 
 const world = {
   authed: ref(true),
@@ -81,6 +91,11 @@ const world = {
   workspaces: ref(WORKSPACES),
   currentWorkspace: ref<Record<string, unknown> | null>({ id: 'ws1', name: 'Personal', slug: 'personal' }),
   workspacesLoading: ref(false),
+  members: ref(MEMBERS),
+  // An invite link as it is opened: where it leads (`undefined` while it is read), a failed read, and how joining goes.
+  linkPreview: ref<Record<string, unknown> | null | undefined>(LINK_PREVIEW),
+  linkError: ref<Failure | null>(null),
+  joinOutcome: ref<'hang' | 'ok'>('hang'),
   orders: ref<Array<Record<string, unknown>> | undefined>(undefined),
   ordersLoading: ref(false),
   ordersError: ref<Failure | null>(null),
@@ -262,6 +277,7 @@ const deletionNotice = {
   },
 }
 const credits = {
+  hasMeter: computed(() => (world.balance.value === undefined ? undefined : true)),
   balance: computed(() => world.balance.value),
   credited: computed(() => (world.balance.value === undefined ? undefined : 50)),
   consumed: computed(() => (world.balance.value === undefined ? undefined : 8)),
@@ -320,7 +336,9 @@ const organization = {
   current: computed(() => world.currentWorkspace.value),
   isLoading: computed(() => world.workspacesLoading.value),
   role: computed(() => 'owner'),
-  members: computed(() => []),
+  member: computed(() => MEMBERS[0]!),
+  members: computed(() => world.members.value),
+  invitations: computed(() => [{ id: 'inv_2', email: 'mary@example.com', role: 'member', status: 'pending' }]),
   setActive: vi.fn(never),
   create: vi.fn(never),
   getInvitation: vi.fn(),
@@ -329,9 +347,30 @@ const organization = {
   listReceivedInvitations: vi.fn(async () => []),
   isPending: computed(() => false),
   error: computed(() => null),
-  rename: vi.fn(never),
+  update: vi.fn(never),
+  remove: vi.fn(never),
   invite: vi.fn(never),
+  cancelInvitation: vi.fn(never),
+  updateMemberRole: vi.fn(never),
+  removeMember: vi.fn(never),
+  transfer: vi.fn(never),
+  leave: vi.fn(never),
 }
+/** The active workspace's invite link, working. */
+const inviteLink = {
+  link: computed(() => ({ state: 'active', token: 'link-token', uses: 2, maxUses: 25, expiresAt: Date.parse('2099-01-31T12:00:00.000Z'), createdBy: 'u1' })),
+  url: computed(() => 'https://app.example.com/join#link-token'),
+  create: vi.fn(never),
+  revoke: vi.fn(never),
+  isLoading: computed(() => false),
+  isReady: computed(() => true),
+  isPending: computed(() => false),
+  error: computed(() => null),
+}
+/** Joining through a link, as the world says it goes; the references stand for `api.auth.previewInviteLink` and `api.auth.joinWorkspace`. */
+const previewLinkRef = { name: 'previewInviteLink' }
+const joinRef = { name: 'joinWorkspace' }
+const joinWorkspace = vi.fn(async () => (world.joinOutcome.value === 'hang' ? never() : { workspaceId: 'ws2', joined: true }))
 const orders = {
   orders: world.orders,
   hasMore: computed(() => world.orders.value !== undefined && world.orders.value.length > 0),
@@ -546,6 +585,7 @@ const pricing = {
   error: computed(() => world.pricingError.value),
   currency: computed(() => world.currencies.value[0]),
   currencies: computed(() => world.currencies.value),
+  quotas: computed(() => []),
   promotion: computed(() => world.promotion.value),
   // The promotion while it runs, by the clock of the render.
   activePromotion: computed(() => {
@@ -576,11 +616,11 @@ const config = {
 const checkoutLink = vi.fn(never)
 const portalSession = vi.fn(never)
 /**
- * The base module's upload queue, as <UploadField> drives it, one file at a
+ * The upload queue, as <UploadField> drives it, one file at a
  * time: the transfer goes as the world says, then the field's claim runs as
  * the queue's `after` step, and the item ends as the queue's would.
  */
-function uploadQueue(_generateUploadUrl: unknown, options: UseUploadQueueOptions = {}) {
+function uploadQueue(options: UseUploadQueueOptions = {}) {
   const items = ref<UploadQueueItem[]>([])
   const run = async (item: UploadQueueItem) => {
     item.status = 'uploading'
@@ -595,11 +635,11 @@ function uploadQueue(_generateUploadUrl: unknown, options: UseUploadQueueOptions
       await options.after?.(stored, item, new AbortController().signal)
       item.stage = null
       item.status = 'success'
-      await options.onItemSuccess?.(stored, item)
+      options.onItemSuccess?.(stored, item)
     }
     catch (caught) {
-      const error = caught as Error
-      item.refused = options.isRefusal?.(error, item) ?? false
+      const error = failureOf(caught)
+      item.refused = !isTransient(error)
       item.stage = null
       item.error = error
       item.status = 'error'
@@ -736,9 +776,9 @@ const sourceQuestion = {
 }
 
 /** Every action a component can start, each a mock: a second press of a busy button must call none of them. */
-const ACTIONS = [notifications, billing, credits, auth, admin, organization, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion]
+const ACTIONS = [notifications, billing, credits, auth, admin, organization, inviteLink, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion]
   .flatMap(composable => Object.entries(composable as Record<string, unknown>))
-  .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation]])
+  .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation], ['joinWorkspace', joinWorkspace]])
   .filter((entry): entry is [string, ReturnType<typeof vi.fn>] => vi.isMockFunction(entry[1]))
 
 vi.mock('../../src/runtime/billing/composables/use-billing', async importOriginal => ({
@@ -751,9 +791,14 @@ vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({ usePricing
 // The pricing table's sign-in link and campaign read the address.
 mockNuxtImport('useRoute', () => () => ({ fullPath: '/pricing', path: '/pricing', query: world.routeQuery.value }))
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
+// The session as <JoinWorkspace> asks for it.
+vi.mock('../../src/runtime/core/utils/session-gate', () => ({ useSessionGate: () => ({ signedOut: computed(() => !world.authed.value), authLoading: computed(() => world.authLoading.value) }) }))
+// Where a person goes on to after joining a workspace.
+vi.mock('../../src/runtime/auth/composables/use-return-path', () => ({ useReturnPath: () => computed(() => '/') }))
 // The auth client a passkey form loads before the tap: nothing to load here.
 vi.mock('../../src/runtime/auth/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
 vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
+vi.mock('../../src/runtime/auth/composables/use-workspace-invite-link', () => ({ useWorkspaceInviteLink: () => inviteLink }))
 // The workspaces a gift may go into: every one here is the person's own.
 vi.mock('../../src/runtime/auth/utils/managed-workspaces', () => ({ useManagedWorkspaces: () => organization.workspaces }))
 vi.mock('../../src/runtime/billing/composables/use-orders', () => ({ useOrders: () => orders }))
@@ -802,19 +847,21 @@ vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal =>
 // The billing links' own seams: the namespace, who may manage, the checkout and the portal action.
 vi.mock('../../src/runtime/core/utils/reader', () => ({ claimsRefreshed: shallowRef(0), useReaderKey: () => computed(() => 'u1:') }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({
-  useBackendNamespace: () => ({ createPortal: {}, generateUploadUrl: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef }),
+  useBackendNamespace: () => ({ createPortal: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef, previewInviteLink: previewLinkRef, joinWorkspace: joinRef }),
   withoutWarning: <T>(_name: string, setup: () => T) => setup(),
   // The shell's seams: finishing the first run, the checklist, and a catalog that sells a plan.
   useApiNamespace: (name: string) => ({ account: { completeOnboarding: completeRef, getConsentTerms: consentTermsRef }, audit: { getActivation: activationRef, dismissActivation: dismissRef }, billing: { getPricing: {} }, referrals: {} } as Record<string, unknown>)[name],
 }))
-// The checklist's live read, and the cancel flow's: what the world says they are.
+// The checklist's live read, the cancel flow's and the invite link's: what the world says they are.
 vi.mock('../../src/runtime/core/utils/live-query', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useLiveQuery: (query: unknown) => query === consentTermsRef
     ? { data: computed(() => ({ documents: consentDocuments.value })), isLoading: computed(() => false), isReady: computed(() => true), error: computed(() => null) }
     : query === cancelFlowRef
       ? { data: computed(() => world.cancelFlow.value), isLoading: computed(() => false), error: computed(() => null) }
-      : { data: computed(() => world.activation.value), isLoading: computed(() => world.activationLoading.value), error: computed(() => null) },
+      : query === previewLinkRef
+        ? { data: computed(() => world.linkPreview.value), isLoading: computed(() => world.linkPreview.value === undefined && !world.linkError.value), error: computed(() => world.linkError.value) }
+        : { data: computed(() => world.activation.value), isLoading: computed(() => world.activationLoading.value), error: computed(() => null) },
 }))
 // The contact form asks for a bot-check token before it sends: this app checks no one.
 vi.mock('../../src/runtime/protection/composables/use-human-check', () => ({ useHumanCheck: () => ({ token: async () => null }) }))
@@ -842,9 +889,9 @@ vi.mock('@vueuse/core', async importOriginal => ({
 vi.mock('nuxt-convex-module/client', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useAction: (reference: unknown) => (reference === contactRef ? submitContact : portalSession),
-  useMutation: (reference: unknown) => (reference === completeRef ? completeOnboarding : dismissActivation),
-  useUploadQueue: uploadQueue,
+  useMutation: (reference: unknown) => (reference === completeRef ? completeOnboarding : reference === joinRef ? joinWorkspace : dismissActivation),
 }))
+vi.mock('../../src/runtime/data/composables/use-upload-queue', () => ({ useUploadQueue: uploadQueue }))
 
 // Imported after the mocks above, so the components see them; registered by
 // name too, as Nuxt registers them, so a parent finds its parts.
@@ -909,6 +956,10 @@ function reset(): void {
   world.balance.value = 42
   world.currentWorkspace.value = { id: 'ws1', name: 'Personal', slug: 'personal' }
   world.workspacesLoading.value = false
+  world.members.value = MEMBERS
+  world.linkPreview.value = LINK_PREVIEW
+  world.linkError.value = null
+  world.joinOutcome.value = 'hang'
   world.orders.value = ORDERS
   world.ordersLoading.value = false
   world.ordersError.value = null
@@ -1118,6 +1169,26 @@ const STAGING: Record<ContractedComponent, Staging> = {
       declined: { before: () => organization.declineInvitation.mockResolvedValue(undefined), after: click('[data-invitation="decline"]'), shows: '[data-invitation="declined"] [role="status"]' },
       missing: { before: () => organization.getInvitation.mockResolvedValue(null), shows: '[data-invitation="missing"] [role="alert"]' },
       error: { before: () => organization.getInvitation.mockRejectedValue(failure()), shows: '[data-invitation="error"]' },
+    },
+  },
+  JoinWorkspace: {
+    props: { token: 'link-token' },
+    states: {
+      loading: { before: () => (world.linkPreview.value = undefined), shows: '[data-invitation="join"][aria-busy="true"] [role="status"]' },
+      ready: { shows: '[data-state="ready"] [data-invitation="accept"]' },
+      // Signed out: one link, to sign in, and nothing to join with yet.
+      refused: { before: () => (world.authed.value = false), shows: '[data-invitation="sign-in"][href^="/login?redirect="]', absent: ['[data-invitation="accept"]'] },
+      pending: { busy: '[data-invitation="accept"]', shows: '[data-invitation="join"][aria-busy="true"]' },
+      joined: { before: () => (world.joinOutcome.value = 'ok'), after: click('[data-invitation="accept"]'), shows: '[data-state="joined"] [role="status"]' },
+      member: { before: () => (world.linkPreview.value = { ...LINK_PREVIEW, member: true }), shows: '[data-state="member"] [data-invitation="open"]', absent: ['[data-invitation="accept"]'] },
+      closed: { before: () => (world.linkPreview.value = { ...LINK_PREVIEW, status: 'expired' }), shows: '[data-state="closed"] [role="alert"]', absent: ['[data-invitation="accept"]'] },
+      error: {
+        before: () => {
+          world.linkPreview.value = undefined
+          world.linkError.value = failure()
+        },
+        shows: '[data-invitation="failure"][role="alert"]',
+      },
     },
   },
   PricingTable: {
@@ -1345,7 +1416,8 @@ const STAGING: Record<ContractedComponent, Staging> = {
     slots: {},
     states: {
       ready: { shows: '[data-onboarding="steps"] [aria-current="step"] ~ [data-onboarding="step-name"] + [data-onboarding="step-name"] + [data-onboarding="step-name"]', absent: ['[data-onboarding="back"]'] },
-      workspace: { after: skipSteps(1), shows: '[data-onboarding="step"][data-step="workspace"] [data-onboarding="input-workspace"]' },
+      // A workspace nobody else is in is the person's to name.
+      workspace: { before: () => (world.members.value = []), after: skipSteps(1), shows: '[data-onboarding="step"][data-step="workspace"] [data-onboarding="input-workspace"]' },
       teammates: { after: skipSteps(2), shows: '[data-onboarding="step"][data-step="teammates"] [data-onboarding="input-email"]' },
       plan: { after: skipSteps(3), shows: '[data-onboarding="step"][data-step="plan"] [data-pricing="plan"]' },
       // Skipping the setup waits on the deployment: the button says so and keeps focus.

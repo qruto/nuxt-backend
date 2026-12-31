@@ -35,8 +35,7 @@ A skill is a short guide an agent reads before it works. The agent always reads 
 | `nuxt-backend-ai` | Metered AI actions, streams and the job queue |
 | `nuxt-backend-data` | The function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations |
 | `nuxt-backend-ui` | The packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject |
-| `nuxt-backend-ship` | Provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits |
-| `nuxt-backend-upgrade` | Moving an app to a new version, and every name a release renamed or removed |
+| `nuxt-backend-ship` | Provider setup, tests, deploying, production checks, backups, monitoring, flags and kill switches, webhooks and rate limits |
 
 <!-- /generated:agent-skills -->
 
@@ -81,13 +80,17 @@ Commit these files, so everyone's agent reads the same thing.
 
 ### With Claude Code
 
-Claude Code reads `CLAUDE.md`. Add this line to it, and it reads `AGENTS.md` too:
+Claude Code reads `AGENTS.md` by itself, from version 2.1.277 on. There is nothing to set up.
+
+If your project has a `CLAUDE.md`, Claude Code reads that file instead. Add this line to it, and it reads both:
 
 ```md [CLAUDE.md]
 @AGENTS.md
 ```
 
-`init` reminds you, and never edits that file. If your project has a `CLAUDE.md` or a `.claude/` folder, each skill is linked from `.claude/skills/` as well.
+A `CLAUDE.local.md` or a `.claude/CLAUDE.md` counts too. In the second, write `@../AGENTS.md`. `init` tells you when the line is missing, and never edits these files. Claude Code's docs have [the full rules](https://code.claude.com/docs/en/memory#agents-md).
+
+Claude Code finds skills in `.claude/skills/`. `init` links each one from there when Claude Code runs it, or when your project has one of the files above or a `.claude/` folder.
 
 ### Refresh them, or skip them
 
@@ -112,19 +115,17 @@ Ask your agent "is my app ready to deploy?", and it calls `doctor` instead of gu
 | `check` | Whether a change is done: type errors, failed tests and what is wrong in the setup | [`check --json`](/docs/reference/cli#check) |
 | `doctor` | Every problem with its fix, for the whole app or one part | [`doctor --json`](/docs/reference/cli#doctor) |
 | `capabilities` | Which parts are `live`, in `test`, `missing` or `failing`, and which variables they lack | The first part of `doctor --json` |
-| `upgrade_plan` | What an upgrade would change | [`upgrade --dry-run --json`](/docs/reference/cli#upgrade) |
 | `billing_check` | Where your payment provider and your catalog differ | [`billing check --json`](/docs/reference/cli#billing-check) |
 | `inbox` | The sign-in codes sent to a test address | [`email inbox --json`](/docs/reference/cli#email-inbox) |
 | `docs` | A search of these docs, or one page | The [docs MCP server](/docs/start/agents/docs-for-agents#the-docs-mcp-server) |
 | `fix` | Repairs your development setup | [`doctor --fix --json`](/docs/reference/cli#doctor) |
-| `upgrade` | Runs the upgrade on your development deployment | [`upgrade --json`](/docs/reference/cli#upgrade) |
 | `env_push` | Sends `.env.local` to your development deployment | [`env push --json`](/docs/reference/cli#env-push) |
 
 For a provider's own data, such as products at Polar or emails at Resend, use that provider's MCP server. Convex has one too: `npx convex mcp start`.
 
 ### What it changes, and where
 
-- **It shows a plan first.** `fix`, `upgrade` and `env_push` take `dry_run`, true by default, and answer what they would do. They write only with `dry_run: false` and `confirm: true`, which the agent sends once you agree.
+- **It shows a plan first.** `fix` and `env_push` take `dry_run`, true by default, and answer what they would do. They write only with `dry_run: false` and `confirm: true`, which the agent sends once you agree.
 - **It writes to development only.** A tool that writes is refused when your project points at any other deployment. With `npx nuxt-backend mcp --prod` the agent can look at production, and no tool that writes is listed.
 - **It reads codes in development only.** `inbox` is refused on any other deployment.
 - **It never returns a secret.** `env_push` names the variables, not their values.
@@ -199,7 +200,7 @@ The plugin has the newest skills, and your project has those of its own version.
 - **Your users' agents** can't sign in to your app yet ([Roadmap](/docs/start/roadmap#service-app-features)).
 - **Write around the markers, not between them.** `<!-- nuxt-backend-start -->` and `<!-- nuxt-backend-end -->` mark the section, and a refresh replaces what is between. If one is missing or doubled, `init` changes nothing and exits with `1`.
 - **Skills you installed with the skills CLI stay with it.** They are in your `skills-lock.json`, and `init` leaves them alone. To match your version: `npx skills add ./node_modules/nuxt-backend/skills --skill '*' -y`.
-- **pnpm 12 offers the same skills.** Say no, or your agent sees each one twice ([Using strict pnpm](/docs/start/installation#using-strict-pnpm)).
+- **pnpm 12 offers the same skills.** Say no, or your agent sees each one twice ([What pnpm may ask](/docs/start/installation#what-pnpm-may-ask)).
 - **For Convex itself**, `npx convex ai-files install` adds Convex's own guidelines to your project.
 
 ## Related

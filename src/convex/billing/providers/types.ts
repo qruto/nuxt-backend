@@ -23,11 +23,7 @@ export const CUSTOMER_BY_ADDRESS: ReadonlySet<BillingProviderName> = new Set(['d
 /** The provider's environment: its sandbox (test mode) or production (live mode). */
 export type ProviderEnvironment = 'sandbox' | 'production'
 
-/**
- * A call a provider's API does not offer: the app shows the dashboard or the portal instead.
- *
- * @experimental
- */
+/** A call a provider's API does not offer: the app shows the dashboard or the portal instead. */
 export class BillingUnsupportedError extends Error {
   override readonly name = 'BillingUnsupportedError'
   readonly provider: BillingProviderName
@@ -43,8 +39,6 @@ export class BillingUnsupportedError extends Error {
  * A provider's HTTP answer that was not a success. `statusCode` tells a
  * provider having trouble (408, 429, 5xx) from one refusing the request.
  * The body is never kept: it echoes the request.
- *
- * @experimental
  */
 export class BillingHttpError extends Error {
   override readonly name = 'BillingHttpError'
@@ -70,6 +64,17 @@ export class BillingHttpError extends Error {
     this.statusCode = statusCode
     this.code = code
     this.retryable = statusCode === 0 || statusCode === 408 || statusCode === 429 || statusCode >= 500
+  }
+}
+
+/** What a request about one object answers, or `missing` where the provider knows no such object (a 404). */
+export async function orMissing<T, Missing>(request: Promise<T>, missing: Missing): Promise<T | Missing> {
+  try {
+    return await request
+  }
+  catch (error) {
+    if (error instanceof BillingHttpError && error.statusCode === 404) return missing
+    throw error
   }
 }
 

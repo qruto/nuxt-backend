@@ -209,13 +209,16 @@ export const NOT_DELIVERED = 0
 /**
  * The row an administrator's request left for a refund seen for the first
  * time (records.ts `askRefund`): the one of its order and its amount, which
- * a provider that adds the tax itself may round by one. It says who asked.
- * `null` for a refund made at the provider, and for a dispute.
+ * a provider that adds the tax itself may round by one. Where the two are in
+ * different currencies (an order stored in its product's, refunded in the
+ * buyer's), the amounts say nothing, and the order takes one ask at a time.
+ * The row says who asked. `null` for a refund made at the provider, and for
+ * a dispute.
  */
-async function refundAsked(ctx: MutationCtx, { provider, orderId, kind, amount }: RefundRow): Promise<Doc<'billingReversals'> | null> {
+async function refundAsked(ctx: MutationCtx, { provider, orderId, kind, amount, currency }: RefundRow): Promise<Doc<'billingReversals'> | null> {
   if (orderId === null || kind !== 'refund') return null
   const rows = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
-  return rows.find(row => row.providerUpdatedAt === NOT_DELIVERED && Math.abs(row.amount - amount) <= 1) ?? null
+  return rows.find(row => row.providerUpdatedAt === NOT_DELIVERED && (row.currency !== currency || Math.abs(row.amount - amount) <= 1)) ?? null
 }
 
 /** Write the rows in place of the stored ones, keeping the tables' own fields (`createdAt`, `requestedBy`; rule 21). */

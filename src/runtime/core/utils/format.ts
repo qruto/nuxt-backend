@@ -25,15 +25,19 @@ export function toDate(value: unknown): Date | null {
 }
 
 /**
- * Money the way the provider states it — a minor-unit integer plus an ISO
- * currency code — rendered in `locale`, else the app's active
- * `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server
- * render and the browser write it alike. The minor unit is the one the
- * provider states the currency in: cents for USD and EUR (`1999` is
- * $19.99), hundredths for HUF and ISK too (`500000` is HUF 5,000), the yen
- * itself for JPY (`1999` is ¥1,999), a fils for KWD (three digits). A whole
- * amount shows no decimals. Without a currency the amount counts in cents; an
- * unknown code falls back to the bare amount rather than throwing mid-render.
+ * Formats money the way the provider states it: a minor-unit integer and an
+ * ISO currency code. It writes in `locale`, else the app's active
+ * `@nuxtjs/i18n` locale, else English. It never uses the visitor's own
+ * locale, so a server render and the browser write the amount alike.
+ *
+ * The minor unit is the one the provider states the currency in: cents for
+ * USD and EUR (`1999` is $19.99). HUF and ISK count in hundredths too
+ * (`500000` is HUF 5,000). For JPY it is the yen itself (`1999` is ¥1,999),
+ * and for KWD a fils (three digits).
+ *
+ * A whole amount shows no decimals. Without a currency the amount counts in
+ * cents. An unknown code falls back to the bare amount instead of throwing
+ * mid-render.
  */
 export function formatMoney(amount: number, currency?: string | null, locale: string | undefined = activeIntlLocale()): string {
   const digits = currency ? minorUnitDigits(currency) : 2
@@ -170,6 +174,16 @@ export function formatList(items: readonly string[], type: 'conjunction' | 'disj
  */
 export function pluralRule(count: number, locale: string | undefined = activeIntlLocale()): Intl.LDMLPluralRule {
   return inLocale(locale, tag => new Intl.PluralRules(tag).select(count))
+}
+
+/**
+ * A word as a heading writes it: its first letter a capital, by the
+ * locale's rules.
+ *
+ * @internal
+ */
+export function capitalized(word: string, locale: string | undefined = activeIntlLocale()): string {
+  return inLocale(locale, tag => word.charAt(0).toLocaleUpperCase(tag)) + word.slice(1)
 }
 
 /**

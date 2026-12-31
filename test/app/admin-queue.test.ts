@@ -49,7 +49,7 @@ describe('the Queue tab', () => {
     const text = tab.text()
     expect(text).toContain('1 running, 4 waiting')
     expect(text).toContain('1 at once, 1 shared')
-    expect(text).toContain('trimmed')
+    expect(text).toContain('The lowest paid tiers lose theirs first')
     expect(text).toContain('1 (0 in effect)')
     expect(text).toContain('60 per 24 h')
     expect(text).toContain('google/gemini-3.1-flash-image-preview')

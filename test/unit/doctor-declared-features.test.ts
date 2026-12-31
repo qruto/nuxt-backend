@@ -5,12 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { diagnose, doctorOutcome, runDoctorChecks } from '../../src/diagnostics/engine'
 import { guestJobsFinding } from '../../src/diagnostics/checks/protection'
 import { devInboxFinding } from '../../src/cli/posture'
-import { aiFeatures, mountsComponent, usesProvenance } from '../../src/named-models'
+import { aiFeatures, usesProvenance } from '../../src/named-models'
 
 // The doctor findings that read what the backend declares against what the
-// deployment and convex.config.ts provide: chats and knowledge stores need
-// the Agent and RAG mounts, guest jobs need PROTECTION_PROOF_SECRET, and a
-// sandbox demo that publishes the dev inbox needs its opt-in.
+// deployment provides: guest jobs need PROTECTION_PROOF_SECRET, and a sandbox
+// demo that publishes the dev inbox needs its opt-in.
 
 const deployed = vi.hoisted(() => ({ names: 'AUTH_SECRET\nSITE_URL\n' }))
 vi.mock('#hub/convex-cli', () => ({
@@ -30,17 +29,6 @@ function app(backend: Record<string, string>) {
   for (const [file, code] of Object.entries(backend)) writeFileSync(join(rootDir, 'backend', file), code)
 }
 
-const CHAT = `export const support = ai.chat({ name: 'support', meter: 'ai', model: 'openai/gpt-5-mini' })\n`
-const KNOWLEDGE = `export const docs = ai.knowledge({ dimension: 1536, meter: false, model: 'openai/text-embedding-3-small' })\n`
-const MOUNTS = `import { defineApp } from 'convex/server'
-import agent from '@convex-dev/agent/convex.config'
-import rag from '@convex-dev/rag/convex.config.js'
-const app = defineApp()
-app.use(agent)
-app.use(rag)
-export default app
-`
-
 beforeEach(() => {
   deployed.names = 'AUTH_SECRET\nSITE_URL\n'
   for (const name of ['CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'NUXT_PUBLIC_BACKEND_URL', 'PROTECTION_PROOF_SECRET']) vi.stubEnv(name, undefined)
@@ -57,33 +45,6 @@ afterEach(() => {
 async function findingOf(id: string, only: Parameters<typeof runDoctorChecks>[1]['only']) {
   return (await runDoctorChecks(rootDir, { prod: false, only })).find(entry => entry.id === id)
 }
-
-describe('ai-components', () => {
-  it('warns when a chat or a knowledge store is declared without its component mounted', async () => {
-    app({ 'chat.ts': CHAT, 'knowledge.ts': KNOWLEDGE })
-    expect(aiFeatures(rootDir)).toMatchObject({ chat: true, knowledge: true })
-    const found = await findingOf('ai-components', ['ai'])
-    expect(found).toMatchObject({ status: 'warn' })
-    expect(found!.message).toContain('ai.chat and ai.knowledge')
-    expect(found!.fixHint).toContain('app.use(agent)')
-  })
-
-  it('passes once convex.config.ts mounts both, or when nothing needs them', async () => {
-    app({ 'chat.ts': CHAT, 'knowledge.ts': KNOWLEDGE, 'convex.config.ts': MOUNTS })
-    expect(mountsComponent(rootDir, '@convex-dev/agent')).toBe(true)
-    expect(mountsComponent(rootDir, '@convex-dev/rag')).toBe(true)
-    expect(await findingOf('ai-components', ['ai'])).toMatchObject({ status: 'pass' })
-    rmSync(join(rootDir, 'backend'), { recursive: true, force: true })
-    app({ 'backend.ts': 'export const backend = defineBackend({ ...config, billing: {}, ai: {} })\n' })
-    expect(await findingOf('ai-components', ['ai'])).toMatchObject({ status: 'pass' })
-  })
-
-  it('fails under production posture', async () => {
-    app({ 'chat.ts': CHAT })
-    const found = (await runDoctorChecks(rootDir, { prod: true, only: ['ai'], deployedNames: ['AUTH_SECRET', 'SITE_URL'] })).find(entry => entry.id === 'ai-components')
-    expect(found?.status).toBe('fail')
-  })
-})
 
 describe('the repair a run suggests', () => {
   it('is limited to the capabilities the run covered, so a check of one never repairs the rest', async () => {

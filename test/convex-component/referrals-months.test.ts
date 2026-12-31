@@ -120,7 +120,7 @@ type Caller = Awaited<ReturnType<typeof asUser>>
 
 const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:ensureReferralCode'), {}) as { code: string }).code
 const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<Referrals | null>
-const sweep = () => t.action(internalFn('backend:runReferralSweep'), { op: 'sweep' })
+const sweep = () => t.action(internalFn('backend:runReferralSweep'), {})
 const checkoutAt = (url: string) => Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!
 
 /** Pay a checkout on its page, then run the billing effects its deliveries left. */
@@ -202,7 +202,7 @@ describe('free months for the referrer', () => {
     expect(await mine(ada)).toMatchObject({ rewarded: 1, held: 1 })
     // The pass ends and the workspace is back on the free plan: the second month starts a pass of its own.
     vi.setSystemTime(pass.endsAt + 1000)
-    await t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
+    await t.action(internalFn('backend:runGiftSweep'), {})
     await fake.idle()
     expect(await planOf(ada)).toEqual(['free'])
     await sweep()

@@ -28,7 +28,7 @@ export interface ScaffoldOptions {
  * `backend.ts`, the generated config at its defaults and the lock, each
  * only where there is none, and the three managed files where one is
  * missing or holds an earlier version's text. Used by `init`, `dev`,
- * `deploy`, `upgrade`, `doctor --fix` and the module's install step.
+ * `deploy`, `doctor --fix` and the module's install step.
  * Returns the files it wrote, relative to `rootDir`.
  */
 export function scaffoldBackendFiles(rootDir: string, options: ScaffoldOptions = {}): string[] {

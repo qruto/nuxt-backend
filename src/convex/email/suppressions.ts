@@ -1,12 +1,13 @@
 import { type FunctionReference, type GenericActionCtx, type GenericDataModel, paginationOptsValidator, paginationResultValidator, type RegisteredAction, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
-import { Resend } from 'resend'
+import type { Resend } from 'resend'
 import { requireProviderAdminEnvironment } from '../core/delivery.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
 import type { AdapterFindOne } from '../core/policy.js'
 import type { PackagedBuilders } from '../core/packaged.js'
+import { emailProvider } from './provider.js'
 import { vSuppression } from './validators.js'
 import type { Audit } from '../events/index.js'
 
@@ -41,8 +42,7 @@ export interface SuppressionsApi {
   /**
    * The addresses the provider suppressed, newest first, a page at a time: a
    * paginated query. Refused (`forbidden`) to anyone but an administrator in
-   * person; `unavailable` (reason `unconfigured`) in a backend component that
-   * keeps no suppression copy.
+   * person.
    */
   listAdminSuppressions: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<SuppressionPage>>
   /** Lift an address's suppression through the provider, so mail reaches it again: an administrator's write, behind a recent sign-in, recorded on the activity trail. */
@@ -82,9 +82,9 @@ function eventTime(payload: unknown): number {
  *
  * @internal
  */
-export async function followSuppressionEvent(ctx: MutationRunner, refs: SuppressionRefs | undefined, type: string, payload: unknown): Promise<void> {
+export async function followSuppressionEvent(ctx: MutationRunner, refs: SuppressionRefs, type: string, payload: unknown): Promise<void> {
   const data = (payload as { data?: Record<string, unknown> } | null)?.data
-  if (!refs || !data) return
+  if (!data) return
   const at = eventTime(payload)
   if (type === 'suppression.added') await followAdded(ctx, refs, data, at)
   else if (type === 'suppression.removed') await followRemoved(ctx, refs, data, at)
@@ -120,7 +120,7 @@ async function followDropped(ctx: MutationRunner, refs: SuppressionRefs, data: R
 
 /** What the suppression functions need of the email domain. */
 export interface SuppressionsDeps {
-  refs: SuppressionRefs | undefined
+  refs: SuppressionRefs
   /** The auth adapter's `findOne`: the account an address belongs to. */
   findOne: AdapterFindOne | undefined
   /** The package's function builders, over the email domain's administrators. */
@@ -136,14 +136,11 @@ export interface SuppressionsDeps {
  * @internal
  */
 export function createSuppressions(deps: SuppressionsDeps): SuppressionsApi {
-  const client = deps.client ?? (() => new Resend(readKey()))
-
   const listAdminSuppressions = deps.fn.query('listAdminSuppressions', {
     policy: { access: 'admin' },
     args: { paginationOpts: paginationOptsValidator },
     returns: paginationResultValidator(vSuppression),
     handler: async (ctx, { paginationOpts }): Promise<SuppressionPage> => {
-      if (!deps.refs) throw backendError('unavailable', { service: 'email', reason: 'unconfigured' }, '[nuxt-backend] listAdminSuppressions: this backend component keeps no suppression copy; run `npx nuxt-backend upgrade` and deploy.')
       const result = await ctx.runQuery(deps.refs.list, { paginationOpts })
       return { page: result.page, isDone: result.isDone, continueCursor: result.continueCursor }
     },
@@ -157,10 +154,10 @@ export function createSuppressions(deps: SuppressionsDeps): SuppressionsApi {
       // A public sandbox lets anyone be an administrator: a lift there changes the provider's list for real.
       requireProviderAdminEnvironment('liftSuppression', 'lifting a suppression changes the email provider\'s list')
       const email = normalizeEmail(args.email)
-      if (!email || !deps.refs) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] liftSuppression: name a suppressed address.')
+      if (!email) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] liftSuppression: name a suppressed address.')
       if (!await ctx.runQuery(deps.refs.isSuppressed, { email })) return { lifted: false }
       if (!readKey()) throw backendError('unavailable', { service: 'email', reason: 'not_configured' }, '[nuxt-backend] liftSuppression needs EMAIL_API_KEY on the deployment.')
-      const { error } = await client().suppressions.remove(email)
+      const { error } = await (deps.client?.() ?? await emailProvider(readKey())).suppressions.remove(email)
       const status = (error as { statusCode?: unknown } | null)?.statusCode
       // Lifted already at the provider: the copy follows.
       if (error && error.name !== 'not_found' && status !== 404) {

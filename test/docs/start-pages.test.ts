@@ -3,18 +3,16 @@ import { LABELS } from '#hub/labels'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { AGENT_PROMPT } from '../../website/shared/agent-prompt'
-import { APP_CAPABILITY_IDS } from '../../website/shared/docs-capabilities'
-import { DOCS_FRAGMENT_MOVES } from '../../website/shared/docs-fragment-moves'
+import { APP_CAPABILITY_IDS, DOCS_CAPABILITIES } from '../../website/shared/docs-capabilities'
 import { DOCS_REDIRECTS } from '../../website/shared/docs-routes'
-import WHAT_YOU_GET from '../../website/shared/what-you-get.json'
 import { contentFile, read } from './helpers'
 
 // Start here: the pages an evaluator and a first-hour builder read first. The
 // Quickstart makes an honest promise (which accounts, how long) and keeps it
 // short: two checkpoints, the first with no account, the second on Polar's
 // sandbox, nothing deployed. What it shows is held to the code it shows: the
-// starter's buttons, the refusals' own words, and an inventory read from the
-// registries.
+// starter's buttons, the refusals' own words, and the
+// package's own pages.
 
 const quickstart = read(contentFile('/docs/start/quickstart'))
 const starterApp = read('templates/starter/app/pages/app/index.vue')
@@ -60,9 +58,10 @@ describe('the Quickstart', () => {
     expect(buttons).toEqual(['Buy 500 credits', 'Spend 1 credit'])
     const page = checkpoint.slice(checkpoint.indexOf('```vue [app/pages/credits.vue]'))
     for (const label of buttons) expect(page, label).toContain(label)
-    // The spend is the metered action the checkpoint adds to backend.ts, which the star's module deploys.
-    expect(page).toContain('useAction(api.backend.transform)')
-    expect(checkpoint).toContain('export const transform = backend.ai.meteredAction(')
+    // The spend is a plain function in a file of its own: selling needs no AI.
+    expect(page).toContain('useAction(api.titles.shout)')
+    expect(checkpoint).toMatch(/\[backend\/titles\.ts\][\s\S]+export const shout = member\.action\([\s\S]+spendCredits\(/)
+    expect(checkpoint).not.toMatch(/^ {2}ai:/m)
     // The starter turns no billing on: the checkpoint is what adds it.
     expect(BACKEND_FILE_TEMPLATES['backend.ts']).not.toMatch(/billing\s*:/)
     expect(starterApp).not.toContain('useBilling')
@@ -75,32 +74,16 @@ describe('the Quickstart', () => {
 
   it('keeps the anchors other pages link, as a heading or a move', () => {
     expect(quickstart).toMatch(/^### Sign in with the code in the terminal$/m)
-    expect(DOCS_FRAGMENT_MOVES['/docs/start/quickstart#sign-in-with-the-console-otp']).toBe('/docs/start/quickstart#sign-in-with-the-code-in-the-terminal')
-    expect(DOCS_FRAGMENT_MOVES['/docs/start/quickstart#declare-a-billing-catalog-and-sync-it']).toBe('/docs/start/quickstart#checkpoint-2-credits-bought-and-spent')
   })
 })
 
-describe('What a first run leaves', () => {
-  const inventory = WHAT_YOU_GET['first-run'] as Array<{ kind: string, items: Array<{ name: string }> }>
-  const names = (kind: string) => inventory.find(group => group.kind === kind)?.items.map(item => item.name) ?? []
-
-  it('renders the inventory the registries hold', () => {
-    expect(section(quickstart, '## What you got')).toContain('::what-you-get{area="first-run"}')
-  })
-
-  it('lists every file the scaffold writes, and says which are yours', () => {
-    const files = [...names('Your files'), ...names('Managed and generated files')]
-    expect(files.sort()).toEqual([...Object.keys(BACKEND_FILE_TEMPLATES).map(file => `backend/${file}`), 'backend/_generated/'].sort())
-    expect(names('Your files')).toEqual(['backend/backend.ts'])
-  })
-
-  it('lists every page, the env the first run sets and the maintenance it starts', () => {
-    expect(names('Pages').sort()).toEqual(BACKEND_PAGE_DEFS.map(def => def.defaultPath).sort())
-    expect(names('Env it sets')).toEqual(expect.arrayContaining(['AUTH_SECRET', 'SITE_URL']))
-    const source = read('src/convex/components/backend/maintenance.ts')
-    const tasks = source.slice(source.indexOf('export const MAINTENANCE_TASKS = {'))
-    for (const task of names('Maintenance')) expect(tasks).toMatch(new RegExp(`^ {2}${task}: async|^const EMAIL_RECORDS_TASK = '${task}'$`, 'm'))
-    expect(names('Maintenance')).toEqual(expect.arrayContaining(['sessions', 'emailRecords']))
+describe('what the Quickstart leaves', () => {
+  it('names pages the package has, and sends the rest to the reference', () => {
+    const left = section(quickstart, '## What you got')
+    const named = [...left.slice(0, left.indexOf('\n- ')).matchAll(/`(\/[a-z]+)`/g)].map(([, path]) => path!)
+    expect(named.length).toBeGreaterThan(0)
+    expect(BACKEND_PAGE_DEFS.map(def => def.defaultPath)).toEqual(expect.arrayContaining(named))
+    for (const page of ['/docs/reference/nuxt/composables', '/docs/reference/components', '/docs/reference/configuration/project-files']) expect(left).toContain(`(${page})`)
   })
 })
 
@@ -113,10 +96,6 @@ describe('Installation', () => {
     expect(agentTab).toContain(`\`\`\`text\n${AGENT_PROMPT}\n\`\`\``)
     expect(agentTab).toContain(':agent-prompt-links')
   })
-
-  it('sends the old agent anchor to the tabs', () => {
-    expect(DOCS_FRAGMENT_MOVES['/docs/start/installation#with-an-ai-agent']).toBe('/docs/start/installation#install')
-  })
 })
 
 describe('the Start tab', () => {
@@ -124,7 +103,6 @@ describe('the Start tab', () => {
   const ROUTES = [
     '/docs/start',
     '/docs/start/quickstart',
-    '/docs/reference/feature-map',
     '/docs/start/roadmap',
     '/docs/start/installation',
     '/docs/start/templates',
@@ -161,7 +139,7 @@ describe('the Start tab', () => {
     const intro = read(contentFile('/docs/start'))
     for (const heading of ['Day one', 'Is it for you', 'What it is not']) expect(intro).toContain(`\n## ${heading}\n`)
     expect(intro).toContain('(/docs/reference/capabilities#what-powers-each)')
-    expect(intro).toContain('to="/docs/reference/feature-map"')
+    expect(intro).toContain('to="/docs/reference/capabilities"')
     expect(intro).toContain('(/docs/start/roadmap)')
   })
 
@@ -173,15 +151,16 @@ describe('the Start tab', () => {
     expect(APP_CAPABILITY_IDS.filter(id => !named.includes(id))).toEqual([])
   })
 
-  it('describes the release\'s twelve capabilities, in the Feature map\'s order', () => {
+  it('describes the release\'s twelve capabilities, in the registry\'s order', () => {
     const page = read(contentFile('/docs/reference/capabilities'))
-    const rows = [...section(page, '## Every capability').matchAll(/^\| \[`([a-z]+)`\]/gm)].map(([, name]) => name)
-    expect(rows).toEqual(APP_CAPABILITY_IDS)
+    const headings = [...page.matchAll(/^## (.+)$/gm)].map(([, title]) => title!)
+    expect(headings.slice(-DOCS_CAPABILITIES.length)).toEqual(DOCS_CAPABILITIES.map(({ title }) => title))
+    expect(DOCS_CAPABILITIES.slice(0, 12).map(({ id }) => id)).toEqual(APP_CAPABILITY_IDS)
   })
 
   it('names each service-app feature the release defers, and the upstream holds, on the Roadmap', () => {
     const page = read(contentFile('/docs/start/roadmap'))
-    for (const feature of ['API keys', 'Outgoing webhooks', 'An MCP endpoint for your users\' agents', 'Custom workspace roles', 'Workspace ownership transfer', 'Workspace billing permissions', 'The full workspace API', 'Workspace invite links']) expect(page, feature).toContain(`\n| ${feature} |`)
+    for (const feature of ['API keys', 'Outgoing webhooks', 'An MCP endpoint for your users\' agents', 'Custom workspace roles', 'Workspace billing permissions']) expect(page, feature).toContain(`\n| ${feature} |`)
     expect(page).toContain('**Nuxt 5.**')
     // Gone with the Polar SDK: billing calls Polar over fetch.
     expect(page).not.toContain('Polar SDK')

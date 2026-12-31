@@ -82,7 +82,7 @@ describe('<GiftList>', () => {
   it('says so when there is nothing on either side', () => {
     const wrapper = mount(GiftList)
     expect(wrapper.attributes('data-state')).toBe('empty')
-    expect(wrapper.findAll('[data-gift="empty"]').map(empty => empty.text())).toEqual(['No gifts for you yet.', 'You have not sent a gift yet.'])
+    expect(wrapper.findAll('[data-gift="empty"]').map(empty => empty.text())).toEqual(['No gifts for you yet.', 'You haven\'t sent a gift yet.'])
   })
 
   it('is busy and says it is loading while the lists load', () => {
@@ -136,7 +136,7 @@ describe('<GiftList>', () => {
     expect(second!.text()).toContain('3 months of Pro')
     // Claimed: nothing, it cannot be taken back.
     expect(buttons(third)).toEqual([])
-    expect(wrapper.find('[data-gift="hint"]').text()).toContain('A claimed gift cannot be canceled')
+    expect(wrapper.find('[data-gift="hint"]').text()).toContain('A claimed gift can\'t be canceled')
   })
 
   it('opens a form for a new recipient, saves it, and says it changed', async () => {

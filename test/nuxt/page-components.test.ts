@@ -78,7 +78,10 @@ const billing = {
 const creditBalance = ref<number | undefined>(42)
 const creditsLoading = ref(false)
 const creditUnit = ref<MeterUnit | undefined>()
+// Whether the catalog sells credits.
+const creditMeter = ref(true)
 const credits = {
+  hasMeter: computed(() => creditMeter.value),
   balance: computed(() => creditBalance.value),
   credited: computed(() => (creditsLoading.value ? undefined : 50)),
   consumed: computed(() => (creditsLoading.value ? undefined : 8)),
@@ -141,6 +144,7 @@ const pricing = {
   packs: computed(() => pricingPacks.value),
   currency: computed(() => pricingCurrency.value),
   currencies: computed(() => pricingCurrencies.value),
+  quotas: computed(() => []),
   promotion: computed(() => pricingPromotion.value),
   // The promotion while it runs, by the clock of the render, as usePricing reads the server's.
   activePromotion: computed(() => {
@@ -183,6 +187,7 @@ const organization = {
   member: computed(() => null),
   role: computed(() => 'owner'),
   members: computed(() => []),
+  invitations: computed(() => []),
   isLoading: computed(() => false),
   setActive: vi.fn(async () => {}),
   create: vi.fn(async () => ({ id: 'ws3', name: 'New', slug: 'new', createdAt: 3 })),
@@ -416,6 +421,7 @@ beforeEach(() => {
   canManage.value = true
   user.value = { name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: false }
   creditBalance.value = 42
+  creditMeter.value = true
   ordersError.value = null
   ordersHasMore.value = true
   ordersHasPrevious.value = false
@@ -517,7 +523,7 @@ describe('PricingTable', () => {
     pricingPlans.value = [planOf('starter', 'Starter', 0, { trial: { interval: 'day', count: 7 } }), planOf('pro', 'Pro', 900)]
     // A failed getBilling: no subscription known, the reason in error.
     subscription.value = undefined
-    billingError.value = { code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' }
+    billingError.value = { code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong. Try again in a moment.' }
     const wrapper = mount(PricingTable)
     const actions = wrapper.findAll('[data-pricing="plan-action"]')
     expect(actions.length).toBeGreaterThan(0)
@@ -527,7 +533,7 @@ describe('PricingTable', () => {
       expect(action.text()).toBe('Subscribe')
     }
     expect(wrapper.find('[data-pricing="plan-trial"]').exists()).toBe(false)
-    expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong.')
+    expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong. Try again in a moment.')
     await actions[0]!.trigger('click')
     expect(billing.checkout).not.toHaveBeenCalled()
   })
@@ -612,6 +618,14 @@ describe('PricingTable', () => {
     expect(billing.checkout).not.toHaveBeenCalled()
   })
 
+  it('tells a member who buys here, naming credits only where some are sold', () => {
+    canManage.value = false
+    const told = () => mount(PricingTable).find('[data-pricing="managed"]').text()
+    expect(told()).toBe('Your workspace\'s owner and admins manage its plan and buy its credits.')
+    pricingPacks.value = []
+    expect(told()).toBe('Your workspace\'s owner and admins manage its plan.')
+  })
+
   it('slot overrides receive the full context', () => {
     const wrapper = mount(PricingTable, {
       slots: {
@@ -667,7 +681,7 @@ describe('PricingTable', () => {
     billing.checkout.mockRejectedValueOnce(new Error('[CONVEX A(billing:createCheckout)] Server Error'))
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong.')
+    expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong. Try again in a moment.')
 
     pricingPlans.value = []
     const empty = mount(PricingTable).find('[data-pricing="empty"]')
@@ -1005,20 +1019,30 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(pro.find('[data-pricing="plan-scheduled"]').text()).toBe('Starts on Oct 19, 2027')
   })
 
-  it('checks out without a campaign code the provider refuses, keeping the attribution and saying nothing', async () => {
+  it.each([
+    ['a campaign code the provider refuses', { code: 'invalid_input', field: 'discountCode', reason: 'discount_refused' }, 'That discount can\'t be used'],
+    ['a campaign code of an account with too many refused', { code: 'rate_limited', limit: 'discountCode', retryAfter: 1_200_000 }, 'Too many requests'],
+  ])('says so on %s, before any payment page opens, and buys without it on the next press', async (_, refusal, said) => {
     route.query = { discount: 'EXPIRED1', utm_source: 'newsletter' }
-    billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'discountCode', message: 'The provider refused the discount code.' }))
+    billing.checkout.mockRejectedValueOnce(new ConvexError(refusal))
     const wrapper = mount(PricingTable)
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
+    expect(billing.checkout).toHaveBeenCalledTimes(1)
     expect(billing.checkout).toHaveBeenNthCalledWith(1, { plan: 'starter', interval: 'month' }, { redirect: true, discountCode: 'EXPIRED1', utm: { source: 'newsletter' } })
+    expect(wrapper.find('[data-pricing="error"]').text()).toContain(said)
+    await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
+    await flushPromises()
     expect(billing.checkout).toHaveBeenNthCalledWith(2, { plan: 'starter', interval: 'month' }, { redirect: true, utm: { source: 'newsletter' } })
     expect(wrapper.find('[data-pricing="error"]').exists()).toBe(false)
-    // Any other refusal is still the table's to show, and opens nothing again.
+  })
+
+  it('shows any other refusal of a checkout, and opens nothing', async () => {
+    const wrapper = mount(PricingTable)
     billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'plan', message: 'Not in the catalog.' }))
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenCalledTimes(3)
+    expect(billing.checkout).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-pricing="error"]').exists()).toBe(true)
   })
 
@@ -1091,7 +1115,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(mount(PricingTable, { props: { discount: 'launch' } }).find('[data-pricing="plan-promotion"]').exists()).toBe(false)
   })
 
-  it('checks out with the promotion on a price it applies to, and without it once the server refuses it', async () => {
+  it('checks out with the promotion on a price it applies to, and without it, on the cards too, once the server refuses it', async () => {
     withPromotion()
     route.query = { utm_source: 'newsletter' }
     const wrapper = mount(PricingTable, { props: { discount: 'launch' } })
@@ -1100,8 +1124,14 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     await starter!.trigger('click')
     await flushPromises()
     expect(billing.checkout).toHaveBeenLastCalledWith({ plan: 'starter', interval: 'month' }, { redirect: true, utm: { source: 'newsletter' } })
-    billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'discount', message: 'The provider refused it.' }))
+    billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'discount', reason: 'discount_refused' }))
+    expect(wrapper.find('[data-pricing="promotion-name"]').exists()).toBe(true)
     await pro!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-pricing="error"]').text()).toContain('You can still buy at the regular price')
+    expect(wrapper.find('[data-pricing="promotion-name"]').exists()).toBe(false)
+    expect(toValue(tableRead()?.discount)).toBeUndefined()
+    await wrapper.findAll('[data-pricing="plan"] [data-intent="subscribe"]')[1]!.trigger('click')
     await flushPromises()
     expect(billing.checkout).toHaveBeenNthCalledWith(2, { plan: 'pro', interval: 'month' }, { redirect: true, discount: 'launch', utm: { source: 'newsletter' } })
     expect(billing.checkout).toHaveBeenNthCalledWith(3, { plan: 'pro', interval: 'month' }, { redirect: true, utm: { source: 'newsletter' } })
@@ -1214,6 +1244,14 @@ describe('CreditsLowBanner: the pack that covers the shortfall', () => {
     authenticated.value = true
     await nextTick()
     expect(wrapper.find('[data-credits="banner"]').exists()).toBe(true)
+  })
+
+  it('nudges no one in an app that sells no credits, whose balance is 0 for good', () => {
+    pricingReads.length = 0
+    creditBalance.value = 0
+    creditMeter.value = false
+    expect(mount(CreditsLowBanner).find('[data-credits="banner"]').exists()).toBe(false)
+    expect(toValue(pricingReads.at(-1)!.enabled)).toBe(false)
   })
 
   it('shows while the balance is short of the need, even above the threshold', () => {
@@ -1601,7 +1639,7 @@ describe('CreditsLowBanner', () => {
     const alert = wrapper.find('[data-credits="error"]')
     expect(alert.attributes('role')).toBe('alert')
     // The event carries the failure itself; the alert words a crash as the top-up's own sentence.
-    expect(alert.text()).toBe('Could not start the top-up')
+    expect(alert.text()).toBe('Couldn\'t start the top-up. Try again.')
     expect(wrapper.emitted('error')?.[0]).toEqual([expect.objectContaining({ code: 'unavailable', data: expect.objectContaining({ reason: 'unexpected' }) })])
     expect(wrapper.find('[data-credits="live"] [data-credits="error"]').exists()).toBe(false)
   })
@@ -2660,8 +2698,8 @@ describe('SecuritySettings', () => {
     sessions.revoke.mockRejectedValueOnce(new Error('[CONVEX M(auth:revokeSession)] Server Error'))
     await wrapper.find('[data-security="revoke"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-security="message"]').text()).toBe('Something went wrong.')
-    expect(wrapper.emitted('error')?.at(-1)).toEqual([expect.objectContaining({ message: 'Something went wrong.' })])
+    expect(wrapper.find('[data-security="message"]').text()).toBe('Something went wrong. Try again in a moment.')
+    expect(wrapper.emitted('error')?.at(-1)).toEqual([expect.objectContaining({ message: 'Something went wrong. Try again in a moment.' })])
   })
 
   it('renames a passkey inline', async () => {
@@ -2762,7 +2800,7 @@ describe('SecuritySettings', () => {
     await flushPromises()
     const error = wrapper.find('[data-security="message"]')
     // A body without a code: the auth client's text stays out of the page.
-    expect(error.text()).toBe('Something went wrong.')
+    expect(error.text()).toBe('Something went wrong. Try again in a moment.')
     expect(error.attributes('data-tone')).toBe('error')
     expect(error.attributes('role')).toBe('alert')
   })
@@ -2855,8 +2893,8 @@ describe('AcceptInvitation', () => {
     const alert = failed.find('[data-invitation="error"] [data-invitation="message"]')
     expect(alert.attributes('role')).toBe('alert')
     // The auth client's text stays out of the page, and the sentence is not said twice.
-    expect(alert.text()).toBe('Something went wrong.')
-    expect(failed.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong.' })]])
+    expect(alert.text()).toBe('Something went wrong. Try again in a moment.')
+    expect(failed.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong. Try again in a moment.' })]])
   })
 })
 

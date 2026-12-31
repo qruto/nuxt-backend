@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { BACKEND_PAGE_DEFS } from '../../../src/pages'
 import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 import { DEFAULT_HEALTH_PATH, HEALTH_ROUTE } from '#hub/constants'
 import { MAINTENANCE_INTERVAL_MS, MAINTENANCE_JOB } from '../../../src/convex/components/backend/maintenance'
@@ -10,7 +9,7 @@ import { AI_COST_RETENTION_MS } from '../../../src/convex/components/backend/cos
 import { LOG_LEVELS, REPLAY, tracesSampleRate } from '../../../src/runtime/monitoring/sdk/preset'
 import { LOCAL_LOG_LIMIT } from '../../../src/runtime/monitoring/report'
 import { repositoryFiles } from '../../helpers/repository-files'
-import { aheadOfCode, at, contentFile, documentedKeys, headingAnchors, interfaceKeys, read, walk } from '../helpers'
+import { at, contentFile, documentedKeys, headingAnchors, interfaceKeys, read, walk } from '../helpers'
 import { handWritten, prose } from './shared'
 
 // The docs contract (shared.ts says what it holds) for the platform: module
@@ -22,7 +21,7 @@ import { handWritten, prose } from './shared'
 const README = read('README.md')
 const STABILITY = read('STABILITY.md')
 const CONTRIBUTING = read('CONTRIBUTING.md')
-const manifest = JSON.parse(read('package.json')) as { engines: { node: string }, peerDependencies: Record<string, string> }
+const manifest = JSON.parse(read('package.json')) as { description: string, engines: { node: string }, peerDependencies: Record<string, string> }
 
 /** Why a docs route with an optional `#anchor` lands nowhere: the page or the heading it misses; `undefined` when it lands. */
 function pageMisses(target: string): string | undefined {
@@ -104,6 +103,10 @@ describe('stability', () => {
     expect(read('.github/registry/backend.yml')).toContain(`nuxt: '${nuxtRange}'`)
   })
 
+  it('offers the registry the description npm shows, which its weekly sync copies', () => {
+    expect(read('.github/registry/backend.yml')).toContain(`description: '${manifest.description}'`)
+  })
+
   it('names the 0.x line, not a version that never shipped', () => {
     expect(STABILITY).toContain('## The 0.x line')
     expect(STABILITY).not.toMatch(/0\.1 line/)
@@ -164,123 +167,6 @@ describe('nothing describes the repository as it no longer is', () => {
     ['nuxt-backend/component/convex.config', 'the component is `nuxt-backend/convex.config`, the name every Convex component uses'],
   ])('no file still says %s (%s)', (needle) => {
     const offenders = files.filter(file => read(file).includes(needle)).map(file => file.replace(`${process.cwd()}/`, ''))
-    expect(offenders).toEqual([])
-  })
-})
-
-describe('nothing names what 0.2 removed', () => {
-  // The changelog records each removal, and the Upgrade page as 0.2.1
-  // published it says what to do instead; nothing else may still offer it.
-  // A later removal is on the Upgrade page and in the rename map
-  // (src/guidance/renames/, and upgrade.md and the wrong-name list of the
-  // skill, generated from it), held to the page by
-  // test/docs/agent-guidance.test.ts.
-  const record = [contentFile('/docs/operate/releases/upgrade'), contentFile('/docs/operate/releases/changelog'), 'src/guidance/renames/', 'skills/nuxt-backend-upgrade/references/upgrade.md']
-  const offered = (file: string) => read(file).replace(/<!-- generated:wrong-names -->[\s\S]*?<!-- \/generated:wrong-names -->/, '')
-  // The site's and Panels' code too: it is what a reader copies from.
-  const built = (path: string) => /\/(?:node_modules|\.nuxt|\.output|\.data|_generated)(?:\/|$)/.test(path)
-  const apps = [...walk('website/pages', ['.vue', '.ts'], built), ...walk('website/components', ['.vue', '.ts'], built), ...walk('templates/panels', ['.vue', '.ts'], built)]
-  const files = [...prose, at('AGENTS.md'), at('CONTRIBUTING.md'), at('STABILITY.md'), ...walk('src', ['.ts', '.vue']), ...walk('skills', ['.md']), ...apps]
-    .filter(file => !record.some(page => page.endsWith('/') ? file.includes(page) : file.endsWith(page)))
-  // Where a removed name is someone else's to keep, needle by needle: a
-  // directory that speaks a provider's own names, never the package's.
-  const owners: Record<string, string[]> = {}
-  // UIKIT brings `css: false` and `pages.<key>: false` back: a page that
-  // documents the 0.2.0 UI ahead of the code (`plannedBy` or `changedBy:
-  // UIKIT`) may show them. Drop this once UIKIT lands and the rows go.
-  const returning = new Set(['css: false'])
-  const byUikit = (file: string) => /^(?:plannedBy|changedBy): UIKIT$/m.test(read(file).split(/\n---\n/)[0]!)
-  const exempt = (file: string, needle: string) => (owners[needle] ?? []).some(dir => file.includes(dir)) || (returning.has(needle) && byUikit(file))
-  /** A needle as a whole word where it starts or ends in one: `useCount` is not `useCountdown`. */
-  const offers = (text: string, needle: string) => new RegExp(`${/^\w/.test(needle) ? '\\b' : ''}${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${/\w$/.test(needle) ? '\\b' : ''}`).test(text)
-
-  it('matches a needle as a whole word', () => {
-    expect(offers('const n = useCount(q)', 'useCount')).toBe(true)
-    expect(offers('const { count } = useCountdown(10)', 'useCount')).toBe(false)
-    expect(offers('if (delivery.isError.value) …', 'isError.value')).toBe(true)
-    expect(offers('pages: false', 'pages: false')).toBe(true)
-  })
-
-  it.each([
-    ['installation: \'local\'', 'the local installation'],
-    ['--installation', 'the local installation'],
-    ['nuxt-backend/component/', 'the component\'s schema and function modules as subpaths'],
-    ['templates:generate', 'the generated re-export lists of the local installation'],
-    ['mcp: false', 'the agent surface is always on'],
-    ['workspaces: false', 'workspaces are always on'],
-    ['organization: false', 'workspaces are always on'],
-    ['admin: false', 'roles are always on'],
-    ['personal: false', 'every user gets a personal workspace'],
-    ['tools.builtin', 'every built-in tool ships, gated by its scope'],
-    ['builtinToolEnabled', 'every built-in tool ships, gated by its scope'],
-    ['pages: false', 'every module page mounts'],
-    ['backend.loginPath', 'the auth middleware follows pages.login'],
-    ['nuxt-backend/ui.css', 'the module adds the stylesheet'],
-    ['nuxt-backend/auth.css', 'the module adds the stylesheet'],
-    ['deliveryLog', 'every webhook delivery is logged'],
-    ['benefitMetadataTtlMs', 'the benefit metadata TTL is fixed'],
-    ['offerPasskey', 'the passkey step is always offered'],
-    ['welcomeEmail', 'the packaged welcome always sends'],
-    ['createAuthOptions', 'setupAuth is the one auth factory'],
-    ['createBetterAuth', 'setupAuth is the one auth factory'],
-    ['makeAuthApi', 'setupAuth is the one auth factory'],
-    ['CreateBetterAuthOptions', 'SetupAuthOptions holds every option'],
-    ['defaultEmailTemplates', 'an override receives its default'],
-    ['integrations: {', 'setupAuth takes its integrations at the top level'],
-    ['integrations.email', 'setupAuth takes its integrations at the top level'],
-    ['sendVerificationEmail', 'every address is verified by code'],
-    ['email-change-requested', 'an email change is by code: email-changed'],
-    ['verification-sent', 'every address is verified by code'],
-    ['`emailTemplates`', 'the templates live on setupEmail'],
-    ['emailTemplates:', 'the templates live on setupEmail'],
-    ['giftEmail', 'the gift email is the gift template on setupEmail'],
-    ['AuthEmailSender', 'setupAuth sends through the setupEmail instance'],
-    ['AuthEmailTemplates', 'the templates live on setupEmail'],
-    ['gift_email_unsent', 'the gift email goes through the email instance'],
-    ['useCount', 'useAggregate is the one aggregate composable'],
-    ['isError.value', 'useEmailStatus says isFailed'],
-    ['isClaiming', 'useGifts says isPending'],
-    ['pendingUpdate.value', 'useBilling says pendingChange'],
-    ['pausedAt', 'useBilling reads isPaused and resumesAt'],
-    ['useCredits(\'', 'useCredits takes { meter }'],
-    ['UseBackendAuthService', 'useAuth returns UseAuthReturn'],
-    ['flow.pending', 'useLoginFlow says isPending'],
-    ['emailChange.pending', 'useEmailChange says isPending'],
-    ['api.email.send', 'the scaffolded send is internal: internal.email.send, or sendAsAdmin from the browser'],
-  ])('no file still offers %s (%s)', (needle) => {
-    const offenders = files.filter(file => !exempt(file, needle) && offers(offered(file), needle)).map(file => file.replace(`${process.cwd()}/`, ''))
-    expect(offenders).toEqual([])
-  })
-
-  // A page key takes a path, or `false` to turn the page off (UIKIT, docs v3);
-  // 0.1 also took `true`. A needle per spelling missed `profile: true` inside
-  // a `pages: { … }` sample, so every `pages: {` block is read as code, braces
-  // balanced, for a page key set to `true`, and prose for a `pages.<key>:` one.
-  const pageKeys = new Set<string>(BACKEND_PAGE_DEFS.map(def => def.key))
-  function booleanPageValues(text: string): string[] {
-    const found = [...text.matchAll(/\bpages\.(?:<\w+>|\w+)\s*:\s*true\b/g)].map(([entry]) => entry)
-    for (const match of text.matchAll(/\bpages\s*:\s*\{/g)) {
-      const open = match.index + match[0].length - 1
-      let close = open
-      for (let depth = 0; close < text.length; close++) {
-        if (text[close] === '{') depth++
-        else if (text[close] === '}' && --depth === 0) break
-      }
-      const entries = [...text.slice(open, close).matchAll(/\b(\w+)\s*:\s*true\b/g)]
-      found.push(...entries.filter(([, key]) => pageKeys.has(key!)).map(([entry]) => entry))
-    }
-    return found
-  }
-
-  it('reads a page turned on with `true` wherever docs could show one', () => {
-    expect(booleanPageValues('```ts\nbackend: {\n  pages: {\n    pricing: \'/plans\',\n    profile: true,       // on\n    gifts: false,        // off: allowed\n  },\n}\n```')).toEqual(['profile: true'])
-    expect(booleanPageValues('A page enabled with `pages.<key>: true`, or `pages.login: true`; `pages.gifts: false` turns one off.')).toEqual(['pages.<key>: true', 'pages.login: true'])
-    expect(booleanPageValues('pages: { acceptInvitation: true, agentConsent: \'/consent\' }')).toEqual(['acceptInvitation: true'])
-    expect(booleanPageValues('pages: { pricing: \'/plans\' }, devtools: { enabled: true }, autoClaim: false')).toEqual([])
-  })
-
-  it('no file shows a page turned on with `true` (every page mounts unless turned off)', () => {
-    const offenders = files.flatMap(file => booleanPageValues(read(file)).map(entry => `${file.replace(`${process.cwd()}/`, '')}: ${entry}`))
     expect(offenders).toEqual([])
   })
 })
@@ -360,27 +246,23 @@ describe('templates', () => {
 describe('DevTools panel', () => {
   // The panel's tabs, read as text from its nav (this project imports
   // nothing from the app): the DevTools docs page describes each one, and
-  // the homepage drawing of the panel lists the same ones. A page ahead of
-  // the code (`status: changing`, website/shared/planned.ts) describes the
-  // panel its unit leaves, so it has a section for each tab that stays.
+  // the homepage drawing of the panel lists the same ones.
   const labels = [...read('devtools-client-app/app/nav.ts').matchAll(/label: '([^']+)'/g)].map(m => m[1]!)
   const file = contentFile('/docs/start/dev-loop')
   const page = read(file)
   const heading = (label: string) => `\n### The ${label.toLowerCase()} tab\n`
-  const described = aheadOfCode(file) ? labels.filter(label => page.includes(heading(label))) : labels
 
   it('reads the tabs', () => {
     expect(labels).toContain('Overview')
     expect(labels.length).toBeGreaterThan(4)
-    expect(described.length).toBeGreaterThan(4)
   })
 
-  it.each(described)('`%s` has a section on the DevTools page', (label) => {
+  it.each(labels)('`%s` has a section on the DevTools page', (label) => {
     expect(page).toContain(heading(label))
   })
 
   it('lists them in the order of the panel', () => {
-    const places = described.map(label => page.indexOf(heading(label)))
+    const places = labels.map(label => page.indexOf(heading(label)))
     expect(places).toEqual([...places].sort((a, b) => a - b))
   })
 })

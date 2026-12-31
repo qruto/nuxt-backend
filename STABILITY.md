@@ -7,8 +7,9 @@ What a version number of `nuxt-backend` promises, which parts may still move, an
 Every capability the package is designed to ship is in it, and covered by the test suite. It has not carried much production traffic yet. `1.0` is the same promise after production use: it needs no new features, only the miles.
 
 - **A patch release** (`0.8.x`) never changes a public name or what it does, except to fix a bug.
-- **A minor release** (`0.9`, `0.10`) may change one. The change goes through the [deprecation cycle](#deprecation), and the changelog and the [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade) say so.
-- **From `1.0`**, patch and minor releases only add. A removal waits for a major.
+- **A minor release** (`0.9`, `0.10`) may rename, change or remove one. The old name goes at once, so the package stays small. The changelog names each change and what to write instead, and the [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade) has the steps.
+- **Stored data** is kept from `0.9` on. A later release that stores something in another way moves the rows `0.9` wrote, and the changelog says how. `0.9` itself is a clean start: it doesn't move what `0.8` stored.
+- **From `1.0`**, patch and minor releases only add. A removal goes through the [deprecation cycle](#deprecation) and waits for a major.
 
 ## What is public
 
@@ -72,7 +73,7 @@ Public names are neutral: none says the billing or the email provider. Those two
 
 ### The project's files
 
-`backend.ts` is yours, and no release rewrites it. The managed files change only through `init` and `upgrade` ([Project files](https://nuxt-backend.dev/docs/reference/configuration/project-files)). A release that needs another component adds it in a minor: `doctor` reports what a project lacks, and `doctor --fix` adds it. Name a component you leave out on purpose in a `// nuxt-backend-unmounted: <name>` comment of `convex.config.ts`.
+`backend.ts` is yours, and no release rewrites it. The managed files change only through `init` and `doctor --fix` ([Project files](https://nuxt-backend.dev/docs/reference/configuration/project-files)). A release that needs another component adds it in a minor: `doctor` reports what a project lacks, and `doctor --fix` adds it. Name a component you leave out on purpose in a `// nuxt-backend-unmounted: <name>` comment of `convex.config.ts`.
 
 ### The CLI and diagnostics
 
@@ -85,12 +86,12 @@ Public names are neutral: none says the billing or the email provider. Those two
 ### For coding agents
 
 - **The skills** keep their names, since `init` copies them into an app and agents load them by name. Their prose is wording.
-- **The data files** beside the core skill keep their shape: `surface.json`, and `renames.json`, where each name a release renames, reshapes or removes gets an entry.
-- **Their addresses** are kept: both files under `https://nuxt-backend.dev/.well-known/skills/nuxt-backend/references/`, and the docs server at `https://mcp.nuxt-backend.dev/mcp` with the names of its tools.
+- **The data file** beside the core skill, `surface.json`, keeps its shape.
+- **The addresses** are kept: the file at `https://nuxt-backend.dev/.well-known/skills/nuxt-backend/references/surface.json`, and the docs server at `https://mcp.nuxt-backend.dev/mcp` with the names of its tools.
 
 ## The experimental tier
 
-These are tagged `@experimental` in the source and the API reference. A minor release of the 0.x line may change them without the deprecation cycle. At `1.0` each one either joins the promise or keeps its tag.
+These are tagged `@experimental` in the source and the API reference. At `1.0` each one either joins the promise or keeps its tag. One that keeps it may still change in a minor release, without the deprecation cycle.
 
 - `reportError`, `withReporting`, `checkIn`, `withCheckIn` — error reports and cron check-ins from an app's own actions, in `nuxt-backend/server`. Their options follow the monitoring service's. The tags of a report and the health routes are stable.
 - `nuxt-backend/ai` — everything it exports and the `ai` key of `defineBackend`: metered calls and streams, the job queue, chat threads, knowledge search, moderation and content safety, and the packaged functions behind them.
@@ -102,11 +103,11 @@ These are tagged `@experimental` in the source and the API reference. A minor re
 - `useWorkflowStatus` — follows the status of the workflow component before its 1.0.
 - `useAdminInbox` — the support inbox and its tab in the admin console, which follow the email provider's Inboxes, new in October 2026.
 - `useSandboxInbox` — the dev inbox, with its function and the `email inbox` command: how far back it reads, how many bodies it fetches and the code it extracts.
-- `EmailPreview`, `forceColorScheme` — the sample emails of the DevTools Email tab, in `nuxt-backend/email`.
+- `EmailPreview` — the sample emails of the DevTools Email tab, in `nuxt-backend/email`.
 - `useGiftForm`, `GiftForm` — the gift form: its fields, the address it reads the choice from, and what sending resolves with.
 - `CatalogPlan.gift`, `Plan.gift` — a plan sold as a gift: its lengths, its prices, and how its end reads beside a paid plan.
-- `CatalogQuota`, `Catalog.quotas`, `CatalogPlan.quotas`, `CatalogIds.quotas`, `billing.getQuota`, `billing.requireQuota`, `billing.releaseQuota`, `Quota`, `useFeatures().quotas`, `useFeatures().quota()`, `useFeatures().remaining()`, `Plan.quotas`, `<Gate quota>`, `quota_exceeded` — plan quotas: whether one counts claims or rows, and how a downgrade below what is held reads.
-- `BILLING_CAPABILITIES`, `BillingHttpError`, `BillingUnsupportedError` — selling through Stripe, Dodo or Creem (`BILLING_PROVIDER`), products written by `billing sync` included. They follow the three providers' APIs. A call a provider can't make is refused as `unavailable`, reason `provider_unsupported`.
+- `CatalogQuota`, `Catalog.quotas`, `CatalogPlan.quotas`, `CatalogIds.quotas`, `billing.getQuota`, `billing.requireQuota`, `billing.releaseQuota`, `Quota`, `useFeatures().quotas`, `useFeatures().quota()`, `useFeatures().remaining()`, `Plan.quotas`, `Pricing.quotas`, `usePricing().quotas`, `<Gate quota>`, `quota_exceeded` — plan quotas: whether one counts claims or rows, and how a downgrade below what is held reads.
+- `BillingCapabilities` — selling through Stripe, Dodo or Creem (`BILLING_PROVIDER`), products written by `billing sync` included. They follow the three providers' APIs. A call a provider can't make is refused as `unavailable`, reason `provider_unsupported`.
 - `DIGITAL_CONSENT`, `DIGITAL_CONTENT_CONSENT` and `PLAN_CONSENT`, with the `digitalConsent` option of a checkout — a buyer's consent to get credits, digital content or a plan at once. The texts, their versions and the record kept with the order may change.
 - `nuxt-backend/test-utils` — the backend mock and `renderEmail`, which answer the way the auth and billing flows answer today.
 - `backendTest`, `asUser`, `seedWorkspace` — the test app of `nuxt-backend/test`, with the rest of that path but its default export, the `backend` component's own `register`, `schema` and `modules`:
@@ -116,7 +117,7 @@ These are tagged `@experimental` in the source and the API reference. A minor re
 
 ## Deprecation
 
-A public name is never removed in the release that replaces it. It is marked `@deprecated`, naming its replacement, and both names work for at least one minor release. The removal comes in a later breaking release, with a changelog entry and a line in the rename map. Configuration keys, aliases and the names the module registers follow the same cycle.
+From `1.0`, a public name is never removed in the release that replaces it. It is marked `@deprecated`, naming its replacement, and both names work until the next major, whose changelog names the removal. Configuration keys, aliases and the names the module registers follow the same cycle. Before `1.0` there is no such cycle: a minor release removes the old name.
 
 ## Upstream versions
 
@@ -160,6 +161,6 @@ Nuxt `^4.7.0` and Node `>=24.11.0`. Nuxt 5 is not supported yet: the package's s
 - **Wording**: the module's warnings, `doctor`'s messages, the deployment's log lines and the CLI's output. Each log line starts with a code ([Log codes](https://nuxt-backend.dev/docs/reference/backend/log-codes)).
 - **The DevTools panel**: its interface and what it reads from the page.
 - **Emails' markup**: the layout and its colours. A test that pins an email renders it with `renderEmail`.
-- **Files**: the layout of `dist/` beyond the `exports` map, what is behind `#backend/runtime`, and the names of generated templates. An ejected file imports from there, and `npx nuxt-backend upgrade --diff` shows what changed.
+- **Files**: the layout of `dist/` beyond the `exports` map, what is behind `#backend/runtime`, and the names of generated templates. An ejected file imports from there, and `npx nuxt-backend eject --diff` shows what changed.
 - **Templates and examples**: they follow the newest release, and an app made from one is yours from then on.
 - **The docs site**, and the format of the generated API reference.

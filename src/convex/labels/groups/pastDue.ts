@@ -4,7 +4,7 @@ import type { LabelTree } from '../format.js'
 const PAST_DUE_LABELS = {
   // The banner's accessible name.
   label: 'Payment failed',
-  message: 'Your last payment failed. The plan keeps working while it is retried; update the payment method to keep it.',
+  message: 'Your last payment failed. Your plan keeps working while the payment is retried. Update the payment method to keep the plan.',
   action: 'Update payment method',
   opening: 'Opening…',
 } satisfies LabelTree

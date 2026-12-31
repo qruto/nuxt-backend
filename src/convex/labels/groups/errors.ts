@@ -25,6 +25,10 @@ const ERROR_LABELS = {
   forbidden_flag_off: 'This isn\'t available to you yet.',
   forbidden_passkey_required: 'Save a new passkey to finish signing in.',
   forbidden_invitation_refused: 'This invitation can\'t be sent.',
+  forbidden_workspace_refused: 'You can\'t create another workspace.',
+  forbidden_join_refused: 'You can\'t join this workspace with this link.',
+  forbidden_workspace_full: 'This workspace has as many members as it can take.',
+  forbidden_invite_links_off: 'Invite links are turned off here.',
   forbidden_ticket_required: 'Signing up needs an invite right now.',
   forbidden_consent_required: 'Accept the updated terms to continue.',
   forbidden_two_factor_required: 'Enter the code from your authenticator app to finish signing in.',
@@ -63,6 +67,10 @@ const ERROR_LABELS = {
   invalid_input_invite_expired: 'That invite code has expired.',
   invalid_input_invite_used_up: 'That invite code has been used up.',
   invalid_input_invite_revoked: 'That invite code is no longer valid.',
+  invalid_input_inviteLink: 'This invite link doesn\'t work. Ask for a new one.',
+  invalid_input_link_expired: 'This invite link has expired. Ask for a new one.',
+  invalid_input_link_used_up: 'Every place on this invite link is taken. Ask for a new one.',
+  invalid_input_memberId: 'Choose another member of this workspace.',
   invalid_input_twoFactorCode: 'That code isn\'t right. Check your authenticator app and try again.',
   invalid_input_backup_code: 'That backup code isn\'t right, or it was used already.',
   invalid_input_two_factor_expired: 'That sign-in took too long. Start again with a new sign-in code.',
@@ -81,6 +89,8 @@ const ERROR_LABELS = {
   invalid_input_no_cancel_scheduled: 'This plan isn\'t set to cancel, so there is nothing to undo.',
   invalid_input_trial_running: 'This plan can\'t be changed during its trial. Change it once the trial ends.',
   invalid_input_trial_ended: 'Your trial no longer covers this switch, so your plan hasn\'t changed. Check what it costs now, then switch again.',
+  // A checkout's discount or code: the checkout did not open, and the next one goes without it.
+  invalid_input_discount_refused: 'That discount can\'t be used: it ended, ran out or isn\'t for this purchase. You can still buy at the regular price.',
   invalid_input_discount_active: 'This plan can\'t be changed while a discount applies to it.',
   invalid_input_former_provider: 'Our previous payment provider still bills this plan. To cancel or change it, use the link in that provider\'s receipt email.',
   invalid_input_withdrawal_closed: 'No purchase is inside its withdrawal period any more, so there is nothing to withdraw from.',
@@ -107,11 +117,13 @@ const ERROR_LABELS = {
   invalid_input_appealed_already: 'This decision was appealed already.',
   invalid_input_removed_copy: 'This file was removed from the app and can\'t be uploaded again.',
   not_ready: 'Nothing to show yet.',
-  not_ready_no_customer: 'Nothing to show yet — this opens after your first purchase.',
-  not_ready_no_catalog: 'Nothing to buy yet — this app has no plans or packs set up.',
+  not_ready_no_customer: 'Nothing to show yet. This opens after your first purchase.',
+  not_ready_no_catalog: 'Nothing to buy yet. This app has no plans or packs set up.',
   // A gift not paid for yet, or a plan change Stripe holds until its declined invoice is paid.
   not_ready_not_paid: 'This isn\'t paid for yet. Nothing changes until it is.',
-  not_ready_not_synced: 'Nothing to show yet — no credits have reached this account. Open billing to refresh, or get a credit pack.',
+  // A plan change made at once whose payment the bank declined: the plan stays as it was.
+  not_ready_payment_declined: 'Your card was declined, so your plan hasn\'t changed. Update your card, then try again.',
+  not_ready_not_synced: 'Nothing to show yet. No credits have reached this account. Open billing to refresh, or get a credit pack.',
   // A demo or staging app (BACKEND_ENVIRONMENT=sandbox) makes no model call without a daily AI spend limit.
   not_ready_no_budget: 'AI is turned off in this demo for now.',
   // A demo or staging app (BACKEND_ENVIRONMENT=sandbox) refuses what would reach a provider for real.
@@ -131,7 +143,9 @@ const ERROR_LABELS = {
   unavailable_checkout_paused: 'Purchases are paused for now. Try again later.',
   unavailable_not_launched: 'Plans open soon. Nothing can be bought yet.',
   unavailable_ai_paused: 'AI features are paused for now. Try again later.',
-  // The payment provider declines a refund for good (its balance is short, the payment is past its refund window): a retry changes nothing.
+  // The merchant's balance at the payment provider doesn't cover an administrator's refund: it passes once there is money on it.
+  unavailable_refund_balance_low: 'Your balance at the payment provider is too low for this refund, so nothing was refunded. Try again once new payments have settled there.',
+  // The payment provider declines a refund for good (the payment is past its refund window, or refunded already): a retry changes nothing.
   unavailable_refund_refused: 'The payment provider declined this refund, so this request refunded nothing.',
   // The provider's API has no such call (`BILLING_PROVIDER` decides): a retry changes nothing.
   unavailable_provider_unsupported: 'The payment provider can\'t do this, so nothing changed.',
@@ -139,7 +153,7 @@ const ERROR_LABELS = {
   unavailable_stalled: 'This job stopped responding. Your credits were refunded.',
   unavailable_job_failed: 'This job failed. Your credits were refunded.',
   // Never thrown: a composable's reading of a failure without a code (a crash, an app's own error).
-  unavailable_unexpected: 'Something went wrong.',
+  unavailable_unexpected: 'Something went wrong. Try again in a moment.',
   // A service down for a reason with no sentence of its own: `unavailable_<service>`, read after
   // `unavailable_<reason>` and before `unavailable`.
   unavailable_ai: 'AI features aren\'t available right now. Try again shortly.',

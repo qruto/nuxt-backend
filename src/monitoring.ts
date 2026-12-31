@@ -177,8 +177,42 @@ export async function readUsageLimits(rootDir: string): Promise<DeploymentUsageL
   }
 }
 
-/** The command that sets a warning on a metric, for a finding's fix. */
-const warningCommand = (metric: string, limit: string) => `npx convex deployment usage-limits set --prod --metric ${metric} --window month --type warning --limit ${limit}`
+/** A day's usage that Convex emails the team about, as `nuxt-backend deploy` sets it on production. */
+export interface UsageWarning {
+  metric: string
+  /** The amount in the metric's own unit, a whole number. */
+  limit: number
+  /** The amount as a sentence names it. */
+  says: string
+}
+
+/**
+ * The warnings a production deployment starts with. Each is about a day's
+ * share of what a month of Convex Professional includes (25 million calls,
+ * 50 GB of database I/O, 50 GB of egress), so an app within that plan never
+ * hears of one, and a day that passes all three has cost about three dollars
+ * at Starter's prices. By the day, as a loop or a bot shows overnight and a
+ * month's number would tell weeks later. Checked against Convex's limits
+ * page on 2026-12-31.
+ */
+const USAGE_WARNINGS: readonly UsageWarning[] = [
+  { metric: 'functionCalls', limit: 1_000_000, says: '1,000,000 function calls' },
+  { metric: 'databaseIoGb', limit: 2, says: '2 GB of database I/O' },
+  { metric: 'dataEgressGb', limit: 2, says: '2 GB of data egress' },
+]
+
+/** The one for an app whose models go through the Convex AI Gateway, which bills in dollars. */
+const GATEWAY_WARNING: UsageWarning = { metric: 'aiGatewayCostDollars', limit: 20, says: '$20 of AI' }
+
+/** The warnings production should have: the gateway's too, where the app calls models through it. */
+export function usageWarnings({ convexGateway }: { convexGateway: boolean }): readonly UsageWarning[] {
+  return convexGateway ? [...USAGE_WARNINGS, GATEWAY_WARNING] : USAGE_WARNINGS
+}
+
+/** The Convex CLI's arguments that set a warning on production. */
+export function usageWarningArgs({ metric, limit }: UsageWarning): string[] {
+  return ['deployment', 'usage-limits', 'set', '--prod', '--metric', metric, '--window', 'day', '--type', 'warning', '--limit', String(limit)]
+}
 
 /**
  * Whether production warns before its usage runs away: Convex's own usage
@@ -192,14 +226,14 @@ export function usageAlertsFinding(limits: readonly DeploymentUsageLimit[] | nul
     return finding('monitoring-usage-alerts', 'pass', 'Production\'s usage limits could not be read here (`npx convex deployment usage-limits list --prod` needs a login with access to the project). A `warning` limit emails the team before usage runs away.')
   }
   const warned = new Set(limits.filter(limit => limit.limitType === 'warning' && limit.enabled).map(limit => limit.metric))
-  const missing = [...warned.size === 0 ? ['functionCalls'] : [], ...convexGateway && !warned.has('aiGatewayCostDollars') ? ['aiGatewayCostDollars'] : []]
+  const missing = [...warned.size === 0 ? USAGE_WARNINGS : [], ...convexGateway && !warned.has(GATEWAY_WARNING.metric) ? [GATEWAY_WARNING] : []]
   const triggered = limits.filter(limit => limit.enabled && limit.triggered).map(limit => `${limit.metric} (${limit.limitType}, per ${limit.window})`)
   if (missing.length > 0) {
     return finding(
       'monitoring-usage-alerts',
       'warn',
-      `Production has no active warning usage limit on ${missing.join(' or ')}: nothing tells the team its usage is running away until a bill or a disable limit does.`,
-      missing.map(metric => warningCommand(metric, metric === 'aiGatewayCostDollars' ? '<dollars>' : '<calls>')).join('; '),
+      `Production has no active warning usage limit on ${missing.map(warning => warning.metric).join(' or ')}: nothing tells the team its usage is running away until a bill or a disable limit does.`,
+      `npx nuxt-backend deploy sets ${missing.length === 1 ? 'it' : 'them'}, or with your own numbers: ${missing.map(warning => `npx convex ${usageWarningArgs(warning).join(' ')}`).join('; ')}`,
     )
   }
   if (triggered.length > 0) return finding('monitoring-usage-alerts', 'warn', `Production is past ${triggered.length === 1 ? 'a usage limit' : 'usage limits'}: ${triggered.join(', ')}.`, 'Look at the usage in the Convex dashboard, then raise the limit or find what spends it.')

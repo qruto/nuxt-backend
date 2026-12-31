@@ -9,24 +9,20 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { appRoutesTable, backendEventsTable, billingEventsTable, componentFunctionsTable, componentTablesTable, browserStorageTable, dataInventory, deploymentRoutesTable, emailEventsTable, legalPurposesTable, limitsTable, noPersonalDataTable, retentionTable, subprocessorsTable } from './backend.mjs'
 import { billingProvidersTable } from './billing-providers.mjs'
-import { cheatSheet } from './cheat-sheet.mjs'
 import { commandPaths, contractLine, contractRegion, diagnostics, findingIdsSource, reportSchema } from './cli.mjs'
 import { contractTable, FAMILY_PAGES, familiesTable, familySections, familyTable, tokensTable } from './components.mjs'
 import { DOCS_MCP_LOOKUPS_FILE, DOCS_MCP_PAGE_FILE, docsMcpLookups, docsMcpToolsTable } from './docs-mcp.mjs'
 import { agentSkillsTable, appConfigTable, catalogIds, catalogTypes, envExample, envTable, labelGroups, projectFilesTable } from './configuration.mjs'
 import { errorCodes } from './errors.mjs'
-import { FEATURE_MAP_FILE, featureMap } from './feature-map.mjs'
 import { HOME_FACTS_FILE, HOME_PAGE_FILE, homeFacts, homeWiring, STARTER_BACKEND } from './home.mjs'
 import { hooksSections } from './hooks.mjs'
-import { capabilitiesPage } from './capabilities.mjs'
+import { capabilitiesPage, capabilityStates } from './capabilities.mjs'
 import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable, headlessTable } from './nuxt.mjs'
 import { writeRegion } from './regions.mjs'
 import { sectionsOf } from './sections.mjs'
 import { sensitiveActionsTable } from './sensitive-actions.mjs'
 import { root } from './source.mjs'
 import { invariantsTable } from './spec.mjs'
-import { isAheadOfCode } from '../../website/shared/planned.ts'
-import { frontmatter } from '../lib/frontmatter.mjs'
 import { whatYouGet } from './what-you-get.mjs'
 import { DOCS_VERSION } from '../../website/shared/docs-version.ts'
 
@@ -44,7 +40,7 @@ export const WHAT_YOU_GET_FILE = 'website/shared/what-you-get.json'
  * body (or, with no `region`, the whole file). `next` marks a lookup that
  * renders the next release's spec rather than today's code.
  */
-const ALL = [
+export const LOOKUPS = [
   // The release line the docs describe, where the Start tab says it
   { file: 'website/content/docs/01.start/index.md', region: 'docs-line', source: 'website/shared/docs-version.ts', render: () => `These docs describe the \`${DOCS_VERSION.line}\` line.` },
   // Configuration
@@ -56,10 +52,9 @@ const ALL = [
   { file: `${CONFIGURATION}/7.catalogs.md`, region: 'catalog-types', source: 'src/convex/billing/catalog.ts', render: catalogTypes },
   { file: `${CONFIGURATION}/7.catalogs.md`, region: 'catalog-ids', source: 'src/convex/billing/types/records.ts', render: catalogIds },
   // Start
-  { file: FEATURE_MAP_FILE, region: 'feature-map', source: 'each page\'s capability, status and unit', render: featureMap },
   // The package and the Nuxt app
-  { file: `${REFERENCE}/01.capabilities.md`, region: 'capabilities', source: 'src/convex/core/capabilities/registry.ts', render: capabilitiesPage },
-  { file: `${REFERENCE}/02.cheat-sheet.md`, region: 'cheat-sheet', source: 'the registries', render: cheatSheet },
+  { file: `${REFERENCE}/01.capabilities.md`, region: 'capability-states', source: 'src/convex/core/capabilities/registry.ts', render: capabilityStates },
+  { file: `${REFERENCE}/01.capabilities.md`, region: 'capabilities', source: 'src/convex/core/capabilities/registry.ts and each page\'s capability and status', render: capabilitiesPage },
   { file: `${REFERENCE}/04.entrypoints.md`, region: 'entrypoints', source: 'package.json', render: entrypointsTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'composables', source: 'src/nuxt/registry/', render: composablesTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'headless', source: 'src/runtime/headless.ts', render: headlessTable },
@@ -89,7 +84,7 @@ const ALL = [
   { file: `${BACKEND}/7.limits.md`, region: 'rate-limits', source: 'src/convex/core/rate-limit.ts', render: limitsTable },
   { file: `${BACKEND}/7.limits.md`, region: 'retention', source: 'the constants it names', render: retentionTable },
   // Ship
-  { file: 'website/content/docs/06.ship/3.security/1.guarantees.md', region: 'invariants', source: 'src/guidance/invariants.ts', render: invariantsTable, next: true },
+  { file: 'website/content/docs/06.ship/3.security/1.guarantees.md', region: 'invariants', source: 'src/guidance/invariants.ts', render: invariantsTable },
   { file: 'website/content/docs/06.ship/4.compliance/2.personal-data.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventory },
   { file: 'website/content/docs/06.ship/4.compliance/2.personal-data.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'subprocessors', source: 'src/convex/auth/account/legal.ts', render: subprocessorsTable },
@@ -111,14 +106,6 @@ const ALL = [
   { file: HOME_PAGE_FILE, region: 'wiring', source: `${STARTER_BACKEND}/`, render: homeWiring },
   { file: WHAT_YOU_GET_FILE, source: 'scripts/docs-lookups/areas.mjs', render: whatYouGet },
 ]
-
-/**
- * The lookups that run: a page ahead of the code (`status: planned` or
- * `changing`, website/shared/planned.ts) describes names the code does not
- * have yet, so it holds only the lookups marked `next`; today's code
- * renders into it again once its unit lands and drops the status.
- */
-export const LOOKUPS = ALL.filter(lookup => lookup.next || !lookup.file.startsWith('website/content/') || !isAheadOfCode(frontmatter(currentText(lookup.file))))
 
 /** The site route of a content file: numeric prefixes and `.md` dropped, `index` folded into its folder. */
 const routeOf = file => `/${file.slice('website/content/'.length).replace(/\.md$/, '').split('/').map(segment => segment.replace(/^\d+\./, '')).filter(segment => segment !== 'index').join('/')}`

@@ -1,19 +1,13 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { DOCS_VERSION } from '../../website/shared/docs-version'
-import { GROUPS, INVARIANTS, invariantStatus } from '../../src/guidance/invariants'
+import { GROUPS, INVARIANTS } from '../../src/guidance/invariants'
 
 // The registry of guarantees (src/guidance/invariants.ts), held to itself:
-// fifteen ids, each in a group, each naming the test files that hold it or
-// the pull request that adds the rest. The ratchet is the release: once the
-// line the docs describe is released (website/shared/docs-version.ts, which
-// flips in the release pull request), no guarantee may still be pending, so
-// a release cannot claim one no test holds.
+// fifteen ids, each in a group, each naming the test files that hold it, so
+// the docs cannot claim one no test holds.
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
-/** A pull request of the 0.7.0 plan, as the plan and the authorization gaps name one: `A4`, `B2c`, `C2`. */
-const PULL_REQUEST = /^[A-Z][A-Z0-9]*\d[a-z]?$/
 
 describe('the guarantees', () => {
   test('are S1 to S15, once each', () => {
@@ -26,16 +20,9 @@ describe('the guarantees', () => {
     for (const group of groups) expect(INVARIANTS.some(item => item.group === group), group).toBe(true)
   })
 
-  test.each(INVARIANTS.map(item => [item.id, item] as const))('%s names the tests that hold it, or the pull request that adds them', (_, item) => {
-    expect(item.tests.length > 0 || item.pending !== undefined, 'no test and nothing pending').toBe(true)
-    if (item.pending !== undefined) expect(item.pending).toMatch(PULL_REQUEST)
+  test.each(INVARIANTS.map(item => [item.id, item] as const))('%s names the tests that hold it', (_, item) => {
+    expect(item.tests.length, 'no test').toBeGreaterThan(0)
     expect(new Set(item.tests).size, 'a test file named twice').toBe(item.tests.length)
     for (const file of item.tests) expect(existsSync(`${ROOT}${file}`), `${file} does not exist`).toBe(true)
-    expect(invariantStatus(item)).toBe(item.tests.length > 0 && item.pending === undefined ? 'Tested' : 'Planned for 0.7.0')
-  })
-
-  test('are none of them pending once the release line is released', () => {
-    const pending = DOCS_VERSION.released ? INVARIANTS.filter(item => item.pending !== undefined).map(item => `${item.id} (${item.pending})`) : []
-    expect(pending, 'land the pull request, or hold `released` until it does').toEqual([])
   })
 })

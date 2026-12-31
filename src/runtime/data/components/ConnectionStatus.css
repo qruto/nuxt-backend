@@ -23,14 +23,14 @@
     padding: 0.45rem 0.9rem;
     border: var(--bk-border-width-surface, var(--bk-border-width)) solid color-mix(in srgb, var(--bk-warn) 40%, transparent);
     border-radius: var(--bk-radius-control);
-    background: color-mix(in srgb, var(--bk-warn) 12%, Canvas);
-    color: var(--bk-ink);
+    background: color-mix(in srgb, var(--bk-warn) 12%, var(--bk-background-overlay));
+    color: var(--bk-ink-overlay);
     font-size: 0.85rem;
     pointer-events: auto;
   }
 
   [data-connection='status'][data-state='offline'] [data-connection='message'] {
     border-color: color-mix(in srgb, var(--bk-error) 40%, transparent);
-    background: color-mix(in srgb, var(--bk-error) 10%, Canvas);
+    background: color-mix(in srgb, var(--bk-error) 10%, var(--bk-background-overlay));
   }
 }

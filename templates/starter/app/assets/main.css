@@ -15,15 +15,33 @@
   .page { max-width: 52rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem; }
   nav a { color: inherit; }
   h1 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 0; }
-  section { border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 10px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
+  .page section { border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 10px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
+  .page ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+  .page li { display: flex; align-items: center; gap: 0.6rem; }
   button, .button { padding: 0.45rem 0.9rem; border-radius: var(--bk-radius-control); border: 1px solid var(--bk-edge); background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
   /* The packaged buttons' own colours: set `--bk-accent` on `:root`, and both follow. */
   .primary { background: var(--bk-accent); border-color: var(--bk-accent); color: var(--bk-on-accent); font-weight: 600; }
   input, select { padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: none; color: inherit; font: inherit; }
-  ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
-  li { display: flex; align-items: center; gap: 0.6rem; }
+
+  /* The text of a post, as Markdown writes it. */
+  .prose { font-size: 1.125rem; line-height: 1.7; }
+  .prose > * + * { margin-block-start: 1.25em; }
+  .prose :is(h2, h3) { margin-block: 2em 0.6em; line-height: 1.25; letter-spacing: -0.02em; }
+  .prose :is(h2, h3) a { color: inherit; text-decoration: none; }
+  .prose a { color: var(--bk-accent); }
+  .prose img { max-width: 100%; height: auto; border-radius: 1rem; }
+  .prose code { padding: 0.15em 0.35em; border-radius: 0.3em; background: var(--bk-surface); font-size: 0.9em; }
+  .prose pre { padding: 1.1rem 1.25rem; border-radius: 1rem; background: var(--bk-surface); overflow-x: auto; }
+  .prose pre code { padding: 0; background: none; }
+  .prose blockquote { margin-inline: 0; padding-inline-start: 1.25rem; border-inline-start: 3px solid var(--bk-accent); }
 }
 
 .muted { opacity: 0.65; font-size: 0.9rem; }
 .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-.spacer { flex: 1; }
+
+/* The public pages, whose frame is app/layouts/site.vue. */
+.wide { width: 100%; max-width: 72rem; margin-inline: auto; }
+.lead { font-size: 1.25rem; line-height: 1.5; text-wrap: pretty; }
+.large { padding: 0.75rem 1.4rem; font-size: 1.0625rem; }
+/* What the home page's drawings stand on: your accent colour, thinned. */
+.picture { box-sizing: border-box; border-radius: 1.5rem; background: color-mix(in oklab, var(--bk-accent) 12%, Canvas); }

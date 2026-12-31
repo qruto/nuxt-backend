@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
-import { Resend } from 'resend'
 import { internal } from './_generated/api.js'
 import { type ActionCtx, env, internalAction, internalMutation, type MutationCtx } from './_generated/server.js'
+import { emailProvider } from '../../email/provider.js'
 import { logBackend } from '../../core/log.js'
 import { alertEvent, type BackendAlertKind, eventEnvelope, parseMonitoringDsn, postEnvelope, reportingDeployment } from '../../core/monitoring/envelope.js'
 import { DAY_MS, dayOf } from './costs.js'
@@ -133,7 +133,7 @@ export const claim = internalMutation({
 async function emailAlerts(now: number): Promise<PendingAlert[]> {
   if (!env.EMAIL_API_KEY) return []
   try {
-    const usage = await new Resend(env.EMAIL_API_KEY).usage.get()
+    const usage = await (await emailProvider(env.EMAIL_API_KEY)).usage.get()
     if (usage.error) throw new Error(usage.error.message)
     return emailQuotaAlerts(usage.data.emails, now)
   }
@@ -189,7 +189,7 @@ export const raise = internalAction({
  * that gave up on it: `cause` names what, and is told once a UTC day however
  * often it happens. `message` says what to do, and never whose it is.
  */
-export async function needsAttention(ctx: MutationCtx, cause: 'billing_effect' | 'billing_delivery' | 'erasure', message: string): Promise<void> {
+export async function needsAttention(ctx: MutationCtx, cause: 'billing_effect' | 'billing_delivery' | 'withdrawal' | 'withdrawal_due' | 'erasure', message: string): Promise<void> {
   await ctx.scheduler.runAfter(0, internal.alerts.raise, {
     alert: { kind: 'needs_attention', key: `needs_attention:${cause}`, period: dateOf(Date.now()), level: 'error', message, data: { cause } },
   })

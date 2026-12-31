@@ -1,4 +1,3 @@
-import { RateLimiter } from '@convex-dev/rate-limiter'
 import { type Auth, type FunctionReference, type GenericActionCtx, type GenericDataModel, makeFunctionReference, type MutationMeta, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import {
@@ -22,6 +21,7 @@ import {
   type InviteStatus,
   newInviteCode,
   newLinkToken,
+  rederived,
 } from './tickets.js'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { ACCESS_INVITATION_FUNCTION } from '../core/function-names.js'
@@ -39,7 +39,6 @@ import type { EmailPreferences } from '../email/preferences/index.js'
 import { type AdapterFindOne, type Administrators, createAccessReads } from '../core/policy.js'
 import { callerId, type PackagedBuilders, packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { vAccessConsole, vAccessPhase, vAccessPhaseState, vAdmitResult, vInviteStatus, vMemberTicket } from './validators.js'
-import { DEFAULT_LIMITS } from '../core/rate-limit.js'
 import { clientAddressKey } from '../core/tokens.js'
 
 // Launch phases, invite codes, access links and invitations by address:
@@ -187,15 +186,15 @@ export interface MemberTicketsOptions {
   /** How long a ticket works from when the member asks for it, in milliseconds. Default 60 days, at most a year. */
   lifetime?: number
   /**
-   * Whether the program runs now, for a switch of the app's own (a flag,
-   * say): `false` answers `off`, issues nothing, and the links already
+   * Whether the program runs now, for a switch of the app's own, such as a
+   * flag. `false` answers `off` and issues nothing, and the links already
    * shared admit nobody (`revoked`) until it is on again. Default: while
    * the app is closed.
    *
    * @guarantee
-   * - Runs: in the query or mutation that reads or mints a member's ticket, and in each code check and sign-up that brings a code or link (nobody signed in), in its transaction
+   * - Runs: in the transaction of the query or mutation that reads or mints a member's ticket. Also in that of each code check and sign-up that brings a code or link, where nobody is signed in
    * - Delivery: once per read, per mint and per code checked; a live read runs it again whenever what it read changes
-   * - Order: a read or a mint asks it after the phase (a public app answers `open` without asking), before the member's ticket; a code check or a sign-up, before the code's row is read
+   * - Order: a read or a mint asks it after the phase and before the member's ticket. A public app answers `open` without asking. A code check or a sign-up asks it before the code's row is read
    * - When it throws: the read, the mint, the check or the sign-up fails with its error, and nothing is minted or taken
    * - Idempotency: a read: it may run many times for one member or code, and writes nothing
    */
@@ -287,8 +286,8 @@ export interface SetupAccessOptions {
   /** Domains whose every address signs up in any phase (the part after `@`, matched exactly): your own team's. */
   domains?: readonly string[]
   /**
-   * How many new addresses one account's workspace invitations admit while
-   * the app is closed. An account that a member brought in admits nobody by
+   * How many new addresses one account's workspace invitations, by email and
+   * by link, admit while the app is closed. An account that a member brought in admits nobody by
    * its own (unless `memberTickets.chain`), so one admitted account can't
    * open the phase to a chain of others. `false`: a workspace invitation is no ticket.
    * Default `10`.
@@ -334,6 +333,8 @@ export interface SetupAccessOptions {
   email?: AccessEmail
   /** The app's referral program, read as a sign-up is admitted: each friend a member's ticket admits is claimed as the member's referral. `undefined` with none. */
   referrals?: () => Pick<ReferralsDomain, 'claimFor'> | undefined
+  /** `false` where `auth.workspaces.inviteLink` is: a link made before is no ticket either. */
+  workspaceLinks?: boolean
   /** The paths the Nuxt module writes to `config.generated.ts`: an invitation email links to the sign-in page and the privacy policy there. */
   paths?: Partial<BackendPaths>
   /**
@@ -373,18 +374,17 @@ export interface AccessEmail {
   preferences: Pick<EmailPreferences, 'prepare'>
 }
 
-/** The `backend` component (and the rate limiter) as access reads them. */
+/** The `backend` component as access reads it. */
 export interface AccessComponents {
   backend: unknown
-  rateLimiter?: unknown
 }
 
 interface AccessRefs {
   access: {
     getPhase: FunctionReference<'query', 'internal', Record<string, never>, string | null>
     setPhase: FunctionReference<'mutation', 'internal', { phase: string }, string | null>
-    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind, member?: boolean } | null }>
-    redeem: FunctionReference<'mutation', 'internal', { email: string, unproven?: boolean, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { ticket: string, label?: string } | { refused: InviteStatus }>
+    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean, links?: boolean }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind, member?: boolean, workspace?: boolean } | null }>
+    redeem: FunctionReference<'mutation', 'internal', { email: string, unproven?: boolean, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean, links?: boolean }, { ticket: string, label?: string } | { refused: InviteStatus }>
     recordTicket: FunctionReference<'mutation', 'internal', { email: string, ticket: string }, null>
     attachUser: FunctionReference<'mutation', 'internal', { email: string, userId: string }, { ticket: string, label?: string } | null>
     createInvite: FunctionReference<'mutation', 'internal', { kind: InviteKind, tokenHash: string, label: string, maxUses: number, expiresAt?: number, createdBy?: string, keyVersion?: number, holder?: string }, string>
@@ -452,6 +452,13 @@ function checkLimits(input: { maxUses: number, expiresAt?: number, kind: InviteK
 /** The tickets a sign-up records as they come: an address's own, and a code's or link's. */
 const TICKETS: readonly AccessTicket[] = ['invite-code', 'access-link', 'member-ticket', 'invitation', 'waitlist', 'workspace-invitation', 'gift', 'domain', 'administrator']
 const asTicket = (kind: string): AccessTicket => (TICKETS.includes(kind as AccessTicket) ? kind as AccessTicket : 'invitation')
+
+/** What a valid code or link admits a new address as. */
+function codeTicket(invite: { kind?: InviteKind, member?: boolean, workspace?: boolean } | null): AccessTicket {
+  if (invite?.workspace) return 'workspace-invitation'
+  if (invite?.member) return 'member-ticket'
+  return invite?.kind === 'link' ? 'access-link' : 'invite-code'
+}
 
 /** The label a member's ticket keeps, and the ledger with it: `member:<userId>`, its member, until they are erased. */
 const memberLabel = (holder: string) => `${MEMBER_COHORT}:${holder}`
@@ -527,9 +534,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   const audit = options.audit
   const reads = createAccessReads(refs.adapter.findOne)
   const administrators: Administrators = { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }
-  const limiter = options.rateLimiter ?? (components.rateLimiter
-    ? new RateLimiter(components.rateLimiter as never, { inviteCheck: DEFAULT_LIMITS.inviteCheck, inviteCheckGlobal: DEFAULT_LIMITS.inviteCheckGlobal })
-    : undefined)
+  const limiter = options.rateLimiter
 
   const phase: Access['phase'] = async ctx => effectivePhase(await ctx.runQuery(refs.access.getPhase, {}), phases)
   const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: options.rateLimiter as PackagedRateLimiter | undefined })
@@ -540,13 +545,14 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
    * The program as a code's check and a sign-up meet it now, for the
    * component to check a member's ticket and a workspace invitation
    * against: no `members` while it is off or the app runs none, so a
-   * member's link admits nobody. Asks `enabled` only when a code was given.
+   * member's link admits nobody. `links: false` where the app turned the
+   * invite links of its workspaces off. Asks `enabled` only when a code was given.
    */
-  const membersNow = async (ctx: Pick<AccessCtx, 'runQuery'>, tokenHash: string | null): Promise<{ tokenHash?: string, members?: boolean, chain?: boolean }> => {
+  const membersNow = async (ctx: Pick<AccessCtx, 'runQuery'>, tokenHash: string | null): Promise<{ tokenHash?: string, members?: boolean, chain?: boolean, links?: boolean }> => {
     const chain = program?.chain ? { chain: true } : {}
     if (!tokenHash) return chain
     const members = program !== undefined && (!program.enabled || await program.enabled(ctx as AccessCtx))
-    return { tokenHash, members, ...chain }
+    return { tokenHash, members, ...chain, ...(options.workspaceLinks === false ? { links: false } : {}) }
   }
 
   /**
@@ -710,7 +716,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       const invite = code ? (read.invite?.status ?? 'unknown') : null
       if (!unproven && inDomains(address, domains)) return { phase: current, ticket: 'domain', invite }
       const held = read.ticket ? asTicket(read.ticket.kind) : null
-      const ticket = held ?? (invite === 'valid' ? (read.invite?.member ? 'member-ticket' : read.invite?.kind === 'link' ? 'access-link' : 'invite-code') : null)
+      const ticket = held ?? (invite === 'valid' ? codeTicket(read.invite) : null)
       return { phase: current, ticket, invite }
     },
     redeem: async (ctx, { email, code, ticket, unproven }) => {
@@ -755,7 +761,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       }
       const tokenHash = await lookupHash(ctx, code)
       if (!tokenHash) return { status: 'unknown' }
-      const read = await ctx.runQuery(refs.access.admission, await membersNow(ctx, tokenHash))
+      const read = await ctx.runQuery(refs.access.admission, { ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
       return { status: read.invite?.status ?? 'unknown' }
     },
   })
@@ -826,15 +832,9 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
    * hash.
    */
   const memberTicketsApi = ({ uses, lifetime, enabled, chain }: MemberProgram): MemberTicketsApi => {
-    /** The ticket's token, found again: derived under a live secret, checked against the hash its row keeps under any live one. */
-    const tokenOf = async (holder: string, row: { tokenHash: string, expiresAt: number }): Promise<string | null> => {
-      const live = secrets()
-      for (const candidate of live) {
-        const token = await memberTicketToken(candidate, holder, row.expiresAt)
-        for (const key of live) if (await inviteHash(key, token) === row.tokenHash) return token
-      }
-      return null
-    }
+    /** The ticket's token, found again. */
+    const tokenOf = (holder: string, row: { tokenHash: string, expiresAt: number }): Promise<string | null> =>
+      rederived(secrets(), value => memberTicketToken(value, holder, row.expiresAt), row.tokenHash)
 
     type TicketRow = { tokenHash: string, maxUses: number, uses: number, expiresAt: number }
     /**
@@ -926,5 +926,4 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
 export { setupWaitlist } from './waitlist/index.js'
 export type { WaitlistCaps, AdminWaitlist, WaitlistEntry, WaitlistPlace } from './waitlist/index.js'
 export type { WaitlistOptions, WaitlistRule, WaitlistStatus } from './waitlist/rules.js'
-export { ACCESS_PHASES } from './tickets.js'
 export type { AccessPhase, AccessTicket, InviteKind, InviteStatus } from './tickets.js'

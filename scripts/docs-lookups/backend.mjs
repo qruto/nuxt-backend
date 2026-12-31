@@ -1,5 +1,5 @@
 /**
- * Reference › Backend: the Convex-side helpers the cheat sheet lists (each
+ * Reference › Backend: the Convex-side helpers (each
  * Convex subpath's `setup*`, `define*`, `create*` and `register*` exports), the component's
  * functions and tables (its generated `ComponentApi` and its schema), the
  * HTTP routes the package mounts, the billing and email events, and the
@@ -308,7 +308,7 @@ const RETENTION = [
   ['src/convex/components/backend/maintenance.ts', 'EXPIRED_SESSION_RETENTION_MS', 'Expired session', after('expiry')],
   ['src/convex/components/backend/maintenance.ts', 'EXPIRED_VERIFICATION_RETENTION_MS', 'Expired code or verification', after('expiry')],
   ['src/convex/components/backend/maintenance.ts', 'IDLE_RATE_LIMIT_RETENTION_MS', 'Idle auth rate-limit counter', after('the last request')],
-  ['src/convex/components/backend/maintenance.ts', 'AI_STREAM_RETENTION_MS', 'AI stream and its text', after('it started, once it is over')],
+  ['src/convex/ai/stream-retention.ts', 'AI_STREAM_RETENTION_MS', 'AI stream and its text', value => `${after('it started, once it is over')(value)}, unless \`defineBackend({ ai: { streamRetention } })\` says less`],
   ['src/convex/components/backend/maintenance.ts', 'STUCK_AI_REQUEST_RETENTION_MS', 'AI request stuck in reserved', after('it was created')],
   ['src/convex/components/backend/maintenance.ts', 'EMAIL_RECORD_RETENTION_MS', 'Email record', value => `${after('its final status')(value)}, unless \`defineBackend({ email: { retention } })\` says otherwise`],
   ['src/convex/components/backend/maintenance.ts', 'ABANDONED_EMAIL_RETENTION_MS', 'Email record with no final status', value => `${after('it was created')(value)}, unless \`defineBackend({ email: { retention } })\` says otherwise`],

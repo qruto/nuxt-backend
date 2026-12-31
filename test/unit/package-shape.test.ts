@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
-import { readConvexConfigDrift } from '../../src/convex-config'
+import { readConvexConfig } from '../../src/convex-config'
 
 const packageJsonPath = fileURLToPath(new URL('../../package.json', import.meta.url))
 const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8')) as {
@@ -60,8 +60,8 @@ describe('package exports', () => {
 
 describe('scaffold templates', () => {
   it('scaffolds Convex root files from the clean package entrypoints', () => {
-    // The default scaffold is the explicit app definition: every component
-    // imported and mounted in the root file, one `app.use` each. A helper
+    // The default scaffold is the explicit app definition: the component
+    // imported and mounted in the root file. A helper
     // that reaches the `convex.config` imports through an intermediate
     // module — or a loop of `use` calls — crashes the push on current Convex
     // backends (start_push 500), so the scaffold must stay unrolled.
@@ -74,15 +74,8 @@ describe('scaffold templates', () => {
     expect(config).toContain(`const app = defineApp({ env })`)
     // The deployment's values reach the component through the package's own forwarding.
     expect(config).toContain(`app.use(backend, { env: forwardEnv(app.env) })`)
-    for (const name of ['rateLimiter', 'workflow', 'workpool']) {
-      expect(config).toContain(`import ${name} from '@convex-dev/`)
-      expect(config).toContain(`app.use(${name})`)
-    }
-    // Billing keeps its own records and quota counts: no Polar component, no sharded counter.
-    expect(config).not.toContain('@convex-dev/polar')
-    expect(config).not.toContain('@convex-dev/sharded-counter')
-    // The components an app imports directly are its own to mount.
-    for (const name of ['actionCache', 'aggregate', 'migrations', 'crons']) expect(config).not.toContain(`app.use(${name})`)
+    // Nothing else is the app's to mount: what the package runs on is nested in its component.
+    expect(config.match(/app\.use\(/g)).toHaveLength(1)
     expect(config).toContain(`export default app`)
     expect(config).not.toContain('defineBackendApp')
     expect(config).not.toMatch(/for \(|\.forEach\(/)
@@ -102,11 +95,9 @@ describe('scaffold templates', () => {
 })
 
 describe('the Panels template', () => {
-  it('mounts every component the managed convex.config.ts mounts, and presence beside them', async () => {
-    // Its convex.config.ts is the app's own, the managed file without its
-    // marker line, with the presence component for who else has a strip open.
-    const drift = await readConvexConfigDrift(fileURLToPath(new URL('../../templates/panels', import.meta.url)))
-    expect(drift).toMatchObject({ missingMounts: [], usedButUnmounted: [], unreadable: [] })
-    expect(drift.mounts.find(mount => mount.name === 'presence')).toMatchObject({ mounted: true, scaffold: false })
+  it('mounts the package\'s component, and the optional ones its features run on', async () => {
+    const { mounts, missing } = await readConvexConfig(fileURLToPath(new URL('../../templates/panels', import.meta.url)))
+    expect(missing).toEqual([])
+    expect(mounts.map(mount => mount.name)).toEqual(['backend', 'agent', 'rag', 'presence', 'shardedCounter'])
   })
 })

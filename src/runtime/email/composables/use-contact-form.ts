@@ -90,12 +90,11 @@ export interface UseContactFormReturn {
 }
 
 /**
- * The contact form without its markup: a name and an address for a visitor,
- * the message alone for a signed-in account (so the same form on a page
- * behind sign-in is a feedback form), the bot check, a honeypot, and the
- * deployment's refusals. `<ContactForm>` is this with the package's markup.
- * Needs `defineBackend({ email: { contact } })` in
- * `backend/backend.ts`.
+ * `<ContactForm>` without its markup: the fields, the bot check, a honeypot
+ * and the deployment's refusals. A visitor gives a name, an address and the
+ * message, and a signed-in account the message alone. The same form on a
+ * page behind sign-in is therefore a feedback form. It needs
+ * `defineBackend({ email: { contact } })` in `backend/backend.ts`.
  *
  * @example
  * ```vue

@@ -3,7 +3,7 @@ title: Sign users in
 description: "Sign people in with an email code or a passkey, on the ready-made /login page or one of your own. Read the session with useAuth, and set up passkey autofill, passkey-only accounts and account recovery."
 kind: how-to
 capability: auth
-api: /docs/reference/api/composables#useloginflow
+api: /docs/reference/nuxt/composables#useloginflow
 source: src/runtime/auth/composables/use-login-flow.ts
 navigation:
   icon: i-pixelarticons-login
@@ -181,7 +181,7 @@ An action never throws. The flow stays on its step with the reason in `error`, s
 | `forbidden`, reason `under_age` | The person is under your minimum age. |
 | [`unavailable`](/docs/reference/backend/errors#unavailable) | Anything else, such as email that isn't set up. |
 
-## Limits
+## Limits on codes and attempts
 
 These are the defaults, and [Tune rate limits](/docs/ship/security/rate-limits) shows how to change them:
 
@@ -222,4 +222,4 @@ test('signs in with a code', async ({ page }) => {
 - [Stop bots](/docs/build/auth/sign-in/bots): the check before a code is sent.
 - [Protect pages and routes](/docs/build/auth/access/pages): what sends people to `/login`, and what happens when a session ends.
 - [Who can do what](/docs/ship/security/access#sign-in): how sign-in resists guessing.
-- [`useLoginFlow`](/docs/reference/api/composables#useloginflow): the full reference.
+- [`useLoginFlow`](/docs/reference/nuxt/composables#useloginflow): the full reference.

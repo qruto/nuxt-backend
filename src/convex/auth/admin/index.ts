@@ -15,13 +15,6 @@ export type { AdminFunnel, FunnelStep } from '../../events/funnel.js'
 
 export type { Appeal, ReportReason, ReportsApi, AdminReports, ReportsOptions } from '../../ai/reports/index.js'
 
-/**
- * How long an administrator's visit of an account lasts at most, in
- * seconds: thirty minutes. An app's own `admin.impersonationSessionDuration`
- * (the auth domain) may only shorten it.
- */
-export { IMPERSONATION_TTL } from '../../core/constants.js'
-
 // The admin console's reads: every account and every workspace, for an
 // administrator. Accounts are written through the auth routes (ban, unban,
 // set a role, sign devices out, impersonate), which the request guard holds

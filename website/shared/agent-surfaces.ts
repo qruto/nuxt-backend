@@ -2,7 +2,6 @@ import { CORE_SKILL, TASK_SKILLS } from '../../src/guidance/skills'
 import { DOCS_MCP_URL } from './docs-mcp'
 import { BUILD_GROUPS, DOCS_TABS, REFERENCE_ROUTE } from './docs-routes'
 import { DOCS_VERSION } from './docs-version'
-import { markedDescription, PLANNED_RELEASE } from './planned'
 import { PM_NOTE } from './pm'
 
 // THE SITE AS AN AGENT FINDS IT. nuxt-agent-discovery (which Docus
@@ -33,8 +32,6 @@ export interface AgentPage {
   description?: string
   kind?: string
   status?: string
-  /** The unit that brings the code to a changing page's API (shared/planned.ts). */
-  changedBy?: string
 }
 
 /** One llms.txt section, as nuxt-llms takes it. */
@@ -108,13 +105,8 @@ const CORE_SKILL_FILES = `/.well-known/skills/${CORE_SKILL.name}`
 /** The core skill itself, as the site serves it. */
 export const CORE_SKILL_URL = `${CORE_SKILL_FILES}/SKILL.md`
 
-/**
- * The public-surface manifest and the rename map the core skill ships
- * (`references/surface.json`, `references/renames.json`), where the skills
- * route serves and prerenders them: the files of this build.
- */
+/** The public-surface manifest the core skill ships (`references/surface.json`), where the skills route serves and prerenders it: the file of this build. */
 export const SURFACE_URL = `${CORE_SKILL_FILES}/references/surface.json`
-export const RENAMES_URL = `${CORE_SKILL_FILES}/references/renames.json`
 
 /** The command that installs every skill the site publishes. */
 export const skillsAddCommand = (site: string) => `npx skills add ${site} --skill '*'`
@@ -145,26 +137,22 @@ export const LLMS_DETAILS: string[] = [
   + '`backend/_generated/`: `convex dev` rewrites it. Keep `export * from \'nuxt-backend/api\'` in '
   + '`backend/backend.ts`, which serves the functions the composables call by name: add yours in other files, '
   + 'and never edit a file whose first line is `// nuxt-backend: managed`. Use the package\'s neutral '
-  + `names, never a provider's: check a name against \`${SURFACE_URL}\` before you write it, and look up a 0.1 name `
-  + `in \`${RENAMES_URL}\`. Name the env you add by what it does, and never author or rename a \`CONVEX_*\` `
+  + `names, never a provider's: check a name against \`${SURFACE_URL}\` before you write it. `
+  + 'Name the env you add by what it does, and never author or rename a `CONVEX_*` '
   + 'variable: the Convex CLI owns those. Verify with `npx nuxt-backend doctor --json`, and open `/d/<finding-id>` '
   + 'for the fix of any finding it reports.',
   'Every page below is Markdown: the links point at each page\'s twin, and any page URL answers Markdown with `.md` '
   + 'appended or `Accept: text/markdown`. Each twin opens with the release line, the page\'s tab, kind (landing, '
-  + `tutorial, how-to, concept, recipe or reference) and status. ${PM_NOTE} A page whose status is \`planned\` describes what `
-  + `arrives in ${PLANNED_RELEASE} and is not built yet: its link below says so, and nothing it names exists before then. `
-  + `A page whose status is \`changing\` shows a built feature's API as ${PLANNED_RELEASE} reshapes it: its link says which `
-  + 'unit brings the code there, and until then the code has the previous names. '
+  + `tutorial, how-to, concept, recipe or reference) and status. ${PM_NOTE} `
   + 'The generated API reference is left out of the links: '
   + 'the Reference section points at its index, and `/sitemap.md` lists every page by tab, the API pages included.',
 ]
 
 /**
  * The llms.txt sections (LLMS_SECTIONS): one per tab, titled as the tab is,
- * Build split by group, each section's landing first and the rest in journey order. A planned or changing page's
- * description opens with its marker (shared/planned.ts), so an agent never
- * builds on what the code does not have yet. The generated API reference is left
- * out of the links and so out of llms-full.txt, which follows them; the
+ * Build split by group, each section's landing first and the rest in journey
+ * order. The generated API reference is left out of the links and so out of
+ * llms-full.txt, which follows them; the
  * tab that holds it names its index in prose, which nothing follows, and
  * /sitemap.md lists every page of it.
  */
@@ -173,11 +161,11 @@ export function llmsSections(pages: readonly AgentPage[], siteUrl: string): Llms
   return LLMS_SECTIONS.map(tab => ({
     title: tab.title,
     ...(llmsSectionOf(REFERENCE_ROUTE) === tab
-      ? { description: `The generated API reference, a page per import path with the small ones together and one for the composables, is a lookup rather than a page to read through: start at its [index](${siteUrl}/raw${REFERENCE_ROUTE}.md), or follow a page's API link.` }
+      ? { description: `The generated API reference, a page per import path with the small ones together, is a lookup rather than a page to read through: start at its [index](${siteUrl}/raw${REFERENCE_ROUTE}.md), or follow a page's API link.` }
       : {}),
     links: readable.filter(page => llmsSectionOf(page.route) === tab).map(page => ({
       title: page.title,
-      ...(page.description ? { description: markedDescription(page, page.description) } : {}),
+      ...(page.description ? { description: page.description } : {}),
       href: `${siteUrl}${page.route}`,
     })),
   }))
@@ -195,7 +183,6 @@ export const DOCS_FOR_AGENTS = '/docs/start/agents/docs-for-agents'
  */
 export const AGENT_LINKS = [
   { href: SURFACE_URL, rel: 'describedby', type: 'application/json', title: `Public surface: every public name of nuxt-backend ${DOCS_VERSION.line}, as JSON` },
-  { href: RENAMES_URL, rel: 'version-history', type: 'application/json', title: 'Rename map: every name a release renamed, reshaped or removed, with its upgrade note' },
   { href: '/schemas/doctor.json', rel: 'describedby', type: 'application/schema+json', title: 'Doctor report schema: what `npx nuxt-backend doctor --json` prints' },
   { href: DOCS_FOR_AGENTS, rel: 'help', type: 'text/html', title: `Docs for agents: every machine-readable surface of this site, and these docs as MCP tools at ${DOCS_MCP_URL}, read-only, with no sign-in` },
 ]

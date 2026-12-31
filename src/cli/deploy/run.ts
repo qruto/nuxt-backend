@@ -9,8 +9,6 @@ import type { BillingSyncCommandOptions, BillingSyncRun } from '../billing'
 import { deploymentMismatch, isLoopback } from '../billing/deployment'
 import { CommandFailure, type Failure, failureOf } from '../failure'
 import type { EmailSyncReport } from '../email'
-import { countOf, describeLost, type ErasuresReport } from '../erasures'
-import type { DataReport, DeploymentMigrations } from '../upgrade/data'
 import type { DeployAsk } from '../ask'
 import type { EmailWebhookResult } from './email-webhook'
 import { BUILD_COMMAND, DEPLOY_COMMAND, type DeployHost } from './host'
@@ -26,7 +24,7 @@ import { BUILD_COMMAND, DEPLOY_COMMAND, type DeployHost } from './host'
 export type DeployOutcome = 'done' | 'unchanged' | 'planned' | 'skipped' | 'failed'
 
 export interface DeployStep {
-  id: 'deployment' | 'environment' | 'auth-secret' | 'site-url' | 'billing-token' | 'email-key' | 'protection-secret' | 'dev-inbox' | 'backend' | 'billing-catalog' | 'billing-ids' | 'data-migrations' | 'email-webhook' | 'email-sync' | 'app-env' | 'gate'
+  id: 'deployment' | 'environment' | 'auth-secret' | 'site-url' | 'billing-token' | 'email-key' | 'protection-secret' | 'dev-inbox' | 'backend' | 'billing-catalog' | 'billing-ids' | 'usage-warnings' | 'email-webhook' | 'email-sync' | 'app-env' | 'gate'
   capability: CapabilityName
   title: string
   outcome: DeployOutcome
@@ -75,8 +73,8 @@ export interface DeployDeps {
   emailWebhook: (apiKey: string, url: string, options: { dryRun: boolean }) => Promise<EmailWebhookResult>
   /** Production's own `email sync` (`backend:syncEmail`, with its key): the topics, segments, contact properties and flows. `null` when production has no `backend:syncEmail`. Absent: the step is skipped. */
   emailSync?: (options: { dryRun: boolean }) => Promise<EmailSyncReport | null>
-  /** Production's data migrations and the account deletions an earlier release scheduled, as `upgrade --prod --yes` runs them (a dry run reads where they stand). Absent: the step is skipped. */
-  migrate?: (options: { dryRun: boolean }) => Promise<DeploymentMigrations>
+  /** Convex's warnings on production's usage, each set where production has none. Absent: the step is skipped. */
+  usageWarnings?: (options: { dryRun: boolean }) => Promise<Pick<DeployStep, 'outcome' | 'detail'>>
   /** `doctor --prod`'s findings. */
   doctor: () => Promise<PreflightFinding[]>
   /** Why the host's build would not ship the backend; null when it does or cannot be told. */
@@ -412,94 +410,13 @@ async function catalogIdsStep(state: DeployState, generated: string | null): Pro
     : { ...base, outcome: 'done', detail: `billing sync wrote new ids: pushed the backend again, so production reads them. ${commit}` })
 }
 
-/** The command that runs production's migrations by hand. */
-const MIGRATE_BY_HAND = 'npx nuxt-backend upgrade --prod --yes'
-
 /**
- * What production's data migrations and the account deletions scheduled
- * again came to, as a step's outcome: `deploy`'s and `deploy --build`'s.
- * Migrations that go on on the deployment's scheduler are done for the
- * deploy. Only a migration that reports it failed fails the step: it needs a
- * person. A production that did not answer, or that refused a deletion,
- * skips it with the command that finishes it, since the backend was pushed
- * already and failing would hold back nothing but the app (`deploy --build`'s
- * build).
+ * 9b. The warnings on production's usage: Convex emails the team on a day a
+ * loop or a bot runs the bill up. It needs no push, only the deployment.
  */
-export function migrationsOutcome({ data, erasures }: DeploymentMigrations, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
-  if (dryRun) return { outcome: 'planned', detail: `${plannedMigrations(data)}${plannedErasures(erasures)}` }
-  const failed = failedMigrations(data)
-  if (failed) return { outcome: 'failed', detail: `${failed}: fix it, then run ${MIGRATE_BY_HAND}` }
-  const unfinished = unfinishedMigrations({ data, erasures })
-  if (unfinished) return migrationsUnanswered(unfinished)
-  return { outcome: 'done', detail: `${migratedDetail(data)}; ${erasuresDetail(erasures)}` }
-}
-
-/** The step when production did not answer the migrations, or refused a deletion: skipped, with what to run. */
-export function migrationsUnanswered(reason: string): Pick<DeployStep, 'outcome' | 'detail'> {
-  return { outcome: 'skipped', detail: `${reason}: the deploy goes on; run ${MIGRATE_BY_HAND} to finish them` }
-}
-
-/** The migrations still to run, by name. */
-const waiting = (data: DataReport) => data.migrations.filter(migration => migration.state !== 'done').map(migration => migration.name).join(', ')
-
-/** What a dry run would migrate. */
-function plannedMigrations(data: DataReport): string {
-  if (data.state === 'done' || data.state === 'none') return 'no data migration left'
-  if (data.state === 'pending' || data.state === 'running') return `would run ${waiting(data)}`
-  return 'would run the package\'s data migrations once the backend is pushed'
-}
-
-/** What a dry run would do about the account deletions: nothing to say while none lost its call. */
-function plannedErasures(erasures: ErasuresReport): string {
-  if (erasures.state === 'pending') return `, then ${describeLost(erasures)}`
-  return erasures.state === 'needs-push' ? ', then schedule again, once the backend is pushed, the account deletions its release leaves without a call' : ''
-}
-
-/** The migrations that report they failed, each with why, or undefined. */
-function failedMigrations(data: DataReport): string | undefined {
-  const failed = data.migrations.filter(migration => migration.state === 'failed')
-  if (failed.length === 0) return undefined
-  return failed.map(migration => `${migration.name} failed${migration.error ? ` (${migration.error})` : ''}`).join(', ')
-}
-
-/** Why the migrations or the account deletions did not finish though no migration failed, or undefined: production did not answer, or refused one. */
-function unfinishedMigrations({ data, erasures }: DeploymentMigrations): string | undefined {
-  if (data.state === 'failed' || data.state === 'needs-push' || data.state === 'skipped') return data.reason ?? 'production did not answer the data migrations'
-  if (erasures.state === 'failed' || erasures.state === 'needs-push') return `the account deletions an earlier release scheduled were not all scheduled again (${erasures.reason})`
-  return undefined
-}
-
-/** Where the data migrations ended. */
-function migratedDetail(data: DataReport): string {
-  if (data.state === 'none') return 'no data migration in this version'
-  if (data.state === 'running') return `${waiting(data)} still running on production's scheduler (${MIGRATE_BY_HAND} shows them finish)`
-  return 'every data migration done'
-}
-
-/** Where the account deletions ended. */
-function erasuresDetail(erasures: ErasuresReport): string {
-  if (erasures.state === 'rescheduled') return `${countOf(erasures.deletions, 'account deletion')} and ${countOf(erasures.retries, 'erasure retry', 'erasure retries')} scheduled again`
-  return 'every account deletion has its call'
-}
-
-/**
- * 9b. Production's data migrations and the account deletions an earlier
- * release scheduled, after the last push: what a new version asks of a
- * deployment that holds data, so the deploy leaves no
- * `upgrade --prod --yes` to remember.
- */
-async function migrationsStep(state: DeployState): Promise<void> {
-  if (!state.deps.migrate) return
-  const base = { id: 'data-migrations', capability: 'data', title: 'The data migrations' } as const
-  if (!state.options.dryRun && !state.steps.some(step => step.id === 'backend' && step.outcome === 'done')) {
-    return record(state, { ...base, outcome: 'skipped', detail: `they run on the backend this version pushes, which did not go up: run deploy again, or ${MIGRATE_BY_HAND} after the push` })
-  }
-  try {
-    record(state, { ...base, ...migrationsOutcome(await state.deps.migrate({ dryRun: state.options.dryRun }), state.options.dryRun) })
-  }
-  catch (error) {
-    record(state, { ...base, ...migrationsUnanswered(error instanceof Error ? error.message : String(error)) })
-  }
+async function usageWarningsStep(state: DeployState): Promise<void> {
+  if (!state.deps.usageWarnings) return
+  record(state, { id: 'usage-warnings', capability: 'monitoring', title: 'The usage warnings', ...await state.deps.usageWarnings({ dryRun: state.options.dryRun }) })
 }
 
 /** Production's `/email/events` endpoint, or null while its HTTP origin is not known. */
@@ -547,8 +464,9 @@ async function emailWebhookStep(state: DeployState): Promise<void> {
 /**
  * 11. Production's `email sync`: the topics, the accounts' segment, the
  * contact properties and the lifecycle flows `backend/backend.ts` declares,
- * made at the email provider with production's own key, once the backend
- * that declares them is pushed. The webhook is the step before's.
+ * and the domain of each sender, made at the email provider with
+ * production's own key, once the backend that declares them is pushed. The
+ * webhook is the step before's.
  */
 async function emailSyncStep(state: DeployState): Promise<void> {
   const base = { id: 'email-sync', capability: 'email', title: 'The email topics and flows' } as const
@@ -566,11 +484,21 @@ async function emailSyncStep(state: DeployState): Promise<void> {
 
 /** What production's email sync did, or would do, as a step's outcome. */
 function emailSyncOutcome(report: EmailSyncReport | null, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
-  if (!report) return { outcome: 'skipped', detail: 'production has no syncEmail function: the backend it holds predates it (npx nuxt-backend upgrade, then deploy)' }
+  if (!report) return { outcome: 'skipped', detail: 'production has no syncEmail function: the backend it holds predates it (npx nuxt-backend doctor --fix, then deploy)' }
   if (report.key !== 'full') return { outcome: 'failed', detail: report.key === 'missing' ? 'EMAIL_API_KEY is not set on production' : 'EMAIL_API_KEY may only send: topics, segments and flows need a full-access key' }
-  const changed = report.log.filter(entry => entry.action !== 'exists').map(entry => `${entry.kind} ${entry.key}`)
-  if (dryRun) return { outcome: 'planned', detail: changed.length ? `would make ${changed.join(', ')}` : 'nothing to change' }
-  return changed.length ? { outcome: 'done', detail: `made ${changed.join(', ')}` } : { outcome: 'unchanged', detail: `${report.topics} topic${report.topics === 1 ? '' : 's'}, every one in place` }
+  const changed = report.log.filter(entry => entry.action !== 'exists' && entry.action !== 'drift').map(entry => `${entry.kind} ${entry.key}`)
+  // What the provider would not take, then what waits for the domain's owner.
+  const waiting = [...report.log.filter(entry => entry.action === 'drift').map(entry => `. ${entry.kind} ${entry.key}: ${entry.note}`), unverifiedDomains(report)].join('')
+  if (dryRun) return { outcome: 'planned', detail: `${changed.length ? `would make ${changed.join(', ')}` : 'nothing to change'}${waiting}` }
+  return changed.length ? { outcome: 'done', detail: `made ${changed.join(', ')}${waiting}` } : { outcome: 'unchanged', detail: `${report.topics} topic${report.topics === 1 ? '' : 's'}, every one in place${waiting}` }
+}
+
+/** What the owner still does for each sender's domain that is not verified: nothing is sent from it until then. */
+function unverifiedDomains({ senders }: EmailSyncReport): string {
+  const waiting = new Map(senders.flatMap(({ domain, dns }) => dns ? [[domain, dns] as const] : []))
+  return [...waiting].map(([domain, dns]) => 'links' in dns
+    ? `. ${domain} is not verified yet: open this link and approve its DNS records at ${dns.host}: ${dns.links.join(' ')}`
+    : `. ${domain} is not verified yet: npx nuxt-backend email sync --prod --yes prints the DNS records to add`).join('')
 }
 
 async function hostValues(state: DeployState): Promise<Array<{ name: string, value: () => Promise<string> }>> {
@@ -653,7 +581,7 @@ function deployErrors({ errors, stopped }: DeployState): Failure[] {
 /**
  * Take production from nothing to a passing `doctor --prod`: link or create
  * the deployment, push its env, push the backend, sync the billing catalog
- * (and push again when that wrote new ids), run the data migrations on it,
+ * (and push again when that wrote new ids), set the warnings on its usage,
  * register both webhooks, write the app's env into its host, then run the
  * gate. A step that needs what another could not get is skipped and says
  * so; the next run picks it up.
@@ -668,7 +596,7 @@ export async function runDeploy(options: DeployOptions, deps: DeployDeps): Promi
     for (const step of ENV_STEPS) await step(state)
     await backendStep(state)
     await catalogIdsStep(state, await billingStep(state))
-    await migrationsStep(state)
+    await usageWarningsStep(state)
     await emailWebhookStep(state)
     await emailSyncStep(state)
     await appEnvStep(state)

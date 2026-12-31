@@ -19,13 +19,11 @@
         "DEFAULT_LIMITS",
         "HOUR",
         "MINUTE",
-        "MONITORING_TAGS",
         "SECOND",
         "backendError",
         "checkIn",
         "defineBackend",
         "getBackendError",
-        "isReportable",
         "reportError",
         "verifyHuman",
         "withCheckIn",
@@ -74,6 +72,7 @@
         "createCheckout",
         "createGiftCheckout",
         "createInvite",
+        "createInviteLink",
         "createPortal",
         "decideAppeal",
         "decideReport",
@@ -85,8 +84,8 @@
         "endAnnouncement",
         "ensureReferralCode",
         "exportAccountData",
+        "finishUpload",
         "flagCrime",
-        "generateUploadUrl",
         "getAccessPhase",
         "getAccountDeletion",
         "getAccountExport",
@@ -117,6 +116,7 @@
         "getFeatures",
         "getFileUrl",
         "getFlags",
+        "getInviteLink",
         "getInvoiceUrl",
         "getMemberTicket",
         "getModerationStatement",
@@ -135,8 +135,10 @@
         "getWaitlistStatus",
         "getWithdrawal",
         "grantConsent",
+        "handOverCustomer",
         "issueMemberTicket",
         "joinWaitlist",
+        "joinWorkspace",
         "leaveRoom",
         "leaveWaitlist",
         "liftSuppression",
@@ -163,6 +165,7 @@
         "planWaitlistWave",
         "previewAnnouncement",
         "previewEmails",
+        "previewInviteLink",
         "publishAnnouncement",
         "receiveNotice",
         "recordSource",
@@ -177,6 +180,7 @@
         "resumeSubscription",
         "resyncEntitlements",
         "revokeInvite",
+        "revokeInviteLink",
         "revokeSession",
         "revokeShareLink",
         "runBillingEffects",
@@ -197,12 +201,14 @@
         "setReferralSharing",
         "setUserRole",
         "startFreePlan",
+        "startUpload",
         "submitContactMessage",
         "subscribePush",
         "sweepSequence",
         "syncEmail",
         "syncEntitlements",
         "syncInbound",
+        "transferWorkspace",
         "uncancelSubscription",
         "unsubscribeAllTopics",
         "unsubscribeByLink",
@@ -221,13 +227,9 @@
     },
     "nuxt-backend/auth": {
       "values": [
-        "ACCOUNT_DATA_SOURCES",
-        "IMPERSONATION_TTL",
-        "RECENT_SIGN_IN_TTL",
         "SENSITIVE_ACTIONS"
       ],
       "types": [
-        "AccountDataSource",
         "AccountDeletion",
         "AccountErasureTarget",
         "AccountExport",
@@ -241,25 +243,29 @@
         "AdminWorkspaceDetail",
         "AdminWorkspacePage",
         "AuthOptions",
+        "BackendWorkspaces",
         "Consent",
         "ConsentTerms",
         "Consents",
         "CookieChoice",
+        "InviteLink",
+        "InviteLinkOptions",
+        "InviteLinkPreview",
         "Onboarding",
         "SensitiveAction",
         "Session",
         "SignInAlert",
         "WebhookDelivery",
         "WebhookReplay",
-        "WorkspaceOptions"
+        "WorkspaceCreateInput",
+        "WorkspaceInfo",
+        "WorkspaceInviteInput",
+        "WorkspaceOptions",
+        "WorkspacePerson"
       ]
     },
     "nuxt-backend/billing": {
       "values": [
-        "BILLING_CAPABILITIES",
-        "BILLING_EVENTS",
-        "BillingHttpError",
-        "BillingUnsupportedError",
         "DIGITAL_CONSENT",
         "DIGITAL_CONTENT_CONSENT",
         "PLAN_CONSENT",
@@ -342,9 +348,7 @@
     },
     "nuxt-backend/email": {
       "values": [
-        "EMAIL_EVENTS",
         "describeOrigin",
-        "forceColorScheme",
         "formatPrice",
         "html",
         "linkBlocks",
@@ -394,8 +398,6 @@
     },
     "nuxt-backend/ai": {
       "values": [
-        "DEFAULT_THRESHOLDS",
-        "MODERATION_CATEGORIES",
         "priceTokens",
         "retryable",
         "vJobEnd"
@@ -408,6 +410,9 @@
         "AiImageModel",
         "AiModel",
         "AiOptions",
+        "AiSpeechModel",
+        "AiTranscriptionModel",
+        "AiVideoModel",
         "Appeal",
         "CancelOptions",
         "Chat",
@@ -428,6 +433,7 @@
         "KnowledgeDocument",
         "KnowledgeOptions",
         "KnowledgePassage",
+        "KnownAbuseProvider",
         "MeteredActionOptions",
         "MeteredContext",
         "MeteredCost",
@@ -450,13 +456,7 @@
     },
     "nuxt-backend/data": {
       "values": [
-        "DEFAULT_ACCEPTED_TYPES",
-        "DEFAULT_MAX_FILE_SIZE",
-        "MAX_SIGNED_URL_TTL",
-        "SIGNED_URL_TTL",
-        "search",
-        "sniffContentType",
-        "stripImageMetadata"
+        "search"
       ],
       "types": [
         "AcceptUploadOptions",
@@ -474,17 +474,20 @@
       ]
     },
     "nuxt-backend/access": {
-      "values": [
-        "ACCESS_PHASES",
-        "MAX_MAINTENANCE_MESSAGE"
-      ],
+      "values": [],
       "types": [
         "AccessOptions",
         "AccessPhase",
         "AccessPhaseState",
         "AccessTicket",
         "AdminAccess",
+        "AdminFlag",
         "AdminWaitlist",
+        "BackendFlag",
+        "FlagDefinition",
+        "FlagOverride",
+        "FlagSubject",
+        "FlagValues",
         "InviteStatus",
         "MemberTicket",
         "MemberTicketsOptions",
@@ -496,26 +499,8 @@
         "WaitlistStatus"
       ]
     },
-    "nuxt-backend/flags": {
-      "values": [
-        "BACKEND_FLAGS",
-        "MAX_FLAG_TARGETS",
-        "ROLLOUT_BUCKETS",
-        "defineFlags",
-        "flagBucket"
-      ],
-      "types": [
-        "AdminFlag",
-        "BackendFlag",
-        "FlagDefinition",
-        "FlagOverride",
-        "FlagSubject",
-        "FlagValues"
-      ]
-    },
     "nuxt-backend/events": {
       "values": [
-        "BACKEND_EVENTS",
         "defineActivation",
         "vBackendEvent"
       ],
@@ -577,8 +562,7 @@
         "seedCredits",
         "seedWorkspace",
         "stubBilling",
-        "stubStorage",
-        "upload"
+        "stubStorage"
       ],
       "types": [
         "BackendTest",
@@ -596,8 +580,7 @@
       "values": [
         "backendVitest",
         "mockBackend",
-        "renderEmail",
-        "unawaited"
+        "renderEmail"
       ],
       "types": [
         "MockBackend",
@@ -607,7 +590,6 @@
     },
     "nuxt-backend/eslint": {
       "values": [
-        "BACKEND_ESLINT_RULES",
         "backendEslint"
       ],
       "types": [
@@ -679,11 +661,14 @@
       "useShareLink",
       "useSignInAlerts",
       "useTwoFactor",
+      "useUpload",
+      "useUploadQueue",
       "useUsage",
       "useWaitlist",
       "useWithdrawal",
       "useWorkflowStatus",
-      "useWorkspace"
+      "useWorkspace",
+      "useWorkspaceInviteLink"
     ],
     "components": [
       "AcceptInvitation",
@@ -708,6 +693,7 @@
       "GiftForm",
       "GiftList",
       "HowDidYouHear",
+      "JoinWorkspace",
       "LegalContactPoints",
       "LegalDetail",
       "LegalModeration",
@@ -791,7 +777,9 @@
       "WaitlistShare",
       "WorkspaceBilling",
       "WorkspaceCredits",
+      "WorkspaceInviteLink",
       "WorkspaceList",
+      "WorkspaceMembers",
       "WorkspaceSwitcher"
     ],
     "server": [
@@ -865,6 +853,7 @@
     "useGiftForm",
     "useGiftList",
     "useHowDidYouHear",
+    "useJoinWorkspace",
     "useLegalContactPoints",
     "useLegalDetail",
     "useLegalModeration",
@@ -900,6 +889,7 @@
     "admin": "/admin",
     "gifts": "/gifts",
     "invite": "/invite",
+    "join": "/join",
     "keepAccount": "/account/keep",
     "login": "/login",
     "pricing": "/pricing",
@@ -919,6 +909,7 @@
     "init": [
       "--cwd",
       "--force",
+      "--catalog",
       "--agents",
       "--no-agents",
       "--dry-run",
@@ -927,6 +918,7 @@
     "add": [
       "--cwd",
       "<capability>",
+      "--catalog",
       "--provider",
       "--from",
       "--dry-run",
@@ -1024,21 +1016,36 @@
       "--prod",
       "--json"
     ],
-    "upgrade": [
-      "--cwd",
-      "--dry-run",
-      "--diff",
-      "<name>",
-      "--prod",
-      "--yes",
-      "--json"
-    ],
     "eject": [
       "--cwd",
       "<target>",
       "--list",
+      "--diff",
       "--force",
       "--dry-run",
+      "--json"
+    ],
+    "backup init": [
+      "--cwd",
+      "--files",
+      "--dry-run",
+      "--json"
+    ],
+    "backup create": [
+      "--cwd",
+      "--prod",
+      "--files",
+      "--out",
+      "--dry-run",
+      "--json"
+    ],
+    "backup restore": [
+      "--cwd",
+      "<file>",
+      "--prod",
+      "--no-safety-copy",
+      "--dry-run",
+      "--yes",
       "--json"
     ],
     "deploy": [
@@ -1095,6 +1102,7 @@
     "backend-site-url": "data",
     "deployment-env": "data",
     "deployment-backend-environment": "data",
+    "storage-bucket": "data",
     "env-defaults": "data",
     "convex-codegen": "data",
     "backend-file": "data",
@@ -1169,7 +1177,6 @@
     "deployment-push-private-key": "notifications",
     "installable": "notifications",
     "ai-stream-route": "ai",
-    "ai-components": "ai",
     "ai-spend-limit": "ai",
     "ai-gateway-budget": "ai",
     "ai-moderation-images": "ai",
@@ -1177,7 +1184,6 @@
     "deployment-content-safety-endpoint": "ai",
     "deployment-content-safety-key": "ai",
     "deployment-second-opinion-key": "ai",
-    "deployment-known-abuse-key": "ai",
     "deployment-ai-gateway-api-key": "ai",
     "deployment-provenance-private-key": "ai",
     "deployment-provenance-certificate": "ai",
@@ -1210,7 +1216,11 @@
     "data": [
       "NUXT_PUBLIC_BACKEND_URL",
       "NUXT_PUBLIC_BACKEND_SITE_URL",
-      "BACKEND_ENVIRONMENT"
+      "BACKEND_ENVIRONMENT",
+      "STORAGE_ENDPOINT",
+      "STORAGE_BUCKET",
+      "STORAGE_ACCESS_KEY_ID",
+      "STORAGE_SECRET_ACCESS_KEY"
     ],
     "jobs": [],
     "billing": [
@@ -1236,8 +1246,7 @@
       "PROVENANCE_CERTIFICATE",
       "CONTENT_SAFETY_ENDPOINT",
       "CONTENT_SAFETY_KEY",
-      "SECOND_OPINION_KEY",
-      "KNOWN_ABUSE_KEY"
+      "SECOND_OPINION_KEY"
     ],
     "protection": [
       "PROTECTION_PROOF_SECRET",
@@ -1256,6 +1265,10 @@
     "AUTH_SECRET": "required",
     "SITE_URL": "required",
     "BACKEND_ENVIRONMENT": "optional",
+    "STORAGE_ENDPOINT": "optional",
+    "STORAGE_BUCKET": "optional",
+    "STORAGE_ACCESS_KEY_ID": "optional",
+    "STORAGE_SECRET_ACCESS_KEY": "optional",
     "EMAIL_API_KEY": "optional",
     "EMAIL_FROM": "optional",
     "EMAIL_MARKETING_FROM": "optional",
@@ -1269,7 +1282,6 @@
     "CONTENT_SAFETY_ENDPOINT": "optional",
     "CONTENT_SAFETY_KEY": "optional",
     "SECOND_OPINION_KEY": "optional",
-    "KNOWN_ABUSE_KEY": "optional",
     "PROVENANCE_PRIVATE_KEY": "optional",
     "PROVENANCE_CERTIFICATE": "optional",
     "PUSH_PUBLIC_KEY": "optional",
@@ -1289,7 +1301,13 @@
       "updateProfile",
       "listSessions",
       "revokeSession",
-      "listSignInAlerts"
+      "listSignInAlerts",
+      "getInviteLink",
+      "createInviteLink",
+      "revokeInviteLink",
+      "previewInviteLink",
+      "joinWorkspace",
+      "transferWorkspace"
     ],
     "billing": [
       "getBilling",
@@ -1301,6 +1319,7 @@
       "getCredits",
       "syncEntitlements",
       "startFreePlan",
+      "handOverCustomer",
       "listGifts",
       "claimGift",
       "resendGift",

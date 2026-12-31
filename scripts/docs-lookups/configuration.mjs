@@ -14,7 +14,7 @@ import { capabilityOfEnv } from '../../src/convex/core/capabilities/index.ts'
 import { BACKEND_APP_CONFIG_KEYS, backendAppConfigDefaults } from '../../src/runtime/config.ts'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates.ts'
 import { blocks, code, codes, link, table } from './markdown.mjs'
-import { diagnosticsLink } from './paths.mjs'
+import { diagnosticsLink, PAGES } from './paths.mjs'
 import { textExports } from '../lib/surface.mjs'
 import { docText, firstSentence, interfaceFields, membersOf, readText, sourceOf, ts } from './source.mjs'
 
@@ -99,7 +99,7 @@ export function appConfigTable() {
   return table(['Key', 'Type', 'Default', 'What it does'], BACKEND_APP_CONFIG_KEYS.map((path) => {
     if (path.startsWith('labels.')) {
       const group = path.slice('labels.'.length)
-      return [code(path), `overrides of the ${code(group)} labels`, shownDefault(path), `Words for the ${link(code(group), `/docs/reference/configuration/labels#${group.toLowerCase()}`)} group, key by key.`]
+      return [code(path), `overrides of the ${code(group)} labels`, shownDefault(path), `Words for the ${link(code(group), `${PAGES.labels}#groups`)} group, key by key.`]
     }
     const field = appConfigField(path)
     if (!field) throw new Error(`${CONFIG_FILE}: BackendAppConfig has no ${path}`)
@@ -125,22 +125,17 @@ function groupDocs() {
   return docs
 }
 
-/** A key's path as a message name: dots between plain words, brackets around the rest. */
-const messageName = path => path.reduce((name, key) => /^\w+$/.test(key) ? `${name}.${key}` : `${name}['${key}']`, 'backend')
+/** How many labels a tree has. */
+const countOf = tree => typeof tree === 'string' ? 1 : Object.values(tree).reduce((sum, child) => sum + countOf(child), 0)
 
-/** Every leaf of a label tree, as its path and its message. */
-function leaves(tree, path = []) {
-  return Object.entries(tree).flatMap(([key, value]) => typeof value === 'string' ? [{ path: [...path, key], message: value }] : leaves(value, [...path, key]))
-}
-
-/** One section per label group: its keys, English defaults, parameters and plural forms. */
+/** One row per label group: what it words, how many labels it has, and the file with their English text. */
 export function labelGroups() {
   const docs = groupDocs()
-  return blocks(Object.entries(LABELS).map(([group, tree]) => blocks(
-    `### \`${group}\``,
+  return table(['Group', 'Labels', 'What it words'], Object.entries(LABELS).map(([group, tree]) => [
+    link(code(group), `https://github.com/qruto/nuxt-backend/blob/main/src/convex/labels/groups/${group}.ts`),
+    String(countOf(tree)),
     docs[group],
-    table(['Message', 'English'], leaves(tree, [group]).map(({ path, message }) => [code(messageName(path)), code(message)])),
-  )))
+  ]))
 }
 
 // --- Project files -----------------------------------------------------------
@@ -159,11 +154,11 @@ const SCAFFOLDED = {
   'auth.config.ts': { owner: MANAGED, finding: 'managed-files' },
   'http.ts': { owner: MANAGED, finding: 'managed-files' },
   'config.generated.ts': { owner: 'Generated: the Nuxt module rewrites it from `nuxt.config` and app config', finding: 'config-file' },
-  'api.lock.json': { owner: 'Generated: `npx nuxt-backend upgrade` rewrites it', finding: 'api-lock' },
+  'api.lock.json': { owner: 'Generated: `npx nuxt-backend doctor --fix` rewrites it', finding: 'api-lock' },
 }
 
 /** Each file the scaffold writes into the functions directory, with its line of {@link SCAFFOLDED}. */
-export function scaffoldedFiles() {
+function scaffoldedFiles() {
   return Object.entries(BACKEND_FILE_TEMPLATES).map(([file, text]) => {
     const facts = SCAFFOLDED[file]
     if (!facts) throw new Error(`the scaffold's ${file} has no line in SCAFFOLDED (scripts/docs-lookups/configuration.mjs)`)

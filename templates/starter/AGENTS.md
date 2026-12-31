@@ -1,3 +1,19 @@
+# This app
+
+- The public pages are the home page (`app/pages/index.vue`), the prices, the blog and the legal
+  pages. They share `app/layouts/site.vue`, which `routeRules` in `nuxt.config.ts` gives them with
+  `appLayout`. Pages for signed-in people are in `app/layouts/default.vue`. A new public page needs
+  a rule there too.
+- Never write a price into a page. `<PricingTable>` and `usePricing()` read the catalog,
+  `backend/billing.catalog.ts`. `useSells()` says whether the app sells anything yet.
+- A blog post is a file in `content/blog` with a `title`, a `description` and a `date`
+  (`content.config.ts` holds the schema). The blog is prerendered by `nuxt build`, so read it with
+  `queryCollection` in `app/pages/blog` alone: a query on a page rendered on request needs a
+  database that some hosts don't have.
+- The headline, the line under it and the description on the home page, and both posts, are
+  placeholders until the app's owner says what it does. Don't invent customers, quotes or numbers.
+- Colours come from the `--bk-*` tokens. Set `--bk-accent` rather than a colour of your own.
+
 <!-- nuxt-backend-start -->
 ## nuxt-backend
 
@@ -10,10 +26,10 @@ one key of `defineBackend` in `backend/backend.ts`.
   copies match the installed version; the website documents the latest release.
 - Each task has a task skill beside the core in `node_modules/nuxt-backend/skills/`:
   `nuxt-backend-auth`, `nuxt-backend-billing`, `nuxt-backend-growth`, `nuxt-backend-email`,
-  `nuxt-backend-ai`, `nuxt-backend-data`, `nuxt-backend-ui`, `nuxt-backend-ship` and
-  `nuxt-backend-upgrade`. `init` copies them all into `.agents/skills/` too.
-- After an upgrade, `npx nuxt-backend init --agents` refreshes those copies and rewrites this
-  section for the new version.
+  `nuxt-backend-ai`, `nuxt-backend-data`, `nuxt-backend-ui` and `nuxt-backend-ship`. `init` copies
+  them all into `.agents/skills/` too.
+- After an upgrade, `npx nuxt-backend doctor --fix` brings the scaffold to the new version, and
+  `npx nuxt-backend init --agents` refreshes those copies and this section.
 - `backend/` holds the Convex functions (`convex.json` points there). `backend/backend.ts`
   configures the package (`defineBackend`) and exports its functions; add your own beside it.
   Never edit a file that starts with `// nuxt-backend: managed`, `config.generated.ts` or
@@ -35,8 +51,8 @@ one key of `defineBackend` in `backend/backend.ts`.
   read it, never rename it.
 - Docs for agents: https://nuxt-backend.dev/llms.txt.
 - The `nuxt-backend` server in `.mcp.json` (`npx nuxt-backend mcp`) answers `check`,
-  `doctor`, the capabilities, the upgrade plan, the billing check, the dev inbox and the docs, each
-  as its command's `--json`. `fix`, `upgrade` and `env_push` plan first, and write only with
+  `doctor`, the capabilities, the billing check, the dev inbox and the docs, each
+  as its command's `--json`. `fix` and `env_push` plan first, and write only with
   `dry_run: false` and `confirm: true`.
 - For Convex itself, `npx convex ai-files install` writes its guidelines.
 <!-- nuxt-backend-end -->

@@ -30,7 +30,7 @@ const components = {
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
-    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'dropWithdrawal', 'settleWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'refundLeft', 'dropWithdrawal', 'settleWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
@@ -308,14 +308,14 @@ describe('the withdrawal', () => {
     })
   })
 
-  it('tells each address `notify` names once what was paid and used, for the refund they owe', async () => {
+  it('tells each address `notify` names once of a refund that is theirs to send, and raises an alert', async () => {
     withSubscriptions([recent])
-    const refund = { paid: 2900, due: 2175, currency: 'usd', credits: { total: 100, used: 25 }, asked: true }
-    const ctx = makeCtx({ 'lifecycle.recordWithdrawal': true, 'lifecycle.settleWithdrawal': refund })
+    const ctx = makeCtx({ 'lifecycle.recordWithdrawal': true, 'lifecycle.settleWithdrawal': { due: 2175, currency: 'usd', orders: [] } })
     const { withdrawnAt } = await invoke(make({ withdrawal: { notify: ['billing@acme.com', ' Billing@acme.com', 'legal@acme.com'] } }).api.withdraw)(ctx, {}) as { withdrawnAt: number }
-    expect(ctx.calls).toContainEqual(['ref:lifecycle.settleWithdrawal', { provider: 'polar', subscriptionId: 'sub_1', since: recent.createdAt }])
-    expect(sent.filter(mail => mail.name === 'withdrawalReceived')).toEqual(['billing@acme.com', 'legal@acme.com'].map(address => ({
-      name: 'withdrawalReceived', data: { email: address, plan: 'Pro', withdrawnAt, subscriptionId: 'sub_1', refund },
+    expect(ctx.calls).toContainEqual(['ref:lifecycle.settleWithdrawal', { provider: 'polar', subscriptionId: 'sub_1', since: recent.createdAt, period: { start: recent.currentPeriodStart, end: recent.currentPeriodEnd }, currency: 'usd', trial: false }])
+    expect(ctx.calls.filter(([name]) => name === 'ref:lifecycle.refundLeft')).toEqual([['ref:lifecycle.refundLeft', { provider: 'polar' }]])
+    expect(sent.filter(mail => mail.name === 'withdrawalRefundDue')).toEqual(['billing@acme.com', 'legal@acme.com'].map(address => ({
+      name: 'withdrawalRefundDue', data: { email: address, item: 'Pro', id: 'sub_1', withdrawnAt, refund: { amount: 2175, currency: 'usd' }, reason: 'no_consent' },
     })))
   })
 
@@ -324,7 +324,15 @@ describe('the withdrawal', () => {
     email.sendTemplate.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error('provider down'))
     expect(await invoke(make({ withdrawal: { notify: ['billing@acme.com', 'legal@acme.com'] } }).api.withdraw)(makeCtx({ 'lifecycle.recordWithdrawal': true }), {})).toEqual({ withdrawnAt: expect.any(Number) })
     expect(errorLines()).toContainEqual(expect.stringContaining('billing.withdrawal_unsettled'))
-    expect(sent).toEqual([{ name: 'withdrawalReceived', data: expect.objectContaining({ email: 'legal@acme.com', refund: null }) }])
+    expect(sent).toEqual([{ name: 'withdrawalRefundDue', data: expect.objectContaining({ email: 'legal@acme.com', refund: null, reason: 'unknown' }) }])
+  })
+
+  it('tells nobody but the buyer where nothing is due', async () => {
+    withSubscriptions([recent])
+    const ctx = makeCtx({ 'lifecycle.recordWithdrawal': true, 'lifecycle.settleWithdrawal': { due: 0, currency: 'usd', orders: [] } })
+    await invoke(make({ withdrawal: { notify: 'billing@acme.com' } }).api.withdraw)(ctx, {})
+    expect(sent.map(mail => mail.name)).toEqual(['withdrawalReceipt'])
+    expect(ctx.calls.some(([name]) => name === 'ref:lifecycle.refundLeft')).toBe(false)
   })
 
   it('says in the log when an address `notify` names gets no email, and nothing when it does', async () => {
@@ -339,7 +347,7 @@ describe('the withdrawal', () => {
     expect(errorLines()).toContainEqual(expect.stringMatching(/billing\.withdrawal_unsettled.*sub_1.*could not be told/))
   })
 
-  it('tells the team that the amounts are not known when they can\'t be read, and not that nothing was paid', async () => {
+  it('tells the team that the amount is not known when it can\'t be read', async () => {
     withSubscriptions([recent])
     const ctx = makeCtx({ 'lifecycle.recordWithdrawal': true })
     const run = ctx.runMutation
@@ -348,7 +356,7 @@ describe('the withdrawal', () => {
       return (run as (fn: unknown, args: unknown) => unknown)(fn, args)
     }) as never
     await invoke(make({ withdrawal: { notify: 'billing@acme.com' } }).api.withdraw)(ctx, {})
-    expect(sent).toContainEqual({ name: 'withdrawalReceived', data: expect.objectContaining({ refund: 'unknown' }) })
+    expect(sent).toContainEqual({ name: 'withdrawalRefundDue', data: expect.objectContaining({ refund: null, reason: 'unknown' }) })
     expect(errorLines()).toContainEqual(expect.stringContaining('could not be worked out'))
   })
 
@@ -369,7 +377,7 @@ describe('the withdrawal', () => {
     const billing = make({ withdrawal: true })
     expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toMatchObject({ periods: [{ subscriptionId: 'sub_1', plan: null }] })
     await invoke(billing.api.withdraw)(makeCtx({ 'lifecycle.recordWithdrawal': true }), {})
-    expect(sent).toEqual([{ name: 'withdrawalReceipt', data: expect.objectContaining({ plan: 'Priority add-on' }) }])
+    expect(sent).toEqual([{ name: 'withdrawalReceipt', data: expect.objectContaining({ item: 'Priority add-on' }) }])
   })
 
   it('reads the latest purchase first when the entity holds two, in whichever order they are listed', async () => {

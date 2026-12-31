@@ -86,10 +86,6 @@
       "types": "./dist/convex/entries/access.d.ts",
       "default": "./dist/convex/entries/access.js"
     },
-    "./flags": {
-      "types": "./dist/convex/entries/flags.d.ts",
-      "default": "./dist/convex/entries/flags.js"
-    },
     "./events": {
       "types": "./dist/convex/entries/events.d.ts",
       "default": "./dist/convex/entries/events.js"
@@ -226,18 +222,18 @@
   "dependencies": {
     "@better-auth/core": ">=1.7.25 <1.8.0",
     "@better-auth/passkey": ">=1.7.25 <1.8.0",
-    "@convex-dev/action-cache": "^0.3.1",
     "@convex-dev/aggregate": "^0.4.2",
     "@convex-dev/batch-worker": "0.3.7",
     "@convex-dev/better-auth": "^0.13.1",
-    "@convex-dev/migrations": "^0.3.7",
     "@convex-dev/rate-limiter": "^0.5.0",
     "@convex-dev/resend": "^0.2.10",
     "@convex-dev/workflow": "^0.5.1",
     "@convex-dev/workpool": "^0.5.1",
+    "@noble/hashes": "^2.4.0",
     "@nuxt/kit": "^4.7.0",
     "@vue/devtools-api": "^8.2.1",
     "@vueuse/core": "^15.0.0",
+    "age-encryption": "^0.4.0",
     "better-auth": ">=1.7.25 <1.8.0",
     "citty": "^0.2.2",
     "convex-helpers": "^0.1.136",
@@ -248,7 +244,7 @@
     "nanostores": "^1.5.5",
     "nuxt-convex-module": "^0.17.1",
     "nuxt-security": "^2.7.0",
-    "resend": "^6.35.0",
+    "resend": "^6.44.0",
     "standardwebhooks": "^1.1.1",
     "std-env": "^4.3.0",
     "uqr": "^0.1.3",

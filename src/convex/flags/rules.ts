@@ -4,7 +4,7 @@
 // the flags domain that reads them inside queries and mutations, the admin tab
 // that edits them and the docs read one definition.
 //
-// A flag is declared in code (`defineFlags`), with its default; an
+// A flag is declared in code (`defineBackend({ flags })`), with its default; an
 // administrator stores an override for it from the admin console. An
 // override turns it on or off for everyone, or, while it is off, on for
 // some: named accounts, named workspaces, the plans a billing entity is on,
@@ -86,11 +86,11 @@ export type PausableService = 'signups' | 'checkout' | 'ai'
  */
 export const BACKEND_FLAGS = {
   pause_signups: {
-    description: 'New accounts are refused, invited and administrator-created ones included, before a sign-in code is sent; existing accounts sign in as before.',
+    description: 'New accounts are refused before a sign-in code is sent, invited and administrator-created ones included. Existing accounts sign in as before.',
     pauses: 'signups',
   },
   pause_checkout: {
-    description: 'New checkouts, plan switches and gift purchases are refused; running plans, cancelling, the billing portal and gift claims keep working.',
+    description: 'New checkouts, plan switches and gift purchases are refused. Running plans, canceling, the billing portal and gift claims keep working.',
     pauses: 'checkout',
   },
   pause_ai: {
@@ -121,25 +121,16 @@ export function isBackendFlag(key: string): key is BackendFlag {
 }
 
 /**
- * Declare the app's flags: each key with its default and what it turns on.
- * Returned as given, typed, so `isEnabled` and `requireFlag` take only
- * these keys. A key is a lower-case letter, then letters, digits and
+ * The app's flags, checked when `backend.ts` is evaluated and returned as
+ * given. A key is a lower-case letter, then letters, digits and
  * underscores, at most 64 characters, none of the package's own, and
  * never starting with `pause_` or `backend_`, which the package keeps for
  * flags it may add.
- *
- * @example
- * ```ts
- * const definitions = defineFlags({
- *   newEditor: { default: false, description: 'The rewritten editor.' },
- *   teamInvites: { default: true, description: 'Inviting people to a workspace.', by: 'workspace' },
- * })
- * ```
  */
-export function defineFlags<const T extends FlagDefinitions>(flags: T): T {
+export function checkFlags<const T extends FlagDefinitions>(flags: T): T {
   for (const [key, definition] of Object.entries(flags)) {
     const problem = keyProblem(key) ?? definitionProblem(definition)
-    if (problem) throw new Error(`[nuxt-backend] defineFlags: \`${key}\` ${problem}.`)
+    if (problem) throw new Error(`[nuxt-backend] defineBackend: \`flags.${key}\` ${problem}.`)
   }
   return flags
 }
@@ -161,11 +152,11 @@ function definitionProblem(definition: FlagDefinition): string | null {
 }
 
 /**
- * A subject's bucket for a flag, from 0 to {@link ROLLOUT_BUCKETS} − 1: a
+ * A subject's bucket for a flag, from 0 to {@link ROLLOUT_BUCKETS} − 1. It is a
  * 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by
  * MurmurHash3's finalizer. The same key and id give the same bucket in every
- * runtime, every time; another flag gives the same subject an unrelated one,
- * so two 10% rollouts do not pick the same 10%.
+ * runtime, every time. Another flag gives the same subject an unrelated one, so
+ * two 10% rollouts do not pick the same 10%.
  */
 export function flagBucket(key: string, subjectId: string): number {
   const input = `${key}:${subjectId}`

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { deploymentEnvId, finding, type FindingId, type PreflightFinding } from '../findings'
 import { GATEWAY_KEY_FIX, GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from '../../convex/core/capabilities/gateway-route'
 import { backendFileName } from '../../backend-file'
-import { aiFeatures, checksImages, chosenGateways, chosenRoutes, moderationProviders, mountsComponent, type NamedModerationProvider, namesModerationModel, type NamedGateway, namedModels, pinnedRegion } from '../../named-models'
+import { aiFeatures, checksImages, chosenGateways, chosenRoutes, moderationProviders, type NamedModerationProvider, namesModerationModel, type NamedGateway, namedModels, pinnedRegion } from '../../named-models'
 import { routeKeyFor } from '../../convex/ai/model-id'
 import type { ProductionPosture } from '../../cli/posture'
 
@@ -19,11 +19,16 @@ const CONVEX_GATEWAY_PROVIDER = '@convex-dev/ai-sdk-provider'
 const keyFix = (flag: string): string => flag ? GATEWAY_KEY_FIX.prod : GATEWAY_KEY_FIX.dev
 
 /** Whether routes may send some model through the Convex AI Gateway: ones doctor cannot read may. */
-export const routesNameConvex = (routes: Readonly<Record<string, readonly NamedGateway[]>> | 'unread' | undefined): boolean =>
+const routesNameConvex = (routes: Readonly<Record<string, readonly NamedGateway[]>> | 'unread' | undefined): boolean =>
   routes === 'unread' || Object.values(routes ?? {}).some(order => order.includes('convex'))
 
 /** Whether an order may send calls through the Convex AI Gateway: the default one, one doctor cannot read, or one that names it. */
-export const namesConvex = (order: readonly NamedGateway[] | 'unread' | undefined): boolean => order === undefined || order === 'unread' || order.includes('convex')
+const namesConvex = (order: readonly NamedGateway[] | 'unread' | undefined): boolean => order === undefined || order === 'unread' || order.includes('convex')
+
+/** Whether the app's model calls may go through the Convex AI Gateway, which bills the Convex team in dollars. */
+export function usesConvexGateway(rootDir: string): boolean {
+  return convexGatewayProviderInstalled(rootDir) && (namesConvex(chosenGateways(rootDir)) || routesNameConvex(chosenRoutes(rootDir)))
+}
 
 /** The spending limit the Convex AI Gateway counts against, and how to set it. */
 const SPENDING_LIMIT = 'Cap its spend with `npx convex deployment usage-limits set` (the `aiGatewayCostDollars` limit).'
@@ -259,57 +264,35 @@ export function provenanceKeyFinding(name: 'PROVENANCE_PRIVATE_KEY' | 'PROVENANC
   )
 }
 
-/**
- * `ai.chat` needs Convex's Agent component and `ai.knowledge` its RAG
- * component, each mounted by the app in `convex.config.ts`: without the
- * mount, every call is refused (`unavailable`).
- */
-export function aiComponentsFinding(rootDir: string): PreflightFinding {
-  const { chat, knowledge } = aiFeatures(rootDir)
-  const missing = [
-    ...chat && !mountsComponent(rootDir, '@convex-dev/agent') ? [{ call: 'ai.chat', pkg: '@convex-dev/agent', name: 'agent' }] : [],
-    ...knowledge && !mountsComponent(rootDir, '@convex-dev/rag') ? [{ call: 'ai.knowledge', pkg: '@convex-dev/rag', name: 'rag' }] : [],
-  ]
-  if (missing.length === 0) {
-    return finding('ai-components', 'pass', chat || knowledge ? 'The components the chats and knowledge stores run on are mounted.' : 'No backend file declares a chat or a knowledge store.')
-  }
-  return finding(
-    'ai-components',
-    'warn',
-    `The backend declares ${listed(missing.map(entry => entry.call))}, but convex.config.ts does not mount ${listed(missing.map(entry => entry.pkg))}: every call is refused.`,
-    missing.map(entry => `\`pnpm add ${entry.pkg}\`, then \`import ${entry.name} from '${entry.pkg}/convex.config'\` and \`app.use(${entry.name})\` in convex.config.ts`).join('; '),
-  )
-}
-
 /** The Azure regions in the EU, where an app that pins its processing there keeps its moderation too. */
 const EU_AZURE_REGIONS = new Set(['austriaeast', 'belgiumcentral', 'denmarkeast', 'francecentral', 'francesouth', 'germanynorth', 'germanywestcentral', 'italynorth', 'northeurope', 'polandcentral', 'spaincentral', 'swedencentral', 'swedensouth', 'westeurope'])
 
 /**
  * The moderation providers the backend names (`defineBackend({ ai: { moderation } })`):
- * a known-abuse match beside image checks, and an Azure region in the EU
- * where the app pins its processing there. Each key has its own finding
- * ({@link moderationKeyFinding}).
+ * an Azure region in the EU where the app pins its processing there. It says
+ * when images are checked against no list of known abuse material, and warns
+ * of nothing there: the package ships no list to turn on. Each key has its
+ * own finding ({@link moderationKeyFinding}).
  */
 export function moderationProvidersFinding(rootDir: string): PreflightFinding {
   const id = 'ai-moderation-providers'
   const providers = moderationProviders(rootDir)
   if (providers.length === 0) return finding(id, 'pass', 'The backend names no moderation provider: its safety classifier checks content alone.')
   const knownAbuse = providers.some(provider => provider.role === 'knownAbuse')
-  const problems = [unmatchedImages(rootDir, knownAbuse), regionOutsideEu(rootDir, providers)].filter(problem => problem !== undefined)
-  // No image provider the package ships judges minors in an image.
-  const minors = checksImages(rootDir) ? ` ${MINORS_NOTE}` : ''
-  if (problems.length === 0) return finding(id, 'pass', `The backend names ${listed(providers.map(provider => provider.id === 'own' ? `its own ${provider.role}` : provider.id))}${knownAbuse ? ', a known-abuse match first' : ''}.${minors}`)
-  return finding(id, 'warn', `${problems.map(problem => problem.message).join(' ')}${minors}`, problems.map(problem => problem.fix).join(' '))
+  const problem = regionOutsideEu(rootDir, providers)
+  const notes = checksImages(rootDir) ? `${knownAbuse ? '' : ` ${UNMATCHED_NOTE}`} ${MINORS_NOTE}` : ''
+  if (!problem) return finding(id, 'pass', `The backend names ${listed(providers.map(provider => provider.id === 'own' ? `its own ${provider.role}` : provider.id))}${knownAbuse ? ', a known-abuse match first' : ''}.${notes}`)
+  return finding(id, 'warn', `${problem.message}${notes}`, problem.fix)
 }
+
+/** What stands between an upload of known abuse material and the providers, when the app matches none: nothing. */
+const UNMATCHED_NOTE = 'Images are compared with no list of known child sexual abuse material: that takes a `knownAbuse` match of your own, such as Microsoft\'s PhotoDNA, which you apply for.'
 
 /** Where new abuse material in an image is caught, when no image provider judges minors: the classifier, or `sexual`. */
 const MINORS_NOTE = 'No image provider judges minors in an image: child sexual abuse material no hash list knows is caught as `S4` by a classifier that reads images (Llama Guard 4), and otherwise only as `sexual`, which `block` covers.'
 
-/** What one check of the moderation providers found wrong, and its fix. */
-interface ProviderProblem { message: string, fix: string }
-
 /** The keys the moderation providers read on the deployment. */
-const MODERATION_KEYS = new Set<string>(['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY', 'SECOND_OPINION_KEY', 'KNOWN_ABUSE_KEY'])
+const MODERATION_KEYS = new Set<string>(['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY', 'SECOND_OPINION_KEY'])
 
 /** Whether `name` is a key a moderation provider reads. */
 export function isModerationKey(name: string): boolean {
@@ -319,13 +302,16 @@ export function isModerationKey(name: string): boolean {
 /**
  * A moderation provider's key, once the backend names a provider that reads
  * it: without it, the provider refuses every check, and the content it would
- * check is refused as unchecked.
+ * check is refused as unchecked. One named inside a condition may be off, so
+ * its missing key is said and nothing is asked for.
  */
 export function moderationKeyFinding(name: string, providers: readonly NamedModerationProvider[], deployed: readonly string[], { prod }: { prod: boolean }): PreflightFinding {
   const id = deploymentEnvId(name)
-  const readers = providers.filter(provider => provider.env.includes(name)).map(provider => provider.id)
+  const reading = providers.filter(provider => provider.env.includes(name))
+  const readers = reading.map(provider => provider.id)
   if (readers.length === 0) return finding(id, 'pass', `${name} is not needed: no backend file names a moderation provider that reads it.`)
   if (deployed.includes(name)) return finding(id, 'pass', `${name} is set on the deployment: ${listed(readers)} can check content.`)
+  if (reading.every(provider => provider.conditional)) return finding(id, 'pass', `The backend names ${listed(readers)} inside a condition doctor does not read, and ${name} is not set on the deployment: set it before the condition turns the provider on, as without it every check is refused.`)
   return finding(
     id,
     'warn',
@@ -334,14 +320,8 @@ export function moderationKeyFinding(name: string, providers: readonly NamedMode
   )
 }
 
-/** Image checks with no known-abuse match before them. */
-function unmatchedImages(rootDir: string, knownAbuse: boolean): ProviderProblem | undefined {
-  if (knownAbuse || !checksImages(rootDir)) return undefined
-  return { message: 'The backend checks images with no known-abuse match: no hash list stands between an upload of known child sexual abuse material and the other providers.', fix: 'Add `knownAbuse: { provider: \'arachnid-shield\' }` to defineBackend({ ai: { moderation } }) (free once your organization is vetted).' }
-}
-
 /** An Azure resource outside the EU, where the app pins its processing to the EU. */
-function regionOutsideEu(rootDir: string, providers: readonly NamedModerationProvider[]): ProviderProblem | undefined {
+function regionOutsideEu(rootDir: string, providers: readonly NamedModerationProvider[]): { message: string, fix: string } | undefined {
   const azure = providers.find(provider => provider.id === 'azure-content-safety')
   if (pinnedRegion(rootDir) !== 'eu' || azure === undefined || EU_AZURE_REGIONS.has(azure.region ?? '')) return undefined
   const named = azure.region ? `'${azure.region}'` : 'no region'

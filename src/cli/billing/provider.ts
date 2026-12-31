@@ -4,9 +4,10 @@
 
 import type { CatalogInterval } from '../../convex/billing/catalog'
 import { createPolarProvider, type PolarProvider } from '../../convex/billing/providers/polar/index'
-import type { ProviderProduct } from '../../convex/billing/providers/provider'
+import { createBillingProvider } from '../../convex/billing/providers/index'
+import type { BillingProvider, BillingProviderOptions, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { BillingHttpError } from '../../convex/billing/providers/types'
-import type { PolarTarget } from './target'
+import type { PolarTarget, ProviderTarget } from './target'
 import type { Discount, CatalogPassIds } from '../../convex/billing/types/records'
 
 export type Environment = 'sandbox' | 'production'
@@ -130,19 +131,23 @@ function detailOf(body: string): unknown {
  * names the field it refused. Its `detail` is kept on the error too, where
  * `billing sync` reads the reasons of a request found invalid.
  */
-export function quoteRefusal(error: BillingHttpError, body: string): void {
+function quoteRefusal(error: BillingHttpError, body: string): void {
   if (!body) return
   const text = body.length > DETAIL_LIMIT ? `${body.slice(0, DETAIL_LIMIT)}…` : body
   error.message = `${error.message.replace(/\.$/, '')}: ${text}`
   Object.assign(error, { detail: detailOf(body) })
 }
 
-/**
- * The Polar adapter for the CLI's own calls: its refusals quote the
- * provider. `fetch` is the global one, read at each request. The one place
- * the CLI builds a Polar client, and only for a key named Polar's.
- */
-export function polarProvider({ provider, accessToken, environment }: PolarTarget): PolarProvider {
-  if ((provider as string) !== 'polar') throw new Error(`[nuxt-backend] BILLING_ACCESS_TOKEN is ${provider}'s key: it is never sent to Polar.`)
-  return createPolarProvider({ apiKey: accessToken, environment, timeoutMs: TIMEOUT_MS, onRefusal: quoteRefusal, fetch: (input, init) => globalThis.fetch(input, init) })
+/** What every client of the CLI's is made with: refusals quote the provider, and `fetch` is the global one, read at each request. */
+const clientOptions = ({ accessToken, environment }: ProviderTarget): BillingProviderOptions => ({ apiKey: accessToken, environment, timeoutMs: TIMEOUT_MS, onRefusal: quoteRefusal, fetch: (input, init) => globalThis.fetch(input, init) })
+
+/** The adapter of the provider a key is for, for the CLI's own calls; refused with a key of the provider's other mode. */
+export function billingClient(target: ProviderTarget): BillingProvider {
+  return createBillingProvider(target.provider, clientOptions(target))
+}
+
+/** {@link billingClient} on Polar, with the catalog calls only its adapter has: only for a key named Polar's. */
+export function polarProvider(target: PolarTarget): PolarProvider {
+  if ((target.provider as string) !== 'polar') throw new Error(`[nuxt-backend] BILLING_ACCESS_TOKEN is ${target.provider}'s key: it is never sent to Polar.`)
+  return createPolarProvider(clientOptions(target))
 }

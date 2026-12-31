@@ -1,8 +1,9 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand, type ArgsDef, type CommandDef } from 'citty'
+import { STARTER_CATALOG_NAMES, STARTER_CATALOGS } from '../../src/cli/billing/starter-catalogs'
 import { main } from '../../src/cli/main'
 import { type CommandContract, COMMAND_CONTRACTS, describeSideEffects, loadCommandTree } from '../../src/cli/contract'
 
@@ -96,7 +97,7 @@ describe('the global flags', () => {
 
   it('confirm every write to production but deploy\'s, whose only target it is', () => {
     const writers = [...COMMAND_CONTRACTS].filter(([, contract]) => [contract.sideEffects, ...Object.values(contract.byFlag ?? {})].flat().includes('writes production'))
-    expect(writers.map(([path]) => path).sort()).toEqual(['access admit', 'billing resync', 'billing sync', 'deploy', 'doctor', 'email sync', 'env push', 'env rotate', 'upgrade'])
+    expect(writers.map(([path]) => path).sort()).toEqual(['access admit', 'backup restore', 'billing resync', 'billing sync', 'deploy', 'doctor', 'email sync', 'env push', 'env rotate'])
     for (const [path, contract] of writers) {
       const unconfirmed = [['', contract.sideEffects] as const, ...Object.entries(contract.byFlag ?? {})].filter(([flags, effects]) => effects.includes('writes production') && !flags.endsWith('--yes'))
       expect(unconfirmed.map(([flags]) => flags), path).toEqual(path === 'deploy' ? ['', '--build'] : [])
@@ -121,6 +122,7 @@ describe('init --json', () => {
     rmSync(rootDir, { recursive: true, force: true })
     vi.unstubAllEnvs()
     vi.restoreAllMocks()
+    process.exitCode = undefined
   })
 
   async function init(args: string[] = []) {
@@ -132,7 +134,7 @@ describe('init --json', () => {
   it('prints what it did as one JSON document, with progress on stderr', async () => {
     const { data: report, next } = await init()
 
-    expect(Object.keys(report)).toEqual(['created', 'agentsMd', 'mcpJson', 'skills', 'pnpmWorkspace', 'appComponent', 'devScript', 'convexDependency', 'mcpSdkDependency', 'nuxtConfig'])
+    expect(Object.keys(report)).toEqual(['created', 'agentsMd', 'mcpJson', 'skills', 'pnpmWorkspace', 'appComponent', 'devScript', 'convexDependency', 'mcpSdkDependency', 'nuxtConfig', 'catalog'])
     expect(report.created).toEqual(expect.arrayContaining(['backend/backend.ts', 'backend/convex.config.ts', 'backend/auth.config.ts', 'backend/http.ts', 'convex.json', '.env.example']))
     for (const file of report.created) expect(existsSync(join(rootDir, file)), file).toBe(true)
     expect(report).toMatchObject({ agentsMd: 'created', mcpJson: 'created', skills: { installed: expect.arrayContaining(['nuxt-backend']), refreshed: [], removed: [], stale: [] }, devScript: 'nuxt-backend dev', nuxtConfig: 'listed', appComponent: null })
@@ -166,6 +168,66 @@ describe('init --json', () => {
 
     expect(again.data).toMatchObject({ created: [], agentsMd: null, mcpJson: null, skills: null, devScript: null, convexDependency: null })
     expect(again.next).toEqual(['npm run dev'])
+  })
+
+  describe('--catalog', () => {
+    const catalogFile = () => readFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'utf-8')
+
+    it.each(STARTER_CATALOG_NAMES)('turns billing on with the %s catalog, and names what a payment waits on last', async (name) => {
+      const { data: report, next } = await init(['--catalog', name])
+
+      expect(report).toMatchObject({ catalog: 'written', created: expect.arrayContaining(['backend/billing.catalog.ts', 'backend/billing.generated.ts']) })
+      expect(catalogFile()).toBe(STARTER_CATALOGS[name].text)
+      expect(readFileSync(join(rootDir, 'backend/backend.ts'), 'utf-8')).toContain('billing: { catalog, products }')
+      expect(next).toEqual(['npm install', 'npm run dev', 'npx nuxt-backend add billing'])
+      const again = await init(['--catalog', name])
+      expect(again).toMatchObject({ ok: true, data: { catalog: 'current', created: [] } })
+    })
+
+    it('says the same under --dry-run, writes nothing, and names the run that writes it', async () => {
+      const before = readdirSync(rootDir)
+      const planned = await init(['--dry-run', '--catalog', 'team'])
+      expect(readdirSync(rootDir)).toEqual(before)
+      expect(planned.next).toEqual(['npx nuxt-backend init --catalog team'])
+      const { data: report } = await init(['--catalog', 'team'])
+      expect(report).toEqual(planned.data)
+    })
+
+    it('keeps the catalog the app has, with --force too, and says how to start over', async () => {
+      await init(['--catalog', 'subscription'])
+      writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default {}\n')
+      const kept = await init(['--force', '--catalog', 'team'])
+      expect(kept).toMatchObject({ ok: true, data: { catalog: 'kept' } })
+      expect(catalogFile()).toBe('export default {}\n')
+      // --force writes backend.ts anew, and billing is still on in it.
+      expect(readFileSync(join(rootDir, 'backend/backend.ts'), 'utf-8')).toContain('billing: { catalog, products }')
+      expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('Kept backend/billing.catalog.ts: it is yours. To start over with the team catalog, delete it')
+    })
+
+    it('leaves a backend.ts it cannot edit to a person, and does the rest', async () => {
+      await init()
+      const own = 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\nconst options = { ...config }\nexport const backend = defineBackend(options)\n'
+      writeFileSync(join(rootDir, 'backend/backend.ts'), own)
+      const ended = await init(['--catalog', 'team'])
+      expect(ended).toMatchObject({ ok: false, data: { catalog: 'written' }, errors: [{ code: 'backend-by-hand' }] })
+      expect(process.exitCode).toBe(3)
+    })
+
+    it.each([
+      [['--catalog', 'saas'], '--catalog takes subscription, ai-credits, team, not "saas".'],
+      [['--catalog', 'team', '--agents'], '--agents writes the agent files and nothing else'],
+    ])('refuses %j before it writes anything', async (args, message) => {
+      const before = readdirSync(rootDir)
+      expect(await init(args)).toMatchObject({ ok: false, data: null, errors: [{ code: 'usage', message: expect.stringContaining(message) }] })
+      expect(process.exitCode).toBe(2)
+      expect(readdirSync(rootDir)).toEqual(before)
+    })
+
+    it('is refused in a Convex Auth app, whose backend is its own', async () => {
+      cpSync(join(__dirname, '../fixtures/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
+      expect(await init(['--catalog', 'team'])).toMatchObject({ ok: false, errors: [{ code: 'convex-auth' }] })
+      expect(existsSync(join(rootDir, 'backend/billing.catalog.ts'))).toBe(false)
+    })
   })
 
   it('names the project\'s own package manager in the next commands', async () => {

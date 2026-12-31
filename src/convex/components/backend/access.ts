@@ -1,10 +1,12 @@
 import { type Infer, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { type AccessTicket, bringsOthers, type InviteStatus } from '../../access/tickets.js'
+import { type AccessTicket, bringsOthers, type InviteKind, type InviteStatus } from '../../access/tickets.js'
 import { vAccessConsoleRows, vInviteStatus } from '../../access/validators.js'
+import { accountOf, isBanned } from './people.js'
 import { leftAllEmailAt } from './preferences.js'
 import { accountExists, forgetWaitlist, markJoined } from './waitlist.js'
+import { linkByHash, linkStatus } from './workspaces.js'
 
 /**
  * Launch access: the component's half. The phase an administrator set (one
@@ -38,18 +40,10 @@ const inviteByHash = (ctx: QueryCtx, tokenHash: string) =>
 /** How long a member ticket stays after it ended, so a friend opening an old link reads `expired`: then the maintenance sweep removes it. */
 export const MEMBER_TICKET_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
-/** The member rules as a sign-up meets them, from the app: `members` while the member-ticket program runs, `chain` where a person a member brought in may bring in others. */
-const vMemberRules = { members: v.optional(v.boolean()), chain: v.optional(v.boolean()) }
+/** The member rules as a sign-up meets them, from the app: `members` while the member-ticket program runs, `chain` where a person a member brought in may bring in others, `links: false` where workspaces have no invite links. */
+const vMemberRules = { members: v.optional(v.boolean()), chain: v.optional(v.boolean()), links: v.optional(v.boolean()) }
 /** Those rules, and how many new addresses one account's workspace invitations admit. */
-interface MemberRules { members?: boolean, chain?: boolean, workspaceInvitations?: number }
-
-const isBanned = (user: Doc<'user'>, now: number) => user.banned === true && !(typeof user.banExpires === 'number' && user.banExpires <= now)
-
-/** The account an id names, or `null`. */
-async function accountOf(ctx: QueryCtx, userId: string): Promise<Doc<'user'> | null> {
-  const id = ctx.db.normalizeId('user', userId)
-  return id ? await ctx.db.get('user', id) : null
-}
+interface MemberRules { members?: boolean, chain?: boolean, links?: boolean, workspaceInvitations?: number }
 
 /** Whether an account may bring in others: not one a member brought in, by a link or a workspace invitation, unless the app allows chains. */
 async function mayBring(ctx: QueryCtx, userId: string, chain: boolean | undefined): Promise<boolean> {
@@ -87,23 +81,40 @@ async function liveAdmission(ctx: QueryCtx, email: string, now: number): Promise
 const WORKSPACE_INVITATIONS_DEFAULT = 10
 
 /**
- * The inviter of a pending, unexpired workspace invitation to the address
- * that still admits someone, or `null`. An inviter admits at most
- * `workspaceInvitations` new addresses, and none while banned or, without
- * chains, brought in by a member themselves ({@link mayBring}): one
- * admitted account can't open the closed phase to a chain of others.
+ * Whether an account's workspace invitations, by address or by link, admit
+ * one more new address: at most `workspaceInvitations` in all, and none
+ * while banned or, without chains, brought in by a member themselves
+ * ({@link mayBring}). One admitted account can't open the closed phase to a
+ * chain of others.
  */
-async function workspaceInviter(ctx: QueryCtx, email: string, now: number, { workspaceInvitations: perInviter = WORKSPACE_INVITATIONS_DEFAULT, chain }: MemberRules): Promise<string | null> {
-  if (perInviter < 1) return null
+async function admitsAnother(ctx: QueryCtx, inviterId: string, now: number, { workspaceInvitations: perInviter = WORKSPACE_INVITATIONS_DEFAULT, chain }: MemberRules): Promise<boolean> {
+  if (perInviter < 1) return false
+  const inviter = await accountOf(ctx, inviterId)
+  if ((inviter && isBanned(inviter, now)) || !await mayBring(ctx, inviterId, chain)) return false
+  const admitted = await ctx.db.query('accessRedemptions').withIndex('inviterId', q => q.eq('inviterId', inviterId)).take(perInviter)
+  return admitted.length < perInviter
+}
+
+/** The inviter of a pending, unexpired workspace invitation to the address that still admits someone ({@link admitsAnother}), or `null`. */
+async function workspaceInviter(ctx: QueryCtx, email: string, now: number, rules: MemberRules): Promise<string | null> {
   const rows = await ctx.db.query('invitation').withIndex('email', q => q.eq('email', email)).take(50)
   for (const row of rows) {
-    if (row.status !== 'pending' || row.expiresAt <= now) continue
-    const inviter = await accountOf(ctx, row.inviterId)
-    if ((inviter && isBanned(inviter, now)) || !await mayBring(ctx, row.inviterId, chain)) continue
-    const admitted = await ctx.db.query('accessRedemptions').withIndex('inviterId', q => q.eq('inviterId', row.inviterId)).take(perInviter)
-    if (admitted.length < perInviter) return row.inviterId
+    if (row.status === 'pending' && row.expiresAt > now && await admitsAnother(ctx, row.inviterId, now, rules)) return row.inviterId
   }
   return null
+}
+
+/**
+ * What a token of a workspace's invite link is worth to a sign-up: a
+ * workspace invitation of the link's maker, while the link works and they
+ * may bring in another ({@link admitsAnother}). `null` for a hash no such
+ * link has. Signing up spends none of the link's uses: joining does.
+ */
+async function workspaceLink(ctx: QueryCtx, tokenHash: string, now: number, rules: MemberRules): Promise<{ status: InviteStatus, inviterId: string } | null> {
+  const link = rules.links === false ? null : await linkByHash(ctx, tokenHash)
+  if (!link) return null
+  const status = await linkStatus(ctx, link, now)
+  return { status: status === 'valid' && !await admitsAnother(ctx, link.createdBy, now, rules) ? 'used-up' : status, inviterId: link.createdBy }
 }
 
 /** A paid gift that waits for the address, unclaimed, and has admitted nobody yet: a gift is one ticket, however often its address changes. */
@@ -126,6 +137,14 @@ async function addressTicket(ctx: QueryCtx, email: string, now: number, rules: M
   if (inviterId) return { kind: 'workspace-invitation', inviterId }
   const giftId = await giftWaiting(ctx, email)
   return giftId ? { kind: 'gift', giftId } : null
+}
+
+/** What a code or a link given at a sign-up is, and whether it admits anyone now. */
+async function inviteState(ctx: QueryCtx, tokenHash: string, rules: MemberRules, now: number): Promise<{ status: InviteStatus, kind?: InviteKind, label?: string, member?: boolean, workspace?: boolean }> {
+  const invite = await inviteByHash(ctx, tokenHash)
+  if (invite) return { status: await signUpStatus(ctx, invite, rules, now), kind: invite.kind, label: invite.label, member: invite.holder !== undefined }
+  const link = await workspaceLink(ctx, tokenHash, now, rules)
+  return link ? { status: link.status, kind: 'link', workspace: true } : { status: 'unknown' }
 }
 
 /** The phase an administrator stored, or `null` while the app's first phase holds. */
@@ -155,24 +174,24 @@ export const setPhase = mutation({
  * the ticket the address holds (an invitation by address, an admitted
  * waitlist entry, a workspace invitation, a gift), and the state of the
  * code or link given (`member` for a member's ticket, checked as a sign-up
- * meets it, with `members`). Writes nothing.
+ * meets it, with `members`; `workspace` for a workspace's invite link).
+ * Writes nothing.
  */
 export const admission = query({
   args: { email: v.optional(v.string()), tokenHash: v.optional(v.string()), workspaceInvitations: v.optional(v.number()), ...vMemberRules },
   returns: v.object({
     phase: v.union(v.null(), v.string()),
     ticket: v.union(v.null(), vTicket),
-    invite: v.union(v.null(), v.object({ status: vInviteStatus, kind: v.optional(v.union(v.literal('code'), v.literal('link'))), label: v.optional(v.string()), member: v.optional(v.boolean()) })),
+    invite: v.union(v.null(), v.object({ status: vInviteStatus, kind: v.optional(v.union(v.literal('code'), v.literal('link'))), label: v.optional(v.string()), member: v.optional(v.boolean()), workspace: v.optional(v.boolean()) })),
   }),
   handler: async (ctx, { email, tokenHash, ...rules }) => {
     const now = Date.now()
     const phase = (await ctx.db.query('accessSettings').first())?.phase ?? null
     const held = email ? await addressTicket(ctx, email, now, rules) : null
-    const invite = tokenHash ? await inviteByHash(ctx, tokenHash) : null
     return {
       phase,
       ticket: held ? { kind: held.kind, ...(held.label ? { label: held.label } : {}) } : null,
-      invite: invite ? { status: await signUpStatus(ctx, invite, rules, now), kind: invite.kind, label: invite.label, member: invite.holder !== undefined } : (tokenHash ? { status: 'unknown' as const } : null),
+      invite: tokenHash ? await inviteState(ctx, tokenHash, rules, now) : null,
     }
   },
 })
@@ -211,6 +230,8 @@ export const redeem = mutation({
       return await record(held.kind, held.label, held.inviterId ? { inviterId: held.inviterId } : {})
     }
     const invite = tokenHash ? await inviteByHash(ctx, tokenHash) : null
+    const link = tokenHash && !invite ? await workspaceLink(ctx, tokenHash, now, rules) : null
+    if (link) return link.status === 'valid' ? await record('workspace-invitation', undefined, { inviterId: link.inviterId }) : { refused: link.status }
     const status = await signUpStatus(ctx, invite, rules, now)
     if (!invite || status !== 'valid') return { refused: status }
     await ctx.db.patch('accessInvites', invite._id, { uses: invite.uses + 1 })

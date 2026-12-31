@@ -143,6 +143,13 @@ function componentSlugs(components: AuthSetupComponents): AcceptSlug | undefined
   return async (ctx, slug, workspaceId) => await ctx.runQuery(accept, { slug, ...(workspaceId ? { workspaceId } : {}) })
 }
 
+/** What closes a workspace's invite link, in a backend component that keeps them. */
+function componentInviteLinks(components: AuthSetupComponents): AuthRuntime['closeInviteLink'] {
+  const remove = (components.backend as { workspaces?: { removeInviteLink?: FunctionReference<'mutation', 'internal', { workspaceId: string }, boolean> } } | undefined)?.workspaces?.removeInviteLink
+  if (!remove) return undefined
+  return async (ctx, workspaceId) => await ctx.runMutation(remove, { workspaceId })
+}
+
 /** The known devices' check, in a backend component that keeps them. */
 function componentDevices(components: AuthSetupComponents): DeviceCheck | undefined {
   const see = (components.backend as { devices?: { see?: FunctionReference<'mutation', 'internal', SeenDevice & Record<string, unknown>, { alert: boolean, email: boolean }> } } | undefined)?.devices?.see
@@ -168,6 +175,7 @@ export function resolveIntegrations<DM extends GenericDataModel>(
   const guests = componentGuests(components)
   const suppressed = componentSuppressions(components)
   const acceptSlug = componentSlugs(components)
+  const closeInviteLink = componentInviteLinks(components)
   const devices = componentDevices(components)
   const channelOpen = componentChannelOpen(components)
   return {
@@ -178,6 +186,7 @@ export function resolveIntegrations<DM extends GenericDataModel>(
     guests,
     ...(suppressed ? { suppressed } : {}),
     ...(acceptSlug ? { acceptSlug } : {}),
+    ...(closeInviteLink ? { closeInviteLink } : {}),
     ...(devices ? { devices } : {}),
     ...(channelOpen ? { channelOpen } : {}),
     paused: pauseCheck(components.backend),

@@ -55,6 +55,30 @@ describe('the mock\'s workspace answers', () => {
     await expect(workspace.cancelInvitation('inv-gone')).rejects.toThrow()
   })
 
+  it('changes a workspace, a member\'s role and who is in it, as far as the account may', async () => {
+    const people = () => [{ id: 'm1', workspaceId: 'ws1', userId: 'u1', role: 'owner' }, { id: 'm2', workspaceId: 'ws1', userId: 'u2', role: 'member' }] as never
+    const backend = mockBackend({ user: { id: 'u1' }, workspaces: [{ id: 'ws1', name: 'Acme', slug: 'acme', members: people() }, { id: 'ws2', name: 'Studio', slug: 'studio', role: 'member' }], activeWorkspace: 'ws1' })
+    const workspace = inSetup(() => useWorkspace())
+    await workspace.update({ name: ' Acme Inc ', logo: 'https://acme.dev/logo.svg' })
+    expect(workspace.current.value).toMatchObject({ name: 'Acme Inc', slug: 'acme', logo: 'https://acme.dev/logo.svg' })
+    await expect(workspace.update({ slug: 'studio' })).rejects.toThrow()
+    expect(workspace.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'slug' } })
+    await expect(workspace.update({ name: 'Mine' }, 'ws2')).rejects.toThrow()
+
+    await workspace.updateMemberRole('m2', 'admin')
+    expect(workspace.members.value.map(member => member.role)).toEqual(['owner', 'admin'])
+    await workspace.removeMember('m2')
+    expect(workspace.members.value.map(member => member.id)).toEqual(['m1'])
+    await expect(workspace.removeMember('m2')).rejects.toThrow()
+
+    // Deleting it opens another of theirs; one they do not own stays.
+    await workspace.remove()
+    expect(backend.state.activeWorkspace).toBe('ws2')
+    expect(workspace.workspaces.value.map(entry => entry.id)).toEqual(['ws2'])
+    await expect(workspace.remove()).rejects.toThrow()
+    expect(backend.state.workspaces).toHaveLength(1)
+  })
+
   it('lets an owner leave a workspace another owner keeps, but not one it is not in', async () => {
     const backend = mockBackend({
       user: { id: 'u1' },

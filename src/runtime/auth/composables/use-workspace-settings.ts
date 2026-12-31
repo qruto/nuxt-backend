@@ -14,23 +14,32 @@ import { useFeatures } from '../../billing/composables/use-features'
 import { usePricing, type PricingInterval } from '../../billing/composables/use-pricing'
 import { createBillingSection, useWorkspaceBilling, type BillingSection, type PlanSwitchOption, type UseWorkspaceBillingReturn } from '../../billing/components/workspace-billing'
 import { useDigitalConsent } from '../../billing/utils/digital-consent'
+import { createMembersSection } from '../components/workspaces/workspace-members'
 import type { WorkspaceSettingsSection, WorkspaceSettingsSlotContext } from '../components/workspaces/workspace-settings'
+import { type ConfirmFn, type Confirmation, useConfirmation } from '../../core/utils/confirmation'
 import { useSettingsMessage, type SettingsMessage } from '../utils/settings-message'
 import { workspaceSlug } from '../utils/slug'
-import { useWorkspace, type UseWorkspaceReturn, type Workspace } from './use-workspace'
+import { useWorkspace, type UseWorkspaceReturn, type Workspace, type WorkspaceInvitation } from './use-workspace'
+import { useWorkspaceInviteLink, type UseWorkspaceInviteLinkReturn } from './use-workspace-invite-link'
 
 /** Options for {@link useWorkspaceSettings}. */
 export interface UseWorkspaceSettingsOptions {
-  /** The sections shown, in order. Default: `['workspaces', 'billing', 'credits']`. An app without billing shows neither of the last two. */
+  /** The sections shown, in order. Default: `['workspaces', 'members', 'billing', 'credits']`. An app without billing shows neither of the last two, and one whose catalog has no credits leaves out `credits`. */
   sections?: MaybeRefOrGetter<WorkspaceSettingsSection[] | undefined>
   /** Pricing page path for the "view plans" link. Default: the resolved default-page path. */
   pricingPath?: MaybeRefOrGetter<string | undefined>
   /** Copy for these settings, over `appConfig.backend.labels.settings` and the translations. */
   labels?: MaybeRefOrGetter<LabelOverrides<BackendLabels['settings']> | undefined>
+  /** Confirm what takes something away (a member removed, the workspace handed over or left, a new invite link); return `false` to abort. Default: the question waits in `confirmation`, for a dialog to answer. */
+  confirm?: ConfirmFn
   /** The prefix of the ids the sections' parts carry. Default: one of its own (`useId`). */
   id?: string
   onWorkspaceCreated?: (workspace: Workspace) => void
   onWorkspaceSwitched?: (id: string) => void
+  onMemberInvited?: (invitation: WorkspaceInvitation) => void
+  /** The workspace was handed over to this member (the member row's id). */
+  onWorkspaceTransferred?: (memberId: string) => void
+  onWorkspaceLeft?: (id: string) => void
   onPlanCanceled?: () => void
   onPlanUncanceled?: () => void
   onPlanResumed?: () => void
@@ -47,6 +56,8 @@ export interface UseWorkspaceSettingsOptions {
 /** What {@link useWorkspaceSettings} returns. */
 export interface UseWorkspaceSettingsReturn {
   workspace: UseWorkspaceReturn
+  /** The active workspace's invite link, read while the members section shows. */
+  inviteLink: UseWorkspaceInviteLinkReturn
   billing: UseBillingReturn
   credits: UseCreditsReturn
   /** The plan's state and its rules (`useWorkspaceBilling`). */
@@ -56,6 +67,8 @@ export interface UseWorkspaceSettingsReturn {
   labels: UseLabelsReturn<'settings'>
   /** The sections shown, in order. */
   sections: ComputedRef<WorkspaceSettingsSection[]>
+  /** The question an action asks first, without a `confirm` of the app's: show it, and `answer` it. */
+  confirmation: Confirmation
   /** The name the create form holds. */
   newName: Ref<string>
   /** The id of one part of a row or a group, unique to these settings. */
@@ -79,12 +92,13 @@ export interface UseWorkspaceSettingsReturn {
 }
 
 /**
- * `<WorkspaceSettings>` without its markup: the workspaces to switch
- * between and create (`useWorkspace`), the plan in every state its
- * subscription can be in with what each state calls for
- * (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one
- * action at a time, each outcome in one message region and a failure never
- * thrown.
+ * `<WorkspaceSettings>` without its markup: the workspaces, the members, the
+ * plan and the credits. The workspaces to switch between and create, the
+ * members and their invitations come from `useWorkspace`, the invite link
+ * from `useWorkspaceInviteLink`, and the credits to top up from `useCredits`.
+ * `useWorkspaceBilling` has the plan in every state its subscription can be
+ * in, with what each state calls for. Actions run one at a time. Each
+ * outcome shows in one message region, and a failure is never thrown.
  *
  * @example
  * ```vue
@@ -103,11 +117,14 @@ export interface UseWorkspaceSettingsReturn {
 export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}): UseWorkspaceSettingsReturn {
   // An app without the `billing` key has no plan and no credits to show, or to wait for.
   const sells = useApiNamespace('billing') !== undefined
-  const sections = computed<WorkspaceSettingsSection[]>(() => (toValue(options.sections) ?? ['workspaces', 'billing', 'credits']).filter(section => section === 'workspaces' || sells))
+  const credits = withoutWarning('billing', () => useCredits())
+  const isShown = (section: WorkspaceSettingsSection) => section === 'workspaces' || section === 'members' || (sells && (section !== 'credits' || credits.hasMeter.value !== false))
+  const sections = computed<WorkspaceSettingsSection[]>(() => (toValue(options.sections) ?? ['workspaces', 'members', 'billing', 'credits']).filter(isShown))
   const workspace = useWorkspace()
-  const { billing, credits, features, plan, pricing } = withoutWarning('billing', () => ({
+  const inviteLink = useWorkspaceInviteLink({ enabled: () => sections.value.includes('members') })
+  const confirmation = useConfirmation(() => options.confirm)
+  const { billing, features, plan, pricing } = withoutWarning('billing', () => ({
     billing: useBilling(),
-    credits: useCredits(),
     features: useFeatures(),
     // The plan's state and its rules. The prices it can switch to are read in the
     // browser only, only when the plan section shows, and in the subscription's own
@@ -136,20 +153,23 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
    * `disabled`, which would drop focus to the page. Nor does any other press
    * while an action runs: `pending` holds one key, so a second action would
    * take its place, and the first one's end would clear the second's, letting
-   * a cancellation on its way be closed and sent again.
+   * a cancellation on its way be closed and sent again. Resolves `true` once
+   * the action went through.
    */
-  async function run(key: string, busy: () => string, action: () => Promise<unknown>, okText?: () => string) {
-    if (pending.value !== null) return
+  async function run(key: string, busy: () => string, action: () => Promise<unknown>, okText?: () => string): Promise<boolean> {
+    if (pending.value !== null) return false
     note.value = null
     pending.value = key
     progress.value = busy
     try {
       await action()
       if (okText) note.value = { ok: true, text: okText }
+      return true
     }
     catch (e) {
       note.value = { ok: false, text: () => labels.errorMessage(e) }
       options.onError?.(failureOf(e))
+      return false
     }
     finally {
       pending.value = null
@@ -166,7 +186,7 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
       options.onWorkspaceCreated?.(created)
     }, () => t('created', { name: trimmed }))
   }
-  const switchWorkspace = (id: string) => run(`switch:${id}`, () => t('switching'), async () => {
+  const switchWorkspace = async (id: string) => void await run(`switch:${id}`, () => t('switching'), async () => {
     await workspace.setActive(id)
     options.onWorkspaceSwitched?.(id)
   })
@@ -175,12 +195,24 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
   const consent = useDigitalConsent(() => packs.value.length > 0 && billing.canManage.value)
   // A gifted plan's holder buys the plan to keep it: the one purchase of a plan here.
   const planConsent = useDigitalConsent(() => plan.actions.value.includes('keep-gifted') && billing.canManage.value, 'plan')
-  const buyPack = (key: string) => run(`pack:${key}`, () => t('toppingUp'), async () => {
+  const buyPack = async (key: string) => void await run(`pack:${key}`, () => t('toppingUp'), async () => {
     if (!packName(key)) return
     await credits.topUp(key, { redirect: true, ...consent.option() })
     options.onToppedUp?.(key)
   })
-  const refreshCredits = () => run('refresh', () => t('refreshing'), () => credits.refresh())
+  const refreshCredits = async () => void await run('refresh', () => t('refreshing'), () => credits.refresh())
+
+  const members = createMembersSection({
+    workspace,
+    inviteLink,
+    labels,
+    confirmation,
+    pending,
+    run,
+    onMemberInvited: invitation => options.onMemberInvited?.(invitation),
+    onWorkspaceTransferred: memberId => options.onWorkspaceTransferred?.(memberId),
+    onWorkspaceLeft: id => options.onWorkspaceLeft?.(id),
+  })
 
   // The app's packs, in its order; without any, every pack on sale, as `<PricingTable>` shows them.
   const packs = computed<CreditPack[]>(() => config.billing.packs.length > 0
@@ -211,7 +243,7 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
     features,
     labels,
     pending,
-    run,
+    run: async (...action) => void await run(...action),
     partId,
     planName,
     switchOptions,
@@ -237,7 +269,9 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
   })
 
   const context = computed<WorkspaceSettingsSlotContext>(() => ({
+    ...members.value,
     workspace,
+    inviteLink,
     billing,
     credits,
     packs: packs.value,
@@ -270,12 +304,14 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
   const isLoading = computed(() => sells && ((billing.subscription.value === undefined && !billing.error.value) || credits.isLoading.value))
   return {
     workspace,
+    inviteLink,
     billing,
     credits,
     plan,
     section,
     labels,
     sections,
+    confirmation,
     newName,
     partId,
     pending,

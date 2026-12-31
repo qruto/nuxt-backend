@@ -1,6 +1,6 @@
 ---
 title: Files
-description: "Let people upload photos and files, keep each one with the row it belongs to, show images in the right size, give out links that end, and know what is cleaned up for you."
+description: "Let people upload photos and files, and keep each one with the row it belongs to. Show images in the right size, give out links that end, and know what is cleaned up for you."
 kind: how-to
 capability: data
 navigation:
@@ -79,7 +79,7 @@ async function pick(event: Event) {
 
 The file and the row are saved together. If either is refused, neither is kept.
 
-A function call can send up to 16 MiB. For larger files, a progress bar or a ready-made field, use an [upload URL](/docs/build/data/files/checked-uploads#upload-a-large-file).
+A function call can send up to 16 MiB. For larger files, a progress bar or a ready-made field, [upload it from the browser](/docs/build/data/files/checked-uploads#upload-a-large-file).
 
 ## Who owns a file
 
@@ -188,7 +188,9 @@ export const downloadUrl = member.query({
 
 - **An open page stays fresh.** A live query gets a new link before the old one ends. That works for a `ttl` of at least an hour and less than a day. With a `ttl` of a day or more, the link isn't renewed while the page is open.
 - **A page with many images** loads each of them again every half `ttl`, when it gets a new link. Use a longer `ttl`, such as six hours.
-- **Only images are shown in the browser.** Every other type is downloaded, and so is an SVG, because it can contain scripts.
+- **Images, video and audio open in the page.** Every other type is downloaded, and so is an SVG, because it can contain scripts.
+- **For a video, use a `ttl` of a day or more.** With a shorter one, the link is renewed while the video plays, and it starts again. People can skip ahead in it, in Safari too.
+- **A file over 100 MB** can be played, but not downloaded in one piece. That is the limit of one answer on Convex (checked on 2026-12-31).
 - **Don't use it with `<NuxtImg>` for secret images:** the resized copy can outlive the link.
 
 ### Check an image
@@ -273,6 +275,10 @@ test('deleting a strip deletes its photo', async () => {
 ::card-group
   :::card{icon="i-pixelarticons-image" title="Accept checked uploads" to="/docs/build/data/files/checked-uploads"}
   Sizes, types and quotas, large files, the ready-made field, and phone photos.
+  :::
+
+  :::card{icon="i-pixelarticons-cloud-upload" title="Keep large files in a bucket" to="/docs/build/data/files/large-files"}
+  Video and other files over 8 MB, in Cloudflare R2 or Amazon S3.
   :::
 
   :::card{icon="i-pixelarticons-link" title="Share by link" to="/docs/build/data/files/share-links"}

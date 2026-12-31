@@ -1,5 +1,5 @@
-/** The public-surface manifest and the rename map: the core skill's files, as the site serves them. */
-export declare const MANIFESTS: { readonly surface: string, readonly renames: string }
+/** The public-surface manifest: the core skill's file, as the site serves it. */
+export declare const MANIFEST: string
 
 /** The documents the Markdown 404 points an agent at: the ones this site adds to the module's own. */
 export declare const NOT_FOUND_LINKS: readonly string[]

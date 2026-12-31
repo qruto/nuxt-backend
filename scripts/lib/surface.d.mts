@@ -45,6 +45,8 @@ export declare function firstSentence(text: string): string
 export declare function exportsOf(file: string): SurfaceExport[]
 export declare function valueExports(file: string): string[]
 export declare function entrypoints(): Entrypoint[]
+export declare function typeDeclaration(file: string, name: string): { file: string, statement: ts.InterfaceDeclaration | ts.TypeAliasDeclaration } | undefined
+export declare function membersOf(file: string, node: ts.TypeNode): Array<{ file: string, member: ts.TypeElement }>
 export declare function typeMembers(file: string, name: string): string[] | undefined
 export declare function appAliases(): string[]
 export declare function moduleRegistry(): ModuleRegistry

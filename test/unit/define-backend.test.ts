@@ -144,7 +144,7 @@ describe('defineBackend()', () => {
   })
 
   it('builds every domain from no options', () => {
-    expect(Object.keys(backend).sort()).toEqual(['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'functions', 'limits', 'notifications', 'presence', 'referrals', 'retention', 'search', 'storage', 'webhooks', 'workflows'])
+    expect(Object.keys(backend).sort()).toEqual(['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'functions', 'limits', 'notifications', 'presence', 'referrals', 'retention', 'search', 'storage', 'webhooks', 'workflows', 'workspaces'])
     expect(Object.keys(backend.functions)).toEqual(['user', 'member', 'admin'])
     expect(typeof backend.email.defineSequence).toBe('function')
     expect(typeof backend.access.waitlist.api.joinWaitlist).toBe('function')
@@ -531,7 +531,7 @@ describe('what a domain hands over', () => {
 })
 
 describe('the managed files\' helpers', () => {
-  it('forwardEnv reads the component\'s five variables off app.env, by name', async () => {
+  it('forwardEnv reads the component\'s nine variables off app.env, by name', async () => {
     const { forwardEnv } = await import('nuxt-backend/app')
     const asked: string[] = []
     // `app.env` lists no keys: a name is all it answers to.
@@ -545,14 +545,18 @@ describe('the managed files\' helpers', () => {
       EMAIL_FROM: { ref: 'EMAIL_FROM' },
       EMAIL_WEBHOOK_SECRET: { ref: 'EMAIL_WEBHOOK_SECRET' },
       MONITORING_DSN: { ref: 'MONITORING_DSN' },
+      STORAGE_ENDPOINT: { ref: 'STORAGE_ENDPOINT' },
+      STORAGE_BUCKET: { ref: 'STORAGE_BUCKET' },
+      STORAGE_ACCESS_KEY_ID: { ref: 'STORAGE_ACCESS_KEY_ID' },
+      STORAGE_SECRET_ACCESS_KEY: { ref: 'STORAGE_SECRET_ACCESS_KEY' },
     })
-    expect(asked).toHaveLength(5)
+    expect(asked).toHaveLength(9)
   })
 
   it('forwardEnv names exactly what the component declares', async () => {
     const source = read('src/convex/components/backend/convex.config.ts')
     const declared = source.slice(source.indexOf('env: {'), source.indexOf('component.use(')).match(/^\s+[A-Z][A-Z_]+(?=:)/gm)!.map(name => name.trim())
-    expect(declared).toHaveLength(5)
+    expect(declared).toHaveLength(9)
     const { forwardEnv } = await import('nuxt-backend/app')
     const all = new Proxy({}, { get: (_target, name: string) => name }) as Parameters<typeof forwardEnv>[0]
     expect(Object.keys(forwardEnv(all)).sort()).toEqual([...declared].sort())
@@ -607,7 +611,7 @@ describe('the generated module and its manifest', () => {
       expect(row.returns, row.name).toSatisfy((hash: string | null) => hash === null || /^[0-9a-f]{16}$/.test(hash))
     }
     // `v.any()` hashes like any validator; a function off the package's builder lists no policy.
-    expect(rows.find(row => row.name === 'getAuthUser')).toEqual({ name: 'getAuthUser', domain: 'auth', kind: 'query', visibility: 'public', args: expect.any(String), returns: expect.any(String), policy: { access: 'user' }, spends: null })
+    expect(rows.find(row => row.name === 'getAuthUser')).toEqual({ name: 'getAuthUser', domain: 'auth', kind: 'query', visibility: 'public', args: expect.any(String), returns: expect.any(String), policy: { access: 'user' }, spends: null, takes: '{"type":"object","value":{}}', answers: expect.any(String) })
     expect(rows.find(row => row.name === 'revokeSession')).toMatchObject({ policy: { access: 'user', sensitive: true }, spends: null })
     expect(rows.find(row => row.name === 'updateProfile')?.spends).toBe('write')
     expect(rows.find(row => row.name === 'resyncEntitlements')).toMatchObject({ domain: 'billing', kind: 'action', visibility: 'internal', needs: 'billing' })

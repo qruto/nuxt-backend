@@ -11,7 +11,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Composable | What it does |
 |---|---|
-| `useAiStream()` | Drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`). |
+| `useAiStream()` | Runs a metered AI text stream that is also saved on the server (an `ai.stream(...)` definition from `nuxt-backend/ai`). |
 | `useJob()` | One queued job, live: its status, what holds it and its place in line while it waits, its progress while it runs, and its result or the reason it failed. |
 | `useChat()` | A chat with a model, live: the person's threads, the open thread's messages with the reply streaming into them, and sending. |
 
@@ -21,13 +21,13 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 
 | Composable | What it does |
 |---|---|
-| `useAiLabel()` | The AI-generated label without its markup: its words, and with a provenance record the details it opens — the models, the date and a link to check the content credentials — as state and bindings. |
+| `useAiLabel()` | `<AiLabel>` without its markup: the label's words and, with a provenance record, the details it opens. |
 
 ## Components
 
 | Component | What it renders |
 |---|---|
-| `<AiLabel>` | The visible "AI-generated" label the EU AI Act (Art. 50) asks for, beside an image or a text a model made. |
+| `<AiLabel>` | The visible "AI-generated" label, for an image or a text a model made. |
 
 ## Import paths
 
@@ -35,13 +35,11 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 
 | Export | What it is |
 |---|---|
-| `DEFAULT_THRESHOLDS` | The score at or above which a category flags the content. |
-| `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
 | `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
 | `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |
 
-Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `AiSpeechModel`, `AiTranscriptionModel`, `AiVideoModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `KnownAbuseProvider`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
 ## Doctor findings
 
@@ -50,7 +48,6 @@ Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, 
 | Id | Capability | Checks |
 |---|---|---|
 | `ai-stream-route` | ai | AI stream route |
-| `ai-components` | ai | Chat and knowledge components |
 | `ai-spend-limit` | ai | AI spend limit on a sandbox |
 | `ai-gateway-budget` | ai | AI gateway budget |
 | `ai-moderation-images` | ai | Image checks and the safety classifier |
@@ -58,7 +55,6 @@ Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, 
 | `deployment-content-safety-endpoint` | ai | Deployment CONTENT_SAFETY_ENDPOINT |
 | `deployment-content-safety-key` | ai | Deployment CONTENT_SAFETY_KEY |
 | `deployment-second-opinion-key` | ai | Deployment SECOND_OPINION_KEY |
-| `deployment-known-abuse-key` | ai | Deployment KNOWN_ABUSE_KEY |
 | `deployment-ai-gateway-api-key` | ai | Deployment AI_GATEWAY_API_KEY |
 | `deployment-provenance-private-key` | ai | Deployment PROVENANCE_PRIVATE_KEY |
 | `deployment-provenance-certificate` | ai | Deployment PROVENANCE_CERTIFICATE |
@@ -67,10 +63,9 @@ Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, 
 
 | Name | Capability | Read on | Tier | Without it |
 |---|---|---|---|---|
-| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under defineBackend({ ai: { gateway: 'vercel' } }) it is refused everywhere |
+| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone. That needs Convex Cloud with a paid plan, and @convex-dev/ai-sdk-provider installed. Anywhere else (a free plan, a self-hosted deployment) the id is refused when called. Under defineBackend({ ai: { gateway: 'vercel' } }) it is refused everywhere |
 | `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | Azure AI Content Safety refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
 | `SECOND_OPINION_KEY` | ai | deployment | optional | the second opinion refuses every check it is asked for, so a score in the gray band is refused as unchecked |
-| `KNOWN_ABUSE_KEY` | ai | deployment | optional | Arachnid Shield refuses every check, so every image the app moderates is refused as unchecked |
 | `PROVENANCE_PRIVATE_KEY` | ai | deployment | optional | generated images are stored with the IPTC source type and no signed C2PA manifest (`ai.provenance_unsigned`); `doctor --prod` fails once the backend turns provenance on |
 | `PROVENANCE_CERTIFICATE` | ai | deployment | optional | as without PROVENANCE_PRIVATE_KEY: the two sign together |

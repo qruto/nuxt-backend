@@ -30,6 +30,13 @@ export interface UseCreditsOptions {
 
 export interface UseCreditsReturn {
   /**
+   * Whether the app has this meter: `false` when the catalog declares no
+   * credits, or none by the name asked for, so a page can leave its credits
+   * out. `undefined` while loading and while signed out, when it can't be
+   * told.
+   */
+  hasMeter: ComputedRef<boolean | undefined>
+  /**
    * Remaining prepaid credit balance for the meter: `undefined` while
    * loading, and when the read failed (see `error`) or the backend exports
    * no `getCredits`; `0` while signed out or before the billing entity
@@ -80,12 +87,12 @@ export interface UseCreditsReturn {
 }
 
 /**
- * Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout
- * and a `refresh()` re-sync. Credits live in the credit ledger: a plan grants the
- * credits of its period, a credit pack is a one-time product whose order tops the
- * balance up, and server-side consumption draws it down. Reads the ledger's
- * balance via `getCredits`. Zero-arg via the auto-provided
- * `api.backend`; pass `{ api }` to override.
+ * The person's prepaid-credit balance, live, with a `topUp()` checkout and a
+ * `refresh()` re-sync. Credits are in the credit ledger: a plan grants the
+ * credits of its period, and a credit pack is a one-time product whose order
+ * tops the balance up. What the server consumes draws it down. The balance
+ * is read through `getCredits`. It works with no arguments through the
+ * auto-provided `api.backend`, or pass `{ api }` to override it.
  *
  * Alongside the balance it exposes what a credits UI actually needs to say:
  * the current `cycle`, whether the remainder `expiresAtCycleEnd`, and the
@@ -132,6 +139,8 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
     return list.find(m => m.name === id) ?? list.find(m => m.meterId === id) ?? null
   })
 
+  const hasMeter = computed(() => (credits.value?.meters && !signedOut.value ? meter.value !== null : undefined))
+
   const pick = (key: 'balance' | 'creditedUnits' | 'consumedUnits') =>
     computed(() => {
       const m = meter.value
@@ -146,6 +155,7 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
 
   const state = combineState({ reads: [read], actions: actions, ...(auth ? { session: auth } : {}) })
   return {
+    hasMeter,
     balance: pick('balance'),
     credited: pick('creditedUnits'),
     consumed: pick('consumedUnits'),

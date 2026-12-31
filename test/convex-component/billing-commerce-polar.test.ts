@@ -60,7 +60,7 @@ vi.mock('#hub/built-billing', async () => {
       fixture.heard.push(event)
       trip('hook')
     } }
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { polar: { products: fixture.ids, meters: { credits: { meterId: POLAR_METER, eventName: 'credits', property: 'amount' } } } } }, hooks })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { polar: { products: fixture.ids, meters: { credits: { meterId: POLAR_METER, eventName: 'credits', property: 'amount' } } } } }, hooks })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -148,11 +148,12 @@ commerceSuite({
       if (call.path === 'customers' && call.method === 'POST') return json({ id: CUSTOMER })
       if (call.path === `customers/${CUSTOMER}/members`) return page([{ id: 'mem_owner', role: 'owner' }])
       if (call.path === `customers/${CUSTOMER}` && call.method === 'DELETE') return new Response(null, { status: 204 })
+      if (call.path === `customers/${CUSTOMER}`) return state.objects.otherAccount ? undefined : json({ id: CUSTOMER })
       // `billing resync`'s reads: the customer by the entity's id, then its subscriptions.
       const holding = Object.values(state.subscriptions)
       const [, external] = /^customers\/external\/(.+)$/.exec(call.path) ?? []
       // A customer no record links: a test holds `objects['external:<entityId>']`. One Polar does not know is a 404.
-      if (external && call.method === 'DELETE') return state.objects[`external:${decodeURIComponent(external)}`] ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: 'ResourceNotFound' }), { status: 404, headers: { 'content-type': 'application/json' } })
+      if (external && call.method === 'DELETE') return state.objects[`external:${decodeURIComponent(external)}`] ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: 'ResourceNotFound' }), { status: 404, headers: { 'content-type': 'application/json', 'polar-version': '2026-10' } })
       if (external) return holding.some(subscription => (subscription.customer as { external_id: string }).external_id === decodeURIComponent(external)) ? json({ id: CUSTOMER }) : undefined
       if (call.path === 'subscriptions') return page(holding.filter(subscription => subscription.customer_id === call.query.get('customer_id')))
       const orders = Object.values(state.objects).filter(object => 'billing_reason' in object)

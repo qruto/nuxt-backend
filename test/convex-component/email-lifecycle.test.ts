@@ -61,6 +61,7 @@ let calls: Array<{ method: string, path: string, body: Record<string, unknown> |
  * default, `limit` up to 100, from `after`). `refuse` answers one path
  * (one method of it, when named) with the provider's refusal.
  */
+const SENDER_DOMAINS = ['mail.panels.example', 'news.panels.example'].map(name => ({ id: `domain_${name}`, name, region: 'eu-west-1', status: 'verified' }))
 function provider(refuse?: { path: string, status: number, name: string, method?: string, message?: string }, listed: Record<string, Array<Record<string, unknown> & { id: string }>> = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input))
@@ -70,7 +71,7 @@ function provider(refuse?: { path: string, status: number, name: string, method?
     const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
     if (refuse && url.pathname === refuse.path && (!refuse.method || refuse.method === method)) return json({ name: refuse.name, message: refuse.message ?? 'refused', statusCode: refuse.status }, refuse.status)
     if (method === 'GET' && url.pathname.startsWith('/templates/')) return json({ name: 'not_found', message: 'Template not found', statusCode: 404 }, 404)
-    const items = method === 'GET' ? listed[url.pathname] : undefined
+    const items = method === 'GET' ? { '/domains': SENDER_DOMAINS, ...listed }[url.pathname] : undefined
     if (items) {
       const after = url.searchParams.get('after')
       const from = after ? items.findIndex(item => item.id === after) + 1 : 0

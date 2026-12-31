@@ -27,7 +27,8 @@ const personMessage = v.optional(v.string())
  *   `sign_in_refused`, `already_subscribed`,
  *   `not_billing_manager`, `gift_refused`,
  *   `gift_refunded`, `not_recipient`, `no_email`, `bot_check`,
- *   `other_account`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`,
+ *   `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`,
+ *   `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`,
  *   `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a
  *   sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal
  *   also carries `kind`, the required consent not yet accepted at its latest version. A
@@ -58,7 +59,7 @@ const personMessage = v.optional(v.string())
  *   content is `content_blocked` on `prompt`.
  * - `not_ready` — there is nothing to act on yet, and retrying will not
  *   change that: `reason` says what has to happen first (`no_customer`,
- *   `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a
+ *   `not_synced`, `no_catalog`, `not_paid`, `payment_declined`, and `no_budget`: AI on a
  *   sandbox deployment whose AI domain sets no `spendLimit`).
  *   An order's refund that waits for another one is `refund_pending`, the one
  *   that does pass: at `until`, in epoch ms, at the latest; without one, once
@@ -69,11 +70,12 @@ const personMessage = v.optional(v.string())
  *   (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`,
  *   `checkout` or `ai`), which an administrator turns off, billing's
  *   `not_launched` (a production deployment with no provider token or
- *   production catalog yet), which launching it ends, and its
+ *   production catalog yet), which launching it ends, its
+ *   `refund_balance_low` (your balance at the provider doesn't cover an
+ *   administrator's refund, which passes once it does) and its
  *   `refund_refused` (the provider declined this refund request, which
- *   refunded nothing more: a balance short of it, which passes once it is
- *   topped up, or a payment refunded already, still being refunded, past
- *   its window, disputed, or one whose refund failed before (Stripe takes
+ *   refunded nothing more: a payment refunded already, still being refunded,
+ *   past its window, disputed, or one whose refund failed before (Stripe takes
  *   no other); the server error names which, by the provider's code, and
  *   what to settle there: a gift refund that failed at once has no code,
  *   and its error points to the refund on the payment in the provider's
@@ -489,11 +491,11 @@ function readOne(candidate: Record<string, unknown>): BackendError | null {
 }
 
 /**
- * Read a refusal out of anything a call threw or resolved with: a
- * `backendError()` from a Convex function, the rate limiter's own
- * `RateLimited` error, an auth client's `{ data, error }` result or its
- * `error`, a Better Auth `APIError`, and any of these as an `Error`'s
- * `cause`. `null` for anything else — a crash, an app's own error — so the
+ * Read a refusal out of anything a call threw or resolved with. It reads a
+ * `backendError()` from a Convex function, the rate limiter's own `RateLimited`
+ * error, and a Better Auth `APIError`. It also reads an auth client's
+ * `{ data, error }` result or its `error`, and any of these as an `Error`'s `cause`.
+ * Anything else, such as a crash or an app's own error, gives `null`, so the
  * caller keeps its own fallback.
  *
  * @example

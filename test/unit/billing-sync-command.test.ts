@@ -152,6 +152,32 @@ describe('billing sync — the webhook secret', () => {
     expect(report?.webhook).toMatchObject({ action: 'exists', secret: 'stored' })
   })
 
+  it('takes a new secret for an endpoint whose own Polar does not show, only where the deployment needs one', async () => {
+    const resetting = vi.fn(async (_catalog: unknown, { webhookUrl: url, webhookTakesSecret }: BillingSyncOptions): Promise<BillingSyncResult> => ({
+      log: [{ action: webhookTakesSecret ? 'updated' : 'exists', kind: 'webhook', key: url!, id: 'wh_1' }],
+      ids: { products: {}, meters: {} },
+      webhook: { id: 'wh_1', created: false, ...(webhookTakesSecret ? { secret: SECRET, reset: true } : { secret: undefined }) },
+    }))
+    const holding = { envNames: ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN', 'BILLING_WEBHOOK_SECRET'] }
+
+    const lacking = deps({ sync: resetting })
+    expect((await sync(rootDir, {}, lacking)).data?.webhook).toMatchObject({ action: 'updated', secret: 'stored' })
+    expect(lacking.setEnv).toHaveBeenCalledWith(rootDir, 'BILLING_WEBHOOK_SECRET', SECRET)
+    expect(output()).toContain('Stored BILLING_WEBHOOK_SECRET on deployment demo-slug-1 with a new secret for the endpoint, which it lacked')
+
+    // One it holds stays, and the endpoint keeps signing with it.
+    const kept = deps({ sync: resetting, deployment: holding })
+    expect((await sync(rootDir, {}, kept)).data?.webhook).toMatchObject({ action: 'exists', secret: 'kept' })
+    expect(kept.setEnv).not.toHaveBeenCalled()
+
+    // A new one that could not be stored: the next run needs --force too, as the deployment holds one that no longer verifies.
+    const failing = deps({ sync: resetting, deployment: holding, setEnv: vi.fn(() => Promise.reject(new Error('no deployment'))) })
+    const { exitCode, errors } = await sync(rootDir, { force: true }, failing)
+    expect(exitCode).toBe(1)
+    expect(errors).toEqual([expect.objectContaining({ code: 'billing-webhook-secret', message: expect.stringContaining('Run billing sync again with --force') })])
+    expect(output()).not.toContain(SECRET)
+  })
+
   it('keeps a secret the deployment already holds unless --force', async () => {
     const holding = { envNames: ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN', 'BILLING_WEBHOOK_SECRET'] }
     const kept = deps({ sync: providerSync('exists'), deployment: holding })

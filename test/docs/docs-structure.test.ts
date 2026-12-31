@@ -10,14 +10,12 @@ import {
   docsTwinRedirects,
 } from '../../website/shared/docs-routes'
 import { DOCS_FRAGMENT_MOVES } from '../../website/shared/docs-fragment-moves'
-import { contentRoute, headingAnchors, read, walk } from './helpers'
-import published from './links-0.2.1.json'
-import snapshot from './routes-0.1.json'
-import released from './routes-0.6.0.json'
+import { contentRoute, headingAnchor, headingAnchors, read, walk } from './helpers'
+import released from './released-0.8.0.json'
 
 // The docs' structure against its route table (website/shared/docs-routes.ts):
-// pages that parse and describe themselves, a redirect for every route the
-// site ever published, and targets that exist — with no redirect leading to
+// pages that parse and describe themselves, a home for every route and link of
+// the last release, and targets that exist — with no redirect leading to
 // another, so a reader lands in one hop.
 
 const pages = new Map(walk('website/content', ['.md']).map(file => [contentRoute(file), file.slice(file.indexOf('website/content/'))]))
@@ -38,6 +36,14 @@ function resolves(target: string): boolean {
   return Boolean(file) && (!anchor || anchorsOf(file!).has(anchor))
 }
 
+it('reads a heading\'s anchor as the site writes it', () => {
+  expect(headingAnchor('Page paths, the stylesheet and the webhook log')).toBe('page-paths-the-stylesheet-and-the-webhook-log')
+  expect(headingAnchor('The scaffolded `send` is internal')).toBe('the-scaffolded-send-is-internal')
+  // A flag's dashes fold into the one before the word, and a digit never opens an anchor.
+  expect(headingAnchor('A command writes production only with `--prod`')).toBe('a-command-writes-production-only-with-prod')
+  expect(headingAnchor('1. CSS tokens')).toBe('_1-css-tokens')
+})
+
 const redirectSources = new Set([
   ...DOCS_REDIRECTS.map(redirect => redirect.from),
   ...Object.keys(DOCS_ALIASES),
@@ -54,7 +60,7 @@ function lands(link: string): boolean {
   const to = redirects.get(route)
   const at = to === undefined || to.includes('#') || !anchor ? to ?? link : `${to}#${anchor}`
   const moved = DOCS_FRAGMENT_MOVES[at]
-  // The Upgrade page keeps the sections of the next move only: a link to an older one opens the page, which says where that move is.
+  // The Upgrade page had a section per change until 0.8: a link to one opens the page.
   if (at.startsWith('/docs/operate/releases/upgrade#')) return true
   return resolves(at) || (moved !== undefined && resolves(moved))
 }
@@ -70,22 +76,14 @@ describe('pages', () => {
 })
 
 describe('the route table', () => {
-  it('answers every route the site served in 0.1, as a page or a redirect', () => {
-    const served = [...snapshot.handWritten, ...snapshot.generated, ...snapshot.legacy, ...snapshot.sectionRoots]
-    expect(served.length).toBeGreaterThan(120)
-    expect(served.filter(route => !pages.has(route) && !redirectSources.has(route))).toEqual([])
+  it('answers every route the site served for 0.8.0, as a page or a redirect', () => {
+    expect(released.routes.length).toBeGreaterThan(150)
+    expect(released.routes.filter(route => !pages.has(route) && !redirectSources.has(route))).toEqual([])
   })
 
-  it('answers every route the site served in 0.6.0, as a page or a redirect', () => {
-    const served = [...released.handWritten, ...released.generated, ...released.redirects]
-    expect(served.length).toBeGreaterThan(500)
-    expect(served.filter(route => !pages.has(route) && !docsRedirect(route))).toEqual([])
-  })
-
-  it('lands every docs link the published 0.2.1 carries, anchor included', () => {
-    // An installed 0.2.1 keeps these in its errors, warnings and skills after the site moves on.
-    expect(published.links.length).toBeGreaterThan(200)
-    expect(published.links.filter(link => !lands(link))).toEqual([])
+  it('lands every docs link the published 0.8.0 carries, anchor included', () => {
+    expect(released.links.length).toBeGreaterThan(150)
+    expect(released.links.filter(link => !lands(link))).toEqual([])
   })
 
   it('points every redirect, alias and short link at a page and a heading that exist', () => {
@@ -144,15 +142,9 @@ describe('the route table', () => {
     for (const live of ['/', '/docs/start/']) expect(docsRedirect(live), live).toBeUndefined()
   })
 
-  it('keeps temporary redirects temporary, and the pending list only shrinks', () => {
+  it('keeps short links temporary: the page they name can move', () => {
     const rules = docsPageRedirects()
-    const pending = [...DOCS_REDIRECTS.filter(redirect => redirect.pending), ...DOCS_SHORT_LINKS.filter(link => link.pending)]
-    // Short links stay temporary whether or not their home has landed: the page they name can move.
-    for (const { from } of [...pending, ...DOCS_SHORT_LINKS]) expect(rules[from]?.statusCode, from).toBe(302)
-    // A ratchet: lower it as each pending home lands — the group landings,
-    // split pages (D3c), the Diagnostics page (D6), the Start pages (D5); the
-    // 0.2.0 docs pass (D11) brings it to zero.
-    expect(pending.length).toBeLessThanOrEqual(4)
+    for (const { from } of DOCS_SHORT_LINKS) expect(rules[from]?.statusCode, from).toBe(302)
   })
 })
 

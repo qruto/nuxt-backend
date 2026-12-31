@@ -4,7 +4,7 @@ import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
 import { type BillingAdapter, type CatalogProduct, catalogProductOf, catalogProductsById } from './adapter.js'
 import type { BillingContext } from './context.js'
 import type { DeliveryCatalog } from './pipeline/route.js'
-import { LIVE_STATUSES } from './reads.js'
+import { isHeld } from './reads.js'
 import { logBackend } from '../core/log.js'
 import { heldPass } from './passes.js'
 import type { FreePlanStart, QueueCtx } from './free-plan.js'
@@ -61,7 +61,7 @@ const PRODUCT_RECHECK_MS = 24 * 60 * 60_000
  * month's bounds, and for a subscription's month the order that pays for
  * it.
  */
-type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number }, pass?: string }
+type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number, trialEnd?: number }, pass?: string }
 
 /** The ledger grant of one month of the cycle: what it is paid by, and the pass it is for, where it has them. */
 function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
@@ -170,10 +170,12 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
    * pass's months are stepped from its start and cut at its end, keyed
    * `pass:<giftId>:<month start>`. A past-due plan grants none until a charge
    * recovers it. A yearly plan's month is paid for by its subscription's
-   * order of this period, which the grant reads as it lands.
+   * order of this period, which the grant reads as it lands: a renewed
+   * period grants nothing until that order is there, whose own delivery
+   * runs the cycle again ({@link startCycle}).
    */
   const monthlyCredits = async (ctx: RunWriteCtx, entityId: string, now: number, personalOf?: string): Promise<CycleMonth[]> => {
-    const held = (await reads.subscriptions(ctx, entityId)).filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
+    const held = (await reads.subscriptions(ctx, entityId)).filter(isHeld)
     // A paused plan past the period it paid for: its own credits lapse now, whatever the free plan grants in their place.
     for (const paused of held.filter(subscription => !grantsAt(subscription, now))) {
       await ctx.runMutation(ledger.lapseSubscription, { provider: adapter.name, entityId, subscriptionId: paused.id })
@@ -187,7 +189,7 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
       // Keyed by the subscription, the plan and the month's start: the same month whenever the cycle runs, a new one where the period moved,
       // and one per plan of a period, so a plan change adds the new plan's difference once (a price change keeps Stripe's period start).
       return month && window
-        ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${month.key}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS } }]
+        ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${month.key}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS, ...(subscription.status === 'trialing' || subscription.trialEnd === null ? {} : { trialEnd: subscription.trialEnd }) } }]
         : []
     })
   }
@@ -227,14 +229,14 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
     return isNew ? 'started' : 'subscribed'
   }
 
-  /** Start the cycle for a subscription now on a yearly plan with a monthly meter cycle. */
+  /** Start the cycle for a subscription now on a yearly plan with a monthly meter cycle, or whose period was just paid. */
   const startCycle = async (ctx: QueueCtx, entityId: string, productId: string): Promise<void> => {
     if (monthlyCycleOf(productOf(productId))) await ctx.scheduler.runAfter(0, cycleReference, { entityId })
   }
 
-  /** Run the cycle at `at` for the entity: its plan written again when a paused plan's paid period ends. */
+  /** Run the cycle at `at` for the entity, at once where that is past: its plan written again when a paused plan's paid period ends, which a provider can say after the fact. */
   const wakeAt = async (ctx: QueueCtx, entityId: string, at: number): Promise<void> => {
-    if (at > Date.now()) await ctx.scheduler.runAt(at, cycleReference, { entityId })
+    await ctx.scheduler.runAt(Math.max(at, Date.now()), cycleReference, { entityId })
   }
 
   return { cycle, startCycle, wakeAt }

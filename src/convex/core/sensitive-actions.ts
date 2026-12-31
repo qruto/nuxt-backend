@@ -146,7 +146,7 @@ const ROWS = {
   // Deleting the account: immediate after a recent sign-in, with the
   // account's address typed to confirm (the request guard checks both).
   '/delete-user': { ...STEP_UP, limit: { caller: 'accountDelete' } },
-  // A confirmation link an earlier release emailed, until it expires.
+  // Off: the address is typed to confirm, never a link that is emailed.
   '/delete-user/callback': OWN,
   '/passkey/list-user-passkeys': VISIT,
   // A passkey signs in on its own: saving or removing one asks for a recent sign-in.
@@ -195,6 +195,14 @@ const ROWS = {
   '/organization/remove-member': STEP_UP,
   '/organization/update-member-role': STEP_UP,
   '/organization/delete': STEP_UP,
+
+  // The workspace's invite link lets people in as an invitation does, so making one asks for as much.
+  'backend:createInviteLink': { ...STEP_UP, limit: WRITE },
+  // Closing it lets nobody new in: a drained bucket, or an old sign-in, never keeps it open.
+  'backend:revokeInviteLink': VISIT,
+  // Joining is the person's own to do.
+  'backend:joinWorkspace': { ...OWN, limit: WRITE },
+  'backend:transferWorkspace': { ...STEP_UP, limit: WRITE },
 
   // ── Administration ─────────────────────────────────────────────────────
   // Every administrator route spends the per-caller `admin` limit, but the
@@ -337,7 +345,9 @@ const ROWS = {
 
   // A person's uploads and shared rows. Support work may upload and take a link
   // back for them; putting a row on a public link is the person's own.
-  'backend:generateUploadUrl': { ...VISIT, limit: { caller: ['write', 'upload'] } },
+  'backend:startUpload': { ...VISIT, limit: { caller: ['write', 'upload'] } },
+  // The end of an upload the start let through: it spends no `write`.
+  'backend:finishUpload': VISIT,
   'backend:enableShareLink': { ...OWN, limit: WRITE },
   // Taking a link back is a way out: it spends no `write`.
   'backend:revokeShareLink': VISIT,

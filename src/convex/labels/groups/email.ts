@@ -44,7 +44,7 @@ const EMAIL_LABELS = {
     passkeyOnly: {
       subject: 'Sign in with your passkey',
       intro: 'Someone asked for a sign-in code for your account. Your account signs in with a passkey only, so no code was sent.',
-      recover: 'If you lost your passkey, choose "Lost your passkey?" on the sign-in page and use your recovery code. If you didn\'t ask, you can ignore this email.',
+      recover: 'If you lost your passkey, choose “Lost your passkey?” on the sign-in page and use your recovery code. If you didn\'t ask, you can ignore this email.',
     },
     // The first code of an email change, to the current address.
     emailChange: {
@@ -63,7 +63,7 @@ const EMAIL_LABELS = {
   // A sign-in from a device the account had not used before.
   newDevice: {
     subject: 'New sign-in to your account',
-    intro: 'Your account was just signed in from a device it had not used before.',
+    intro: 'Someone signed in to your account from a new device.',
     warning: 'If this wasn\'t you, sign that device out now.',
     action: 'Review your devices',
   },
@@ -82,7 +82,7 @@ const EMAIL_LABELS = {
   // A passkey-only account's recovery code signed in.
   passkeyRecovered: {
     subject: 'Your recovery code was used',
-    intro: 'Your recovery code was just used to sign in to your account, and a new passkey must be saved before anything else.',
+    intro: 'Someone signed in to your account with your recovery code. They have to save a new passkey before they can do anything else.',
     warning: 'If this wasn\'t you, sign every other device out now.',
     action: 'Review your devices',
   },
@@ -105,7 +105,7 @@ const EMAIL_LABELS = {
     subject: 'Welcome aboard',
     greeting: 'Welcome!',
     greetingNamed: 'Welcome, {name}!',
-    body: 'Your account is ready — thanks for joining us.',
+    body: 'Your account is ready. Thanks for joining us.',
   },
   invite: {
     subject: 'Join {workspace}',
@@ -128,11 +128,11 @@ const EMAIL_LABELS = {
   },
   giftPassEnding: {
     subject: 'Your {plan} pass ends on {date}',
-    intro: 'The {plan} plan a friend gave {workspace} ends on {date}. Keep it and nothing changes; otherwise the workspace goes back to the free plan and keeps everything it made.',
+    intro: 'The {plan} plan a friend gave {workspace} ends on {date}. Keep it and nothing changes. Otherwise, the workspace goes back to the free plan and keeps everything it made.',
     action: 'Keep {plan}',
     workspace: 'your workspace',
     // A reverse trial's pass: nobody gave it.
-    trialIntro: 'The {plan} trial of {workspace} ends on {date}. Keep {plan} and nothing changes; otherwise the workspace goes back to the free plan and keeps everything it made.',
+    trialIntro: 'The {plan} trial of {workspace} ends on {date}. Keep {plan} and nothing changes. Otherwise, the workspace goes back to the free plan and keeps everything it made.',
   },
   renewalReminder: {
     subject: 'Your {plan} plan renews automatically',
@@ -146,27 +146,28 @@ const EMAIL_LABELS = {
       month: 'every month | every {count} months',
     },
   },
+  // `plan` and `pack` say what goes back; `planOpen` and `packOpen` are for a refund still worked out.
   withdrawalReceipt: {
-    subject: 'We received your withdrawal from {plan}',
-    intro: 'We received your withdrawal from the {plan} contract on {at} (UTC).',
-    next: 'The plan has ended. Any refund due is sent to the original payment method within 14 days.',
-    // Of a credit pack: what goes back for the credits not used, or that it is still worked out.
-    nextPack: 'The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.',
-    nextPackOpen: 'The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days.',
+    subject: 'We received your withdrawal from {item}',
+    intro: 'We received your withdrawal from the {item} contract on {at} (UTC).',
+    plan: 'The plan has ended. We refund {amount} to the original payment method within 14 days.',
+    planOpen: 'The plan has ended. Any refund due is sent to the original payment method within 14 days.',
+    pack: 'The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.',
+    packOpen: 'The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days.',
   },
-  // To the team, as a person withdraws from a plan: what it owes them, and until when.
-  withdrawalReceived: {
-    subject: 'Refund due: a withdrawal from {plan}',
-    intro: 'Someone withdrew from the {plan} plan on {at} (UTC). The plan and its credits have ended.',
-    paid: 'They paid {amount}.',
-    unpaid: 'No payment for it is on record. Check with your billing provider.',
-    unknown: 'What they paid and used could not be read. Look the payment up at your billing provider.',
-    // By the box they ticked at checkout (`PLAN_CONSENT`): `used` with credits, `agreed` without, `whole` where none is on record.
-    used: 'At checkout they agreed to pay for what they use. They used {used} of {total} credits, so {amount} goes back.',
-    agreed: 'At checkout they agreed to pay for what they use. The plan has no credits to count, so work out the share from the days it ran.',
-    whole: 'They didn\'t agree at checkout to pay for what they use, so everything goes back: {amount}.',
-    share: 'Keep a share for what they used only if they agreed to that at checkout. Otherwise, refund everything.',
-    next: 'Send the refund at your billing provider by {until}. The subscription is {id}.',
+  // To the team, for a refund of a withdrawal that did not go out by itself: why, how much, and until when.
+  withdrawalRefundDue: {
+    subject: 'Refund due: a withdrawal from {item}',
+    intro: 'Someone withdrew from {item} on {at} (UTC). It has ended, and a refund is left for you to send.',
+    reasons: {
+      partial: 'Your billing provider refunds whole orders only, and only a part of this one goes back.',
+      declined: 'Your billing provider declined the refund.',
+      unconfirmed: 'Your billing provider did not confirm the refund. Check there first whether it went out, and send only what is missing.',
+      no_consent: 'They used some of it, but did not agree at checkout to pay for what they use, so everything they paid goes back.',
+      unknown: 'What goes back could not be worked out. Look the payment up at your billing provider, and keep a share for what they used only if they agreed to that at checkout.',
+    },
+    amount: 'The amount is {amount}.',
+    next: 'Send it by {until}. The purchase at your billing provider is {id}.',
   },
   // What the buyer agreed to and their right to withdraw are what the confirmation is for (Directive 2011/83/EU, Art. 8(7)): keep both in any wording. `credits` is for credits, `plan` for a plan, `consent` for digital content.
   purchaseConfirmation: {
@@ -203,7 +204,7 @@ const EMAIL_LABELS = {
     subject: 'You\'re invited to {brand}',
     intro: '{brand} invited you to try it before it opens to everyone. Sign in with this email address to start.',
     action: 'Sign in',
-    why: 'You get this email because someone at {brand} invited this address. If you did not expect it, ignore it: nothing happens.',
+    why: 'You get this email because someone at {brand} invited this address. If you didn\'t expect it, ignore it: nothing happens.',
     privacy: 'How {brand} handles your data: {url}',
   },
   waitlistAdmitted: {
@@ -245,7 +246,7 @@ const EMAIL_LABELS = {
   // The statement of reasons to the author (DSA Art. 17).
   contentRestricted: {
     subject: 'We removed your content',
-    intro: 'We removed "{title}". It is no longer shown to anyone.',
+    intro: 'We removed “{title}”. It is no longer shown to anyone.',
     reason: 'Why: {reason}',
     notice: 'We acted on a report sent through our report form.',
     reports: 'We acted on reports from people using the app.',
@@ -258,8 +259,8 @@ const EMAIL_LABELS = {
   },
   appealDecided: {
     subject: 'Our decision on your appeal',
-    upheld: 'We reviewed your appeal about "{title}" and kept our decision.',
-    reversed: 'We reviewed your appeal about "{title}" and reversed our decision.',
+    upheld: 'We reviewed your appeal about “{title}” and kept our decision.',
+    reversed: 'We reviewed your appeal about “{title}” and reversed our decision.',
     reason: 'Why: {reason}',
     redress: 'If you disagree, you can take the decision to a certified out-of-court dispute settlement body or to a court.',
   },

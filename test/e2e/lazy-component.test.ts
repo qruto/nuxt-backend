@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { $fetch, createPage, setup, useTestContext } from '@nuxt/test-utils/e2e'
+import { browserOptions } from './helpers/browser'
 
 // `lazily` (src/nuxt/registry/ui.ts), in a real production build: a component
 // registered through it is server-rendered (the server waits for it), its
@@ -20,6 +21,7 @@ await setup({
   rootDir,
   server: true,
   browser: true,
+  browserOptions,
   // A cold production build; the margin is for slower CI runners.
   setupTimeout: 600_000,
 })

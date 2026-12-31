@@ -29,9 +29,9 @@ import { parseSecretList } from '../convex/core/webhook-guard'
 import { deploymentEnvNames, deploymentFlags, generateAuthSecret, setDeploymentEnv } from '../env-push'
 import { readEnvFiles } from '../deployment'
 import { createBillingProvider } from '../convex/billing/providers/index'
-import type { BillingProvider } from '../convex/billing/providers/provider'
 import type { BillingProviderName } from '../convex/billing/providers/types'
 import { readSyncDeployment, planWebhook } from './billing/deployment'
+import { billingClient } from './billing/provider'
 import { billingProviderTarget, keyOwner, readDeployedProvider } from './billing/target'
 import { type Outcome, withContract } from './contract'
 import { noEmailSync, runEmailSync } from './email'
@@ -50,6 +50,7 @@ const GUIDED_ELSEWHERE: Readonly<Record<string, string>> = {
   BILLING_ACCESS_TOKEN: 'a provider token: make a new one in the provider\'s dashboard, `env push --force BILLING_ACCESS_TOKEN`, then revoke the old one.',
   EMAIL_API_KEY: 'a provider token: make a new one in the provider\'s dashboard, `env push --force EMAIL_API_KEY`, then revoke the old one.',
   AI_GATEWAY_API_KEY: 'a provider token: make a new one in the provider\'s dashboard, `env push --force AI_GATEWAY_API_KEY`, then revoke the old one.',
+  STORAGE_SECRET_ACCESS_KEY: 'a bucket\'s access key: make a new one, set its id and its secret with `env push --force STORAGE_ACCESS_KEY_ID,STORAGE_SECRET_ACCESS_KEY`, then delete the old one. URLs it signed stop working then, and pages read new ones.',
 }
 
 /** One step, as `--json` reports it: `manual` is one the command cannot take, which a person takes in the provider's dashboard. */
@@ -100,18 +101,8 @@ async function deploymentValue(rootDir: string, name: string, prod: boolean): Pr
 }
 
 async function runKeys(rootDir: string, fn: 'rotate' | 'retire', keyVersion: number, prod: boolean): Promise<{ expired?: number, removed?: number }> {
-  const run = async (args: Record<string, unknown>) => {
-    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `keys:${fn}`, JSON.stringify(args)])
-    return JSON.parse(stdout) as { expired?: number, removed?: number }
-  }
-  try {
-    return await run({ keyVersion })
-  }
-  catch (error) {
-    // A deployment not pushed since 0.7.1 takes no version, and rotates every key: a leaked secret must not wait for a deploy.
-    if (error instanceof Error && error.message.includes('extra field `keyVersion`')) return run({})
-    throw error
-  }
+  const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `keys:${fn}`, JSON.stringify({ keyVersion })])
+  return JSON.parse(stdout) as { expired?: number, removed?: number }
 }
 
 async function staleInvites(rootDir: string, keyVersion: number, now: number, prod: boolean): Promise<{ count: number, more: boolean }> {
@@ -151,7 +142,7 @@ async function resetBillingSecret(rootDir: string, prod: boolean): Promise<{ sec
   if ('unsettled' in target) return { refusal: target.unsettled }
   const plan = planWebhook(undefined, { prod, deployment, env: prod ? process.env : env })
   if (!('url' in plan)) return { refusal: 'skip' in plan ? plan.skip : plan.refusal }
-  const client: BillingProvider = createBillingProvider(target.provider, { apiKey: target.accessToken, environment: target.environment, fetch: (input, init) => globalThis.fetch(input, init) })
+  const client = billingClient(target)
   const endpoint = await client.webhooks?.find(plan.url)
   if (!endpoint || !client.rotateSecret) return { refusal: `The billing provider has no webhook endpoint at ${plan.url}. Run \`npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}\` to create it.` }
   return client.rotateSecret(endpoint.id)
@@ -391,9 +382,9 @@ export async function runRotate(rootDir: string, name: string, options: RotateOp
 export const envRotate = withContract('env rotate', {
   sideEffects: ['writes the dev deployment', 'writes provider accounts'],
   byFlag: { '--prod --yes': ['writes production', 'writes provider accounts'] },
-  data: '`{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`: `outcome` is `done`, `planned`, `skipped` or `manual`, and `state` `rotating`, `rotated` or `unchanged`; values never appear',
+  data: '`{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`. `outcome` is `done`, `planned`, `skipped` or `manual`. `state` is `rotating`, `rotated` or `unchanged`. Values never appear',
   exitCodes: {
-    3: 'the provider makes a new webhook secret in its dashboard only (Stripe, Dodo, Creem): the `manual` step says how',
+    3: 'the provider creates a webhook secret only in its dashboard (Stripe, Dodo, Creem): the `manual` step says how',
   },
 }, {
   meta: { name: 'rotate', description: 'Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downtime: the new value beside the old, then the old retired' },

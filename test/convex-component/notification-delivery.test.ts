@@ -225,7 +225,7 @@ describe('the email channel', () => {
     await settle()
     expect(notified).toEqual([
       { email: 'ada@example.com', type: 'app.strip_printed', words: { title: 'Your strip is printed', body: 'It ships today.' }, link: 'https://app.example.com/profile', fields: { copies: 3 } },
-      { email: 'ada@example.com', type: 'auth.passkey_added', words: { title: 'A passkey was added', body: 'If this was not you, remove it in your security settings.' }, link: 'https://app.example.com/security', fields: {} },
+      { email: 'ada@example.com', type: 'auth.passkey_added', words: { title: 'A passkey was added', body: 'If this wasn\'t you, remove it in your security settings.' }, link: 'https://app.example.com/security', fields: {} },
     ])
     expect(sent.map(message => message.subject)).toEqual(['Your strip is printed', 'A passkey was added'])
     // The override, in the layout: its own words and button, no note.
@@ -234,7 +234,7 @@ describe('the email channel', () => {
     expect(sent[0]!.html).toContain('Panels')
     expect(sent[0]!.html).not.toContain('You can choose which notifications reach you by email')
     // The default: the kind's words, a button to its page and the link written out, and where to choose.
-    expect(sent[1]!.html).toContain('If this was not you, remove it in your security settings.')
+    expect(sent[1]!.html).toContain('If this wasn&#39;t you, remove it in your security settings.')
     expect(sent[1]!.html).toContain('href="https://app.example.com/security"')
     expect(sent[1]!.text).toContain('You can choose which notifications reach you by email on your profile.')
   })

@@ -93,6 +93,13 @@ export interface UsePricingReturn {
    */
   activePromotion: ComputedRef<PricedPromotion | undefined>
   /**
+   * What the catalog's quotas count, in catalog order: the names of the
+   * limits in a plan's `quotas`. Empty until the pricing loads.
+   *
+   * @experimental
+   */
+  quotas: ComputedRef<NonNullable<Pricing['quotas']>>
+  /**
    * The plan the address asks for (`?plan=<key>`, as `<UpgradePrompt>`
    * links to it), when the pricing has a plan by that key: the card to mark
    * and bring into view. `undefined` without one.
@@ -184,19 +191,21 @@ function useDetectedCurrency() {
 }
 
 /**
- * The app's plans and credit packs as a pricing page shows them — every
- * plan with its monthly and yearly price, what a year saves, its trial and
- * the credits it grants per cycle; every pack with its price per credit and
- * which is the best value — read through `backend:getPricing`, in
- * the visitor's currency where the catalog prices it. The figures are the
- * billing catalog's, as your deployment sells it, never a copy in the page.
- * It reads and sells nothing: `useBilling().checkout` sells, and
- * `usePricingTable` is the table that does both.
+ * The app's plans and credit packs, with their live prices, as a pricing
+ * page shows them. A plan has its monthly and yearly price, what a year
+ * saves, its trial and the credits it grants per cycle. A pack has its price
+ * per credit, and which one is the best value. They are read through
+ * `backend:getPricing`, in the visitor's currency where the catalog prices
+ * it. The figures are the billing catalog's, as your deployment sells it,
+ * never a copy in the page.
  *
- * Rendered on the server: the first read rides in the page's payload, so
+ * It sells nothing: `useBilling().checkout` sells, and `usePricingTable` is
+ * the table that does both.
+ *
+ * It renders on the server. The first read is part of the page's payload, so
  * `/pricing` arrives with its prices for a visitor and a crawler alike, and
- * the read then stays live. It is public — the same for everyone, signed in
- * or not.
+ * the read then stays live. It is public, and the same for everyone, signed
+ * in or not.
  *
  * @example
  * ```vue
@@ -224,6 +233,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
       intervals: computed(() => []),
       currency: computed(() => undefined),
       currencies: computed(() => []),
+      quotas: computed(() => []),
       promotion: computed(() => undefined),
       activePromotion: computed(() => undefined),
       requested: computed(() => undefined),
@@ -271,6 +281,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
     packs,
     currency: computed(() => pricing.value?.currency),
     currencies: computed(() => pricing.value?.currencies ?? []),
+    quotas: computed(() => pricing.value?.quotas ?? []),
     promotion,
     activePromotion,
     requested: computed(() => {

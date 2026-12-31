@@ -115,14 +115,16 @@ describe('usePricingTable: a checkout', () => {
     expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'month', discountCode: 'LAUNCH20' }])
   })
 
-  it('checks out again without a discount the server refuses, the attribution kept, and holds any other refusal in error', async () => {
+  it('says a discount the server refuses and takes it off the cards, sells at the regular price on the next press, the attribution kept, and holds any other refusal in error', async () => {
     const backend = buyer(PROMOTED)
     let refusals = 1
     backend.stub('backend:createCheckout', (args: { discount?: string }) => {
-      if (args.discount && refusals-- > 0) throw backendError('invalid_input', { field: 'discount' })
+      if (args.discount && refusals-- > 0) throw backendError('invalid_input', { field: 'discount', reason: 'discount_refused' })
       return { url: 'https://checkout.example.com/2' }
     })
     const table = await read({ discount: 'launch' }, '/pricing?utm_source=newsletter')
+    await table.subscribe('pro')
+    expect(table.error.value).toMatchObject({ code: 'invalid_input', data: { reason: 'discount_refused' } })
     await table.subscribe('pro')
     expect(table.error.value).toBeNull()
     expect(checkouts(backend)).toEqual([
@@ -357,6 +359,35 @@ describe('usePricingTable: a plan\'s button with nothing to press', () => {
     clearNuxtData()
     const abroad = buyer({ ...PRICING, plans: [PRICING.plans[1]!, plan('local', { month: price('prod_local', 700, { currency: 'eur' }) })] }, subscriptionRead('pro'))
     await expectIdle(abroad, await read(), 'local')
+  })
+})
+
+describe('usePricingTable: what a card says', () => {
+  const LIMITED: Pricing = {
+    ...PRICING,
+    quotas: [{ key: 'projects', description: 'projects' }, { key: 'exports', description: 'exports a month' }],
+    plans: [
+      plan('starter', { month: price('prod_starter', 500) }, { description: 'For a first project.', quotas: { exports: 0, projects: 1500 }, features: ['Email support'] }),
+      plan('pro', { month: price('prod_pro', 900) }, { quotas: { exports: 'unlimited' } }),
+    ],
+    packs: [{ ...PACK, description: 'For a busy week.' }],
+  }
+
+  it('lists a plan\'s limits and its features under the catalog\'s description, a limit of none left out', async () => {
+    buyer(LIMITED)
+    const table = await read()
+    expect(table.plans.value.map(card => [card.key, card.blurb, card.features])).toEqual([
+      ['starter', 'For a first project.', ['Projects: 1,500', 'Email support']],
+      ['pro', undefined, ['Exports a month: unlimited']],
+    ])
+    expect(table.packs.value.map(card => card.blurb)).toEqual(['For a busy week.'])
+  })
+
+  it('says the app\'s own words in their place', async () => {
+    buyer(LIMITED)
+    const table = await read({ plans: [{ key: 'starter', blurb: 'Start small.', features: ['Everything you need'] }], packs: [{ key: 'small', blurb: 'A little more.' }] })
+    expect(table.plans.value.map(card => [card.blurb, card.features])).toEqual([['Start small.', ['Everything you need']]])
+    expect(table.packs.value.map(card => card.blurb)).toEqual(['A little more.'])
   })
 })
 

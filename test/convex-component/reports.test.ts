@@ -4,10 +4,9 @@ import { componentsGeneric, defineSchema, defineTable, makeFunctionReference, mu
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { RateLimiter } from '@convex-dev/rate-limiter'
 import { getBackendError } from '#hub/errors'
 import { CALL_METHOD, deploymentAudience, signProof, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
-import { DEFAULT_LIMITS } from '#hub/rate-limit'
+import { setupRateLimiter } from '#hub/rate-limit'
 import type { Appeal, AdminReports } from 'nuxt-backend/ai'
 import { setupAdmin } from '#hub/admin'
 import { setupStorage } from '#hub/storage'
@@ -38,8 +37,10 @@ const email = {
 const restored: string[] = []
 
 // The app moved the report page: the appeal link follows nuxt.config.
+const rateLimiter = setupRateLimiter(components as never)
 const admin = setupAdmin(components as never, {
   email: email as never,
+  rateLimiter,
   paths: { report: '/help/report' },
   reports: {
     describe: async (ctx, { table, id }) => {
@@ -204,6 +205,14 @@ describe('the notice form', () => {
     expect(sent).toEqual([])
   })
 
+  test('takes a copyright notice, which needs a name and an address and no signature', async () => {
+    const t = testApp()
+    const root = await asUser(t, { role: 'admin' })
+    expect(await refusal(t.action(ref.sendNotice, notice({ reason: 'copyright', name: undefined })))).toMatchObject({ code: 'invalid_input', data: { field: 'name' } })
+    await t.action(ref.sendNotice, notice({ reason: 'copyright' }))
+    expect((await root.query(ref.getAdminReports, {}))!.notices).toEqual([expect.objectContaining({ reason: 'copyright', signature: null, deadline: null })])
+  })
+
   test('a notice makes no subject of a thing describe does not know, and hide never reaches one', async () => {
     const t = testApp()
     const author = await asUser(t)
@@ -255,8 +264,7 @@ describe('the notice form', () => {
     await anonymous('BobBobBobBobBobBobBob0')
 
     // Their ceiling spent, a request to remove an intimate image still comes through.
-    const limits = new RateLimiter(componentsGeneric().rateLimiter as never, DEFAULT_LIMITS)
-    await t.run(ctx => limits.limit(ctx as never, 'reportAnonymousGlobal', { count: 489 }))
+    await t.run(ctx => rateLimiter.limit(ctx as never, 'reportAnonymousGlobal', { count: 489 }))
     expect(await refusal(anonymous('EveEveEveEveEveEveEve0'))).toMatchObject({ code: 'rate_limited', data: { limit: 'reportAnonymousGlobal' } })
     const human = await signProof(SECRET, { method: CALL_METHOD, path: 'report', audience: deploymentAudience(), subject: 'grace@example.com' })
     expect(await t.action(ref.sendNotice, notice({ reason: 'intimate', signature: 'Grace Hopper', human }))).toBeNull()

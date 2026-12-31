@@ -37,8 +37,8 @@ describe('the developer MCP server page', () => {
   it('says --prod lists the reads alone, and names every write as one that plans first', async () => {
     const reads = await toolNames(true)
     const writes = (await toolNames(false)).filter(name => !reads.includes(name))
-    expect(writes).toEqual(['fix', 'upgrade', 'env_push'])
-    expect(page).toContain('`fix`, `upgrade` and `env_push` take `dry_run`, true by default')
+    expect(writes).toEqual(['fix', 'env_push'])
+    expect(page).toContain('`fix` and `env_push` take `dry_run`, true by default')
     expect(page).toContain('no tool that writes is listed')
   })
 

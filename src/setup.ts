@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { installedVersion, MCP_SDK, writeAgentFiles, type AgentsMdAction, type McpJsonAction, type SkillsReport } from './agents'
 import { renderEnvExample } from './convex/core/capabilities'
 import { execBinary, packageManagerOf, runScript, type PackageManager } from './cli/deploy/package-manager'
+import { STARTER_CATALOG_NAMES } from './cli/billing/starter-catalogs'
 import { adoptBackendDevScript } from './cli/dev'
 import { packageDir } from './dirs'
 import { runsConvexAuth } from './convex-auth'
@@ -212,13 +213,34 @@ export function installCommand(packageManager: PackageManager): string {
   return `${packageManager} install`
 }
 
-/** The commands a set-up project runs next, in order: an install first when setup added a dependency and nothing linked it yet. */
-export function nextCommands(setup: NextStepsSetup, { installed = false } = {}): string[] {
-  return [...addedDependencies(setup) && !installed ? [installCommand(setup.packageManager)] : [], setup.start]
+/**
+ * What the next steps say of billing: `started` with a first catalog, so
+ * what a test payment waits on comes next, or `none`, so they name how to
+ * start. Left out for an app that sells already.
+ */
+export type BillingNext = 'started' | 'none'
+
+/** The command that names what billing still waits on, and that turns it on with `--catalog`. */
+const addBillingCommand = (packageManager: PackageManager): string => execBinary(packageManager, 'nuxt-backend add billing')
+
+/** The commands a set-up project runs next, in order: an install first when setup added a dependency and nothing linked it yet, and last what billing waits on. */
+export function nextCommands(setup: NextStepsSetup, { installed = false, billing }: { installed?: boolean, billing?: BillingNext } = {}): string[] {
+  return [
+    ...addedDependencies(setup) && !installed ? [installCommand(setup.packageManager)] : [],
+    setup.start,
+    ...billing === 'started' ? [addBillingCommand(setup.packageManager)] : [],
+  ]
+}
+
+/** What the next steps say of billing, if anything. */
+function billingSteps(packageManager: PackageManager, billing: BillingNext | undefined): string[] {
+  if (billing === undefined) return []
+  if (billing === 'none') return [`  Selling something? Start with a ready catalog (${STARTER_CATALOG_NAMES.join(', ')}):`, `  ${addBillingCommand(packageManager)} --catalog ${STARTER_CATALOG_NAMES[0]}`]
+  return ['  Make the plans in billing.catalog.ts yours. What a first test payment still needs:', `  ${addBillingCommand(packageManager)}`]
 }
 
 /** The next steps, as `init` and the install step end with them. */
-export function formatNextSteps(setup: NextStepsSetup, { installed = false } = {}): string {
+export function formatNextSteps(setup: NextStepsSetup, { installed = false, billing }: { installed?: boolean, billing?: BillingNext } = {}): string {
   const comment = (command: string, text: string) => `  ${command.padEnd(27)}# ${text}`
   const added = setup.convexDependency && setup.mcpSdkDependency
     ? 'convex and the MCP SDK, added above'
@@ -229,7 +251,9 @@ export function formatNextSteps(setup: NextStepsSetup, { installed = false } = {
     ...install,
     comment(setup.start, 'the first run sets up your Convex dev deployment (log in'),
     comment('', 'when asked) and provisions its env, then runs Convex and Nuxt'),
+    `  No Convex account? ${execBinary(setup.packageManager, 'nuxt-backend dev --anonymous')} runs a local one.`,
     '  Sign in at /login: in development, the sign-in code prints in the same terminal.',
+    ...billingSteps(setup.packageManager, billing),
   ].join('\n')
 }
 

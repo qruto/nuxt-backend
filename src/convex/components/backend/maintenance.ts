@@ -18,7 +18,7 @@ import { AI_COST_RETENTION_MS } from './costs.js'
 import { keepSignedInBefore, KNOWN_DEVICE_RETENTION_MS } from './devices.js'
 import { dropSessionDevices } from './push.js'
 import { LIFTED_SUPPRESSION_RETENTION_MS } from './suppressions.js'
-import { pruneExpired, sweepUnclaimed } from './storage.js'
+import { pruneExpired, sweepUnclaimed, sweepUploads } from './storage.js'
 import { ANNOUNCEMENT_RETENTION_MS, pruneAnnouncements } from './announcements.js'
 import { LIFECYCLE_RUN_RETENTION_MS, pruneLifecycleRuns } from './lifecycle.js'
 import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../email/notifications/rules.js'
@@ -78,13 +78,10 @@ const EXPIRED_VERIFICATION_RETENTION_MS = 60 * 60 * 1000
  */
 const IDLE_RATE_LIMIT_RETENTION_MS = 24 * 60 * 60 * 1000
 
-/** A metered AI stream's text, once it settled or was released, is deleted this long after it started, its request with it. */
-export const AI_STREAM_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
-
 /**
- * A request still `reserved` (or `streaming`) this long after it was created is deleted:
- * its stream's release never ran, and the credit reservation it stood for
- * has long expired on the billing side (it holds no balance past its TTL).
+ * A request still `reserved` (or `streaming`) this long after it was created is
+ * deleted. Its stream's release never ran. The credit reservation it stood for
+ * has long expired on the billing side, and holds no balance past its TTL.
  */
 const STUCK_AI_REQUEST_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -109,7 +106,7 @@ export const ABANDONED_EMAIL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
  */
 export const AUDIT_EVENT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 
-/** An invitation is kept this long after it expired, so an unanswered one can still show as expired and a settled one (accepted, rejected or canceled) in the list of whoever sent it. */
+/** An invitation is kept this long after it expired, so whoever sent it still sees it in their list. An unanswered one can still show as expired, and a settled one as accepted, rejected or canceled. */
 const EXPIRED_INVITATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 /** Every status an invitation has. */
@@ -142,12 +139,11 @@ const UNCONFIRMED_CONSENT_RETENTION_MS = 2 * 24 * 60 * 60 * 1000
 export const LIFECYCLE_RECORD_RETENTION_MS = 2 * 365 * 24 * 60 * 60 * 1000
 
 /**
- * A closed report or notice, and a decision with its appeal, are deleted
- * this long after they were closed or made: the 183 days a decision may be
- * appealed, then a year more. The year covers the appeal's answer, a
- * dispute settlement body and the yearly transparency report (DSA Art.
- * 20(1), 21 and 15). A decision whose appeal is still open waits for its
- * answer.
+ * A closed report or notice, and a decision with its appeal, are deleted this
+ * long after they were closed or made. That is the 183 days a decision may be
+ * appealed, then a year more. The year covers the appeal's answer, a dispute
+ * settlement body and the yearly transparency report (DSA Art. 20(1), 21 and
+ * 15). A decision whose appeal is still open waits for its answer.
  */
 export const REPORT_RETENTION_MS = 548 * 24 * 60 * 60 * 1000
 
@@ -256,13 +252,19 @@ export const MAINTENANCE_TASKS = {
     .withIndex('lastRequest', q => q.lt('lastRequest', startedAt - IDLE_RATE_LIMIT_RETENTION_MS))]),
 
   aiRequests: async (ctx: MutationCtx, startedAt: number) => {
-    const windows = [['settled', AI_STREAM_RETENTION_MS], ['released', AI_STREAM_RETENTION_MS], ['reserved', STUCK_AI_REQUEST_RETENTION_MS], ['streaming', STUCK_AI_REQUEST_RETENTION_MS]] as const
-    return remove(ctx, 'aiRequests', windows.map(([status, window]) => ctx.db.query('aiRequests')
-      .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - window))), row => dropStream(ctx, row))
+    const over = (['settled', 'released'] as const).map(status => ctx.db.query('aiRequests')
+      .withIndex('status_deleteAt', q => q.eq('status', status).lt('deleteAt', startedAt)))
+    const stuck = (['reserved', 'streaming'] as const).map(status => ctx.db.query('aiRequests')
+      .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - STUCK_AI_REQUEST_RETENTION_MS)))
+    return remove(ctx, 'aiRequests', [...over, ...stuck], row => dropStream(ctx, row))
   },
 
   invitations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'invitation', INVITATION_STATUSES.map(status => ctx.db.query('invitation')
     .withIndex('status_expiresAt', q => q.eq('status', status).lt('expiresAt', startedAt - EXPIRED_INVITATION_RETENTION_MS)))),
+
+  // A workspace's invite link, kept after its end as long, so its owner and whoever still holds it read that it ended.
+  workspaceInviteLinks: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'workspaceInviteLinks', [ctx.db.query('workspaceInviteLinks')
+    .withIndex('expiresAt', q => q.lt('expiresAt', startedAt - EXPIRED_INVITATION_RETENTION_MS))]),
 
   // A welcome grant's digest, a year on.
   welcomes: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingWelcomes', [ctx.db.query('billingWelcomes')
@@ -327,12 +329,14 @@ export const MAINTENANCE_TASKS = {
   // Uploads nobody claimed (a closed tab, a claim refused and rolled back),
   // a day after they arrived. Storage is walked in creation order from where
   // the last batch stopped, kept in the task's row, so a kept file is read
-  // once and a backlog spreads over batches.
+  // once and a backlog spreads over batches. The uploads that sent no file go
+  // with them.
   files: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => {
     const row = await ctx.db.query('maintenanceTasks').withIndex('task', q => q.eq('task', 'files')).unique()
     const batch = await sweepUnclaimed(ctx, startedAt - UNCLAIMED_FILE_MS, row?.cursor ?? 0)
     if (row && batch.cursor !== row.cursor) await ctx.db.patch('maintenanceTasks', row._id, { cursor: batch.cursor })
-    return { pruned: batch.pruned, done: batch.done }
+    const uploads = await sweepUploads(ctx, startedAt - UNCLAIMED_FILE_MS)
+    return { pruned: batch.pruned + uploads.pruned, done: batch.done && uploads.done }
   },
 
   // Files the app gave an end (`storage.expire`), once it passed: each

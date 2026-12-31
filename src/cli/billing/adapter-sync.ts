@@ -1,11 +1,10 @@
 import { inCatalogCurrency } from '../../convex/billing/adapter'
 import { type Catalog, type CatalogDiscount, type CatalogTaxBehavior, CATALOG_INTERVALS, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { BILLING_CAPABILITIES } from '../../convex/billing/providers/capabilities'
-import { createBillingProvider } from '../../convex/billing/providers/index'
 import type { BillingProvider, ProductPriceWrite, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
 import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from './discounts'
-import { keepSoldIds, ownFirst, type ProviderIds, quoteRefusal, type SyncLogEntry } from './provider'
+import { billingClient, keepSoldIds, ownFirst, type ProviderIds, type SyncLogEntry } from './provider'
 import { ID_SHAPE } from './adapter-doctor'
 import { giftablePlans, refuseInvalidGifts } from './passes'
 import { refuseSharedKeys } from './plans'
@@ -170,7 +169,7 @@ async function syncProduct(client: BillingProvider, wanted: Wanted, held: Provid
 export async function syncAdapterCatalog(
   catalog: Catalog,
   options: BillingSyncOptions & { provider: AdapterName },
-  client: BillingProvider = createBillingProvider(options.provider, { apiKey: options.accessToken, environment: options.environment, onRefusal: quoteRefusal, fetch: (input, init) => globalThis.fetch(input, init) }),
+  client: BillingProvider = billingClient(options),
 ): Promise<BillingSyncResult> {
   const log: SyncLogEntry[] = []
   const ids: ProviderIds = { products: {}, meters: {} }
@@ -206,7 +205,7 @@ export async function syncAdapterCatalog(
   keepSoldIds(ids, options.previous, sold)
   // On the products' ids, so after them.
   if (discounts) await syncDiscounts(dated, { provider: { discounts }, ids, currency, dryRun: options.dryRun, adopt: options.adopt, previous: options.previous?.discounts, log })
-  const webhook = options.webhookUrl ? await syncWebhookEndpoint(client, options.provider, { url: options.webhookUrl, dryRun: options.dryRun, blocked: options.webhookBlocked }, log) : undefined
+  const webhook = options.webhookUrl ? await syncWebhookEndpoint(client, options.provider, { url: options.webhookUrl, dryRun: options.dryRun, blocked: options.webhookBlocked, takesSecret: options.webhookTakesSecret }, log) : undefined
   return { log, ids, ...(webhook ? { webhook } : {}) }
 }
 

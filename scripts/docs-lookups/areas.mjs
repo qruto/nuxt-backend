@@ -19,9 +19,12 @@ export const COMPOSABLE_AREAS = {
   useReturnPath: 'auth',
   useEmailChange: 'auth',
   useWorkspace: 'auth',
+  useWorkspaceInviteLink: 'auth',
   useWorkspaceSettings: 'auth',
   useSearch: 'data',
   useShareLink: 'data',
+  useUpload: 'data',
+  useUploadQueue: 'data',
   useUploadField: 'data',
   preparePhoto: 'data',
   isPhotoFile: 'data',
@@ -108,6 +111,7 @@ export const COMPOSABLE_AREAS = {
   useOnboardingFlow: 'auth',
   useAccountData: 'auth',
   useAcceptInvitation: 'auth',
+  useJoinWorkspace: 'auth',
   useSandboxInbox: 'email',
   useWorkflowStatus: 'data',
   useAiStream: 'ai',
@@ -123,6 +127,7 @@ export const COMPONENT_AREAS = {
   Gate: 'ui',
   BackendNotices: 'ui',
   AcceptInvitation: 'auth',
+  JoinWorkspace: 'auth',
   WaitlistForm: 'auth',
   ConsentPrompt: 'auth',
   PricingTable: 'billing',
@@ -166,6 +171,7 @@ export const COMPONENT_AREAS = {
 export const PAGE_AREAS = {
   acceptInvitation: 'auth',
   invite: 'auth',
+  join: 'auth',
   waitlist: 'auth',
   admin: 'auth',
   keepAccount: 'auth',
@@ -185,12 +191,11 @@ export const PAGE_AREAS = {
   accessibility: 'ship',
 }
 
-/** The Convex-side helpers (Reference › Cheat sheet › Backend helpers), by name. */
+/** The Convex-side helpers by name. */
 export const HELPER_AREAS = {
   defineBackend: 'start',
   defineAuthConfig: 'auth',
   defineActivation: 'auth',
-  defineFlags: 'ship',
   defineCatalog: 'billing',
 }
 

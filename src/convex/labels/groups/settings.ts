@@ -1,6 +1,6 @@
 import type { LabelTree } from '../format.js'
 
-/** `<WorkspaceSettings>` and the settings page. */
+/** `<WorkspaceSettings>` and the settings page. `{name}` is a member's name or address. */
 const SETTINGS_LABELS = {
   title: 'Settings',
   // Announced while the plan or the credits load.
@@ -13,6 +13,69 @@ const SETTINGS_LABELS = {
   create: 'Create workspace',
   creating: 'Creating…',
   created: 'Workspace “{name}” created.',
+  // The question asked before something is taken away: go ahead, or not.
+  confirmAccept: 'Confirm',
+  confirmBack: 'Cancel',
+  members: {
+    title: 'Members',
+    you: 'You',
+    // The workspace roles the package defines; another role shows as it is named.
+    roles: {
+      owner: 'Owner',
+      admin: 'Admin',
+      member: 'Member',
+    },
+    // The names of a row's controls, for a screen reader.
+    roleOf: 'Role of {name}',
+    transferNamed: 'Make owner: {name}',
+    removeNamed: 'Remove {name}',
+    cancelInvitationNamed: 'Cancel the invitation to {email}',
+    changingRole: 'Changing the role…',
+    roleChanged: '{name} is now: {role}.',
+    remove: 'Remove',
+    removing: 'Removing…',
+    removeConfirm: 'Remove {name} from {workspace}? They lose access at once.',
+    removed: '{name} was removed.',
+    // Handing the workspace over: the plan and the credits are the workspace's, and stay with it.
+    transfer: 'Make owner',
+    transferring: 'Handing over…',
+    transferConfirm: 'Make {name} the owner of {workspace}? You stay on as an admin. The plan and the credits stay with the workspace.',
+    transferred: '{name} now owns {workspace}.',
+    leave: 'Leave',
+    leaving: 'Leaving…',
+    leaveConfirm: 'Leave {workspace}? You lose access at once.',
+    left: 'You left {workspace}.',
+    email: 'Invite by email',
+    role: 'Role',
+    invite: 'Send invitation',
+    inviting: 'Sending…',
+    invited: 'Invitation sent to {email}.',
+    invitations: 'Invitations waiting for an answer',
+    cancelInvitation: 'Cancel',
+    canceling: 'Canceling…',
+    invitationCanceled: 'The invitation to {email} is canceled.',
+  },
+  inviteLink: {
+    title: 'Invite link',
+    intro: 'Anyone who opens the link can join as a member. Share it only with people you want in.',
+    create: 'Create a link',
+    creating: 'Creating the link…',
+    created: 'The link is ready to share.',
+    label: 'Link',
+    copy: 'Copy link',
+    copied: 'Copied',
+    copiedHint: 'The link is on your clipboard.',
+    copyFailed: 'Your browser refused to copy. Select the link and copy it by hand.',
+    // How many people joined through the link of how many it lets in, and the day it stops working.
+    state: '{uses} of {places} places taken. Works until {date}.',
+    expired: 'The last link has expired.',
+    usedUp: 'Every place on the last link is taken.',
+    replace: 'Create a new link',
+    replaceConfirm: 'Create a new link? The one you have now stops working at once.',
+    revoke: 'Close link',
+    revoking: 'Closing…',
+    revoked: 'The link is closed.',
+  },
   plan: 'Plan',
   free: 'Free',
   unknownPlan: 'Unknown plan',
@@ -27,7 +90,7 @@ const SETTINGS_LABELS = {
   onTrial: 'On trial',
   trialEnds: 'trial ends {date}',
   pastDue: 'Payment failed',
-  pastDueHint: 'The last payment did not go through. Update the payment method to keep the plan.',
+  pastDueHint: 'The last payment didn\'t go through. Update the payment method to keep the plan.',
   paused: 'Paused',
   resumes: 'resumes {date}',
   ends: 'ends {date}',

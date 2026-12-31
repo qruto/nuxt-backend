@@ -176,7 +176,7 @@ describe('backend-file and api-lock', () => {
     expect(await status('backend-file')).toEqual(['pass'])
   })
 
-  it('fails a lock that differs from what the package deploys, and doctor --fix leaves it so', async () => {
+  it('fails a lock that differs from what the package deploys, until doctor --fix writes it again', async () => {
     starter()
     expect(await status('api-lock')).toEqual(['pass'])
     const changed = JSON.parse(read('api.lock.json')) as { functions: Record<string, string> }
@@ -184,10 +184,6 @@ describe('backend-file and api-lock', () => {
     write('api.lock.json', `${JSON.stringify(changed, null, 2)}\n`)
     expect(await status('api-lock')).toEqual(['fail'])
     await repairProjectFiles(rootDir)
-    expect(JSON.parse(read('api.lock.json')).functions.getPricing).toBe('query 0000000000000000 -')
-    expect(await status('api-lock')).toEqual(['fail'])
-    // Only upgrade's rewrite takes it back.
-    await repairProjectFiles(rootDir, undefined, { lock: true })
     expect(await status('api-lock')).toEqual(['pass'])
   })
 

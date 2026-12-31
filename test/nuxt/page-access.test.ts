@@ -3,6 +3,7 @@ import { nextTick, onScopeDispose, ref } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { getFunctionName, makeFunctionReference } from 'convex/server'
+import { ConvexError } from 'convex/values'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
 
 // The page guard, `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })`:
@@ -14,8 +15,8 @@ import { useNuxtApp, useRuntimeConfig } from '#imports'
 // build (test/e2e/starter.test.ts).
 
 /** The session the auth client holds, and the calls the guard makes on it. */
-const session = ref<{ data: unknown, isPending: boolean }>({ data: null, isPending: false })
-const getActiveMember = vi.fn(async (): Promise<{ data: unknown }> => ({ data: { role: 'member' } }))
+const session = ref<{ data: unknown, error?: unknown, isPending: boolean }>({ data: null, isPending: false })
+const getActiveMember = vi.fn(async (): Promise<{ data: unknown, error?: unknown }> => ({ data: { role: 'member' } }))
 /** The session store's subscriptions still open: Better Auth's `useSession` drops one when its scope stops. */
 let sessionListeners = 0
 const useSession = vi.fn(() => {
@@ -212,16 +213,19 @@ describe('the signed-in person on a server render', () => {
   /** An unsigned JWT with these claims, as the auth server's token carries them. */
   const jwt = (claims: Record<string, unknown>) => `h.${btoa(JSON.stringify(claims)).replace(/=+$/, '')}.s`
   const fetched: string[] = []
-  const context = (member: unknown = { role: 'member' }) => ({
+  const context = (answer: unknown = { role: 'member' }, cookie?: string) => ({
     loginPath: '/signin',
     authRoute: '/api/auth',
     event: {} as never,
+    cookie,
     fetch: vi.fn(async (url: string) => {
       fetched.push(url)
-      if (member instanceof Error) throw member
-      return member
+      if (answer instanceof Error) throw answer
+      return answer
     }),
   })
+  /** What the request's fetch throws for an answer with this status. */
+  const answered = (status: number) => Object.assign(new Error(String(status)), { status })
 
   beforeEach(() => {
     fetched.length = 0
@@ -244,9 +248,11 @@ describe('the signed-in person on a server render', () => {
     features.value = { benefits: [{ metadata: { key: 'hd_export' } }] }
     expect(await accessDenial([{ feature: 'hd_export' }], person)).toBeNull()
     expect(fetchAuthQuery).toHaveBeenCalled()
-    // Features that cannot be read grant none.
-    fetchAuthQuery.mockRejectedValueOnce(new Error('offline'))
+    // A deployment that refuses the read (billing is off) grants none; one that did not answer decided nothing.
+    fetchAuthQuery.mockRejectedValueOnce(new ConvexError({ code: 'unavailable', service: 'billing' }))
     expect(await accessDenial([{ feature: 'hd_export' }], person)).toBe('feature')
+    fetchAuthQuery.mockRejectedValueOnce(new Error('offline'))
+    await expect(accessDenial([{ feature: 'hd_export' }], person)).rejects.toMatchObject({ statusCode: 503, fatal: true })
 
     getToken.mockResolvedValueOnce(jwt({ sub: 'u2', role: 'admin', banned: true }))
     expect(await accessDenial([{}], (await serverSubject(context()))!)).toBe('banned')
@@ -270,9 +276,12 @@ describe('the signed-in person on a server render', () => {
       expect(await accessDenial([{ workspace: 'owner' }], person)).toBeNull()
       expect(fetched).toEqual(['/api/auth/organization/get-active-member'])
       expect(owner.fetch).toHaveBeenCalledTimes(1)
-      // No active workspace answers null; a failed read is no role at all.
+      // No active workspace answers null, or refuses; a failed read decided nothing.
       expect(await accessDenial([{ workspace: 'owner' }], (await serverSubject(context(null)))!)).toBe('workspace')
-      expect(await accessDenial([{ workspace: 'owner' }], (await serverSubject(context(new Error('502'))))!)).toBe('workspace')
+      expect(await accessDenial([{ workspace: 'owner' }], (await serverSubject(context(answered(400))))!)).toBe('workspace')
+      for (const failure of [answered(502), answered(429), new Error('fetch failed')]) {
+        await expect(accessDenial([{ workspace: 'owner' }], (await serverSubject(context(failure)))!)).rejects.toMatchObject({ statusCode: 503 })
+      }
     }
     finally {
       getToken.mockReset()
@@ -280,9 +289,23 @@ describe('the signed-in person on a server render', () => {
     }
   })
 
-  it('fails the render when the token cannot be fetched, rather than decide without it', async () => {
-    getToken.mockRejectedValueOnce(new Error('auth server down'))
-    await expect(serverSubject(context())).rejects.toThrow('auth server down')
+  it('answers 503 when the token cannot be fetched, rather than decide without it', async () => {
+    const down = new Error('auth server down')
+    getToken.mockRejectedValueOnce(down)
+    // The cause is for the server's log: the page says only that it can't load.
+    await expect(serverSubject(context())).rejects.toMatchObject({ statusCode: 503, message: 'Service Unavailable', fatal: true, cause: down })
+  })
+
+  it('asks once more for a session cookie without a token, which a failing auth server answers too', async () => {
+    const cookie = 'theme=dark; __Secure-better-auth.session_token=abc'
+    // The session ended: signed out.
+    expect(await serverSubject(context(null, cookie))).toBeNull()
+    expect(fetched).toEqual(['/api/auth/get-session'])
+    await expect(serverSubject(context(answered(503), cookie))).rejects.toMatchObject({ statusCode: 503 })
+    // Without the cookie nobody is signed in, whatever the server would say.
+    fetched.length = 0
+    expect(await serverSubject(context(answered(503), 'theme=dark'))).toBeNull()
+    expect(fetched).toEqual([])
   })
 })
 
@@ -342,11 +365,44 @@ describe('the page guard in the browser', () => {
     getActiveMember.mockImplementation(async () => ({ data: { role: 'owner' } }))
     expect(await guard(route('/team/settings', { auth: { workspace: 'owner' } }))).toBeUndefined()
     expect(getActiveMember).toHaveBeenCalledTimes(2)
-    // A failed read is no role at all.
-    getActiveMember.mockImplementation(async () => {
-      throw new Error('offline')
-    })
+    // A refusal is an answer: no role.
+    getActiveMember.mockImplementation(async () => ({ data: null, error: { status: 400, code: 'NO_ACTIVE_ORGANIZATION' } }))
     expect(await guard(route('/team/settings', { auth: { workspace: 'owner' } }))).toMatchObject({ data: { reason: 'workspace' } })
+  })
+
+  it('answers 503 while the backend does not say who the person is or what they hold', async () => {
+    const page = (auth: Record<string, unknown> = {}) => route('/team/settings', { auth })
+    const unavailable = { statusCode: 503, fatal: true }
+    // The session could not be read: not signed out, so no detour to the sign-in page.
+    for (const error of [{ status: 500 }, new TypeError('Failed to fetch')]) {
+      session.value = { data: null, error, isPending: false }
+      expect(await guard(page())).toMatchObject(unavailable)
+    }
+    expect(navigateTo).not.toHaveBeenCalled()
+    // The auth server refused it: signed out.
+    session.value = { data: null, error: { status: 401 }, isPending: false }
+    await guard(page())
+    expect(navigateTo).toHaveBeenCalledTimes(1)
+
+    signedIn('user')
+    // A session read before the outage still opens a page that asks for a sign-in alone.
+    session.value = { ...session.value, error: { status: 500 } }
+    expect(await guard(page())).toBeUndefined()
+    getActiveMember.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    expect(await guard(page({ workspace: 'owner' }))).toMatchObject(unavailable)
+    getActiveMember.mockResolvedValueOnce({ data: null, error: { status: 503 } })
+    expect(await guard(page({ workspace: 'owner' }))).toMatchObject(unavailable)
+    convexQuery.mockRejectedValueOnce(new Error('[CONVEX Q(backend:getFeatures)] Server Error'))
+    expect(await guard(page({ feature: 'hd_export' }))).toMatchObject(unavailable)
+  })
+
+  it('keeps a hidden page hidden while the backend does not answer, and logs why', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const cause = { status: 500 }
+    session.value = { data: null, error: cause, isPending: false }
+    expect(await guard(route('/admin/featured', { auth: { admin: true, hidden: true } }))).toMatchObject({ statusCode: 404, fatal: true })
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('/admin/featured answers 404'), cause)
+    error.mockRestore()
   })
 
   it('reads the plan\'s features once the session is known to the deployment, and refuses a banned account', async () => {

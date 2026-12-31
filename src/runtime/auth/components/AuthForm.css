@@ -142,8 +142,8 @@
     margin: 0;
     padding: 0.25rem 0.5rem;
     border-radius: var(--bk-radius, 8px);
-    background: Canvas;
-    color: CanvasText;
+    background: var(--bk-background-overlay);
+    color: var(--bk-ink-overlay);
     font: inherit;
   }
 }

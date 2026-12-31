@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import { BILLING_CAPABILITIES, type Catalog, type Reservation } from 'nuxt-backend/billing'
+import type { Catalog, Reservation } from 'nuxt-backend/billing'
+import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { BillingEntityCtx } from '../../src/convex/billing/types/setup'
 import { setupBilling } from '#hub/billing'
 import { setupEmail } from '#hub/email'
 import { backendError, getBackendError } from '#hub/errors'
-import { RECENT_SIGN_IN_TTL } from 'nuxt-backend/auth'
+import { RECENT_SIGN_IN_TTL } from '#hub/functions'
 
 // `setupBilling` over a stand-in of the backend component and of Polar's
 // API: every component function is a named reference (`billing.debit`,
@@ -186,9 +187,10 @@ describe('getCustomerState', () => {
     expect(polar).toEqual([])
   })
 
-  it('leaves a subscription out once it ended, or its trial is over', async () => {
-    const ctx = makeCtx({ customer: 'cus_1', subscriptions: [proSubscription({ status: 'ended', endedAt: Date.now() - 1000 }), proSubscription({ subscriptionId: 'sub_2', status: 'trialing', trialEnd: Date.now() - 1000 })] })
-    expect((await billing.getCustomerState(ctx as never, { userId: 'u1' })).activeProductIds).toEqual([])
+  it('leaves a subscription out once it ended, and keeps a trial past its end until the provider says what became of it', async () => {
+    const stateOf = async (subscription: Record<string, unknown>) => (await billing.getCustomerState(makeCtx({ customer: 'cus_1', subscriptions: [proSubscription(subscription)] }) as never, { userId: 'u1' })).activeProductIds
+    expect(await stateOf({ status: 'ended', endedAt: Date.now() - 1000 })).toEqual([])
+    expect(await stateOf({ status: 'trialing', trialEnd: Date.now() - 1000 })).toEqual([proSubscription({}).productId])
   })
 
   it('returns an empty state when the records link no provider customer to the entity', async () => {
@@ -482,6 +484,17 @@ describe('getCredits', () => {
     expect(result.meters[0]).toMatchObject({ name: 'credits', balance: 50, unit: { one: 'page', other: 'pages' } })
     expect(result.meters[1]!.name).toBeUndefined()
     expect(result.meters[1]).not.toHaveProperty('unit')
+  })
+
+  // How the packaged pages tell a customer at zero from an app with no credits.
+  it('answers a declared meter nothing was credited on at 0, and none where the catalog declares none', async () => {
+    const ctx = {
+      auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'a@b.com', sessionId: 's1' }) },
+      runQuery: vi.fn(componentReads({}, authTables({}))),
+    }
+    const read = (fields: object) => handlerOf(setupBilling(components, { ...(config as object), ...fields, billTo: 'user' } as never).api.getCredits)(ctx, {})
+    expect(await read({ credits: { credits: { meterId: 'm_credits' } } })).toEqual({ meters: [{ meterId: 'm_credits', name: 'credits', balance: 0, creditedUnits: 0, consumedUnits: 0 }] })
+    expect(await read({ catalog: { plans: { pro: { name: 'Pro', prices: { month: 1200 } } } } })).toEqual({ meters: [] })
   })
 })
 

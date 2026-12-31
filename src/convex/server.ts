@@ -25,6 +25,7 @@ import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index
 import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
 import { onEntityCreated } from './auth/entities.js'
 import { type AuthInstance, setupAuth } from './auth/index.js'
+import { type BackendWorkspaces, workspaceReads } from './auth/workspace-functions.js'
 import type { AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
 import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuthOptions, BillingOptions, EmailOptions, EventsOptions, NotificationsOptions, ReferralsOptions, StorageOptions } from './core/options.js'
 import { setupBilling } from './billing/index.js'
@@ -49,7 +50,7 @@ import { type Email, type EmailComponents, type EmailEvent, setupEmail, type Set
 import { type Notifications, type NotificationsComponents, setupNotifications } from './email/notifications/index.js'
 import { type Audit, type AuditComponents, type BackendEvent, setupAudit, type SetupAuditOptions } from './events/index.js'
 import { type Flags, type FlagsComponents, setupFlags } from './flags/index.js'
-import { defineFlags, type FlagDefinitions } from './flags/rules.js'
+import { checkFlags, type FlagDefinitions } from './flags/rules.js'
 import { setupLimits } from './core/limits.js'
 import { type BackendRetention, createRetention } from './core/retention.js'
 import { registerBackendRoutes } from './core/routes.js'
@@ -374,6 +375,8 @@ export interface Backend {
   /** Rows of your own tables that age out: `define` a rule, `schedule` them in `backend/crons.ts`. */
   retention: BackendRetention<RegisteredDataModel>
   auth: BackendAuth
+  /** Workspaces, read from your own functions: one, its members, a person's role in it, the ones they are in. */
+  workspaces: BackendWorkspaces
   account: Account
   admin: Admin
   email: BackendEmail
@@ -417,20 +420,6 @@ function collectApis(into: Map<string, ForwardedFunction>, domains: Record<strin
 
 /** The optional domains: each is built only once its key is in the options. */
 const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence'] as const satisfies readonly OptionalDomain[]
-
-/**
- * The app's flags, checked when `backend.ts` is evaluated. `defineFlags`
- * names the flag; the message says where this app declared it.
- */
-function checkedFlags(flags: FlagDefinitions = {}): FlagDefinitions {
-  try {
-    return defineFlags(flags)
-  }
-  catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    throw new Error(message.replace('defineFlags: `', 'defineBackend: `flags.'), { cause: error })
-  }
-}
 
 /**
  * The app's limits, checked when `backend.ts` is evaluated. The names are
@@ -639,7 +628,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...accountHooks(hooks, presence) })
   const { questions, rule } = accessParts(options.access)
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
-  const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
+  const access = setupAccess(components, { ...rule, ...administrators, workspaceLinks: options.auth?.workspaces?.inviteLink !== false, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
   const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
     ...options.auth,
@@ -651,6 +640,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     audit: events,
     account,
     access,
+    ownerChanged: billing?.ownerChanged,
     ...authHooks(hooks, presence),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
@@ -659,7 +649,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
   const webhooks = setupWebhooks(components, { ...administrators, ...routePaths(options.routes), audit: events })
   const limitReads = setupLimits(components, { limiter: limits, names: limitNames, ...ownBilling })
-  const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling, ...administrators })
+  const flags = setupFlags(components, { flags: checkFlags(options.flags ?? {}), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
   // What `backend.search` checks a signed-in caller with.
   const authorization = createAuthorization(components)
@@ -703,6 +693,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     search: createSearch<RegisteredDataModel>(builders.query, ctx => authorization.requireUser(ctx)),
     retention: createRetention<RegisteredDataModel>(builders.internalMutation ?? internalMutationGeneric),
     auth: { authComponent, createAuth },
+    workspaces: workspaceReads(components),
     account,
     admin,
     email: Object.assign(email, {
@@ -724,7 +715,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
 // What a function of the app's own reaches for beside the instance.
 export { BACKEND_ERRORS, backendError, getBackendError } from './core/errors.js'
 export { verifyHuman } from './core/functions.js'
-export { checkIn, isReportable, MONITORING_TAGS, reportError } from './core/monitoring/index.js'
+export { checkIn, reportError } from './core/monitoring/index.js'
 export { DEFAULT_LIMITS } from './core/rate-limit.js'
 export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
 

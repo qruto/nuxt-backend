@@ -14,13 +14,6 @@ export interface PolarCatalog extends Required<Pick<BillingProvider, 'meters' | 
   readonly discounts: Required<NonNullable<BillingProvider['discounts']>>
 }
 
-/**
- * The API version a discount's limit per customer is read and set under:
- * one that has the field. The other calls name none, and get the
- * organization's own.
- */
-export const DISCOUNT_LIMIT_API_VERSION = '2026-10'
-
 const tagged = (key: string | null, metadata?: Raw): Raw => ({ ...metadata, ...(key ? { key } : {}), managedBy: MANAGED_BY })
 
 const fixedPrice = ({ amount, currency, taxBehavior }: ProductPriceWrite): Raw => ({ amount_type: 'fixed', price_amount: amount, price_currency: currency, tax_behavior: taxBehavior })
@@ -91,7 +84,7 @@ export function polarCatalog(call: ProviderCall): PolarCatalog {
   }
   const writeFeature = async (operation: string, method: 'POST' | 'PATCH', path: string, body: Raw) => readAs(operation, polarFeature(await call(operation, { method, path, body })))
   const limitRequest = async (operation: string, discountId: string, request: { method: 'GET' } | { method: 'PATCH', body: Raw }) => {
-    const discount = await call<Raw>(operation, { ...request, path: `discounts/${id(discountId)}`, headers: { 'polar-version': DISCOUNT_LIMIT_API_VERSION } })
+    const discount = await call<Raw>(operation, { ...request, path: `discounts/${id(discountId)}` })
     return num(discount?.max_redemptions_per_customer)
   }
 

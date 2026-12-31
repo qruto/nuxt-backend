@@ -6,11 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AGENT_HINT, agentFilesFinding, agentsSection, AGENTS_END, AGENTS_START, DEVELOPER_MCP_SERVER, INSTALLED_SKILL, INSTALLED_SKILLS, installAgentSkills, installedVersion, MCP_SERVER_NAME, mergeAgentsMd, mergeMcpJson, PROJECT_SKILLS, writeAgentFiles } from '../../src/agents'
 import { packageVersion } from '../../src/dirs'
 import { AGENT_SKILLS, TASK_SKILLS } from '../../src/guidance/skills'
+import { asPerson } from '../helpers/person'
 
 const rootDir = fileURLToPath(new URL('../..', import.meta.url))
 const read = (path: string) => readFileSync(join(rootDir, path), 'utf8')
 
 const AGENTS_SECTION = agentsSection()
+
+// What is written depends on whether Claude Code runs the command, and the suite often runs under it.
+beforeEach(asPerson)
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 describe('agentsSection', () => {
   it('names the installed version and the skill that ships with it', () => {
@@ -343,6 +350,30 @@ describe('installAgentSkills', () => {
     expect(reported.fixHint).not.toContain('init --agents')
   })
 
+  it('links each skill when Claude Code runs the command, in a project with no file of its yet', () => {
+    vi.stubEnv('CLAUDECODE', '1')
+    expect(installAgentSkills(dir)).toEqual({ ...nothing, installed: names })
+    expect(readdirSync(join(dir, '.claude/skills')).sort()).toEqual(names)
+  })
+
+  it('says when Claude Code reads a file of its own instead of AGENTS.md, and how it reads both', () => {
+    const said = () => writeAgentFiles(dir, { version: '0.2.0' }).messages.filter(message => message.startsWith('Claude Code reads'))
+    expect(said(), 'with none, Claude Code reads AGENTS.md').toEqual([])
+    writeFileSync(join(dir, 'CLAUDE.md'), 'See AGENTS.md for the rules.\n')
+    expect(said()).toEqual(['Claude Code reads CLAUDE.md instead of AGENTS.md. Add a line with `@AGENTS.md` to it, and it reads both'])
+    writeFileSync(join(dir, 'CLAUDE.md'), '@AGENTS.md\n')
+    expect(said()).toEqual([])
+    rmSync(join(dir, 'CLAUDE.md'))
+    if (process.platform !== 'win32') {
+      symlinkSync('AGENTS.md', join(dir, 'CLAUDE.md'))
+      expect(said(), 'a link to AGENTS.md is AGENTS.md').toEqual([])
+      rmSync(join(dir, 'CLAUDE.md'))
+    }
+    mkdirSync(join(dir, '.claude'), { recursive: true })
+    writeFileSync(join(dir, '.claude/CLAUDE.md'), '# Mine\n')
+    expect(said()).toEqual(['Claude Code reads .claude/CLAUDE.md instead of AGENTS.md. Add a line with `@../AGENTS.md` to it, and it reads both'])
+  })
+
   it('links each skill for Claude Code in a project that uses it, and nowhere else', () => {
     installAgentSkills(dir)
     expect(existsSync(join(dir, '.claude'))).toBe(false)
@@ -418,8 +449,8 @@ describe('mergeMcpJson', () => {
 })
 
 describe('the template apps', () => {
-  it.each(['templates/starter', 'examples/advanced'])('%s ships the agent files exactly as init writes them', (app) => {
-    expect(read(`${app}/AGENTS.md`)).toBe(mergeAgentsMd(undefined).content)
+  it.each(['templates/starter', 'examples/advanced'])('%s ships the agent files as init writes them, with its own notes beside the section', (app) => {
+    expect(mergeAgentsMd(read(`${app}/AGENTS.md`), { force: true }).action).toBe('unchanged')
     expect(read(`${app}/.mcp.json`)).toBe(mergeMcpJson(undefined).content)
   })
 })

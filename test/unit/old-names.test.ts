@@ -64,8 +64,6 @@ function saidIn(file: string, source: string): string[] {
 
 /** Where an old name belongs. */
 const EXEMPT = [
-  // Reads which helpers an app imports: `setupBilling` is still exported.
-  /^src\/convex-config\.ts$/,
   // The first form of each name, which the single-domain component tests read.
   /^src\/convex\/core\/function-names\.ts$/,
 ]

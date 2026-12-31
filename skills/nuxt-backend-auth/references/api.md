@@ -12,26 +12,27 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | Composable | What it does |
 |---|---|
 | `useAuth()` | Who is signed in: the session, the app-wide role, whether they are an administrator, whether an administrator is visiting, and signing out. |
-| `useLoginFlow()` | The headless login flow behind `<AuthForm>` — bring your own markup and wire these refs/actions to it. |
-| `useReturnPath()` | Where the person goes once a page that interrupted them is done: the page they were headed for, from the `?redirect=` the sign-in and the first-run redirect carry (kept to a path on this site, so a link can never send them elsewhere, and never to the sign-in page, which would ask them to sign in again), else where sign-in lands (`redirects.afterSignIn`, `/` without it). |
-| `useEmailChange()` | The headless email change behind `<ProfileSettings>`: a code from the current address proves the person asking still holds it, a code from the new address proves they hold that one too. |
-| `useWorkspace()` | Workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these). |
-| `usePasskeys()` | Passkey management over the auth client — list, register, rename, remove. |
-| `useTwoFactor()` | The authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes. |
+| `useLoginFlow()` | The login flow behind `<AuthForm>`, for markup of your own. |
+| `useReturnPath()` | Where a person goes once a page that interrupted them is done: the page they were headed for, else where sign-in leads. |
+| `useEmailChange()` | The email change behind `<ProfileSettings>`, with a code sent to the current address and one to the new address. |
+| `useWorkspace()` | The person's workspaces: the list, the switch, the members, and invitations to send, accept, decline and cancel. |
+| `useWorkspaceInviteLink()` | The active workspace's invite link, for its owners and admins. |
+| `usePasskeys()` | The person's passkeys: list, register, rename and remove them. |
+| `useTwoFactor()` | The authenticator app (TOTP) as a second step after a sign-in code, for the signed-in account. |
 | `useSessions()` | Device-session management: list, revoke one, revoke the rest. |
-| `useSignInAlerts()` | What an account shows around its sign-ins, without the markup: the latest sign-ins from a device it had not used before, and with its recovery code (the ones the person is also emailed about), each with its device and time, and a button that signs that device out while it is still signed in and is not this browser. |
-| `useHumanCheck()` | Proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a report). |
-| `useReauthentication()` | Asking the person to confirm it is them before a sensitive action: the client half of `requireRecentSignIn` and of the routes that take a recent sign-in. |
-| `useAccessPhase()` | The app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public. |
-| `useInvite()` | Redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code. |
+| `useSignInAlerts()` | An account's latest sign-ins from a new device or with its recovery code, each with its device and time. |
+| `useHumanCheck()` | Proof that a person makes a call, for the calls that go straight to the deployment. |
+| `useReauthentication()` | Asks the person to confirm it is them before a sensitive action. |
+| `useAccessPhase()` | The app's launch phase, so a page offers what a visitor can do now: join the waitlist, bring an invite code or sign up. |
+| `useInvite()` | Redeems an invite code or an access link on a page of your own. |
 | `useMemberTicket()` | A member's ticket (`access.memberTickets`), on markup of your own: the access link a member shares while the app is closed, admitting a few friends past the waitlist. |
 | `useAdminAccess()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/backend.ts`. |
 | `useWaitlist()` | Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs. |
 | `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/backend.ts`. |
-| `useAuditLog()` | The activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators. |
+| `useAuditLog()` | The activity trail, a page at a time, for an account, a workspace or the whole app. |
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
-| `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
+| `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of accounts or workspaces, one in full, and an administrator's actions on an account. |
 
 ## Headless composables
 
@@ -41,33 +42,35 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 |---|---|
 | `useAccessDenied()` | `<AccessDenied>` without its markup: why the page was refused, where the person asked to go, and the ways on (home, another workspace, another account). |
 | `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
-| `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did. |
-| `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one. |
+| `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts. |
+| `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, and the account open in the drawer. |
 | `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
-| `useAuthForm()` | `<AuthForm>` without its markup: `useLoginFlow` as the form runs it, opening on the way this browser last signed in, with saved passkeys in the email field's autofill, and past the passkey offer in a browser that cannot run one; with the form's heading and words. |
-| `useReauthenticateDialog()` | `<ReauthenticateDialog>` without its markup: `useReauthentication` as the dialog runs it, open only in the one dialog whose turn it is, with whether this browser can use a passkey and the dialog's words. |
-| `useConsentPrompt()` | `<ConsentPrompt>` without its markup: the consents a person has not given at their current version, the age when it was never answered, and the optional storage question after them, answered one at a time. |
+| `useAuthForm()` | `<AuthForm>` without its markup: `useLoginFlow` as the form runs it, with the form's heading and words. |
+| `useReauthenticateDialog()` | `<ReauthenticateDialog>` without its markup: `useReauthentication` as the dialog runs it, with the dialog's words. |
+| `useConsentPrompt()` | `<ConsentPrompt>` without its markup: what the person still has to answer, one question at a time. |
 | `useOnboardingFlow()` | `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan. |
 | `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
+| `useJoinWorkspace()` | `<JoinWorkspace>` without its markup: the workspace an invite link leads to, the way to sign in, and joining it. |
 
 ## Components
 
 | Component | What it renders |
 |---|---|
-| `<AuthForm>` | The complete passwordless sign-in flow (passkeys + email OTP) in one component: semantic markup where every element carries a `data-auth` attribute, built from parts (`AuthFormChoose`, `AuthFormCode`, …) that a same-named component of the app's replaces, and a slot per step. |
-| `<WaitlistForm>` | Join the waitlist: the address, your questions, the launch-news box (unticked), then the sign-in code that proves the address, then the person's place, a link to share and a way to leave. |
-| `<ConsentPrompt>` | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `defineBackend({ account: { consents } })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
-| `<AccessDenied>` | What a signed-in person sees when a page is not open to them: the page guard's 403 (`definePageMeta({ auth: { role, workspace, feature } })`) on the module's error page or your app's `error.vue`, or a refusal of your own. |
-| `<AcceptInvitation>` | Accept/decline UI for a workspace-invitation link (`/accept-invitation?id=<invitationId>` — the URL invitation emails point at). |
-| `<WorkspaceSettings>` | Workspace, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription. |
-| `<ProfileSettings>` | Account profile: identity chrome (avatar initials, verification / role / workspace badges), display-name editing, the email change, by a code from each address, and, with `@nuxtjs/i18n` and two locales or more, the person's language, which their emails are written in. |
-| `<SecuritySettings>` | Everything that guards the account: passkey management (add / inline rename / remove), active device sessions (revoke one / revoke others), the latest sign-ins from a new device (each signs its session out while it lasts), and signing this browser out. |
-| `<ReauthenticateDialog>` | "Confirm it's you": the dialog a sensitive action opens when the server refuses it as `reauthentication_required`. |
-| `<AuditLog>` | The activity trail as a list, a page at a time: the signed-in account's own (`scope="mine"`, the default), the active workspace's for its owners and admins (`scope="workspace"`), or every event for administrators (`scope="all"`). |
-| `<AccountData>` | The account's data rights: download everything the app keeps of the account in one file, and delete the account, once the person typed their address to confirm it. |
-| `<AdminUsers>` | Every account of the app, for its administrators: a search by address, a page at a time (`AdminUsersTable`), and a drawer with one account in full (`AdminUserDrawer`): its role, its ban, its device sessions and workspaces, and "Impersonate". |
-| `<AdminWorkspaces>` | Every workspace of the app, read-only, for its administrators: a search by name, a page at a time (`AdminWorkspacesTable`), and a drawer with one workspace's members and open invitations (`AdminWorkspaceDrawer`). |
+| `<AuthForm>` | The complete passwordless sign-in form, with passkeys and emailed codes. |
+| `<WaitlistForm>` | The form a person joins the waitlist with, from their address to their place in line. |
+| `<ConsentPrompt>` | Asks a person for the consents they haven't given at their current version. |
+| `<AccessDenied>` | What a signed-in person sees when a page isn't open to them. |
+| `<AcceptInvitation>` | Where an invited person accepts or declines a workspace invitation. |
+| `<JoinWorkspace>` | What a workspace's invite link opens (`/join#<token>`). |
+| `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
+| `<ProfileSettings>` | The account's profile, where a person changes their name, email address, language and email choices. |
+| `<SecuritySettings>` | Everything that guards the account: passkeys, the authenticator app, sessions, sign-in alerts and signing out. |
+| `<ReauthenticateDialog>` | The "Confirm it's you" dialog, which opens when the server refuses an action with `reauthentication_required`. |
+| `<AuditLog>` | The activity trail as a list, one page at a time. |
+| `<AccountData>` | The account's data rights: download everything the app keeps about it, or delete it. |
+| `<AdminUsers>` | Every account of the app, for its administrators. |
+| `<AdminWorkspaces>` | Every workspace of the app, read-only, for its administrators. |
 
 ## Server
 
@@ -79,12 +82,9 @@ Nitro auto-imports, in server code: `backendAuth`.
 
 | Export | What it is |
 |---|---|
-| `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
-| `IMPERSONATION_TTL` | How long a session an administrator opens by impersonating an account lasts, in milliseconds: thirty minutes, the longest the package allows. |
-| `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/auth.config`
 
@@ -97,18 +97,12 @@ Types: `AuthConfigOptions`.
 
 ### `nuxt-backend/access`
 
-| Export | What it is |
-|---|---|
-| `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
-| `MAX_MAINTENANCE_MESSAGE` | The longest maintenance message, in characters. |
-
-Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `PausableService`, `AccessOptions`.
+Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`, `PausableService`, `AccessOptions`.
 
 ### `nuxt-backend/events`
 
 | Export | What it is |
 |---|---|
-| `BACKEND_EVENTS` | The package's event kinds, by type. |
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
 
@@ -129,7 +123,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ admitted, skipped: [{ email, reason }], expiresAt }`: `reason` is `malformed`, `reserved` or `account`, and `expiresAt` epoch ms.
+`--json`: the envelope, whose `data` is `{ admitted, skipped: [{ email, reason }], expiresAt }`. `reason` is `malformed`, `reserved` or `account`. `expiresAt` is in epoch milliseconds.
 
 ## Doctor findings
 
@@ -163,16 +157,16 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 |---|---|---|---|---|
 | `AUTH_SECRET` | auth | deployment | required | a deploy fails: it signs sessions and encrypts the keys the session tokens are signed with |
 | `SITE_URL` | auth | deployment | required | a deploy fails: auth trusts it as the app origin, and every emailed link names it |
-| `PROTECTION_PROOF_SECRET` | protection | both | optional | the auth routes that send a code take no proof of a bot check: on Vercel, BotID still refuses the bots that come through the app, but not the ones that call the deployment's own URL |
+| `PROTECTION_PROOF_SECRET` | protection | both | optional | the auth routes that send a code take no proof of a bot check. On Vercel, BotID still refuses the bots that come through the app, but not the ones that call the deployment's own URL |
 | `PROTECTION_CHALLENGE_SECRET_KEY` | protection | deployment | optional | the deployment verifies no challenge answer, so off Vercel nothing checks for bots |
 | `NUXT_PUBLIC_BACKEND_SITE_URL` | data | app | optional | the HTTP routes' origin is the .convex.site twin of the deployment's URL |
 | `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` | protection | app | optional | no challenge widget renders, so the deployment's PROTECTION_CHALLENGE_SECRET_KEY refuses every code request that carries no proof |
 
 ## Packaged functions
 
-The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
+The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line. The core skill, `nuxt-backend`, has in its `references/backend.md` what each public one takes and answers, and the methods of `backend`.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
 - admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`

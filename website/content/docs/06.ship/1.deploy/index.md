@@ -32,7 +32,7 @@ The command asks for what it needs. It doesn't show a key as you enter it, keeps
 2. **Values.** Sets `BACKEND_ENVIRONMENT=production`, your address as `SITE_URL`, and the keys you gave. It makes production's own secrets, and never copies them from `.env.local`.
 3. **Backend.** Pushes `backend/` to production.
 4. **Billing.** Creates your [catalog](/docs/build/billing/catalog) and the webhook at the provider. If this writes new ids to `backend/billing.generated.ts`, commit that file.
-5. **Data.** Runs the package's data migrations.
+5. **Usage warnings.** Has Convex email your team on a day with [unusually high usage](/docs/operate/monitoring#convex-usage), before it becomes a bill.
 6. **Email.** Registers Resend's webhook, and creates your [topics](/docs/build/email/preferences).
 7. **The app's values.** On Vercel, it writes them into your project. On another host, it prints what to set.
 8. **Check.** Runs [`doctor --prod`](/docs/reference/cli#doctor) and says what is left to fix.
@@ -71,7 +71,7 @@ Set this as the build command on your host. The starter's `vercel.json` has it a
 npx nuxt-backend deploy --build
 ```
 
-Each build pushes the backend first, then builds the app against it, then runs the package's data migrations. It needs one value on the host: `CONVEX_DEPLOY_KEY`, with a **production deploy key** from your production deployment's settings in the Convex dashboard.
+Each build pushes the backend first, then builds the app against it, then sets the [usage warnings](/docs/operate/monitoring#convex-usage). It needs one value on the host: `CONVEX_DEPLOY_KEY`, with a **production deploy key** from your production deployment's settings in the Convex dashboard.
 
 | Host | Where the build command is | Where the values are |
 |---|---|---|
@@ -79,10 +79,12 @@ Each build pushes the backend first, then builds the app against it, then runs t
 | Netlify | **Site configuration**, **Build and deploy** | **Site configuration**, **Environment variables** |
 | Cloudflare | The project's build settings | **Variables and Secrets** |
 
+Commit `backend/_generated/` with the rest of your code: the app imports its API from that folder, and a host builds from what you commit.
+
 On a first build, the command fills in `AUTH_SECRET` and `SITE_URL` if production has none. Off Vercel, put `SITE_URL` in the host's values, because only Vercel tells the build its address. The command leaves `BACKEND_ENVIRONMENT` alone: until you set it, every provider stays in its test mode.
 
 ::note
-Convex's own command works too. It doesn't set `AUTH_SECRET` and `SITE_URL`, or run the migrations, so run `npx nuxt-backend upgrade --prod --yes` after you update the package:
+Convex's own command works too. It doesn't set `AUTH_SECRET` and `SITE_URL`, so set them in production first:
 
 ```bash
 npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL
@@ -128,7 +130,7 @@ Set the [build command](#the-build-command) on your host, and deploy.
 ### Switch the providers over
 
 - **Billing:** `npx nuxt-backend billing sync --prod --yes` creates the live products and the webhook. Commit `backend/billing.generated.ts` and deploy again ([Go live](/docs/build/billing/setup#go-live)).
-- **Email:** verify your domain at Resend, set `EMAIL_FROM`, and run `npx nuxt-backend email sync --prod --yes` ([Go to production](/docs/build/email/resend#go-to-production)).
+- **Email:** set `EMAIL_FROM` and run `npx nuxt-backend email sync --prod --yes`. Open the link it prints to verify your domain ([Go to production](/docs/build/email/resend#go-to-production)).
 - **The rest, if you use it:** [bot protection](/docs/build/auth/sign-in/bots), the [AI gateway](/docs/build/ai/models/gateway#go-to-production) and [error reports](/docs/operate/monitoring#set-up-sentry).
 
 ### Make the first administrator
@@ -236,7 +238,7 @@ Set `CONVEX_SELF_HOSTED_URL` where the Convex CLI and your app can read it, and 
 
 - **Say which backend is for development.** Run `npx convex env set BACKEND_ENVIRONMENT development` on it. Without that, a command that writes needs `--prod --yes`, as on production.
 - **AI.** Convex's own gateway isn't there. Set `AI_GATEWAY_API_KEY` to a key of Vercel's ([AI gateway](/docs/build/ai/models/gateway)).
-- **Backups.** Use the Convex CLI's export and import ([Back up and restore](/docs/operate/runbooks#back-up-restore-and-roll-back)).
+- **Backups.** `npx nuxt-backend backup init` sets up a weekly one here too, with your admin key in place of a deploy key ([Back up every week](/docs/operate/runbooks#back-up-every-week)).
 - **Error reports.** Actions still report to `MONITORING_DSN`. Queries and mutations don't, because that is a setting of Convex's dashboard ([Monitoring](/docs/operate/monitoring#what-gets-reported)).
 - **A proxy in front.** It must add the address that connected to it to `x-forwarded-for`, or write that header anew. A proxy that passes the header on as it came lets a visitor claim any address, and so get around the [rate limits per address](/docs/ship/security/rate-limits#the-visitors-address).
 

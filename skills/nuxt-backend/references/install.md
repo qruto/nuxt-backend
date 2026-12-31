@@ -74,6 +74,12 @@ functions folder), `convex.json` when that folder is not `convex/`, `.env.exampl
 `app/app.vue` so the module's pages render, and writes `app/pages/index.vue` when no page answers
 `/` and the app extends no layer. It never replaces a file that exists.
 
+When the user has said what the app sells, name it: `npx nuxt-backend init --catalog subscription`,
+`--catalog ai-credits` or `--catalog team` also writes first plans to `billing.catalog.ts` and turns
+billing on in `backend.ts`. Leave the flag out when they haven't:
+`npx nuxt-backend add billing --catalog <name>` does the same later. Tell them that the names, prices
+and limits in it are examples, for them to decide.
+
 Check what `init` printed:
 
 - `nuxt.config.ts` lists `'nuxt-backend'` in `modules`.
@@ -83,8 +89,8 @@ Check what `init` printed:
   directly, which starts Convex and Nuxt but not the rest of that script; ask the user before
   starting anything else it runs.
 - When it says it added `convex` to the dependencies, run the install once more.
-- When it says `CLAUDE.md does not mention AGENTS.md`, tell the user; don't edit `CLAUDE.md`
-  yourself.
+- When it says that Claude Code reads `CLAUDE.md` instead of `AGENTS.md`, tell the user; don't
+  edit `CLAUDE.md` yourself.
 - When it says agent skills belong to another version, run the command it names:
   `npx nuxt-backend init --agents`, or, for skills the skills CLI manages (this guide's own skill
   among them, when you installed it here), the `npx skills add ./node_modules/nuxt-backend/skills`
@@ -108,9 +114,6 @@ pnpm notes:
 - pnpm 11 and later stop an install on dependency build scripts they have not been told about. Show the user
   the list and let them choose: approve or deny with `pnpm approve-builds`, or in `allowBuilds` in
   `pnpm-workspace.yaml`. `esbuild` works without its script. Don't turn off `strictDepBuilds`.
-- pnpm's default layout hides the Convex components nuxt-backend brings, and Convex needs to
-  resolve them: add `publicHoistPattern: ['@convex-dev/*']` to `pnpm-workspace.yaml`, then install
-  again. (Apps made from the starter carry both settings in `.pnpmfile.mjs`.)
 - pnpm 12 lists nuxt-backend under "Agent skills awaiting approval" until its skills are approved
   or denied. `init` already installed those skills in `.agents/skills`, and approving links a
   second copy of each, so under pnpm 12.11 or later `init` denies them in `pnpm-workspace.yaml`

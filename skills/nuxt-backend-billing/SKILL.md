@@ -20,6 +20,10 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
   Pay with the test card. Without a token, billing reads as `missing` and nothing is sold.
 - `BILLING_PROVIDER` is `polar` (the default), `stripe`, `dodo` or `creem`. The same code runs on each. What one
   can't do is refused as `unavailable`, reason `provider_unsupported`; in a page, ask `useBilling().capabilities`.
+- `npx nuxt-backend add billing --catalog <name>` writes that key and a first catalog. The name is what the app sells:
+  `subscription` (projects per plan, a trial), `ai-credits` (free credits, a plan with more, a pack) or `team` (one price
+  per workspace, members free). Its names, prices and limits are examples: change them before the first `billing sync`.
+  `init` takes the same flag. An app that has a catalog keeps it.
 
 ## The catalog
 
@@ -41,6 +45,7 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 ## Pricing, checkout and the portal
 
 - `/pricing` and `<PricingTable>` read live prices. Never hard-code a price or a number of credits: read `usePricing()`.
+  A card also lists the plan's `description`, limits and features from the catalog: don't repeat them in app config.
 - A table of your own is `usePricingTable()` from `#backend/headless`, which checks out by the same rules.
 - Buy by catalog key: `checkout({ plan: 'studio', interval: 'year' })`, `checkout({ pack: 'credits500' })`,
   `topUp('credits500')`. Links that do it: `<BillingCheckoutLink plan="studio">` and `<BillingPortalLink>`.
@@ -106,7 +111,7 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 - [Gate features and limits by plan](https://nuxt-backend.dev/docs/build/billing/subscriptions/feature-gating): Keep a feature for the people who pay for it: check it in the function that does the work, hide it in the page, and show which plan has it. Limit how many projects or stories each plan allows. Reach for `useFeatures()`.
 - [Show orders, invoices and usage](https://nuxt-backend.dev/docs/build/billing/subscriptions/orders): List what a workspace paid, open an invoice, show where its credits went, and refund an order. Reach for `useOrders()`.
 - [Manage subscriptions](https://nuxt-backend.dev/docs/build/billing/subscriptions): People see and change their plan on /settings: upgrade, switch to yearly, cancel, pause. Use the ready-made section, or build your own page with useBilling. Reach for `useBilling()`.
-- [Sell and spend credits](https://nuxt-backend.dev/docs/build/billing/credits): Charge for what people use: give credits with a plan, sell more in packs, show the balance, spend them in your functions only when the work succeeds, and offer the right pack when someone runs out. Reach for `useCredits()`.
+- [Sell and spend credits](https://nuxt-backend.dev/docs/build/billing/credits): Charge for what people use: give credits with a plan, sell more in packs and show the balance. Spend them in your functions only when the work succeeds, and offer the right pack when someone runs out. Reach for `useCredits()`.
 - [React to billing events](https://nuxt-backend.dev/docs/build/billing/events): Run your own code when someone pays, changes their plan or gets a refund, and see who emails your customers about it. Reach for `nuxt-backend/billing`.
 - [Polar](https://nuxt-backend.dev/docs/build/billing/providers/polar): Set up Polar, the default billing provider: the free sandbox, the access token, the webhook, the settings to check, and the move to production.
 - [Stripe](https://nuxt-backend.dev/docs/build/billing/providers/stripe): Sell through Stripe Managed Payments, where Stripe handles the sales tax: the account, the keys, the webhook, and what works differently.

@@ -73,10 +73,10 @@ export interface UseEmailPreferencesReturn {
 }
 
 /**
- * The email topics the signed-in person receives and their notification
- * channels, kind by kind, live, and the actions that change them: the same
- * choices as the profile's Email section, the unsubscribe page and the
- * provider's own page, which all stay in step.
+ * The signed-in person's email topics and notification channels, live, with
+ * the actions that change them. The channels are set kind by kind. They are
+ * the same choices as the profile's Email section, the unsubscribe page and
+ * the provider's own page, which all stay in step.
  *
  * @example
  * ```vue

@@ -68,15 +68,15 @@ export interface UseOrdersReturn {
 }
 
 /**
- * The signed-in customer's billing history — past charges from the records the
- * backend keeps of every paid order, plus the per-order invoice link. No
- * provider is asked for the list.
+ * The signed-in customer's past charges, each with a link to its invoice.
+ * They are read from the records the backend keeps of every paid order, so
+ * no provider is asked for the list.
  *
- * Degrades all the way down: signed-out visitors and backends that have not
- * deployed `listOrders` get an empty list rather than an error, and a failed
- * load lands in `error` instead of rejecting (this is usually rendered by a
- * permanently mounted panel). Loads happen in the browser only. `invoice` is
- * an action: it rejects on failure and mirrors it into `error`.
+ * Signed-out visitors and backends that have not deployed `listOrders` get
+ * an empty list instead of an error. A failed load shows in `error` instead
+ * of rejecting, because a permanently mounted panel usually renders this.
+ * Loads happen in the browser only. `invoice` is an action: it rejects on
+ * failure and mirrors it into `error`.
  *
  * @example
  * ```vue

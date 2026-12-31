@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readdirSync, readlinkSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { AGENT_HINT, agentsSection } from '../../src/agents'
+import { PRIVATE_KEY_NAME } from '../../src/cli/backup/keys'
 import { loadCommandTree } from '../../src/cli/contract'
 import { main } from '../../src/cli/main'
 import { BACKEND_ENV } from '../../src/convex/core/env-registry'
@@ -29,11 +30,10 @@ const version = (JSON.parse(read('package.json')) as { version: string }).versio
 
 /**
  * What a text states as fact. The wrong-name list names what does not exist
- * on purpose, and upgrade.md what used to: both leave it, and
- * agent-guidance.test.ts holds them to the manifest instead.
+ * on purpose, so it is left out, and agent-guidance.test.ts holds it to
+ * the manifest instead.
  */
 function stated(file: string, text: string): string {
-  if (file === `${SKILLS_DIR}/nuxt-backend-upgrade/references/upgrade.md`) return ''
   return text.replace(/<!-- generated:wrong-names -->[\s\S]*?<!-- \/generated:wrong-names -->/, '')
 }
 
@@ -137,11 +137,12 @@ describe('the agent guidance', () => {
   it.each(texts)('%s names only env vars the package or the Convex CLI knows', (_, text) => {
     // The package's names (src/convex/core/env-registry.ts) and the platform's own,
     // the deploy key a host's build hands `convex deploy` and the names
-    // Sentry's Vercel integration sets among them. A
+    // Sentry's Vercel integration sets among them, and the key and the GitHub
+    // secret of a backup, which neither the app nor the deployment reads. A
     // constant an import path exports (`BACKEND_ERRORS`) is no env var.
     const surface = JSON.parse(read(`${SKILLS_DIR}/${CORE_SKILL.name}/references/surface.json`)) as { entrypoints: Record<string, { values: string[] }> }
     const constants = Object.values(surface.entrypoints).flatMap(entry => entry.values)
-    const known = new Set<string>([...Object.keys(BACKEND_ENV), 'CONVEX_DEPLOYMENT', 'CONVEX_SITE_URL', 'CONVEX_SELF_HOSTED_URL', 'CONVEX_DEPLOY_KEY', 'NUXT_PUBLIC_BACKEND_SITE_URL', ...MONITORING_PLATFORM_ENV, ...constants])
+    const known = new Set<string>([...Object.keys(BACKEND_ENV), 'CONVEX_DEPLOYMENT', 'CONVEX_SITE_URL', 'CONVEX_SELF_HOSTED_URL', 'CONVEX_DEPLOY_KEY', 'NUXT_PUBLIC_BACKEND_SITE_URL', ...MONITORING_PLATFORM_ENV, PRIVATE_KEY_NAME, 'BACKUP_DEPLOY_KEY', ...constants])
     for (const [, name] of text.matchAll(/`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?:=[^`]*)?`/g)) expect(known, name).toContain(name)
   })
 
@@ -186,9 +187,10 @@ describe('the nuxt-backend skills', () => {
   // Names shaped like this package's API or the base module's. The plain Vue
   // and Nuxt names an agent also writes (`useState`, `<NuxtPage>`) don't
   // match; a plausible-sounding invention (`useWorkspace`, `<PlanPicker>`)
-  // does, and fails unless it exists.
+  // does, and fails unless it exists. A type argument (`Promise<BillingEntity>`)
+  // is no tag: a word stands right before its `<`.
   const API_NAME = /\buse(?:Auth\w*|LoginFlow|Organization\w*|Workspace\w*|Member\w*|Invitation\w*|Billing\w*|Feature\w*|Credit\w*|Order\w*|Usage\w*|Gift\w*|Passkey\w*|Session\w*|Backend\w*|Email\w*|Sandbox\w*|Workflow\w*|Ai\w*|Search\w*|Aggregate|Count|Admin\w*|Presence\w*|Connection\w*|Convex\w*|Query\w*|Queries|Mutation|Action|Upload\w*|PaginatedQuery\w*|AsyncQuery|AsyncPaginatedQuery|Preloaded\w*|StorageUrl|BetterAuth)\b/g
-  const API_TAG = /<((?:Auth|Pricing|Billing|Credit|Organization|Role|Workspace|Gift|Passkey|Session|Account|Usage|Plan|Feature|Convex|Checkout|Invitation|Profile|Security|Sandbox|Member|Admin)\w*)\b/g
+  const API_TAG = /\B<((?:Auth|Pricing|Billing|Credit|Organization|Role|Workspace|Gift|Passkey|Session|Account|Usage|Plan|Feature|Convex|Checkout|Invitation|Profile|Security|Sandbox|Member|Admin)\w*)\b/g
   const registered = new Set([
     // This module: addImports / addComponent entries and server import aliases.
     ...[...readModuleSources().matchAll(/\b(?:name|as): '(\w+)'/g)].map(m => m[1]!),
@@ -213,15 +215,6 @@ describe('the nuxt-backend skills', () => {
   it.each([...new Set(named.map(n => n.name))])('`%s` is real', (name) => {
     const where = named.filter(n => n.name === name).map(n => n.file).join(', ')
     expect(registered.has(name) || exported.has(name), `${where} names \`${name}\`, which neither this module nor nuxt-convex-module auto-imports or exports`).toBe(true)
-  })
-
-  // The Upgrade page lists its sections newest first, and a later change can
-  // build on an earlier one (a name renamed twice): applied newest first, the
-  // later rename finds nothing to change and the earlier one stops short.
-  it('has the upgrade skill apply the Upgrade page oldest first', () => {
-    const upgrade = read(`${SKILLS_DIR}/nuxt-backend-upgrade/SKILL.md`)
-    expect(upgrade).toContain('oldest first')
-    expect(upgrade).not.toMatch(/(?:work through|apply)[^.]*newest first/i)
   })
 
   it('links the docs site it is published on', () => {

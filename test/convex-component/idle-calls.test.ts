@@ -61,6 +61,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'ai.dropText': { idle: 'never', ends: 'when no piece of a removed stream\'s text is left' },
   'storage.removeMoreFiles': { idle: 'never', ends: 'when every file a removal names was looked at' },
   'storage.removeMoreCopies': { idle: 'never', ends: 'when no copy of a removed file is left' },
+  'subscriptions.checkRefund': { idle: 'never', ends: 'when a withdrawal\'s refund has arrived, or fifteen days after the withdrawal' },
   'ai/reports/index.ts closeReportsRef': { idle: 'never', ends: 'when no report the decision covers is open' },
   'email/sequences.ts sweepReference': { idle: 'never', ends: 'a day after nobody is in the email sequence any more: once a day until then' },
   'core/retention.ts next': { idle: 'never', ends: 'when no row is past the rule' },
@@ -75,6 +76,8 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'lifecycle.sendEvent': { idle: 'never', ends: 'after its attempts' },
   'preferences.removeContact': { idle: 'never', ends: 'after its attempts' },
   'preferences.writeContact': { idle: 'never', ends: 'after its attempts' },
+  'bucket.check': { idle: 'never', ends: 'when a large upload is checked, or after its attempts' },
+  'bucket.remove': { idle: 'never', ends: 'when the bucket deleted a file, or after its attempts' },
   'auth/account/index.ts eraseByName': { idle: 'never', ends: 'when the account is erased, or after its attempts' },
   'email/notifications/index.ts self': { idle: 'never', ends: 'when a push is delivered, or after its attempts' },
   'ai/jobs/run.ts RUN_QUEUE': { idle: 'never', ends: 'a claim at sign-up: after its attempts; a job\'s end: once, with a hook that hears of it' },
@@ -92,12 +95,11 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'ai/knowledge.ts embedRef': { idle: 'never', ends: 'once, for a document' },
   'ai/metering.ts cache.release': { idle: 'never', ends: 'once, for a reply or a document' },
   'auth/entities.ts makeFunctionReference<\'action\'>(START_FREE_PLAN_FUNCTION)': { idle: 'never', ends: 'once, for a billing entity created' },
-  'billing/free-plan.ts fn': { idle: 'never', ends: 'once, for an entity' },
-  'billing/free-plan.ts welcomeReference': { idle: 'never', ends: 'once, for an entity, and once to check' },
   'billing/gifts.ts sweepReference': { idle: 'never', ends: 'once, on a gift\'s date' },
   'components/backend/account.ts row.remove': { idle: 'never', ends: 'once, for a thread or a document erased' },
   'components/backend/account.ts row.removeNamespace': { idle: 'never', ends: 'once, for a workspace\'s knowledge erased' },
   'components/backend/ai.ts older.remove': { idle: 'never', ends: 'once, for a document replaced' },
+  'components/backend/planStarts.ts start': { idle: 'never', ends: 'once, for an entity\'s free plan, its welcome credits or a workspace\'s change of owner' },
   'components/backend/trail.ts forward': { idle: 'never', ends: 'once, for an event' },
   'components/backend/email.ts job': { idle: 'never', ends: 'once, for a cleanup asked for' },
   'components/backend/gifts.ts row.wake': { idle: 'never', ends: 'once, by the hourly sweep that found a task due' },
@@ -306,8 +308,8 @@ describe('what runs by itself', () => {
     expect(components.length).toBeGreaterThan(6)
     const withCrons = (dirs: string[]) => dirs.filter(dir => existsSync(join(dir, 'crons.js'))).map(dir => relative(join(root, 'node_modules'), dir))
     expect(withCrons(components)).toEqual([])
-    // One that has a cron, which the check would name: an app mounts it only where it imports it.
-    expect(withCrons([join(root, 'node_modules/@convex-dev/action-cache/dist/component')])).toHaveLength(1)
+    // The package's own has one, which the check names.
+    expect(withCrons([join(root, 'dist/convex/components/backend')])).toHaveLength(1)
   })
 
   test(`comes to at most ${BUDGET} function calls a month on an idle app`, () => {
