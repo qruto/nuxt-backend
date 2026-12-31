@@ -93,6 +93,13 @@ export interface UsePricingReturn {
    */
   activePromotion: ComputedRef<PricedPromotion | undefined>
   /**
+   * What the catalog's quotas count, in catalog order: the names of the
+   * limits in a plan's `quotas`. Empty until the pricing loads.
+   *
+   * @experimental
+   */
+  quotas: ComputedRef<NonNullable<Pricing['quotas']>>
+  /**
    * The plan the address asks for (`?plan=<key>`, as `<UpgradePrompt>`
    * links to it), when the pricing has a plan by that key: the card to mark
    * and bring into view. `undefined` without one.
@@ -226,6 +233,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
       intervals: computed(() => []),
       currency: computed(() => undefined),
       currencies: computed(() => []),
+      quotas: computed(() => []),
       promotion: computed(() => undefined),
       activePromotion: computed(() => undefined),
       requested: computed(() => undefined),
@@ -273,6 +281,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
     packs,
     currency: computed(() => pricing.value?.currency),
     currencies: computed(() => pricing.value?.currencies ?? []),
+    quotas: computed(() => pricing.value?.quotas ?? []),
     promotion,
     activePromotion,
     requested: computed(() => {

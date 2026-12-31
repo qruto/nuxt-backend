@@ -255,15 +255,15 @@ export function createBillingFunctions(
       // catalog included — and a client asking for "the balance" (no meter
       // name) takes the first. Ordering here means that is always a meter
       // this app declares, whatever order the provider lists them in.
-      // And the unit the catalog names, which the packaged labels say.
-      const meters = (resolved.row?.meters ?? []).map((meter) => {
-        const name = meterNameById.get(meter.meterId)
-        const unit = name === undefined ? undefined : creditMeters[name]?.unit
-        return { ...meter, name, ...(unit ? { unit } : {}) }
+      // And the unit the catalog names, which the packaged labels say. A
+      // declared meter nothing was credited on yet reads 0: no meter at all
+      // means the app sells no credits, and its pages then show none.
+      const held = resolved.row?.meters ?? []
+      const declared = [...meterNameById].map(([meterId, name]) => {
+        const unit = creditMeters[name]?.unit
+        return { ...(held.find(meter => meter.meterId === meterId) ?? { meterId, balance: 0, creditedUnits: 0, consumedUnits: 0 }), name, ...(unit ? { unit } : {}) }
       })
-      return {
-        meters: [...meters.filter(meter => meter.name !== undefined), ...meters.filter(meter => meter.name === undefined)],
-      }
+      return { meters: [...declared, ...held.filter(meter => !meterNameById.has(meter.meterId))] }
     },
   })
 

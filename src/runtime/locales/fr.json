@@ -268,6 +268,8 @@
         "year": "{count} {unit} / an"
       },
       "welcome": "{count} {unit} pour commencer",
+      "limit": "{quota} : {limit}",
+      "unlimited": "{quota} : sans limite",
       "retired": "Plus proposé",
       "packCredits": "{count} {unit}",
       "perCredit": "{price} par {unit}",
@@ -310,6 +312,7 @@
       "uncanceling": "Conservation du forfait…",
       "openingPortal": "Ouverture du portail…",
       "managed": "Le propriétaire et les administrateurs de votre espace de travail gèrent son forfait et achètent ses {unit}.",
+      "managedPlan": "Le propriétaire et les administrateurs de votre espace de travail gèrent son forfait.",
       "finishingPurchase": "Finalisation de votre achat…",
       "paymentFailed": "Votre paiement n’a pas abouti. Rien n’a été débité, et vous pouvez réessayer.",
       "formerPlan": "Votre ancien forfait",

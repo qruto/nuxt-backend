@@ -78,7 +78,10 @@ const billing = {
 const creditBalance = ref<number | undefined>(42)
 const creditsLoading = ref(false)
 const creditUnit = ref<MeterUnit | undefined>()
+// Whether the catalog sells credits.
+const creditMeter = ref(true)
 const credits = {
+  hasMeter: computed(() => creditMeter.value),
   balance: computed(() => creditBalance.value),
   credited: computed(() => (creditsLoading.value ? undefined : 50)),
   consumed: computed(() => (creditsLoading.value ? undefined : 8)),
@@ -141,6 +144,7 @@ const pricing = {
   packs: computed(() => pricingPacks.value),
   currency: computed(() => pricingCurrency.value),
   currencies: computed(() => pricingCurrencies.value),
+  quotas: computed(() => []),
   promotion: computed(() => pricingPromotion.value),
   // The promotion while it runs, by the clock of the render, as usePricing reads the server's.
   activePromotion: computed(() => {
@@ -416,6 +420,7 @@ beforeEach(() => {
   canManage.value = true
   user.value = { name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: false }
   creditBalance.value = 42
+  creditMeter.value = true
   ordersError.value = null
   ordersHasMore.value = true
   ordersHasPrevious.value = false
@@ -610,6 +615,14 @@ describe('PricingTable', () => {
     expect(action.exists()).toBe(true)
     expect(action.attributes('href')).toContain('/login')
     expect(billing.checkout).not.toHaveBeenCalled()
+  })
+
+  it('tells a member who buys here, naming credits only where some are sold', () => {
+    canManage.value = false
+    const told = () => mount(PricingTable).find('[data-pricing="managed"]').text()
+    expect(told()).toBe('Your workspace\'s owner and admins manage its plan and buy its credits.')
+    pricingPacks.value = []
+    expect(told()).toBe('Your workspace\'s owner and admins manage its plan.')
   })
 
   it('slot overrides receive the full context', () => {
@@ -1214,6 +1227,14 @@ describe('CreditsLowBanner: the pack that covers the shortfall', () => {
     authenticated.value = true
     await nextTick()
     expect(wrapper.find('[data-credits="banner"]').exists()).toBe(true)
+  })
+
+  it('nudges no one in an app that sells no credits, whose balance is 0 for good', () => {
+    pricingReads.length = 0
+    creditBalance.value = 0
+    creditMeter.value = false
+    expect(mount(CreditsLowBanner).find('[data-credits="banner"]').exists()).toBe(false)
+    expect(toValue(pricingReads.at(-1)!.enabled)).toBe(false)
   })
 
   it('shows while the balance is short of the need, even above the threshold', () => {

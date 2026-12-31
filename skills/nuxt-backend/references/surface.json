@@ -919,6 +919,7 @@
     "init": [
       "--cwd",
       "--force",
+      "--catalog",
       "--agents",
       "--no-agents",
       "--dry-run",
@@ -927,6 +928,7 @@
     "add": [
       "--cwd",
       "<capability>",
+      "--catalog",
       "--provider",
       "--from",
       "--dry-run",

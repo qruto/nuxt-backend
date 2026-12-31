@@ -483,6 +483,17 @@ describe('getCredits', () => {
     expect(result.meters[1]!.name).toBeUndefined()
     expect(result.meters[1]).not.toHaveProperty('unit')
   })
+
+  // How the packaged pages tell a customer at zero from an app with no credits.
+  it('answers a declared meter nothing was credited on at 0, and none where the catalog declares none', async () => {
+    const ctx = {
+      auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'a@b.com', sessionId: 's1' }) },
+      runQuery: vi.fn(componentReads({}, authTables({}))),
+    }
+    const read = (fields: object) => handlerOf(setupBilling(components, { ...(config as object), ...fields, billTo: 'user' } as never).api.getCredits)(ctx, {})
+    expect(await read({ credits: { credits: { meterId: 'm_credits' } } })).toEqual({ meters: [{ meterId: 'm_credits', name: 'credits', balance: 0, creditedUnits: 0, consumedUnits: 0 }] })
+    expect(await read({ catalog: { plans: { pro: { name: 'Pro', prices: { month: 1200 } } } } })).toEqual({ meters: [] })
+  })
 })
 
 describe('resyncEntitlements', () => {

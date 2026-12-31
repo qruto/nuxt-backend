@@ -31,7 +31,7 @@ const { CATALOG, RETIRED } = vi.hoisted(() => {
   const CATALOG: Catalog = {
     meters: { credits: { eventName: 'credits', property: 'amount' } },
     plans: {
-      pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], trial: { interval: 'day', count: 14 } },
+      pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], quotas: { projects: 'unlimited' }, trial: { interval: 'day', count: 14 } },
       legacy: { name: 'Legacy', prices: { month: 1900 } },
     },
     packs: {
@@ -39,6 +39,7 @@ const { CATALOG, RETIRED } = vi.hoisted(() => {
       credits500: { name: '500 credits', price: 4000, credits: { meter: 'credits', units: 500 } },
     },
     features: { priority: { description: 'Priority support' } },
+    quotas: { projects: { description: 'projects' } },
   }
   const RETIRED: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, legacy: { ...CATALOG.plans!.legacy!, retired: true } } }
   return { CATALOG, RETIRED }
@@ -59,6 +60,7 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         retired: ['legacy'],
         packs: ['credits100', 'credits500'],
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
+        quotas: { projects: 'projects' },
       } },
     },
   }
@@ -139,7 +141,7 @@ const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backe
 
 describe('pricing on the fake provider, end to end', () => {
   test('is public, and reads every plan price, trial and credit grant off the live products', async () => {
-    const { plans } = await pricing()
+    const { plans, quotas } = await pricing()
     const pro = plans.find(plan => plan.key === 'pro')!
     expect(pro).toMatchObject({ name: 'Pro', retired: false, features: ['Priority support'] })
     // The keys a feature gate names the plan by: its feature, and each price's credit benefit.
@@ -148,6 +150,9 @@ describe('pricing on the fake provider, end to end', () => {
     expect(pro.prices.month).toMatchObject({ amount: 2900, currency: 'usd', monthly: 2900, trial: { interval: 'day', count: 14 }, credits: { meter: 'credits', units: 500, rollover: false } })
     // A year's worth of credits, once a year, and what twelve months would have cost more.
     expect(pro.prices.year).toMatchObject({ amount: 29000, monthly: 29000 / 12, savings: 16, credits: { units: 6000 } })
+    // The plan's limits by key, and what each key counts, for the page to name them.
+    expect(pro.quotas).toEqual({ projects: 'unlimited' })
+    expect(quotas).toEqual([{ key: 'projects', description: 'projects' }])
     // The retired plan is listed, marked, for its subscribers' card alone.
     expect(plans.find(plan => plan.key === 'legacy')).toMatchObject({ retired: true, prices: { month: { amount: 1900 } } })
   })

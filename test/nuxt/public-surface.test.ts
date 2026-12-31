@@ -593,6 +593,8 @@ const EXPERIMENTAL_MEMBERS: Record<string, string> = {
   'CatalogPlan.gift': 'CatalogPlan.gift',
   'CatalogIds.quotas': 'CatalogIds.quotas',
   'Plan.quotas': 'Plan.quotas',
+  'Pricing.quotas': 'Pricing.quotas',
+  'UsePricingReturn.quotas': 'usePricing().quotas',
   'Plan.gift': 'Plan.gift',
   'BillingDomain.getQuota': 'billing.getQuota',
   'BillingDomain.requireQuota': 'billing.requireQuota',
