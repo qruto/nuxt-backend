@@ -18,6 +18,8 @@ import security from './groups/security.js'
 import account from './groups/account.js'
 import reauthenticate from './groups/reauthenticate.js'
 import invitation from './groups/invitation.js'
+import connect from './groups/connect.js'
+import connectedApps from './groups/connectedApps.js'
 import pricing from './groups/pricing.js'
 import settings from './groups/settings.js'
 import apiKeys from './groups/apiKeys.js'
@@ -80,6 +82,8 @@ export const LABELS = {
   account,
   reauthenticate,
   invitation,
+  connect,
+  connectedApps,
   pricing,
   settings,
   apiKeys,

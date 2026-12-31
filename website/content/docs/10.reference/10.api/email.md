@@ -348,7 +348,7 @@ interface NotificationKind {
   page: NotificationDestination // Where it links
   skipSelf?: true // Nobody hears of what they did themselves
   transactional?: true // News about the account's own safety or money
-  feature?: NotificationFeature // The billing feature that records it
+  feature?: NotificationFeature // The feature that records it
 }
 ```
 

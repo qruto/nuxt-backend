@@ -36,6 +36,7 @@ export type ContractState
     | 'yearly' | 'currencies' | 'promotion' | 'scheduled' | 'soon'
     | 'uploading' | 'claiming' | 'done' | 'sent'
     | 'workspace' | 'teammates' | 'plan' | 'offered'
+    | 'allowed' | 'returned'
 
 /** One component's row. */
 export interface ComponentContract {
@@ -107,6 +108,24 @@ export const COMPONENT_CONTRACT = {
     emits: ['passkey-added', 'passkey-removed', 'two-factor-enabled', 'two-factor-disabled', 'session-revoked', 'sessions-revoked', 'signed-out', 'error'],
     states: ['ready', 'loading', 'pending', 'error'],
     a11y: 'Each row\'s buttons are named after the passkey or the session they act on. The rename field is named and takes focus when the person starts a rename, and Cancel or Escape gives focus back to the row\'s Rename. A busy button keeps focus (`aria-disabled`) and says what it waits for. When the button pressed goes away with its action, focus moves to the outcome or the next button of its section. That happens after a revoked session or a removed passkey, and once no other session is left.\n\nThe loading notes of the passkey and session lists are polite statuses, and their failures are alerts. Setting up an authenticator app moves focus to its code field. Its QR code is an image with a name, beside the same link and key in words. Each sign-in alert is one sentence naming the device and the time, and its sign-out button names the device it signs out.',
+  },
+  ConnectApp: {
+    file: 'auth/components/account/ConnectApp',
+    family: 'connect',
+    labels: 'connect',
+    slots: [],
+    emits: ['allowed', 'declined', 'error'],
+    states: ['loading', 'ready', 'pending', 'allowed', 'declined', 'returned', 'refused', 'error'],
+    a11y: 'The request reads as sentences in the order a person needs them: who asks, whether a site proves the name, the account, the workspace, the permissions, and where the answer goes. A name no site proves says so in words, not in color alone.\n\nThe workspace is a select inside its label. The permissions are checkboxes in a fieldset with a legend, and each is named by what it allows. The answering button keeps focus (`aria-disabled`) and says what it waits for, and the wrapper is `aria-busy`.\n\nOnce answered, focus moves to the outcome, a polite status. A request that is no good, one this app can\'t give and a failure are alerts.',
+  },
+  ConnectedApps: {
+    file: 'auth/components/account/ConnectedApps',
+    family: 'connected-apps',
+    labels: 'connectedApps',
+    slots: [],
+    emits: ['disconnected', 'error'],
+    states: ['loading', 'empty', 'ready', 'pending', 'error'],
+    a11y: 'The address is a named read-only field that selects itself on focus, beside a button that copies it, and a polite status says whether it was copied. Each "Disconnect" is named after the assistant and the workspace it works in, and asks first, in a modal dialog. A busy button keeps focus (`aria-disabled`) and says what it waits for. When the row goes with its button, focus moves to the outcome.\n\nLoading and an empty list are polite statuses, and a failure is an alert.',
   },
   AcceptInvitation: {
     file: 'auth/components/workspaces/AcceptInvitation',

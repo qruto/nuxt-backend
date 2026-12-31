@@ -30,8 +30,20 @@ export interface EndpointDefinition {
    * `feature_required`. Needs the `billing` key of `defineBackend`.
    */
   feature?: string
-  /** Offer it to people's AI assistants as a tool too. */
-  tool?: true
+  /**
+   * Offer it to people's AI assistants as a tool too: `true`, or what an
+   * assistant should know before it uses one that writes. Needs the
+   * `agents` key of `defineBackend`.
+   */
+  tool?: true | ToolHints
+}
+
+/** What an assistant can't tell from a method and a path. It asks its person first when a tool could do harm. */
+export interface ToolHints {
+  /** `false` when all it can do is add something. Default: any endpoint that writes may change or delete what is there. */
+  destructive?: boolean
+  /** `true` when it reaches people or services outside the app: it sends an email, or posts somewhere. Default `false`. */
+  openWorld?: boolean
 }
 
 /** An endpoint as `key.query` and `key.mutation` return it, for `defineApi`. */
@@ -70,7 +82,7 @@ export interface ApiRouteDescription {
   /** Whether it changes something. */
   write: boolean
   feature?: string
-  tool?: true
+  tool?: true | ToolHints
   /** What it takes, path, query and body together. */
   input: JsonSchema
   /** What it answers. */
@@ -85,6 +97,9 @@ const ARG_SEGMENT = /^\{([a-z]\w*)\}$/i
 export const OPENAPI_PATH = '/openapi.json'
 
 const SUMMARY_MAX = 120
+
+/** The longest name of a tool: some models take no longer one. */
+const TOOL_NAME_MAX = 64
 
 /** The kinds of argument a path or a query string can carry: text, and what text reads as. */
 const TEXT_KINDS = ['string', 'id', 'float64', 'boolean', 'literal']
@@ -168,7 +183,33 @@ export function readRoutes(endpoints: ApiEndpoints): ApiRoute[] {
     shapes.set(shapeOf(route), name)
     return route
   })
-  return routes.sort(bySpecificity)
+  routes.sort(bySpecificity)
+  for (const [index, operation] of operationNames(routes).entries()) {
+    const { name, endpoint: { tool } } = routes[index]!
+    if (tool && operation.length > TOOL_NAME_MAX) throw new TypeError(`[nuxt-backend] defineApi: ${JSON.stringify(name)} makes a tool named ${operation}, and a tool's name has at most ${TOOL_NAME_MAX} characters: shorten the path, or leave \`tool\` out.`)
+  }
+  return routes
+}
+
+/** The words of a route as one name: `GET /strips/{id}/pages` is `getStripsByIdPages`. */
+function operationName({ method, path }: Pick<ApiRoute, 'method' | 'path'>): string {
+  const words = path.slice(1).split('/').flatMap(part => part.startsWith('{') ? ['by', part.slice(1, -1)] : part.split(/[._-]/))
+  return method.toLowerCase() + words.filter(Boolean).map(word => word[0]!.toUpperCase() + word.slice(1)).join('')
+}
+
+/**
+ * Each route's name, for the API's description and for an assistant's tools:
+ * a number after the second that reads alike (`/a-b` and `/a/b`), since a
+ * generator makes a function of each.
+ */
+export function operationNames(routes: ReadonlyArray<Pick<ApiRoute, 'method' | 'path'>>): string[] {
+  const taken = new Map<string, number>()
+  return routes.map((route) => {
+    const name = operationName(route)
+    const count = (taken.get(name) ?? 0) + 1
+    taken.set(name, count)
+    return count === 1 ? name : `${name}${count}`
+  })
 }
 
 /** The route a request asks for, and the texts its path gives. */

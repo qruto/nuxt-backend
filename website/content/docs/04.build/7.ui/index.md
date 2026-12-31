@@ -32,7 +32,7 @@ Each page is built from components that you can also place in pages of your own.
 
 ## The pages you have
 
-Each page has a key, which you use to move it or turn it off. `pricing`, `gifts` and `referral` wait for [billing](/docs/build/billing): an app that sells nothing has no such pages.
+Each page has a key, which you use to move it or turn it off. `pricing`, `gifts` and `referral` wait for [billing](/docs/build/billing): an app that sells nothing has no such pages. `connect` and `connectedApps` wait for the `agents` key.
 
 | Key | Address | What people do there | Who can open it |
 |---|---|---|---|
@@ -41,6 +41,8 @@ Each page has a key, which you use to move it or turn it off. `pricing`, `gifts`
 | `profile` | `/profile` | Change their name, picture, email address and language, and choose their emails. | signed in |
 | `security` | `/security` | Manage passkeys and sessions, and [export or delete the account](/docs/build/auth/accounts/data). | signed in |
 | `keepAccount` | `/account/keep` | Keep an account that is about to be deleted, from the link in the email. | everyone with the link |
+| `connectedApps` | `/connected-apps` | See the [AI assistants](/docs/build/auth/accounts/assistants) they connected, and disconnect one. | signed in |
+| `connect` | `/connect` | Allow or refuse an assistant that asks to be connected. | signed in |
 | `settings` | `/settings` | Manage the [workspace](/docs/build/auth/workspaces), its members, plan, credits, invoices and usage. | signed in |
 | `acceptInvitation` | `/accept-invitation` | Accept or decline an invitation to a workspace. | signed in |
 | `join` | `/join` | Join a workspace with its [invite link](/docs/build/auth/workspaces#invite-with-a-link). | everyone with the link |

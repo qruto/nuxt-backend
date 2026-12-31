@@ -35,14 +35,19 @@ describe('the page helpers on a value that is no path', () => {
   })
 })
 
-describe('the pages of an app without billing', () => {
+describe('the pages of an app without a domain', () => {
   it('leave out what billing sells, wherever the option moved it, and keep the rest', () => {
-    const published = publishedBackendPages(pagesOf({ pricing: '/plans', settings: '/account' }, { billing: false }))
-    expect(published).toMatchObject({ pricing: false, gifts: false, referral: false, settings: '/account', login: '/login' })
+    const published = publishedBackendPages(pagesOf({ pricing: '/plans', settings: '/account' }, { billing: false, agents: true }))
+    expect(published).toMatchObject({ pricing: false, gifts: false, referral: false, settings: '/account', login: '/login', connect: '/connect', connectedApps: '/connected-apps' })
+  })
+
+  it('leave out what people\'s AI assistants need, in an app that takes none', () => {
+    const published = publishedBackendPages(pagesOf({ connect: '/allow' }, { billing: true, agents: false }))
+    expect(published).toMatchObject({ connect: false, connectedApps: false, security: '/security' })
   })
 
   it('are all there once the app has billing, but for those it turned off', () => {
-    const published = publishedBackendPages(pagesOf({ pricing: '/plans', gifts: false }, { billing: true }))
+    const published = publishedBackendPages(pagesOf({ pricing: '/plans', gifts: false }, { billing: true, agents: true }))
     expect(published).toMatchObject({ pricing: '/plans', gifts: false, referral: '/r/:code' })
   })
 })

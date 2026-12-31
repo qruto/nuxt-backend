@@ -618,8 +618,8 @@ describe('the generated module and its manifest', () => {
   })
 
   it('give every function that is not in every app the key it needs, and the forwarder carries it', () => {
-    expect(GATES.map(gate => gate.needs)).toEqual(['billing', 'ai', 'referrals', 'presence', 'apiKeys', 'admin.reports', 'access.memberTickets', 'email.contact'])
-    expect([...new Set(rows.map(row => row.needs))].sort()).toEqual(['access.memberTickets', 'admin.reports', 'ai', 'apiKeys', 'billing', 'email.contact', 'presence', 'referrals', undefined])
+    expect(GATES.map(gate => gate.needs)).toEqual(['billing', 'ai', 'referrals', 'presence', 'apiKeys', 'agents', 'admin.reports', 'access.memberTickets', 'email.contact'])
+    expect([...new Set(rows.map(row => row.needs))].sort()).toEqual(['access.memberTickets', 'admin.reports', 'agents', 'ai', 'apiKeys', 'billing', 'email.contact', 'presence', 'referrals', undefined])
     for (const gate of GATES) expect(rows.filter(row => row.needs === gate.needs).length, gate.needs).toBeGreaterThan(0)
     expect(rows.filter(row => row.needs === 'admin.reports').every(row => row.domain === 'admin')).toBe(true)
     const text = read(API_FILE)
@@ -635,8 +635,8 @@ describe('the generated module and its manifest', () => {
     const has = (options: Record<string, unknown>, key: string) => key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], options) !== undefined
     const keys = (options: Record<string, unknown>) => GATES.filter(gate => has(options, gate.needs)).map(gate => gate.needs)
     const { needs, whole } = neededKeys(options => instance('getAuthUser', ...keys(options).map(key => `of.${key}`)))
-    expect([...needs]).toEqual([['of.billing', 'billing'], ['of.ai', 'ai'], ['of.referrals', 'referrals'], ['of.presence', 'presence'], ['of.apiKeys', 'apiKeys'], ['of.admin.reports', 'admin.reports'], ['of.access.memberTickets', 'access.memberTickets'], ['of.email.contact', 'email.contact']])
-    expect([...whole.keys()]).toEqual(['getAuthUser', 'of.billing', 'of.ai', 'of.referrals', 'of.presence', 'of.apiKeys', 'of.admin.reports', 'of.access.memberTickets', 'of.email.contact'])
+    expect([...needs]).toEqual([['of.billing', 'billing'], ['of.ai', 'ai'], ['of.referrals', 'referrals'], ['of.presence', 'presence'], ['of.apiKeys', 'apiKeys'], ['of.agents', 'agents'], ['of.admin.reports', 'admin.reports'], ['of.access.memberTickets', 'access.memberTickets'], ['of.email.contact', 'email.contact']])
+    expect([...whole.keys()]).toEqual(['getAuthUser', 'of.billing', 'of.ai', 'of.referrals', 'of.presence', 'of.apiKeys', 'of.agents', 'of.admin.reports', 'of.access.memberTickets', 'of.email.contact'])
     // One that only two keys together build has no key to name.
     expect(() => neededKeys(options => instance('getAuthUser', ...(has(options, 'ai') && has(options, 'referrals') ? ['getReferredCosts'] : []))))
       .toThrow('[packaged-api] getReferredCosts exists only with several keys of GATES set at once: give it a gate of its own.')

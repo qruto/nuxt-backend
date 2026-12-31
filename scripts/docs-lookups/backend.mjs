@@ -81,7 +81,7 @@ export function componentFunctionsTable() {
 const SCHEMA_DIR = 'src/convex/components/backend/schema'
 
 /** The schema's table groups: the export that holds them, and the module that owns them. The page lists them in this order. */
-const TABLE_GROUPS = { tables: 'adapter', billingTables: 'billing and gifts', aiTables: 'ai', webhookTables: 'webhooks', emailTables: 'email', maintenanceTables: 'maintenance', auditTables: 'audit', flagTables: 'flags', accountTables: 'account', consentTables: 'consents', inboundTables: 'inbound', accessTables: 'access', waitlistTables: 'waitlist', referralTables: 'referrals', storageTables: 'storage', jobTables: 'jobs', notificationTables: 'notifications', preferenceTables: 'preferences', announcementTables: 'announcements', lifecycleTables: 'lifecycle', monitoringTables: 'monitoring', reportTables: 'reports', suppressionTables: 'suppressions', deviceTables: 'devices', apiKeyTables: 'apiKeys', funnelTables: 'funnel' }
+const TABLE_GROUPS = { tables: 'adapter', billingTables: 'billing and gifts', aiTables: 'ai', webhookTables: 'webhooks', emailTables: 'email', maintenanceTables: 'maintenance', auditTables: 'audit', flagTables: 'flags', accountTables: 'account', consentTables: 'consents', inboundTables: 'inbound', accessTables: 'access', agentTables: 'agents', waitlistTables: 'waitlist', referralTables: 'referrals', storageTables: 'storage', jobTables: 'jobs', notificationTables: 'notifications', preferenceTables: 'preferences', announcementTables: 'announcements', lifecycleTables: 'lifecycle', monitoringTables: 'monitoring', reportTables: 'reports', suppressionTables: 'suppressions', deviceTables: 'devices', apiKeyTables: 'apiKeys', funnelTables: 'funnel' }
 
 /**
  * The module a schema declaration's tables belong to, or `undefined` for a
@@ -126,6 +126,13 @@ export const DEPLOYMENT_ROUTES = {
   ai: ['POST, OPTIONS', 'The browser, through `useAiStream`', 'A session token; spends credits through the metered stream it starts'],
 }
 
+/** What a person's AI assistant calls, on the app's own address: methods, what it is for, and what guards it. */
+const AGENT_ROUTES = [
+  ['/mcp', 'POST', 'The endpoint of people\'s [AI assistants](/docs/build/auth/accounts/assistants), over the Model Context Protocol', 'A connection\'s access token, with the person\'s workspace and permissions read on each call'],
+  ['/oauth/*', 'POST', 'An assistant\'s sign-in: `register` names it, `token` gives and renews its tokens, `revoke` ends them', 'A code or token of its own, and for a code the PKCE verifier only the assistant that asked has; registering keeps nothing'],
+  ['/.well-known/*', 'GET', 'The documents an assistant finds its way by: `oauth-protected-resource` and `oauth-authorization-server`', 'Public: they say where to sign in, and name the app\'s permissions'],
+]
+
 /** The deployment's routes: the auth routes, one row per key of `routes` (`BackendRoutes`), then the fixed ones. */
 export function deploymentRoutesTable() {
   const options = interfaceFields(SERVER, 'BackendRoutes')
@@ -141,6 +148,7 @@ export function deploymentRoutesTable() {
     [code(UNSUBSCRIBE_ROUTE), 'GET, POST', 'A mail client\'s one-click unsubscribe (RFC 8058), from the `List-Unsubscribe` header of every email sent under a topic', 'A token signed under `AUTH_SECRET`: `GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once; mounted with the email events route', 'fixed'],
     [code('/api/v1/*'), 'GET, POST, PUT, PATCH, DELETE', 'A program with an API key, through the app\'s own `/api/v1/**`', 'The key, its permission and its limits; `/api/v1/openapi.json` is public unless `apiKeys.openapi` says otherwise; mounted with the `apiKeys` key', 'fixed'],
     [code('/storage/<id>'), 'GET', 'Whoever holds a URL `storage.signedUrl` minted', 'A signature under the app\'s secret that expires (an hour by default, seven days at most); mounted with the `storage` key', 'fixed'],
+    ...AGENT_ROUTES.map(([route, methods, , guard]) => [code(route), methods, 'The app\'s server, for a person\'s AI assistant', `${guard}; mounted with the \`agents\` key`, 'fixed']),
     [code(DEFAULT_HEALTH_PATH), 'GET', `The app's ${code(HEALTH_ROUTE)}, or an uptime check`, 'Public: each capability\'s state only; the detail for an administrator\'s session (`admin.adminRoles`, `admin.adminUserIds`), or on a deployment named `development`', 'fixed'],
   ])
 }
@@ -164,6 +172,7 @@ export function appRoutesTable() {
     [code(PUSH_WORKER_URL), 'GET', 'Public', 'The web push service worker: shows a message the deployment sent and opens the app on a click; it caches nothing and controls no page outside its own scope', 'fixed'],
     [code(MANIFEST_ROUTE), 'GET', 'Public', 'The web app manifest, once `public/` holds the icons and app.config names the brand, and the app ships no manifest of its own', 'fixed'],
     [code(LOCAL_LOG_ROUTE), 'GET, POST, DELETE', 'The dev server only, same site; never in a build', 'The local error log the browser reports to under `nuxt dev`', 'fixed'],
+    ...AGENT_ROUTES.map(([route, methods, what]) => [code(route), methods, `${route === '/mcp' ? 'A connection\'s access token' : 'Public'}, handed on to the deployment; in an app whose backend has \`agents\``, what, 'fixed']),
     ...pages,
   ])
 }

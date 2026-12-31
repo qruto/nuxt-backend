@@ -140,6 +140,10 @@ export const DEFAULT_GIFTS_PATH = '/gifts'
 export const DEFAULT_REFERRAL_PATH = '/r/:code'
 export const DEFAULT_PROFILE_PATH = '/profile'
 export const DEFAULT_SECURITY_PATH = '/security'
+/** The page a person's AI assistant sends them to, to allow it (module option `pages.connect`): the OAuth authorization endpoint. */
+export const DEFAULT_CONNECT_PATH = '/connect'
+/** The page that lists the AI assistants a person connected (module option `pages.connectedApps`). */
+export const DEFAULT_CONNECTED_APPS_PATH = '/connected-apps'
 /** The admin console, for the app's administrators only (module option `pages.admin`). */
 export const DEFAULT_ADMIN_PATH = '/admin'
 /**

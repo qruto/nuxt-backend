@@ -103,7 +103,7 @@ describe('getRateLimit', () => {
     for (const name of Object.keys(DEFAULT_LIMITS)) {
       if (await refusalOf(ada.query(read, { name })) === null) readable.add(name)
     }
-    expect([...readable].sort()).toEqual(['accountDelete', 'admin', 'ai', 'aiBudget', 'billingSync', 'contact', 'emailChange', 'invitation', 'inviteCheck', 'report', 'upload', 'workspaceCreate', 'write'])
+    expect([...readable].sort()).toEqual(['accountDelete', 'admin', 'agentCall', 'agentRequest', 'ai', 'aiBudget', 'billingSync', 'contact', 'emailChange', 'invitation', 'inviteCheck', 'report', 'upload', 'workspaceCreate', 'write'])
     // The sensitive actions' own table says how each of theirs is keyed. One a
     // signed-in caller spends is readable, but for the attempts at a code,
     // which every route but one counts by address.

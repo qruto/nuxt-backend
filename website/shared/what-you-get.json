@@ -157,6 +157,14 @@
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
         {
+          "name": "/connect",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
+        {
+          "name": "/connected-apps",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
+        {
           "name": "/invite",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
@@ -232,6 +240,14 @@
         {
           "name": "<HowDidYouHear>",
           "to": "/docs/reference/components/account#howdidyouhear"
+        },
+        {
+          "name": "<ConnectApp>",
+          "to": "/docs/reference/components/account#connectapp"
+        },
+        {
+          "name": "<ConnectedApps>",
+          "to": "/docs/reference/components/account#connectedapps"
         },
         {
           "name": "<AccountData>",
@@ -327,6 +343,10 @@
           "to": "/docs/reference/nuxt/composables#useconsents"
         },
         {
+          "name": "useConnectedApps",
+          "to": "/docs/reference/nuxt/composables#useconnectedapps"
+        },
+        {
           "name": "useAdminDirectory",
           "to": "/docs/reference/nuxt/composables#useadmindirectory"
         },
@@ -403,6 +423,10 @@
           "to": "/docs/reference/nuxt/composables#useaccountdata"
         },
         {
+          "name": "useConnectApp",
+          "to": "/docs/reference/nuxt/composables#useconnectapp"
+        },
+        {
           "name": "useWorkspaceSettings",
           "to": "/docs/reference/nuxt/composables#useworkspacesettings"
         },
@@ -446,6 +470,18 @@
         },
         {
           "name": "/api/human-proof",
+          "to": "/docs/reference/backend/http-routes"
+        },
+        {
+          "name": "/mcp",
+          "to": "/docs/reference/backend/http-routes"
+        },
+        {
+          "name": "/oauth",
+          "to": "/docs/reference/backend/http-routes"
+        },
+        {
+          "name": "/.well-known",
           "to": "/docs/reference/backend/http-routes"
         }
       ]
@@ -1312,6 +1348,14 @@
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
         {
+          "name": "/connect",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
+        {
+          "name": "/connected-apps",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
+        {
           "name": "/gifts",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
@@ -1419,6 +1463,14 @@
         {
           "name": "<HowDidYouHear>",
           "to": "/docs/reference/components/account#howdidyouhear"
+        },
+        {
+          "name": "<ConnectApp>",
+          "to": "/docs/reference/components/account#connectapp"
+        },
+        {
+          "name": "<ConnectedApps>",
+          "to": "/docs/reference/components/account#connectedapps"
         },
         {
           "name": "<AccountData>",
@@ -1719,9 +1771,9 @@
       "kind": "Pages",
       "items": [
         {
-          "name": "20 in all",
+          "name": "22 in all",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app",
-          "label": "20 in all: pages"
+          "label": "22 in all: pages"
         }
       ]
     },
@@ -1729,9 +1781,9 @@
       "kind": "Components",
       "items": [
         {
-          "name": "43 in all",
+          "name": "45 in all",
           "to": "/docs/reference/components",
-          "label": "43 in all: components"
+          "label": "45 in all: components"
         }
       ]
     },
@@ -1739,9 +1791,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "109 in all",
+          "name": "111 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "109 in all: composables"
+          "label": "111 in all: composables"
         }
       ]
     },
@@ -1759,9 +1811,9 @@
       "kind": "Routes",
       "items": [
         {
-          "name": "5 in all",
+          "name": "8 in all",
           "to": "/docs/reference/backend/http-routes",
-          "label": "5 in all: routes"
+          "label": "8 in all: routes"
         }
       ]
     },

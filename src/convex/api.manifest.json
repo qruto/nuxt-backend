@@ -63,12 +63,25 @@
       "needs": "admin.reports"
     },
     {
+      "name": "approveConnection",
+      "domain": "agents",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "2a394b7de626b637",
+      "returns": "54a27eed635f2569",
+      "policy": {
+        "access": "user",
+        "recentSignIn": true
+      },
+      "needs": "agents"
+    },
+    {
       "name": "authConfig",
       "domain": "auth",
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "614b0e5877e67425",
+      "returns": "1f819fae5dbcb6c2",
       "policy": {
         "access": "public"
       }
@@ -361,6 +374,19 @@
       "needs": "admin.reports"
     },
     {
+      "name": "declineConnection",
+      "domain": "agents",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "34c0283a676d5b88",
+      "returns": "1ef1ca902aead000",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "agents"
+    },
+    {
       "name": "declineWaitlist",
       "domain": "waitlist",
       "kind": "mutation",
@@ -371,6 +397,19 @@
         "access": "admin",
         "recentSignIn": true
       }
+    },
+    {
+      "name": "disconnectApp",
+      "domain": "agents",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8dc6dea98b1e0f44",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "agents"
     },
     {
       "name": "dismissActivation",
@@ -1146,7 +1185,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": "c2e0025bedbc903f",
+      "returns": "1c76b3007aa46e0c",
       "policy": {
         "access": "user"
       }
@@ -1157,7 +1196,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": "787cc9db78828a65",
+      "returns": "df84075fae0f85aa",
       "policy": {
         "access": "admin"
       }
@@ -1257,6 +1296,18 @@
       "needs": "apiKeys"
     },
     {
+      "name": "listConnectedApps",
+      "domain": "agents",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "eeda933a86545db5",
+      "policy": {
+        "access": "user"
+      },
+      "needs": "agents"
+    },
+    {
       "name": "listGifts",
       "domain": "billing",
       "kind": "query",
@@ -1274,7 +1325,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": "94a0ecf027833a23",
+      "returns": "4d7b67ff4db3a78a",
       "policy": {
         "access": "user",
         "sensitive": true
@@ -1358,7 +1409,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": "c2e0025bedbc903f",
+      "returns": "1c76b3007aa46e0c",
       "policy": {
         "access": "member",
         "roles": [
@@ -1642,6 +1693,19 @@
         "access": "internal"
       },
       "needs": "billing"
+    },
+    {
+      "name": "reviewConnection",
+      "domain": "agents",
+      "kind": "action",
+      "visibility": "public",
+      "args": "b5fd21653896f2ad",
+      "returns": "ba789dab05759e83",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "agents"
     },
     {
       "name": "revokeApiKey",

@@ -171,7 +171,7 @@ export default createConfigForNuxt({
     },
     // Convex component test files use `any` for generic adapters
     {
-      files: ['test/convex-component/**/*.test.ts', 'src/convex/test.ts'],
+      files: ['test/convex-component/**/*.test.ts', 'test/helpers/agents.ts', 'src/convex/test.ts'],
       rules: {
         '@typescript-eslint/no-explicit-any': 'off',
       },

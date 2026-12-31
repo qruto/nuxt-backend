@@ -1,7 +1,7 @@
 import { WorkflowManager, type WorkflowComponent } from '@convex-dev/workflow'
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, type GenericQueryCtx, getFunctionName, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { getConvexSize, type ObjectType, type PropertyValidators, v, type Value } from 'convex/values'
-import { callerOf } from '../../core/caller.js'
+import { callerOf, personOf } from '../../core/caller.js'
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
 import { clip } from '../../core/text.js'
 import { backendError, getBackendError } from '../../core/errors.js'
@@ -839,7 +839,7 @@ export function joinLine(core: QueueCore) {
     const { meter, cost, forGuests } = await quoteOf(ctx, kindRef, args)
     if (options.billTo === 'app') return await enqueueForApp(ctx, kindRef, args, meter, cost)
     if (options.billTo !== undefined && options.billTo !== 'entity') throw new TypeError('[nuxt-backend] jobs.enqueue: `billTo` is \'entity\' or \'app\'.')
-    // 1. The caller: signed in, a member of the paying workspace, in person, or an API key of it;
+    // 1. The caller: signed in, a member of the paying workspace, in person, or a program of it;
     // signed out, a visitor verifyHuman proved, for a kind open to guests.
     const caller = await callerOf(ctx)
     if (!caller) return await enqueueGuest(ctx, kindRef, args, cost, forGuests)
@@ -856,7 +856,8 @@ export function joinLine(core: QueueCore) {
       kind: getFunctionName(kindRef),
       args,
       owner,
-      ...(caller.kind === 'person' ? { userId: caller.identity.subject } : { apiKey: caller.id }),
+      userId: personOf(caller),
+      apiKey: caller.kind === 'key' ? caller.id : undefined,
       cost: free ? 0 : cost,
       meter: meter === false || free ? undefined : meter,
       hold,

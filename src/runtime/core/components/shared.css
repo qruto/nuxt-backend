@@ -79,7 +79,7 @@
 @layer nuxt-backend.shared {
   /* ── Shared element defaults across all families ─────────────────────────── */
 
-  :where([data-pricing='table'], [data-settings='root'], [data-profile='root'], [data-security='root'], [data-invitation], [data-gift='banner'], [data-history='root'], [data-usage='root'], [data-account='root'], [data-audit='root'], [data-admin='users'], [data-admin='workspaces'], [data-admin='system'], [data-admin='console'], [data-impersonation='banner'], [data-credits='banner'], [data-access='root'], [data-unavailable='root'], [data-api-keys='root']) :where(button) {
+  :where([data-pricing='table'], [data-settings='root'], [data-profile='root'], [data-security='root'], [data-invitation], [data-gift='banner'], [data-history='root'], [data-usage='root'], [data-account='root'], [data-audit='root'], [data-admin='users'], [data-admin='workspaces'], [data-admin='system'], [data-admin='console'], [data-impersonation='banner'], [data-credits='banner'], [data-access='root'], [data-unavailable='root'], [data-connect='root'], [data-connected-apps='root'], [data-api-keys='root']) :where(button) {
     padding: 0.55rem 0.9rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);
     box-shadow: var(--_bk-press-shadow, var(--bk-shadow-control));
@@ -135,7 +135,7 @@
     outline-offset: 2px;
   }
 
-  :where([data-settings='section-title'], [data-security='section-title'], [data-account='section-title']) {
+  :where([data-settings='section-title'], [data-security='section-title'], [data-account='section-title'], [data-connected-apps='section-title']) {
     margin: 0 0 0.6rem;
     font-size: 0.8rem;
     font-weight: 600;
@@ -144,19 +144,19 @@
     color: var(--bk-muted);
   }
 
-  :where([data-settings='message'], [data-profile='message'], [data-security='message']) {
+  :where([data-settings='message'], [data-profile='message'], [data-security='message'], [data-connected-apps='message']) {
     margin: 0;
     padding: 0.55rem 0.7rem;
     border-radius: var(--bk-radius);
     font-size: 0.85rem;
   }
 
-  :where([data-settings='message'][data-tone='ok'], [data-profile='message'][data-tone='ok'], [data-security='message'][data-tone='ok']) {
+  :where([data-settings='message'][data-tone='ok'], [data-profile='message'][data-tone='ok'], [data-security='message'][data-tone='ok'], [data-connected-apps='message'][data-tone='ok']) {
     background: color-mix(in srgb, var(--bk-ok) 12%, transparent);
     color: var(--bk-ok);
   }
 
-  :where([data-settings='message'][data-tone='error'], [data-profile='message'][data-tone='error'], [data-security='message'][data-tone='error']) {
+  :where([data-settings='message'][data-tone='error'], [data-profile='message'][data-tone='error'], [data-security='message'][data-tone='error'], [data-connected-apps='message'][data-tone='error']) {
     background: color-mix(in srgb, var(--bk-error) 12%, transparent);
     color: var(--bk-error);
   }

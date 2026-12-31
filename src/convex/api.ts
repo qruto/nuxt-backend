@@ -16,6 +16,8 @@ export const admitEmails: PackagedApi['admitEmails'] = /* @__PURE__ */ forward('
 export const admitWaitlist: PackagedApi['admitWaitlist'] = /* @__PURE__ */ forward('waitlist', 'admitWaitlist', 'mutation', 'public')
 /** `backend:appealDecision`: a public mutation of admin, with the `admin.reports` key. */
 export const appealDecision: PackagedApi['appealDecision'] = /* @__PURE__ */ forward('admin', 'appealDecision', 'mutation', 'public', 'admin.reports')
+/** `backend:approveConnection`: a public mutation of agents, with the `agents` key. */
+export const approveConnection: PackagedApi['approveConnection'] = /* @__PURE__ */ forward('agents', 'approveConnection', 'mutation', 'public', 'agents')
 /** `backend:authConfig`: a public query of auth. */
 export const authConfig: PackagedApi['authConfig'] = /* @__PURE__ */ forward('auth', 'authConfig', 'query', 'public')
 /** `backend:cancelAccountDeletion`: a public mutation of account. */
@@ -62,8 +64,12 @@ export const createPortal: PackagedApi['createPortal'] = /* @__PURE__ */ forward
 export const decideAppeal: PackagedApi['decideAppeal'] = /* @__PURE__ */ forward('admin', 'decideAppeal', 'mutation', 'public', 'admin.reports')
 /** `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. */
 export const decideReport: PackagedApi['decideReport'] = /* @__PURE__ */ forward('admin', 'decideReport', 'mutation', 'public', 'admin.reports')
+/** `backend:declineConnection`: a public mutation of agents, with the `agents` key. */
+export const declineConnection: PackagedApi['declineConnection'] = /* @__PURE__ */ forward('agents', 'declineConnection', 'mutation', 'public', 'agents')
 /** `backend:declineWaitlist`: a public mutation of waitlist. */
 export const declineWaitlist: PackagedApi['declineWaitlist'] = /* @__PURE__ */ forward('waitlist', 'declineWaitlist', 'mutation', 'public')
+/** `backend:disconnectApp`: a public mutation of agents, with the `agents` key. */
+export const disconnectApp: PackagedApi['disconnectApp'] = /* @__PURE__ */ forward('agents', 'disconnectApp', 'mutation', 'public', 'agents')
 /** `backend:dismissActivation`: a public mutation of events. */
 export const dismissActivation: PackagedApi['dismissActivation'] = /* @__PURE__ */ forward('events', 'dismissActivation', 'mutation', 'public')
 /** `backend:dismissAnnouncement`: a public mutation of email. */
@@ -214,6 +220,8 @@ export const listAdminWorkspaces: PackagedApi['listAdminWorkspaces'] = /* @__PUR
 export const listAnnouncements: PackagedApi['listAnnouncements'] = /* @__PURE__ */ forward('email', 'listAnnouncements', 'query', 'public')
 /** `backend:listApiKeys`: a public query of apiKeys, with the `apiKeys` key. */
 export const listApiKeys: PackagedApi['listApiKeys'] = /* @__PURE__ */ forward('apiKeys', 'listApiKeys', 'query', 'public', 'apiKeys')
+/** `backend:listConnectedApps`: a public query of agents, with the `agents` key. */
+export const listConnectedApps: PackagedApi['listConnectedApps'] = /* @__PURE__ */ forward('agents', 'listConnectedApps', 'query', 'public', 'agents')
 /** `backend:listGifts`: a public query of billing, with the `billing` key. */
 export const listGifts: PackagedApi['listGifts'] = /* @__PURE__ */ forward('billing', 'listGifts', 'query', 'public', 'billing')
 /** `backend:listNotifications`: a public query of notifications. */
@@ -276,6 +284,8 @@ export const resolveReferral: PackagedApi['resolveReferral'] = /* @__PURE__ */ f
 export const resumeSubscription: PackagedApi['resumeSubscription'] = /* @__PURE__ */ forward('billing', 'resumeSubscription', 'action', 'public', 'billing')
 /** `backend:resyncEntitlements`: an internal action of billing, with the `billing` key. */
 export const resyncEntitlements: PackagedApi['resyncEntitlements'] = /* @__PURE__ */ forward('billing', 'resyncEntitlements', 'action', 'internal', 'billing')
+/** `backend:reviewConnection`: a public action of agents, with the `agents` key. */
+export const reviewConnection: PackagedApi['reviewConnection'] = /* @__PURE__ */ forward('agents', 'reviewConnection', 'action', 'public', 'agents')
 /** `backend:revokeApiKey`: a public mutation of apiKeys, with the `apiKeys` key. */
 export const revokeApiKey: PackagedApi['revokeApiKey'] = /* @__PURE__ */ forward('apiKeys', 'revokeApiKey', 'mutation', 'public', 'apiKeys')
 /** `backend:revokeInvite`: a public mutation of access. */

@@ -9,3 +9,4 @@ export type { BackendWorkspaces, InviteLink, InviteLinkOptions, InviteLinkPrevie
 export { SENSITIVE_ACTIONS } from '../core/functions.js'
 export type { SensitiveAction } from '../core/functions.js'
 export type { AccountOptions, AdminOptions, AuthOptions } from '../core/options.js'
+export type { AgentsOptions } from '../agents/index.js'

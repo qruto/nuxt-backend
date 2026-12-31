@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend-auth
-description: Sign-in, sessions and access control in a Nuxt app on nuxt-backend. Passwordless sign-in with email codes and passkeys, the packaged sign-in, profile and security pages, protecting pages, the current user, roles, guarded Convex functions (the user, member and admin builders), Nitro routes that call Convex as the user, workspaces with members and invitations, the admin console and impersonation, the activity trail (audit log), and bot protection (BotID, Turnstile, verifyHuman). Use when adding or changing sign-in or sign-out, guarding a page, component or function, reading the user or the active workspace, building workspace, member and invitation flows, administering accounts, recording or showing activity, or keeping bots off sign-in and public forms. Read the nuxt-backend core skill first.
+description: Sign-in, sessions and access control in a Nuxt app on nuxt-backend. Passwordless sign-in with email codes and passkeys, the packaged sign-in, profile and security pages, protecting pages, the current user, roles, guarded Convex functions (the user, member and admin builders), Nitro routes that call Convex as the user, workspaces with members and invitations, the admin console and impersonation, the activity trail (audit log), and bot protection (BotID, Turnstile, verifyHuman). Use when adding or changing sign-in or sign-out, guarding a page, component or function, reading the user or the active workspace, building workspace, member and invitation flows, administering accounts, letting users connect AI assistants over MCP, recording or showing activity, or keeping bots off sign-in and public forms. Read the nuxt-backend core skill first.
 ---
 
 # nuxt-backend: auth and workspaces
@@ -100,6 +100,22 @@ In Nitro, `backendAuth(event)` runs Convex calls as the signed-in user.
 - `backend.workspaces.get`, `members`, `role` and `list` read them in functions and check nobody.
   A workspace has no metadata field: keep your own in a table keyed by the workspace's id.
 
+## AI assistants of the app's users
+
+- `agents: {}` in `defineBackend` lets people connect Claude, ChatGPT, Cursor and other MCP
+  clients at `https://<app>/mcp`. The module mounts that address, the consent page `/connect` and
+  the list `/connected-apps`; never write an MCP or OAuth route of your own beside them.
+- Name what an assistant may be allowed under `permissions`
+  (`{ 'strips:read': 'See your strips' }`): a resource and an action, with the text a person reads
+  beside a checkbox. `agents.instructions` tells the assistant's model what the app is.
+- Its tools are the endpoints of `backend/v1.ts` that have `tool: true` (nuxt-backend-data, "An API for
+  other programs"), named by method and path: `GET /strips/{id}` is `getStripsById`. No `apiKeys` needed.
+- An assistant holds what its person ticked, cut to what their role holds now: owners and admins give
+  permissions, a plain member none. In a handler `ctx.caller.kind` is `'agent'`, `ctx.caller.userId` the person.
+- `useConnectedApps()` (`apps`, `address`, `disconnect(id)`) and `<ConnectedApps>` show and end
+  connections, `<ConnectApp>` is the consent page. The app needs a server (`nuxt build`), the
+  root of its domain and `SITE_URL`: https://nuxt-backend.dev/docs/build/auth/accounts/assistants.
+
 ## Bot protection
 
 - The sign-in code request and sign-up carry a bot check on their own: BotID on Vercel, a
@@ -171,6 +187,7 @@ exact paths only.
 - [Control access](https://nuxt-backend.dev/docs/build/auth/access): Decide who may open a page and who may call a backend function. Covers the user, member and admin builders, every option a function can ask for, app-wide and workspace roles, and where to check each one. Reach for `verifyHuman()` from `nuxt-backend/server`.
 - [Export and delete an account](https://nuxt-backend.dev/docs/build/auth/accounts/data): Give people a file of their data, and let them delete their account after a grace period they can cancel. Add your own tables, so both cover them too. Reach for `nuxt-backend/auth`.
 - [Record consents](https://nuxt-backend.dev/docs/build/auth/accounts/consents): Record who agreed to which version of your terms, ask again when they change, and add opt-ins of your own. Ask before optional cookies and storage, and refuse sign-ups under a minimum age, with what COPPA and GDPR Art. 8 ask about children.
+- [Connect AI assistants](https://nuxt-backend.dev/docs/build/auth/accounts/assistants): Let people use your app from Claude, ChatGPT, Cursor or another assistant over MCP. You say which of your functions are tools. They sign in, pick a workspace, choose what it may do, and can end its access at any time. Reach for `nuxt-backend/auth`.
 - [Accounts](https://nuxt-backend.dev/docs/build/auth/accounts): Let people manage their own account at /profile and /security. They change their name, language, email choices and address, and look after their passkeys, signed-in devices, sign-in alerts and authenticator app. Reach for `useEmailChange()`.
 - [Share work in workspaces](https://nuxt-backend.dev/docs/build/auth/workspaces): Let people share your app in workspaces. Everyone starts with a personal one, can create more, invite people by email or with a link, hand a workspace to a new owner, and pay for a plan together. Reach for `useWorkspace()`.
 - [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): Keep a year of what happened in your app, from sign-ins and passkeys to members, roles and administrators' visits. Show people their part of it, add events of your own, and react to any event in your code. Reach for `nuxt-backend/events`.

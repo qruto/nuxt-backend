@@ -362,6 +362,8 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'labels.report',
   'labels.legal',
   'labels.consent',
+  'labels.connect',
+  'labels.connectedApps',
   'labels.connection',
   'labels.upload',
   'labels.notifications',

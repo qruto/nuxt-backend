@@ -49,6 +49,8 @@ const SECURITY_LABELS = {
   backupCodesNew: 'Make new backup codes',
   backupCodesMaking: 'Making new codes…',
   sessions: 'Active sessions',
+  // The link to the page that lists the AI assistants a person connected.
+  connectedApps: 'Connected apps',
   sessionsLoading: 'Loading sessions…',
   unknownDevice: 'Unknown device',
   // A session's device from its user agent: `Chrome · macOS`, or `Browser · macOS`.

@@ -23,7 +23,7 @@ const RESERVED: Record<string, string> = {
  * The package's write points: the auth layer's, the role bootstrap's, the
  * flags' and the launch access's admin writes and used tickets, billing's (its webhook, checkout, the plan's
  * lifecycle, refunds and gifts), a credit balance's crossing, a bounce, a
- * lifted suppression, a new device, a replayed webhook, an account's
+ * lifted suppression, a connected AI assistant, a new device, a replayed webhook, an account's
  * export and erasure, and the AI spend limit's pause.
  */
 const WRITE_POINTS = [
@@ -53,6 +53,8 @@ const WRITE_POINTS = [
   'src/convex/billing/withdrawal.ts',
   'src/convex/ai/balance.ts',
   'src/convex/ai/jobs/api.ts',
+  'src/convex/agents/oauth.ts',
+  'src/convex/agents/index.ts',
   'src/convex/email/index.ts',
   'src/convex/email/suppressions.ts',
   'src/convex/email/announcements/index.ts',

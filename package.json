@@ -282,6 +282,7 @@
     "@convex-dev/sharded-counter": "^0.2.3",
     "@edge-runtime/vm": "^5.0.0",
     "@intlify/message-compiler": "^11.6.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@nuxt/devtools": "^4.4.0",
     "@nuxt/devtools-kit": "^4.4.0",

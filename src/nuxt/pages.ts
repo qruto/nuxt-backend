@@ -45,7 +45,7 @@ function cachedPrivatePagesWarning(routeRules: Record<string, unknown>, paths: r
 }
 
 /** The route rules a page carries at every path it answers on: its own (pageRouteRules). */
-function rulesFor(def: Pick<BackendPageDef, 'auth' | 'key' | 'noindex' | 'uncached'>): Record<string, unknown> {
+function rulesFor(def: Pick<BackendPageDef, 'auth' | 'key' | 'noindex' | 'uncached' | 'unframed'>): Record<string, unknown> {
   return pageRouteRules(def)
 }
 

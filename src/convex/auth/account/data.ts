@@ -89,6 +89,18 @@ export const ACCOUNT_DATA_SOURCES = {
     exported: true,
     leftOut: 'The hashes, which only tell a device apart.',
   },
+  agents: {
+    capability: 'auth',
+    where: 'component',
+    tables: ['agentConnections', 'agentRequests', 'agentTokens'],
+    holds: 'The AI assistants and other apps the account connected: each app\'s name and the site it proved to be from, the workspace it acts in, the permissions the person allowed, and when it was connected and last used; the requests waiting on the consent page; and SHA-256 hashes of the connections\' tokens.',
+    keyedBy: ['account'],
+    erasure: 'deleted',
+    erasureNote: 'Every connection, request and token of the account is removed, and so is every connection to a workspace that goes with it: a connected app stops working at once.',
+    retention: 'A connection until the person disconnects it, 30 days after it was last used, or a year after it was allowed; a request ten minutes.',
+    exported: true,
+    leftOut: 'The hashes of the tokens, and the requests waiting on the consent page.',
+  },
   access: {
     capability: 'auth',
     where: 'component',

@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/auth"
-description: "The exports of nuxt-backend/auth, as TypeScript: SENSITIVE_ACTIONS, CookieChoice, Onboarding and 30 more."
+description: "The exports of nuxt-backend/auth, as TypeScript: SENSITIVE_ACTIONS, AgentsOptions, CookieChoice and 31 more."
 kind: reference
 navigation:
   title: "nuxt-backend/auth"
@@ -23,6 +23,17 @@ const SENSITIVE_ACTIONS: Readonly<Record<string, SensitiveAction>>
 Uses [`SensitiveAction`](#sensitiveaction).
 
 ## Types
+
+### AgentsOptions
+
+How the app presents itself to a person's AI assistant.
+
+```ts
+interface AgentsOptions {
+  instructions?: string // What the app is and what to use it for, in a few sentences
+  tools?: string // The file whose endpoints an assistant can use
+}
+```
 
 ### CookieChoice
 
@@ -486,7 +497,7 @@ One row: what a write takes.
 interface SensitiveAction {
   recentSignIn: number | null // How recent a sign-in it takes
   // A session an administrator opened by impersonating the account
-  impersonation: 'refused' | 'allowed'
+  impersonation: 'allowed' | 'refused'
   limit: SensitiveLimit | null // The limits it spends, each keyed as its field says
 }
 ```
