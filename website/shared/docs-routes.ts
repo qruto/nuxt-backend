@@ -37,7 +37,6 @@ export const REFERENCE_SECTIONS: Record<string, string> = {
   'auth-config': 'nuxt-backendauthconfig',
   'convex-config': 'nuxt-backendconvexconfig',
   'eslint': 'nuxt-backendeslint',
-  'flags': 'nuxt-backendflags',
   'http': 'nuxt-backendhttp',
   'test-utils': 'nuxt-backendtest-utils',
 }
@@ -660,6 +659,8 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
   // 0.7.0 renamed `useBackendPagePath` to `usePagePath`, and its page with it.
   { from: `${REFERENCE_ROUTE}/use-backend-page-path`, to: referencePage('use-page-path') },
   // It named the administrator's composables `useAdmin<Noun>`, and their pages with them.
+  // 0.9 moved the flags' types to `nuxt-backend/access`.
+  { from: `${REFERENCE_ROUTE}/flags`, to: referencePage('access') },
   { from: `${REFERENCE_ROUTE}/use-admin`, to: referencePage('use-admin-directory') },
   { from: `${REFERENCE_ROUTE}/use-waitlist-admin`, to: referencePage('use-admin-waitlist') },
   // It folded every composable's page into one.

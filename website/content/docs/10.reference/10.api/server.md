@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/server"
-description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 29 more."
+description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 27 more."
 kind: reference
 navigation:
   title: "nuxt-backend/server"
@@ -36,14 +36,6 @@ Check that a call comes from a person.
 
 ```ts
 function verifyHuman(ctx: object, token: string | null | undefined, options: { action: string, subject?: string }): Promise<void>
-```
-
-### isReportable()
-
-Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). Every other catalog code is a refusal, the app working as designed: nobody signed in, a role it lacks, an argument it refuses, credits that ran out.
-
-```ts
-function isReportable(error: unknown): boolean
 ```
 
 ### reportError()
@@ -172,19 +164,6 @@ const BACKEND_ERRORS: {
     status: 503
     data: VObject<{ … }, { … }, 'required', 'message' | 'reason' | 'service'>
   }
-}
-```
-
-### MONITORING_TAGS
-
-The tags an event about a backend call carries.
-
-```ts
-const MONITORING_TAGS: {
-  function: 'backend.function'
-  code: 'backend.code'
-  reason: 'backend.reason'
-  source: 'backend.source'
 }
 ```
 

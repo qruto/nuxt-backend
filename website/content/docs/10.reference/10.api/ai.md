@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/ai"
-description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 46 more."
+description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 44 more."
 kind: reference
 navigation:
   title: "nuxt-backend/ai"
@@ -49,26 +49,6 @@ const vJobEnd: {
   free: VBoolean<boolean, 'required'>
 }
 ```
-
-### MODERATION_CATEGORIES
-
-Every category, in the order a statement of reasons lists them.
-
-```ts
-const MODERATION_CATEGORIES: readonly ModerationCategory[]
-```
-
-Uses [`ModerationCategory`](#moderationcategory).
-
-### DEFAULT_THRESHOLDS
-
-The score at or above which a category flags the content.
-
-```ts
-const DEFAULT_THRESHOLDS: Readonly<Record<ModerationCategory, number>>
-```
-
-Uses [`ModerationCategory`](#moderationcategory).
 
 ## Types
 

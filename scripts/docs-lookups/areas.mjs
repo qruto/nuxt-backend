@@ -190,7 +190,6 @@ export const HELPER_AREAS = {
   defineBackend: 'start',
   defineAuthConfig: 'auth',
   defineActivation: 'auth',
-  defineFlags: 'ship',
   defineCatalog: 'billing',
 }
 

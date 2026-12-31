@@ -926,5 +926,4 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
 export { setupWaitlist } from './waitlist/index.js'
 export type { WaitlistCaps, AdminWaitlist, WaitlistEntry, WaitlistPlace } from './waitlist/index.js'
 export type { WaitlistOptions, WaitlistRule, WaitlistStatus } from './waitlist/rules.js'
-export { ACCESS_PHASES } from './tickets.js'
 export type { AccessPhase, AccessTicket, InviteKind, InviteStatus } from './tickets.js'

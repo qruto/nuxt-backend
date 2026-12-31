@@ -244,7 +244,7 @@ function table(head, rows) {
 /** Backticks around each `<Component>` a docs description names, so Markdown keeps the tag. */
 const tagsAsCode = text => text.replace(/(`[^`]*`)|<([A-Z]\w*)>/g, (match, quoted, tag) => quoted ?? code(`<${tag}>`))
 
-/** The composable or import path a docs `api` link names: `/docs/reference/api/composables#usecredits` → `useCredits()`, `/docs/reference/api#nuxt-backendflags` → `nuxt-backend/flags`. */
+/** The composable or import path a docs `api` link names: `/docs/reference/api/composables#usecredits` → `useCredits()`, `/docs/reference/api#nuxt-backendauth` → `nuxt-backend/auth`. */
 function apiNames(api, data) {
   const [, page, anchor] = /\/docs\/reference\/api(?:\/([\w-]+))?(?:#([\w-]+))?$/.exec(api ?? '') ?? []
   const slug = page ?? Object.keys(REFERENCE_SECTIONS).find(name => REFERENCE_SECTIONS[name] === anchor)

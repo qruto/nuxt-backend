@@ -86,7 +86,7 @@ export interface Flags<F extends FlagDefinitions = FlagDefinitions> {
 }
 
 export interface SetupFlagsOptions<F extends FlagDefinitions> {
-  /** The app's flags, from `defineFlags`. */
+  /** The app's flags: `defineBackend({ flags })`. */
   flags: F
   /** The app's audit trail: every change is recorded on it as `flag.changed`. */
   audit: Pick<Audit, 'recordBackendEvent'>
@@ -134,7 +134,7 @@ function changeData(key: string, override: FlagOverride | null): BackendEventDat
 
 /**
  * Feature flags, evaluated inside your own queries and mutations, and the
- * package's kill switches. Declare the flags in code with `defineFlags`;
+ * package's kill switches. Declare the flags in `defineBackend({ flags })`;
  * an administrator overrides them from the admin console (`/admin`, the
  * Flags tab): on or off for everyone, or, while off, on for named accounts,
  * named workspaces, the plans a billing entity is on, and a percentage of
@@ -284,6 +284,4 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
   }
 }
 
-// After the flags domain, so an export listing names the factory first.
-export { BACKEND_FLAGS, defineFlags, MAX_FLAG_TARGETS, flagBucket, MAX_MAINTENANCE_MESSAGE, ROLLOUT_BUCKETS } from './rules.js'
 export type { BackendFlag, FlagDefinition, FlagDefinitions, FlagOverride, FlagRolloutSubject, FlagSubject, PausableService } from './rules.js'

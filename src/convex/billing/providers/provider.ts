@@ -295,7 +295,7 @@ export interface BillingProvider {
   readonly name: BillingProviderName
   /** The provider's sandbox or test mode, or production: picks the API host (Polar, Dodo, Creem) or is implied by the key (Stripe). */
   readonly environment: ProviderEnvironment
-  /** This provider's column of `BILLING_CAPABILITIES`. */
+  /** What this provider can do. */
   readonly capabilities: BillingCapabilities
 
   /**

@@ -49,18 +49,6 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 |---|---|
 | `default` | The router of an app `defineBackend` wires: the auth routes, the billing and email webhooks, the AI stream, the file route and the health, mounted from the instance in `backend/backend.ts`. |
 
-### `nuxt-backend/flags`
-
-| Export | What it is |
-|---|---|
-| `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
-| `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
-| `MAX_FLAG_TARGETS` | The most ids (or plan keys) one target list of an override names. |
-| `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1. |
-| `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
-
-Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`.
-
 ### `nuxt-backend/test`
 
 | Export | What it is |
@@ -87,7 +75,6 @@ Types: `BackendTestOptions`, `TestUploadOptions`, `BackendTest`, `StubStorageOpt
 | `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `mockBackend`. |
 | `renderEmail()` | Render one of the emails the package sends, as your backend would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
 | `mockBackend()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
-| `unawaited()` | A composable's return without its `then`, for an `async` test helper that hands one back. |
 
 Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.
 
@@ -95,7 +82,6 @@ Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.
 
 | Export | What it is |
 |---|---|
-| `BACKEND_ESLINT_RULES` | The rules the preset turns on, at the levels of the plugin's own recommended config. |
 | `backendEslint()` | Two flat-config entries: `nuxt-backend:convex` applies the Convex rules to the functions directory (tests excluded), and `nuxt-backend:generated` ignores every `_generated` folder in it and the files the package writes there (`config.generated.ts`, `billing.generated.ts`, `convex.config.ts`, `auth.config.ts` and `http.ts`). |
 
 Types: `BackendEslintOptions`.

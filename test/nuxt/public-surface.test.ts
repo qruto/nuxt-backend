@@ -16,8 +16,7 @@ const relative = (from: string, to: string): string => nativeRelative(from, to).
 // entry, are the surface — package `exports`, the per-entry export names,
 // the registry, the docs, and the TypeDoc entry points are all checked
 // against them, so a subpath or an export cannot appear, move, or vanish
-// without a deliberate edit of one, or a target (`<entry>.next.json`) that
-// plans it.
+// without a deliberate edit of one.
 //
 // The nuxt environment gives modules an http `import.meta.url`, so the repo
 // root comes from the working directory vitest was started in (its config
@@ -69,11 +68,7 @@ interface Registry {
   middleware: string[]
 }
 
-/**
- * One entry's snapshot: test/nuxt/surface/<entry>.json, `nuxt-backend.json`
- * for the module itself, and `<entry>.next.json` for the surface a plan
- * moves it to.
- */
+/** One entry's snapshot: test/nuxt/surface/<entry>.json, and `nuxt-backend.json` for the module itself. */
 interface Snapshot extends Entry {
   /** The `exports` subpath. */
   entry: string
@@ -98,34 +93,20 @@ const readSnapshot = (file: string) => JSON.parse(read(`${SURFACE}/${file}`)) as
 
 /** Every entry's snapshot, by subpath. */
 const SNAPSHOTS: Record<string, Snapshot> = Object.fromEntries(readdirSync(join(root, SURFACE))
-  .filter(file => file.endsWith('.json') && !file.endsWith('.next.json'))
+  .filter(file => file.endsWith('.json'))
   .map(file => readSnapshot(file))
   .map(snapshot => [snapshot.entry, snapshot]))
-
-/** The surface a plan moves an entry to, when it has written one. */
-const NEXT: Record<string, Snapshot> = Object.fromEntries(Object.keys(SNAPSHOTS)
-  .filter(key => existsSync(join(root, SURFACE, `${snapshotFile(key)}.next.json`)))
-  .map(key => [key, readSnapshot(`${snapshotFile(key)}.next.json`)]))
 
 /** Every `exports` subpath → its source file and how it is built: the snapshots are the freeze. */
 const ENTRIES: Record<string, Entry> = Object.fromEntries(Object.values(SNAPSHOTS)
   .map(({ entry, source, kind, typesOnly }) => [entry, { source, kind, ...(typesOnly ? { typesOnly } : {}) }]))
 
-/**
- * What keeps `live` from its snapshot: the ratchet every snapshot runs as.
- * With no target, the live names must be exactly the snapshot's. With one
- * (`next`), a name may appear only when the target plans it, and go only
- * when the target drops it, so the surface moves from its snapshot towards
- * its target and nowhere else. Each problem reads `+ name` or `- name`.
- */
-function ratchet(live: readonly string[], snapshot: readonly string[], next?: readonly string[]): string[] {
-  const count = (names: readonly string[]) => names.reduce((counts, name) => counts.set(name, (counts.get(name) ?? 0) + 1), new Map<string, number>())
-  const [now, then] = [count(live), count(snapshot)]
-  return [...new Set([...now.keys(), ...then.keys()])].sort().flatMap((name) => {
-    const [is, was] = [now.get(name) ?? 0, then.get(name) ?? 0]
-    if (is > was && !next?.includes(name)) return [`+ ${name}`]
-    if (is < was && (!next || next.includes(name))) return [`- ${name}`]
-    return []
+/** What keeps `live` from its snapshot, each problem as `+ name` or `- name`. A name registered twice is one too many. */
+function drift(live: readonly string[], snapshot: readonly string[]): string[] {
+  const count = (names: readonly string[], name: string) => names.filter(other => other === name).length
+  return [...new Set([...live, ...snapshot])].sort().flatMap((name) => {
+    const extra = count(live, name) - count(snapshot, name)
+    return extra === 0 ? [] : [`${extra > 0 ? '+' : '-'} ${name}`]
   })
 }
 
@@ -169,23 +150,9 @@ function expectedCondition(key: string, entry: Entry): ExportCondition {
 }
 
 describe('the snapshots', () => {
-  it('name each file after its entry, and pair each target with a snapshot', () => {
+  it('name each file after its entry', () => {
     const files = readdirSync(join(root, SURFACE)).sort()
-    const expected = Object.keys(SNAPSHOTS).flatMap(key => [`${snapshotFile(key)}.json`, ...(NEXT[key] ? [`${snapshotFile(key)}.next.json`] : [])])
-    expect(files).toEqual(expected.sort())
-    for (const [key, next] of Object.entries(NEXT)) expect(next.entry, `${snapshotFile(key)}.next.json`).toBe(key)
-  })
-
-  it('run as a ratchet: exact with no target, towards the target with one', () => {
-    expect(ratchet(['a', 'b'], ['a', 'b'])).toEqual([])
-    expect(ratchet(['a', 'c'], ['a', 'b'])).toEqual(['- b', '+ c'])
-    expect(ratchet(['a', 'a'], ['a'])).toEqual(['+ a'])
-    // Planned: `b` goes, `c` comes; `a` stays. Either move may land first.
-    expect(ratchet(['a', 'b'], ['a', 'b'], ['a', 'c'])).toEqual([])
-    expect(ratchet(['a', 'c'], ['a', 'b'], ['a', 'c'])).toEqual([])
-    expect(ratchet(['a'], ['a', 'b'], ['a', 'c'])).toEqual([])
-    // Unplanned: `a` gone though the target keeps it, `d` added though it plans no `d`.
-    expect(ratchet(['b', 'd'], ['a', 'b'], ['a', 'c'])).toEqual(['- a', '+ d'])
+    expect(files).toEqual(Object.keys(SNAPSHOTS).map(key => `${snapshotFile(key)}.json`).sort())
   })
 })
 
@@ -452,9 +419,8 @@ function internalTakenBy(file: string, text?: string): string[] {
 // ---------------------------------------------------------------------------
 // Export names — observed at runtime, held by each entry's snapshot.
 
-/** Each JavaScript entry's snapshot of its export names, and its target's. */
+/** Each JavaScript entry's snapshot of its export names. */
 const EXPORT_NAMES: Record<string, string[]> = Object.fromEntries(Object.values(SNAPSHOTS).flatMap(snapshot => (snapshot.exports ? [[snapshot.entry, snapshot.exports]] : [])))
-const NEXT_NAMES: Record<string, string[] | undefined> = Object.fromEntries(Object.entries(NEXT).map(([key, next]) => [key, next.exports]))
 
 /**
  * Entries whose module graph only evaluates inside the Convex runtime:
@@ -471,8 +437,8 @@ function typeNames(file: string): string[] {
 }
 
 describe('entry export names', () => {
-  it.each(Object.entries(SNAPSHOTS).filter(([, entry]) => entry.kind !== 'css'))('%s exports the types its snapshot holds', (key, { source, types = [] }) => {
-    expect(ratchet(typeNames(join(root, source)), types, NEXT[key]?.types)).toEqual([])
+  it.each(Object.entries(SNAPSHOTS).filter(([, entry]) => entry.kind !== 'css'))('%s exports the types its snapshot holds', (_key, { source, types = [] }) => {
+    expect(drift(typeNames(join(root, source)), types)).toEqual([])
   })
 
   it('keeps one snapshot of export names per JavaScript entry', () => {
@@ -483,19 +449,19 @@ describe('entry export names', () => {
   it.each(jsEntries.filter(([key]) => !STATIC_ONLY.includes(key)))('%s exports the names its snapshot holds', async (key, entry) => {
     const namespace = await import(/* @vite-ignore */ resolve(root, entry.source)) as Record<string, unknown>
     const names = Object.keys(namespace).sort()
-    expect(ratchet(names, EXPORT_NAMES[key]!, NEXT_NAMES[key])).toEqual([])
+    expect(drift(names, EXPORT_NAMES[key]!)).toEqual([])
     // The runtime and static readings must never disagree — a mismatch means
     // a conditional export or a bundler-only name slipped into an entry.
     expect(staticExportNames(join(root, entry.source))).toEqual(names)
   }, 30_000)
 
   it.each(STATIC_ONLY)('%s exports the names its snapshot holds (static)', (key) => {
-    expect(ratchet(staticExportNames(join(root, ENTRIES[key]!.source)), EXPORT_NAMES[key]!, NEXT_NAMES[key])).toEqual([])
+    expect(drift(staticExportNames(join(root, ENTRIES[key]!.source)), EXPORT_NAMES[key]!)).toEqual([])
   })
 
   it('agrees with the static view of every entry', () => {
     for (const [key, entry] of jsEntries) {
-      expect(ratchet(staticExportNames(join(root, entry.source)), EXPORT_NAMES[key]!, NEXT_NAMES[key]), key).toEqual([])
+      expect(drift(staticExportNames(join(root, entry.source)), EXPORT_NAMES[key]!), key).toEqual([])
     }
   })
 })
@@ -567,10 +533,9 @@ describe('@internal', () => {
 // the module's snapshot (nuxt-backend.json) the same way as the export names.
 
 const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
-const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT']
 
 /**
  * Experimental modules behind a stable import path, tagged on the module:
@@ -611,11 +576,11 @@ describe('the registry', () => {
       .map(([, name, alias]) => alias ?? name!)
       .filter(name => name !== packageJson.name)
     const autoImported = ({ headless: _imported, ...kinds }: Registry) => Object.values(kinds).flat()
-    expect(ratchet(registered, autoImported(REGISTRY), NEXT_REGISTRY && autoImported(NEXT_REGISTRY))).toEqual([])
+    expect(drift(registered, autoImported(REGISTRY))).toEqual([])
   })
 
   it('matches every composable `#backend/headless` exports', () => {
-    expect(ratchet(staticExportNames(join(root, 'src/runtime/headless.ts')), REGISTRY.headless, NEXT_REGISTRY?.headless)).toEqual([])
+    expect(drift(staticExportNames(join(root, 'src/runtime/headless.ts')), REGISTRY.headless)).toEqual([])
   })
 })
 
