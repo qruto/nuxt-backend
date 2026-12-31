@@ -277,6 +277,10 @@ test('deleting a strip deletes its photo', async () => {
   Sizes, types and quotas, large files, the ready-made field, and phone photos.
   :::
 
+  :::card{icon="i-pixelarticons-cloud-upload" title="Keep large files in a bucket" to="/docs/build/data/files/large-files"}
+  Video and other files over 8 MB, in Cloudflare R2 or Amazon S3.
+  :::
+
   :::card{icon="i-pixelarticons-link" title="Share by link" to="/docs/build/data/files/share-links"}
   A public page for one row, that its owner can turn on and off.
   :::

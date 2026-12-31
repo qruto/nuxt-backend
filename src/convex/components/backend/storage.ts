@@ -1,10 +1,12 @@
 import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
-import { action, internalAction, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { isAcceptedType, sniffContentType, STRIPPABLE_TYPES, stripImageMetadata, UNCLAIMED_FILE_MS } from '../../data/files.js'
+import { action, type ActionCtx, env, internalAction, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { type Bucket, BUCKET_FILE_FROM, bucketOf, objectUrl, readPart, servedHeaders, uploadRequest } from '../../data/bucket.js'
+import { isAcceptedType, MAX_SIGNED_URL_TTL, sniffContentType, STRIPPABLE_TYPES, stripImageMetadata, UNCLAIMED_FILE_MS } from '../../data/files.js'
 import { logBackend } from '../../core/log.js'
 import { toHex } from '../../core/tokens.js'
+import { fileKey, removeObject, uploadKey } from './bucket.js'
 import { registerQuotaCounters } from './quotas.js'
 import { vFileOwner } from './schema.js'
 
@@ -23,6 +25,12 @@ import { vFileOwner } from './schema.js'
  * record. The quotas are counted here, per holder, in one row
  * (`fileUsage`), which a check and a claim read and write in the same
  * transaction, so two claims at once never overshoot a limit.
+ *
+ * With a bucket on the deployment (`STORAGE_*`), an upload over
+ * `BUCKET_FILE_FROM` goes there instead (`bucket.ts`). Its id is a storage
+ * id all the same: a few words stored in its place, which hold the row, the
+ * sweep and the app's tables to one kind of id. `objectKey` says where its
+ * bytes are.
  *
  * Share links live here too: one per shared row, the token's SHA-256 only.
  * Every function trusts its caller, the app's storage domain, which decides
@@ -123,8 +131,30 @@ async function deleteFile(ctx: MutationCtx, record: Doc<'files'>): Promise<void>
   for (const id of new Set([record.storageId, record.servedId])) {
     if (id && await ctx.db.system.get('_storage', id)) await ctx.storage.delete(id)
   }
+  if (record.objectKey) await removeObject(ctx, record.objectKey)
   await ctx.db.delete('files', record._id)
   await count(ctx, record.holder, -1, -record.size)
+}
+
+/** What storage holds in place of a file in the bucket: whoever opens it by its storage id reads why it is not the file. */
+const STAND_IN = 'This file is in the storage bucket. Read it with storage.fileUrl, storage.signedUrl or storage.bytes.'
+
+/** Store the stand-in of a file in the bucket, whose id is the file's. */
+export function storeStandIn(ctx: MutationCtx): Promise<Id<'_storage'>> {
+  return ctx.storage.store(new Blob([STAND_IN], { type: 'text/plain' }))
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * A URL a file's bytes are read from, or `null` once they are gone. One in
+ * storage has a URL of its own; one in the bucket gets a signed URL, until
+ * `expires`: by default six to seven days on, the same one all day.
+ */
+async function urlOf(ctx: QueryCtx, record: Doc<'files'>, expires = Math.floor((Date.now() + MAX_SIGNED_URL_TTL) / DAY_MS) * DAY_MS): Promise<string | null> {
+  if (!record.objectKey) return ctx.storage.getUrl(record.servedId ?? record.storageId)
+  const bucket = bucketOf(env)
+  return bucket ? objectUrl(bucket, record.objectKey, expires) : null
 }
 
 /** Whether `userId` may read a file: its owner, for a file of their own; a member of its workspace, for a workspace's. */
@@ -144,36 +174,98 @@ async function isUploadOf(ctx: QueryCtx, storageId: Id<'_storage'>, userId: stri
   return (await uploadOf(ctx, storageId))?.userId === userId
 }
 
+/** Delete an upload's row, and its object when it went to the bucket. */
+async function deleteUploadRow(ctx: MutationCtx, upload: Doc<'uploads'>): Promise<void> {
+  if (upload.objectKey) await removeObject(ctx, upload.objectKey)
+  await ctx.db.delete('uploads', upload._id)
+}
+
 /** Delete an upload nobody claimed: its bytes, when they arrived, and its row. */
 async function deleteUpload(ctx: MutationCtx, storageId: Id<'_storage'> | undefined, upload: Doc<'uploads'> | null): Promise<void> {
   if (storageId && await ctx.db.system.get('_storage', storageId)) await ctx.storage.delete(storageId)
-  if (upload) await ctx.db.delete('uploads', upload._id)
+  if (upload) await deleteUploadRow(ctx, upload)
 }
 
-/** Start an upload for an account: its id, and a one-time URL the browser sends the file to, into the component's storage. */
+/** Where an upload's file goes: the request the browser sends it with. */
+const vUploadRequest = { url: v.string(), method: v.union(v.literal('POST'), v.literal('PUT')), headers: v.record(v.string(), v.string()) }
+
+/** An upload's row for a file that goes to the bucket, and the request it is sent with. */
+async function startBucketUpload(ctx: MutationCtx, bucket: Bucket, { userId, size, keyOf, headers }: { userId: string, size: number, keyOf: (uploadId: Id<'uploads'>) => string, headers?: Record<string, string> }) {
+  const uploadId = await ctx.db.insert('uploads', { userId, size })
+  const objectKey = keyOf(uploadId)
+  await ctx.db.patch('uploads', uploadId, { objectKey })
+  return { uploadId, method: 'PUT' as const, ...await uploadRequest(bucket, objectKey, { size, ...(headers ? { headers } : {}) }) }
+}
+
+/** Start an upload for an account: its id, and the request the browser sends the file with, into the component's storage or, for a large file, the bucket. */
 export const startUpload = mutation({
-  args: { userId: v.string() },
-  returns: v.object({ uploadId: v.id('uploads'), url: v.string() }),
-  handler: async (ctx, { userId }) => ({
-    uploadId: await ctx.db.insert('uploads', { userId }),
-    url: await ctx.storage.generateUploadUrl(),
-  }),
+  args: { userId: v.string(), size: v.optional(v.number()), type: v.optional(v.string()) },
+  returns: v.object({ uploadId: v.id('uploads'), ...vUploadRequest }),
+  handler: async (ctx, { userId, size = 0, type }) => {
+    const bucket = size > BUCKET_FILE_FROM ? bucketOf(env) : null
+    if (bucket) return startBucketUpload(ctx, bucket, { userId, size, keyOf: uploadKey })
+    return {
+      uploadId: await ctx.db.insert('uploads', { userId }),
+      url: await ctx.storage.generateUploadUrl(),
+      method: 'POST' as const,
+      headers: type ? { 'Content-Type': type } : {} as Record<string, string>,
+    }
+  },
 })
 
 /**
+ * Where a generated file too large for a function's argument is sent, with
+ * the headers it is served with: the bucket when there is one, under the
+ * key it is kept at, since nobody but the caller writes there; else storage.
+ *
+ * @internal
+ */
+export async function startGenerated(ctx: MutationCtx, { size, contentType }: { size: number, contentType: string }) {
+  const bucket = bucketOf(env)
+  if (bucket) return startBucketUpload(ctx, bucket, { userId: GENERATED_UPLOAD, size, keyOf: fileKey, headers: servedHeaders(contentType) })
+  return { url: await ctx.storage.generateUploadUrl(), method: 'POST' as const, headers: { 'Content-Type': contentType } }
+}
+
+/** Whose an upload of a generated file is, until its owner record says: no account's. */
+const GENERATED_UPLOAD = 'generated'
+
+/**
+ * The generated file an upload sent to the bucket, its row gone and a
+ * stand-in stored: what {@link keepGenerated} keeps. `null` for an upload
+ * that is no generated file's, or was swept.
+ *
+ * @internal
+ */
+export async function takeGenerated(ctx: MutationCtx, id: string): Promise<{ storageId: Id<'_storage'>, objectKey: string } | null> {
+  const uploadId = ctx.db.normalizeId('uploads', id)
+  const upload = uploadId ? await ctx.db.get('uploads', uploadId) : null
+  if (upload?.userId !== GENERATED_UPLOAD || !upload.objectKey) return null
+  await ctx.db.delete('uploads', upload._id)
+  return { storageId: await storeStandIn(ctx), objectKey: upload.objectKey }
+}
+
+/**
  * Name the file an upload sent: the account's own upload, and a file that
- * arrived after it started and belongs to no other. A second call with the
- * same file answers the same id; anything else answers `null`.
+ * arrived after it started and belongs to no other. An upload that went to
+ * the bucket names no file: its own key says where it is, and its check
+ * finds out whether it arrived. A second call with the same file answers
+ * the same id; anything else answers `null`.
  */
 export const finishUpload = mutation({
-  args: { uploadId: v.string(), userId: v.string(), storageId: v.string() },
+  args: { uploadId: v.string(), userId: v.string(), storageId: v.optional(v.string()) },
   returns: v.union(v.id('_storage'), v.null()),
   handler: async (ctx, { uploadId, userId, storageId: id }) => {
     const row = ctx.db.normalizeId('uploads', uploadId)
     const upload = row ? await ctx.db.get('uploads', row) : null
-    const storageId = storageIdOf(ctx, id)
+    if (upload?.userId !== userId) return null
+    if (upload.objectKey) {
+      const standIn = upload.storageId ?? await storeStandIn(ctx)
+      if (!upload.storageId) await ctx.db.patch('uploads', upload._id, { storageId: standIn })
+      return standIn
+    }
+    const storageId = id ? storageIdOf(ctx, id) : null
     const file = storageId ? await ctx.db.system.get('_storage', storageId) : null
-    if (upload?.userId !== userId || !file) return null
+    if (!file) return null
     if (upload.storageId) return upload.storageId === file._id ? file._id : null
     if (file._creationTime < upload._creationTime || await isKept(ctx, file._id) || await uploadOf(ctx, file._id)) return null
     await ctx.db.patch('uploads', upload._id, { storageId: file._id })
@@ -215,9 +307,9 @@ type FileOwner = { userId: string, workspaceId?: string }
  *
  * @internal
  */
-export async function keepGenerated(ctx: MutationCtx, file: { storageId: Id<'_storage'>, size: number, sha256: string, contentType: string, owner: FileOwner, holder: string }): Promise<Id<'_storage'>> {
-  const { storageId, size, sha256, contentType, owner, holder } = file
-  await ctx.db.insert('files', { storageId, ...owner, holder, size, contentType, sha256, status: 'ready', createdAt: Date.now() })
+export async function keepGenerated(ctx: MutationCtx, file: { storageId: Id<'_storage'>, objectKey?: string, size: number, sha256: string, contentType: string, owner: FileOwner, holder: string }): Promise<Id<'_storage'>> {
+  const { storageId, objectKey, size, sha256, contentType, owner, holder } = file
+  await ctx.db.insert('files', { storageId, ...(objectKey ? { objectKey } : {}), ...owner, holder, size, contentType, sha256, status: 'ready', createdAt: Date.now() })
   await count(ctx, holder, 1, size)
   return storageId
 }
@@ -271,17 +363,19 @@ export const claim = mutation({
     if (await isKept(ctx, storageId)) return { invalid: 'claimed' as const }
     const upload = await uploadOf(ctx, storageId)
     if (upload?.userId !== owner.userId) return { invalid: 'missing' as const }
-    if (file.size > maxSize) return { invalid: 'too_large' as const }
-    const refused = await overQuota(ctx, holder, limits, file.size)
+    // A bucket takes a file of the size its upload named, and no other.
+    const { objectKey, size = file.size } = upload
+    if (size > maxSize) return { invalid: 'too_large' as const }
+    const refused = await overQuota(ctx, holder, limits, size)
     if (refused) return { refused }
     // A check that never finishes leaves the file to the maintenance, a day on, like an upload nobody claimed.
     const now = Date.now()
-    await ctx.db.insert('files', { storageId, ...owner, holder, size: file.size, status: 'checking', check, createdAt: now, expiresAt: now + UNCLAIMED_FILE_MS })
+    await ctx.db.insert('files', { storageId, ...(objectKey ? { objectKey } : {}), ...owner, holder, size, status: 'checking', check, createdAt: now, expiresAt: now + UNCLAIMED_FILE_MS })
     await ctx.db.delete('uploads', upload._id)
-    await count(ctx, holder, 1, file.size)
+    await count(ctx, holder, 1, size)
     await registerQuotaCounters(ctx, counters)
-    await ctx.scheduler.runAfter(0, internal.storage.check, { storageId })
-    return { size: file.size }
+    await ctx.scheduler.runAfter(0, objectKey ? internal.bucket.check : internal.storage.check, { storageId })
+    return { size }
   },
 })
 
@@ -313,7 +407,7 @@ export const check = internalAction({
   args: { storageId: v.id('_storage') },
   returns: v.null(),
   handler: async (ctx, { storageId }) => {
-    const pending = await ctx.runQuery(internal.storage.pendingCheck, { storageId })
+    const pending = (await ctx.runQuery(internal.storage.pendingCheck, { storageId }))?.check
     if (!pending) return null
     const blob = await ctx.storage.get(storageId)
     if (!blob) {
@@ -348,20 +442,22 @@ export const check = internalAction({
 /** When a claimed upload whose check never finished goes. */
 const unchecked = (record: Doc<'files'>): number => record.createdAt + UNCLAIMED_FILE_MS
 
-/** What a claimed upload's check looks for, while it waits for one. */
+/** What a claimed upload's check looks for, while it waits for one, its size, and its key when it is in the bucket. */
 export const pendingCheck = internalQuery({
   args: { storageId: v.id('_storage') },
-  returns: v.union(vCheck, v.null()),
+  returns: v.union(v.object({ check: vCheck, size: v.number(), objectKey: v.optional(v.string()) }), v.null()),
   handler: async (ctx, { storageId }) => {
     const record = await recordOf(ctx, storageId)
-    return record?.status === 'checking' && record.check ? record.check : null
+    if (record?.status !== 'checking' || !record.check) return null
+    return { check: record.check, size: record.size, ...(record.objectKey ? { objectKey: record.objectKey } : {}) }
   },
 })
 
 /**
  * Record a check's outcome: a refused file goes with its record and its
  * count; a kept one is ready, its stripped copy served in its place and its
- * original deleted, and its count follows the size after stripping. A file
+ * original deleted, and its count follows the size after stripping; in the
+ * bucket, the copy is the object under `objectKey`. A file
  * released while it was checked leaves only the copy, which goes too.
  */
 export const finishCheck = internalMutation({
@@ -369,14 +465,14 @@ export const finishCheck = internalMutation({
     storageId: v.id('_storage'),
     outcome: v.union(
       v.object({ refused: v.literal(true) }),
-      v.object({ contentType: v.string(), size: v.number(), servedId: v.optional(v.id('_storage')), sha256: v.optional(v.string()), uploaded: v.optional(v.string()) }),
+      v.object({ contentType: v.string(), size: v.number(), servedId: v.optional(v.id('_storage')), objectKey: v.optional(v.string()), sha256: v.optional(v.string()), uploaded: v.optional(v.string()) }),
     ),
   },
   returns: v.null(),
   handler: async (ctx, { storageId, outcome }) => {
     const record = await recordOf(ctx, storageId)
     if (!record || record.status !== 'checking') {
-      if ('servedId' in outcome && outcome.servedId) await ctx.storage.delete(outcome.servedId)
+      if (!('refused' in outcome)) await deleteCopy(ctx, outcome)
       return null
     }
     if ('refused' in outcome) {
@@ -384,13 +480,23 @@ export const finishCheck = internalMutation({
       return null
     }
     if (await removedOnCheck(ctx, record, outcome)) return null
-    const { contentType, size, servedId, sha256 } = outcome
+    const { contentType, size, servedId, objectKey, sha256 } = outcome
     if (servedId && await ctx.db.system.get('_storage', record.storageId)) await ctx.storage.delete(record.storageId)
-    await ctx.db.patch('files', record._id, { status: 'ready', contentType, size, check: undefined, ...(record.expiresAt === unchecked(record) ? { expiresAt: undefined } : {}), ...(servedId ? { servedId } : {}), ...(sha256 ? { sha256 } : {}) })
+    if (objectKey && record.objectKey) await removeObject(ctx, record.objectKey)
+    await ctx.db.patch('files', record._id, { status: 'ready', contentType, size, check: undefined, ...(record.expiresAt === unchecked(record) ? { expiresAt: undefined } : {}), ...(servedId ? { servedId } : {}), ...(objectKey ? { objectKey } : {}), ...(sha256 ? { sha256 } : {}) })
     await count(ctx, record.holder, 0, size - record.size)
     return null
   },
 })
+
+/** Where a check put what it keeps: a copy in storage, or an object in the bucket. */
+type CheckedCopy = { servedId?: Id<'_storage'>, objectKey?: string }
+
+/** Delete a check's copy whose file is not kept. */
+async function deleteCopy(ctx: MutationCtx, { servedId, objectKey }: CheckedCopy): Promise<void> {
+  if (servedId) await ctx.storage.delete(servedId)
+  if (objectKey) await removeObject(ctx, objectKey)
+}
 
 /**
  * Delete a checked file that a removed intimate image's hash blocks, its own
@@ -400,9 +506,9 @@ export const finishCheck = internalMutation({
  * it was checked, blocking its stripped bytes and removing every copy of
  * them with it. Answers whether it went.
  */
-async function removedOnCheck(ctx: MutationCtx, record: Doc<'files'>, { servedId, sha256, uploaded }: { servedId?: Id<'_storage'>, sha256?: string, uploaded?: string }): Promise<boolean> {
+async function removedOnCheck(ctx: MutationCtx, record: Doc<'files'>, { sha256, uploaded, ...copy }: CheckedCopy & { sha256?: string, uploaded?: string }): Promise<boolean> {
   if (!record.removal && !await isBlocked(ctx, sha256, uploaded)) return false
-  if (servedId) await ctx.storage.delete(servedId)
+  await deleteCopy(ctx, copy)
   if (record.removal && sha256) await blockAndRemove(ctx, sha256, record.removal.decision)
   await deleteFile(ctx, record)
   return true
@@ -445,7 +551,8 @@ export const discard = mutation({
  * A ready file's URL: for `userId` only when they may read it (its owner,
  * or a member of its workspace); for the app's own reads (no `userId`),
  * whenever the file is ready. `null` for a file that is gone, refused,
- * still being checked, or not theirs.
+ * still being checked, or not theirs. A file in the bucket gets one that
+ * works for a week.
  */
 export const url = query({
   args: { storageId: v.string(), userId: v.optional(v.string()) },
@@ -454,7 +561,7 @@ export const url = query({
     const record = await recordById(ctx, id)
     if (record?.status !== 'ready') return null
     if (userId !== undefined && !await mayRead(ctx, record, userId)) return null
-    return ctx.storage.getUrl(record.servedId ?? record.storageId)
+    return urlOf(ctx, record)
   },
 })
 
@@ -465,18 +572,26 @@ export const served = query({
   handler: async (ctx, { storageId: id }) => {
     const record = await recordById(ctx, id)
     if (record?.status !== 'ready') return null
-    const url = await ctx.storage.getUrl(record.servedId ?? record.storageId)
+    const url = await urlOf(ctx, record)
     return url ? { url, contentType: record.contentType ?? 'application/octet-stream', size: record.size } : null
   },
 })
 
-/** Whether a file is ready to serve: claimed, checked and not released. */
-export const isReady = query({
-  args: { storageId: v.string() },
-  returns: v.boolean(),
-  handler: async (ctx, { storageId: id }) => {
+/**
+ * What a signed URL that works until `expires` is made of: `null` for a file
+ * that is not ready to serve (claimed, checked and not released), the
+ * bucket's own URL for one that is there, and nothing more for one in
+ * storage, which the deployment's route serves.
+ */
+export const signable = query({
+  args: { storageId: v.string(), expires: v.number() },
+  returns: v.union(v.object({ url: v.optional(v.string()) }), v.null()),
+  handler: async (ctx, { storageId: id, expires }) => {
     const record = await recordById(ctx, id)
-    return record?.status === 'ready'
+    if (record?.status !== 'ready') return null
+    if (!record.objectKey) return {}
+    const url = await urlOf(ctx, record, expires)
+    return url ? { url } : null
   },
 })
 
@@ -537,19 +652,42 @@ export async function pruneExpired(ctx: MutationCtx, cutoff: number, batch: numb
   return { pruned: now.length, done: due.length <= batch }
 }
 
-/** Where a file's bytes are: the copy a checked upload is served from, whose original is gone, else the id itself; `null` for the ones the component keeps for itself (an account's export), and for an upload not yet claimed that is not `userId`'s, when one is given. */
+/** Where a file's bytes are: its key in the bucket for one that is there, else the copy a checked upload is served from, whose original is gone, else the id itself; `null` for the ones the component keeps for itself (an account's export), and for an upload not yet claimed that is not `userId`'s, when one is given. */
 export const readable = internalQuery({
   args: { storageId: v.string(), userId: v.optional(v.string()) },
-  returns: v.union(v.id('_storage'), v.null()),
+  returns: v.union(v.object({ storageId: v.id('_storage'), objectKey: v.optional(v.string()) }), v.null()),
   handler: async (ctx, { storageId: id, userId }) => {
-    const storageId = (await recordById(ctx, id))?.servedId ?? storageIdOf(ctx, id)
+    const record = await recordById(ctx, id)
+    const storageId = record?.servedId ?? storageIdOf(ctx, id)
     if (!storageId || !await ctx.db.system.get('_storage', storageId)) return null
     if (userId !== undefined && !await isKept(ctx, storageId) && !await isUploadOf(ctx, storageId, userId)) return null
     const own = await ctx.db.query('accountExports').withIndex('storageId', q => q.eq('storageId', storageId)).first()
       ?? await ctx.db.query('accountExportParts').withIndex('storageId', q => q.eq('storageId', storageId)).first()
-    return own ? null : storageId
+    if (own) return null
+    const { objectKey } = record ?? await uploadOf(ctx, storageId) ?? {}
+    return { storageId, ...(objectKey ? { objectKey } : {}) }
   },
 })
+
+/** The most bytes a function answers with: Convex takes 16 MiB in all. */
+const BYTES_MAX = 15 * 1024 * 1024
+
+/**
+ * A file's bytes, wherever they are; `null` for one that is gone. One in the
+ * bucket is read whole up to {@link BYTES_MAX}, and refused past it.
+ *
+ * @internal
+ */
+export async function readFile(ctx: Pick<ActionCtx, 'runQuery' | 'storage'>, args: { storageId: string, userId?: string }): Promise<ArrayBuffer | null> {
+  const at = await ctx.runQuery(internal.storage.readable, args)
+  if (!at) return null
+  if (!at.objectKey) return await (await ctx.storage.get(at.storageId))?.arrayBuffer() ?? null
+  const bucket = bucketOf(env)
+  const file = bucket ? await readPart(bucket, at.objectKey, { start: 0, length: BYTES_MAX }) : null
+  if (!file) return null
+  if (file.size > BYTES_MAX) throw new Error(`[nuxt-backend] storage.bytes: the file is ${file.size} bytes, more than a function can answer with. Read it from its storage.signedUrl, a part at a time.`)
+  return file.bytes.buffer as ArrayBuffer
+}
 
 /**
  * A file's bytes, an upload not yet claimed included, for an action of the
@@ -560,12 +698,7 @@ export const readable = internalQuery({
 export const bytes = action({
   args: { storageId: v.string(), userId: v.optional(v.string()) },
   returns: v.union(v.bytes(), v.null()),
-  handler: async (ctx, { storageId, userId }): Promise<ArrayBuffer | null> => {
-    const id = await ctx.runQuery(internal.storage.readable, { storageId, ...(userId === undefined ? {} : { userId }) })
-    if (!id) return null
-    const blob = await ctx.storage.get(id)
-    return blob ? await blob.arrayBuffer() : null
-  },
+  handler: (ctx, { storageId, userId }): Promise<ArrayBuffer | null> => readFile(ctx, { storageId, ...(userId === undefined ? {} : { userId }) }),
 })
 
 /** How many of the files a removal names one transaction takes, and how many copies of one it deletes: the rest go in the next ones. */
@@ -761,14 +894,14 @@ export async function sweepUnclaimed(ctx: MutationCtx, cutoff: number, cursor: n
 
 /**
  * One batch of the uploads started before `cutoff` that sent no file, or
- * whose file is gone: their rows alone, as {@link sweepUnclaimed} takes the
- * files.
+ * whose file is gone: their rows, and what they sent to the bucket, as
+ * {@link sweepUnclaimed} takes the files in storage.
  *
  * @internal
  */
 export async function sweepUploads(ctx: MutationCtx, cutoff: number): Promise<{ pruned: number, done: boolean }> {
   const stale = await ctx.db.query('uploads').withIndex('by_creation_time', q => q.lt('_creationTime', cutoff)).take(SWEEP_BATCH)
-  for (const upload of stale) await ctx.db.delete('uploads', upload._id)
+  for (const upload of stale) await deleteUploadRow(ctx, upload)
   return { pruned: stale.length, done: stale.length < SWEEP_BATCH }
 }
 
@@ -782,7 +915,7 @@ export async function exportedFile(record: Doc<'files'>, ctx: QueryCtx) {
     size: record.size,
     workspaceId: record.workspaceId ?? null,
     createdAt: record.createdAt,
-    url: record.status === 'ready' ? await ctx.storage.getUrl(record.servedId ?? record.storageId) : null,
+    url: record.status === 'ready' ? await urlOf(ctx, record) : null,
   }
 }
 

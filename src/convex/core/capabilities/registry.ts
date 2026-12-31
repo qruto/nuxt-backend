@@ -35,9 +35,9 @@ export const CAPABILITIES = {
   data: {
     title: 'Data',
     purpose: 'The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage.',
-    providers: [{ name: 'Convex', gives: 'the database, realtime queries, search and file storage' }],
+    providers: [{ name: 'Convex', gives: 'the database, realtime queries, search and file storage' }, { name: 'Cloudflare R2', gives: 'the storage bucket for files over 8 MB, when you name one' }],
     development: 'a dev deployment of your own, or a local one on this machine',
-    env: ['NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'BACKEND_ENVIRONMENT'],
+    env: ['NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'BACKEND_ENVIRONMENT', 'STORAGE_ENDPOINT', 'STORAGE_BUCKET', 'STORAGE_ACCESS_KEY_ID', 'STORAGE_SECRET_ACCESS_KEY'],
     dotenvTitle: 'Backend',
     findings: ['deployment', 'scaffold'],
     docs: '/docs/build/data',

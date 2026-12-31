@@ -416,7 +416,7 @@
       "domain": "storage",
       "kind": "mutation",
       "visibility": "public",
-      "args": "594590e1d7542597",
+      "args": "23066d3c40af0dbb",
       "returns": "00404e686415370f",
       "policy": {
         "access": "user"

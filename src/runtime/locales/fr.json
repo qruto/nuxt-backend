@@ -2241,6 +2241,10 @@
           "processes": "Chaque requête adressée à l’application, avec son adresse réseau et son navigateur. Sur un autre hébergeur, cet hébergeur à la place.",
           "location": "La région de fonctions dans laquelle l’application est déployée ; Vercel est une société américaine."
         },
+        "bucket": {
+          "processes": "Les fichiers volumineux que les personnes envoient, comme les vidéos, et ceux que l’application crée pour elles.",
+          "location": "Le lieu où le bucket de stockage a été créé ; son fournisseur est une entreprise américaine."
+        },
         "billing": {
           "processes": "Le client de chaque compte ou espace de travail payant : nom, adresse e-mail, adresse de facturation, moyen de paiement, commandes, abonnements et factures. En tant que vendeur officiel (merchant of record), il vend aux clients en son propre nom, selon ses propres conditions.",
           "location": "Les États-Unis, le Canada ou ailleurs en dehors de l’EEE et du Royaume-Uni."

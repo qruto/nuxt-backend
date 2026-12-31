@@ -3371,11 +3371,16 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
-      generatedUploadUrl: FunctionReference<
+      generatedUpload: FunctionReference<
         "mutation",
         "internal",
-        {},
-        string,
+        { contentType: string; size: number },
+        {
+          headers: Record<string, string>;
+          method: "POST" | "PUT";
+          uploadId?: string;
+          url: string;
+        },
         Name
       >;
       getByStream: FunctionReference<
@@ -3467,7 +3472,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           size: number;
           sourceType:
             "trainedAlgorithmicMedia" | "compositeWithTrainedAlgorithmicMedia";
-          storageId: string;
+          storageId?: string;
+          uploadId?: string;
           userId?: string;
         },
         string,
@@ -7859,7 +7865,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       finishUpload: FunctionReference<
         "mutation",
         "internal",
-        { storageId: string; uploadId: string; userId: string },
+        { storageId?: string; uploadId: string; userId: string },
         string | null,
         Name
       >;
@@ -7868,13 +7874,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { rowId: string; table: string },
         { sharedAt: number; sharedBy: string } | null,
-        Name
-      >;
-      isReady: FunctionReference<
-        "query",
-        "internal",
-        { storageId: string },
-        boolean,
         Name
       >;
       release: FunctionReference<
@@ -7912,6 +7911,25 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { contentType: string; size: number; url: string } | null,
         Name
       >;
+      signable: FunctionReference<
+        "query",
+        "internal",
+        { expires: number; storageId: string },
+        { url?: string } | null,
+        Name
+      >;
+      startUpload: FunctionReference<
+        "mutation",
+        "internal",
+        { size?: number; type?: string; userId: string },
+        {
+          headers: Record<string, string>;
+          method: "POST" | "PUT";
+          uploadId: string;
+          url: string;
+        },
+        Name
+      >;
       store: FunctionReference<
         "mutation",
         "internal",
@@ -7947,13 +7965,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { storageId: string; userId?: string },
         string | null,
-        Name
-      >;
-      startUpload: FunctionReference<
-        "mutation",
-        "internal",
-        { userId: string },
-        { uploadId: string; url: string },
         Name
       >;
       urlClock: FunctionReference<"query", "internal", {}, number | null, Name>;

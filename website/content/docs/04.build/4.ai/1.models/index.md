@@ -120,7 +120,7 @@ Jobs have [a budget of their own](/docs/build/ai/jobs/priority#cap-what-an-owner
 
 `spendLimit` is the most your whole app may cost you in one day, in dollars. When it is reached, the app pauses AI, records `ai.spend_limit_reached`, and raises an [alert](/docs/operate/monitoring#alerts). At midnight UTC, AI starts again by itself.
 
-It counts what the gateway reports: actions, streams, chat, jobs, document search and content checks. Calls with your own provider key report nothing, so they don't count. Calls that are already running when the limit is reached still finish, so a day can end a little above it.
+It counts what the gateway reports: actions, streams, chat, jobs, document search and the content checks a model makes. Calls with your own provider key report nothing, so they don't count. Neither does what Azure checks: set a budget there. Calls that are already running when the limit is reached still finish, so a day can end a little above it.
 
 An administrator can switch AI on again by hand the same day. The limit works again the next day, whatever was switched by hand before.
 

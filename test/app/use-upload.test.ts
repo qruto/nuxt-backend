@@ -72,7 +72,7 @@ beforeEach(() => {
   vi.stubGlobal('XMLHttpRequest', FakeUpload)
   backend = mockBackend({ user: {} })
   let started = 0
-  backend.stub('backend:startUpload', () => ({ uploadId: `upload-${++started}`, url: 'https://files.test/put', method: 'PUT', headers: { 'X-Kind': 'a' } }))
+  backend.stub('backend:startUpload', () => ({ uploadId: `upload-${++started}`, url: 'https://files.test/put', method: 'POST', headers: { 'X-Kind': 'a' } }))
   backend.stub('backend:finishUpload', args => `kept-${(args as { storageId: string }).storageId}`)
 })
 
@@ -87,7 +87,7 @@ describe('useUpload', () => {
     const sent = upload(file('a'))
     await flushPromises()
     const [request] = FakeUpload.all
-    expect(request).toMatchObject({ method: 'PUT', url: 'https://files.test/put', headers: { 'X-Kind': 'a' } })
+    expect(request).toMatchObject({ method: 'POST', url: 'https://files.test/put', headers: { 'X-Kind': 'a' } })
     expect(isUploading.value).toBe(true)
     request!.upload.onprogress!({ lengthComputable: true, loaded: 1, total: 4 })
     expect(progress.value).toBe(0.25)
@@ -96,6 +96,20 @@ describe('useUpload', () => {
     expect(backend.callsTo('backend:finishUpload')).toEqual([{ uploadId: 'upload-1', storageId: 'sent-1' }])
     expect(onSuccess).toHaveBeenCalledWith('kept-sent-1', expect.any(File))
     expect([isUploading.value, progress.value, storageId.value, error.value]).toEqual([false, 1, 'kept-sent-1', null])
+  })
+
+  it('sends a large file to the bucket with a PUT, which names no file', async () => {
+    backend.stub('backend:startUpload', () => ({ uploadId: 'large', url: 'https://bucket.test/uploads/large', method: 'PUT', headers: { 'if-none-match': '*' } }))
+    backend.stub('backend:finishUpload', () => 'kept-large')
+    const { upload } = await inSetup(() => useUpload())
+    const sent = upload(file('a'))
+    await flushPromises()
+    const [request] = FakeUpload.all
+    expect(request).toMatchObject({ method: 'PUT', url: 'https://bucket.test/uploads/large', headers: { 'if-none-match': '*' } })
+    request!.status = 200
+    request!.onload!()
+    expect(await sent).toBe('kept-large')
+    expect(backend.callsTo('backend:finishUpload')).toEqual([{ uploadId: 'large' }])
   })
 
   it('answers null with the refusal, the failure, or nothing for a canceled one', async () => {

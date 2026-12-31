@@ -6,7 +6,7 @@ import { action, type ActionCtx, internalMutation, mutation, type MutationCtx, q
 import { releaseReservation, renewHold } from './billing.js'
 import { AI_STREAM_RETENTION_MS } from '../../ai/stream-retention.js'
 import { vAiDocument, vAiRequest, vAiStreamStatus } from './schema.js'
-import { fileOwnerOf, fileSha256, keepGenerated } from './storage.js'
+import { fileOwnerOf, fileSha256, keepGenerated, startGenerated, takeGenerated } from './storage.js'
 
 /**
  * Metered streams (see `aiTables` in `schema.ts`): `start` makes the
@@ -433,22 +433,22 @@ export const storeGeneratedImage = action({
   },
 })
 
-/** Write a stored file's records, or delete its bytes when they are refused. */
+/** Write a stored file's records, or delete its bytes when they are refused: one in the bucket goes with its upload, which the maintenance sweeps. */
 async function recordStored(ctx: ActionCtx, stored: ObjectType<typeof vRecordImage>): Promise<Id<'_storage'>> {
   try {
     return await ctx.runMutation(internal.ai.recordImage, stored)
   }
   catch (error) {
-    await ctx.storage.delete(stored.storageId)
+    if (stored.storageId) await ctx.storage.delete(stored.storageId)
     throw error
   }
 }
 
-/** A one-time URL a generated file too large for a function's argument is sent to, before `keepGeneratedUpload`. */
-export const generatedUploadUrl = mutation({
-  args: {},
-  returns: v.string(),
-  handler: async ctx => ctx.storage.generateUploadUrl(),
+/** Where a generated file too large for a function's argument is sent, before `keepGeneratedUpload`: the storage bucket when there is one, which `uploadId` then names, else storage. */
+export const generatedUpload = mutation({
+  args: { size: v.number(), contentType: v.string() },
+  returns: v.object({ url: v.string(), method: v.union(v.literal('POST'), v.literal('PUT')), headers: v.record(v.string(), v.string()), uploadId: v.optional(v.id('uploads')) }),
+  handler: startGenerated,
 })
 
 /**
@@ -463,9 +463,10 @@ export const storeImage = mutation({
   handler: async (ctx, { bytes, ...record }): Promise<Id<'_storage'>> => recordImageRow(ctx, await storeBytes(ctx.storage, bytes, record)),
 })
 
-const vRecordImage = { ...vImageRecord, storageId: v.id('_storage'), size: v.number(), sha256: v.string() }
+/** A stored file by its storage id, or the upload that sent it to the bucket. */
+const vRecordImage = { ...vImageRecord, storageId: v.optional(v.id('_storage')), uploadId: v.optional(v.string()), size: v.number(), sha256: v.string() }
 
-/** Keep a generated file sent to a `generatedUploadUrl`, as `storeGeneratedImage` keeps the bytes it is handed. */
+/** Keep a generated file sent where `generatedUpload` said, as `storeGeneratedImage` keeps the bytes it is handed. */
 export const keepGeneratedUpload = action({
   args: vRecordImage,
   returns: v.id('_storage'),
@@ -485,14 +486,17 @@ export const recordImage = internalMutation({
  * the file, so no later erasure would find it.
  */
 async function recordImageRow(ctx: MutationCtx, args: ObjectType<typeof vRecordImage>): Promise<Id<'_storage'>> {
-  const { storageId, size, sha256, contentType, jobId, owner, userId, inputs, ...record } = args
+  const { storageId: stored, uploadId, size, sha256, contentType, jobId, owner, userId, inputs, ...record } = args
   const id = jobId ? ctx.db.normalizeId('jobs', jobId) : null
   const job = id ? await ctx.db.get('jobs', id) : null
   if (jobId && !job) throw new Error(`[nuxt-backend] The job ${jobId} was erased while its step ran, so the file it made is not kept.`)
   const entity = job?.owner ?? owner ?? 'app'
   if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entity)).first()) throw new Error('[nuxt-backend] The owner was erased while the file was made, so it is not kept.')
+  const kept = stored ? { storageId: stored } : uploadId ? await takeGenerated(ctx, uploadId) : null
+  if (!kept) throw new Error('[nuxt-backend] The generated file\'s upload is gone, so it is not kept.')
+  const { storageId } = kept
   await keepGenerated(ctx, {
-    storageId,
+    ...kept,
     size,
     sha256,
     contentType: contentType ?? 'application/octet-stream',

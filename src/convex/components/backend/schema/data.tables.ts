@@ -20,6 +20,8 @@ export const storageTables = {
     storageId: v.id('_storage'),
     /** The copy served in its place once its metadata was stripped; absent while it is the file itself. */
     servedId: v.optional(v.id('_storage')),
+    /** Where its bytes are in the storage bucket, for a large file: `storageId` then holds a stand-in. */
+    objectKey: v.optional(v.string()),
     userId: v.string(),
     workspaceId: v.optional(v.string()),
     /** Whose quota counts it: the billing entity, or the workspace (else the account) the owner names. */
@@ -51,6 +53,9 @@ export const storageTables = {
     userId: v.string(),
     /** The file it sent, once it arrived. */
     storageId: v.optional(v.id('_storage')),
+    /** Where its file goes in the storage bucket, and the only size the bucket takes there; absent for one sent to storage. */
+    objectKey: v.optional(v.string()),
+    size: v.optional(v.number()),
   })
     .index('storageId', ['storageId'])
     .index('userId', ['userId']),

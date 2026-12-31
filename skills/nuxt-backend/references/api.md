@@ -846,7 +846,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | Capability | Gives the app | Env |
 |---|---|---|
 | `auth` | Sign-in by email code and passkey, sessions, workspaces with roles and invitations, the admin console with impersonation, the activity trail, and each account's data export and complete erasure. | `AUTH_SECRET`, `SITE_URL` |
-| `data` | The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage. | `NUXT_PUBLIC_BACKEND_URL`, `NUXT_PUBLIC_BACKEND_SITE_URL`, `BACKEND_ENVIRONMENT` |
+| `data` | The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage. | `NUXT_PUBLIC_BACKEND_URL`, `NUXT_PUBLIC_BACKEND_SITE_URL`, `BACKEND_ENVIRONMENT`, `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` |
 | `jobs` | Scheduled jobs, durable workflows, queued work, cached action results, migrations and the backend's own hourly maintenance. |  |
 | `billing` | Plans with monthly and yearly prices, prepaid credits, a server-rendered pricing page, feature gates, gifts and the customer portal, from a catalog in code. | `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN`, `BILLING_WEBHOOK_SECRET` |
 | `email` | Transactional and marketing mail from one template registry, with delivery tracking and the dev inbox. | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_MARKETING_FROM`, `EMAIL_REGION`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_DEV_INBOX` |
@@ -878,6 +878,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `backend-site-url` | data | Backend site URL |
 | `deployment-env` | data | Deployment env |
 | `deployment-backend-environment` | data | Deployment BACKEND_ENVIRONMENT |
+| `storage-bucket` | data | Storage bucket |
 | `env-defaults` | data | Preview env defaults |
 | `convex-codegen` | data | Convex codegen |
 | `backend-file` | data | backend.ts |
@@ -991,6 +992,10 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `AUTH_SECRET` | auth | deployment | required | a deploy fails: it signs sessions and encrypts the keys the session tokens are signed with |
 | `SITE_URL` | auth | deployment | required | a deploy fails: auth trusts it as the app origin, and every emailed link names it |
 | `BACKEND_ENVIRONMENT` | data | deployment | optional | every provider stays in its test mode, nothing local is trusted and no sign-in code is logged; `doctor --prod` fails on production |
+| `STORAGE_ENDPOINT` | data | both | optional | every file stays in Convex storage; in the Nuxt app's env, a page's security headers keep it from the bucket |
+| `STORAGE_BUCKET` | data | deployment | optional | every file stays in Convex storage |
+| `STORAGE_ACCESS_KEY_ID` | data | deployment | optional | every file stays in Convex storage |
+| `STORAGE_SECRET_ACCESS_KEY` | data | deployment | optional | every file stays in Convex storage |
 | `EMAIL_API_KEY` | email | deployment | optional | email sends no-op; on `development` the sign-in codes print in the dev console, and elsewhere a code to a real address is refused |
 | `EMAIL_FROM` | email | deployment | optional | the provider onboarding sender is used |
 | `EMAIL_MARKETING_FROM` | email | deployment | optional | marketing mail goes from EMAIL_FROM |

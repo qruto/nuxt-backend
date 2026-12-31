@@ -7,7 +7,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 /** The upload functions `backend/backend.ts` deploys. */
 export interface UploadApiRefs {
   startUpload?: FunctionReference<'mutation', 'public', { size: number, type?: string }, StartedUpload>
-  finishUpload?: FunctionReference<'mutation', 'public', { uploadId: string, storageId: string }, string>
+  finishUpload?: FunctionReference<'mutation', 'public', { uploadId: string, storageId?: string }, string>
 }
 
 /** How one file goes: stopped by `signal`, its share sent told to `onProgress`, from 0 to 1. */
@@ -34,9 +34,11 @@ export function useSendUpload(caller: string, override?: UploadApiRefs): SendUpl
     if (!startUpload || !finishUpload) throw missingFunction(startUpload ? 'finishUpload' : 'startUpload', `${caller}()`)
     const { uploadId, ...request } = await client.mutation(startUpload, { size: file.size, ...(file.type ? { type: file.type } : {}) })
     signal.throwIfAborted()
-    const { storageId } = JSON.parse(await send(request, file, { signal, onProgress })) as { storageId: string }
+    const answer = await send(request, file, { signal, onProgress })
     onProgress(1)
-    return client.mutation(finishUpload, { uploadId, storageId })
+    // Convex storage names the file it took; a bucket, sent a PUT, has nothing to say.
+    const sent = request.method === 'POST' ? { storageId: (JSON.parse(answer) as { storageId: string }).storageId } : {}
+    return client.mutation(finishUpload, { uploadId, ...sent })
   }
 }
 

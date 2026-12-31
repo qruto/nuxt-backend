@@ -141,6 +141,8 @@ export const LOG_CODES = {
   'ai.moderation_failed': 'The safety classifier\'s call failed: an error of its provider (named in the line when the gateway passed one on), or no answer within 30 seconds. The content was refused as unchecked (`unavailable`, reason `provider_refused`), and the caller may try again.',
   'ai.moderation_images_unchecked': 'Images were passed to a moderation check whose classifier reads text only (any but Llama Guard 4): the check was refused as unchecked (`unavailable`, reason `not_configured`). Once per isolate.',
   'reports.describe_failed': 'defineBackend({ admin: { reports } })\'s describe threw for a reported row: the Reports tab shows it as gone, and a report of it is refused.',
+  'storage.check_failed': 'An upload in the storage bucket could not be checked: the bucket did not answer for about seven hours, or the deployment no longer names it. The file is not kept, and goes a day after its claim.',
+  'storage.object_left': 'A deleted file is still in the storage bucket, which did not delete it for about seven hours; the line names its key. Delete it by hand.',
   'reports.copies_unmatched': 'A removed intimate image named a file whose identical copies could not be looked for: the storage domain does not keep it, or its bytes could not be read. Nothing was blocked for it.',
   'reports.urgent': 'Someone reported content as child sexual abuse, or as an intimate image shared without consent: an administrator should decide on it in the admin console\'s Reports tab now.',
   'reports.hold_failed': 'defineBackend({ admin: { reports } })\'s hide threw for a report whose reason `holdFor` names: the report was filed, and the content is still shown until an administrator hides it.',

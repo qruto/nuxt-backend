@@ -1101,6 +1101,7 @@
     "backend-site-url": "data",
     "deployment-env": "data",
     "deployment-backend-environment": "data",
+    "storage-bucket": "data",
     "env-defaults": "data",
     "convex-codegen": "data",
     "backend-file": "data",
@@ -1215,7 +1216,11 @@
     "data": [
       "NUXT_PUBLIC_BACKEND_URL",
       "NUXT_PUBLIC_BACKEND_SITE_URL",
-      "BACKEND_ENVIRONMENT"
+      "BACKEND_ENVIRONMENT",
+      "STORAGE_ENDPOINT",
+      "STORAGE_BUCKET",
+      "STORAGE_ACCESS_KEY_ID",
+      "STORAGE_SECRET_ACCESS_KEY"
     ],
     "jobs": [],
     "billing": [
@@ -1260,6 +1265,10 @@
     "AUTH_SECRET": "required",
     "SITE_URL": "required",
     "BACKEND_ENVIRONMENT": "optional",
+    "STORAGE_ENDPOINT": "optional",
+    "STORAGE_BUCKET": "optional",
+    "STORAGE_ACCESS_KEY_ID": "optional",
+    "STORAGE_SECRET_ACCESS_KEY": "optional",
     "EMAIL_API_KEY": "optional",
     "EMAIL_FROM": "optional",
     "EMAIL_MARKETING_FROM": "optional",

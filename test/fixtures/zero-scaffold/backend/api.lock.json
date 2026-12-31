@@ -32,7 +32,7 @@
     "endAnnouncement": "mutation 8b114161049d5d20 34a27f26c0f51de8 admin+recentSignIn",
     "ensureReferralCode": "mutation 5151b7eb8536aa97 6830e7b3108a7fc3 user+sensitive",
     "exportAccountData": "action 5151b7eb8536aa97 971943ca9fb0f300 user+sensitive",
-    "finishUpload": "mutation 594590e1d7542597 00404e686415370f user",
+    "finishUpload": "mutation 23066d3c40af0dbb 00404e686415370f user",
     "flagCrime": "mutation 4969620e64e70e69 bcde375ebd4cbacf admin+recentSignIn",
     "getAccessPhase": "query 5151b7eb8536aa97 771ddaf716234859 public",
     "getAccountDeletion": "query 5151b7eb8536aa97 cb5ceb5b5212c8f2 user+sensitive",

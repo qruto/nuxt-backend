@@ -85,6 +85,12 @@
       "url": "/docs/reference/cli/diagnostics#deployment-backend-environment",
       "entry": "### `deployment-backend-environment`\n\n`BACKEND_ENVIRONMENT` is set on the deployment: the kind of deployment, which decides email's test mode, the billing sandbox, the local origins auth trusts, the sign-in codes in the logs and the environment reports name. Under `--prod` its value is read (`convex env get`, compared and never printed): `production` passes; unset, `development` and `preview` fail; `sandbox`, a demo or staging app on purpose, warns, and so does a value that is none of the four.\n\n**Deployment BACKEND_ENVIRONMENT**. In dev: warns. Under `--prod`: fails when it is not set, or says `development` or `preview`; otherwise warns. `--fix` applies the fix.\n\n**Why it matters:** Without it every provider stays in its test mode: mail reaches only the email provider's test addresses, checkout takes test cards, and nobody pays. A `development` value on production also trusts local origins and logs sign-in codes. **Fix:** Run `npx nuxt-backend env push` (`--prod` for production): it derives the value from the deployment's kind, and `doctor --fix` does the same. A demo or staging app sets `sandbox` by hand (`npx convex env set --prod BACKEND_ENVIRONMENT sandbox`)."
     },
+    "storage-bucket": {
+      "capability": "data",
+      "title": "Storage bucket",
+      "url": "/docs/reference/cli/diagnostics#storage-bucket",
+      "entry": "### `storage-bucket`\n\nThe deployment holds all four `STORAGE_` names of [the bucket for large files](/docs/build/data/files/large-files), or none of them.\n\n**Storage bucket**. In dev: warns. Under `--prod`: a warning fails.\n\n**Why it matters:** With some of them missing the bucket is not used: every file goes to Convex storage, and files already in the bucket cannot be read. **Fix:** Set the missing names with `npx convex env set` (`--prod` for production), or remove the rest."
+    },
     "env-defaults": {
       "capability": "data",
       "title": "Preview env defaults",
@@ -753,6 +759,52 @@
       "without": "every provider stays in its test mode, nothing local is trusted and no sign-in code is logged; `doctor --prod` fails on production",
       "checkedBy": [
         "deployment-backend-environment"
+      ],
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
+    },
+    "STORAGE_ENDPOINT": {
+      "capability": "data",
+      "readOn": "Deployment and the app's server",
+      "required": "Optional",
+      "takes": "the S3 API endpoint of the bucket files over 8 MB go to: Cloudflare R2's, or Amazon S3's (`https://s3.<region>.amazonaws.com`), without the bucket's name. The Nuxt app reads it too, to let pages reach the bucket",
+      "example": "https://<account id>.r2.cloudflarestorage.com",
+      "without": "every file stays in Convex storage; in the Nuxt app's env, a page's security headers keep it from the bucket",
+      "checkedBy": [
+        "storage-bucket"
+      ],
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
+    },
+    "STORAGE_BUCKET": {
+      "capability": "data",
+      "readOn": "Deployment",
+      "required": "Optional",
+      "takes": "the bucket's name: a private one, for this deployment alone",
+      "example": "acme-files",
+      "without": "every file stays in Convex storage",
+      "checkedBy": [
+        "storage-bucket"
+      ],
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
+    },
+    "STORAGE_ACCESS_KEY_ID": {
+      "capability": "data",
+      "readOn": "Deployment",
+      "required": "Optional",
+      "takes": "the id of an access key that reads and writes objects in that bucket and nothing else",
+      "without": "every file stays in Convex storage",
+      "checkedBy": [
+        "storage-bucket"
+      ],
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
+    },
+    "STORAGE_SECRET_ACCESS_KEY": {
+      "capability": "data",
+      "readOn": "Deployment",
+      "required": "Optional",
+      "takes": "the secret of the access key STORAGE_ACCESS_KEY_ID names",
+      "without": "every file stays in Convex storage",
+      "checkedBy": [
+        "storage-bucket"
       ],
       "url": "/docs/reference/configuration/environment-variables#the-registry"
     },

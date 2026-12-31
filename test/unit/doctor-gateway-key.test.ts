@@ -471,6 +471,17 @@ describe('doctor\'s moderation providers', () => {
     expect(await providersFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('names no moderation provider') })
   })
 
+  it('says when the storage bucket is named by half', async () => {
+    app({ deployment: 'dev:happy-otter-123', backend: '' })
+    const bucketFinding = async (names: string) => {
+      deployed.names = `AUTH_SECRET\nSITE_URL\n${names}`
+      return (await runDoctorChecks(rootDir, { prod: false, only: ['data'] })).find(found => found.id === 'storage-bucket')
+    }
+    expect(await bucketFinding('')).toMatchObject({ status: 'pass', message: expect.stringContaining('Convex storage') })
+    expect(await bucketFinding('STORAGE_ENDPOINT\nSTORAGE_BUCKET\n')).toMatchObject({ status: 'warn', message: expect.stringContaining('STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY are not set'), fixHint: expect.stringContaining('npx convex env set STORAGE_ACCESS_KEY_ID') })
+    expect(await bucketFinding('STORAGE_ENDPOINT\nSTORAGE_BUCKET\nSTORAGE_ACCESS_KEY_ID\nSTORAGE_SECRET_ACCESS_KEY\n')).toMatchObject({ status: 'pass', message: expect.stringContaining('over 8 MB') })
+  })
+
   it('warns for each key a named provider lacks on the deployment, and status counts those alone', async () => {
     deployed.names = 'AUTH_SECRET\nSITE_URL\n'
     app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' }, knownAbuse: photoDna }`) })

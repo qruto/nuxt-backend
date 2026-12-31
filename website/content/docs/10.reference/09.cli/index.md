@@ -216,7 +216,7 @@ nuxt-backend doctor · dev:happy-otter-123 (cloud dev deployment)
 nuxt-backend 0.8.0 installed
 
 ◐ auth          test       Better Auth: sign-in codes print in the dev console, or reach the email provider's test addresses
-◐ data          test       Convex: runs on the cloud dev deployment
+◐ data          test       Convex, Cloudflare R2: runs on the cloud dev deployment
 ◐ jobs          test       Convex: runs on the cloud dev deployment
 ○ billing       missing    Polar, Stripe, Dodo Payments, Creem: BILLING_ACCESS_TOKEN is not set
 ◐ email         test       Resend: BACKEND_ENVIRONMENT is development: only the provider's test addresses receive mail

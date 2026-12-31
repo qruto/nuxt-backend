@@ -2241,6 +2241,10 @@
           "processes": "Cada solicitud a la aplicación, con su dirección de red y su navegador. En otro alojamiento, ese alojamiento en su lugar.",
           "location": "La región de funciones en la que está desplegada la aplicación; Vercel es una empresa estadounidense."
         },
+        "bucket": {
+          "processes": "Los archivos grandes que suben las personas, como los vídeos, y los que la aplicación crea para ellas.",
+          "location": "El lugar en el que se creó el bucket de almacenamiento; su proveedor es una empresa estadounidense."
+        },
         "billing": {
           "processes": "El cliente de cada cuenta o espacio de trabajo de pago: nombre, dirección de correo, dirección de facturación, método de pago, pedidos, suscripciones y facturas. Como comerciante registrado (merchant of record), vende a los clientes en su propio nombre y conforme a sus propias condiciones.",
           "location": "EE. UU., Canadá u otro lugar fuera del EEE y el Reino Unido."

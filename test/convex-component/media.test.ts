@@ -12,6 +12,7 @@ import type { BillingDomain as Billing } from '../../src/convex/billing/types/su
 import { TEST_SPEECH_WAV, TEST_TRANSCRIPT, TEST_VIDEO_MP4 } from '../../src/convex/ai/test-models'
 import { withoutJobSweep } from '../helpers/job-sweep'
 import { exportedAccount } from '../helpers/account-export'
+import { fakeBucket } from '../helpers/bucket'
 import { mediaWriterOf } from '../../src/convex/ai/provenance/media-formats'
 import { generateProvenanceCredentials } from '../../src/provenance-keys'
 
@@ -184,6 +185,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
   file = undefined
@@ -323,6 +325,19 @@ describe('a file over a function\'s argument limit', () => {
     vi.stubGlobal('fetch', fetch)
     return fetch
   }
+
+  test('is sent to the storage bucket when the deployment names one', async () => {
+    const t = appUnderTest()
+    file = { uint8Array: large, mediaType: 'video/mp4' }
+    const bucket = fakeBucket()
+    const { clip } = await made(t, 'keep')
+    const [[key, object]] = [...bucket.objects] as [[string, { bytes: Uint8Array, headers: Record<string, string> }]]
+    expect(key).toMatch(/^files\//)
+    expect(object.headers).toMatchObject({ 'content-type': 'video/mp4', 'content-disposition': 'inline' })
+    expect(object.bytes.byteLength).toBe(large.length)
+    const record = await t.query(internals<'query'>('testing', 'record'), { id: clip.files[0]! })
+    expect(record).toMatchObject({ objectKey: key, status: 'ready', contentType: 'video/mp4', size: large.length })
+  })
 
   test('is sent to an upload URL of the component, and kept like any other', async () => {
     const t = appUnderTest()

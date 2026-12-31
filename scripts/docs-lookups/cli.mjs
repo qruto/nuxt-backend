@@ -76,6 +76,11 @@ export const FINDING_DOCS = {
     why: 'Without it every provider stays in its test mode: mail reaches only the email provider\'s test addresses, checkout takes test cards, and nobody pays. A `development` value on production also trusts local origins and logs sign-in codes.',
     fix: 'Run `npx nuxt-backend env push` (`--prod` for production): it derives the value from the deployment\'s kind, and `doctor --fix` does the same. A demo or staging app sets `sandbox` by hand (`npx convex env set --prod BACKEND_ENVIRONMENT sandbox`).',
   },
+  'storage-bucket': {
+    checks: 'The deployment holds all four `STORAGE_` names of [the bucket for large files](/docs/build/data/files/large-files), or none of them.',
+    why: 'With some of them missing the bucket is not used: every file goes to Convex storage, and files already in the bucket cannot be read.',
+    fix: 'Set the missing names with `npx convex env set` (`--prod` for production), or remove the rest.',
+  },
   'env-defaults': {
     checks: 'The project\'s preview env defaults hold `AUTH_SECRET` and `SITE_URL`, so a new preview deployment\'s first push goes through. Not checked with `--prod`, or when the defaults cannot be read.',
     why: 'A preview deployment starts with nothing but those defaults, and the push fails without the required pair.',

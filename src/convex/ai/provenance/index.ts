@@ -113,8 +113,8 @@ type StoreRecord = { contentType?: string, jobId?: string, owner?: string, userI
 /** The backend component's provenance rows, as the AI rails reach them. */
 export interface ProvenanceRefs {
   storeGeneratedImage: FunctionReference<'action', 'internal', StoreRecord & { bytes: ArrayBuffer }, string>
-  generatedUploadUrl: FunctionReference<'mutation', 'internal', Record<string, never>, string>
-  keepGeneratedUpload: FunctionReference<'action', 'internal', StoreRecord & { storageId: string, size: number, sha256: string }, string>
+  generatedUpload: FunctionReference<'mutation', 'internal', { size: number, contentType: string }, { url: string, method: 'POST' | 'PUT', headers: Record<string, string>, uploadId?: string }>
+  keepGeneratedUpload: FunctionReference<'action', 'internal', StoreRecord & { storageId?: string, uploadId?: string, size: number, sha256: string }, string>
   getProvenance: FunctionReference<'query', 'internal', { storageId: string }, JobProvenance | null>
   jobProvenanceInputs: FunctionReference<'query', 'internal', { jobId: string }, string[]>
 }
@@ -364,20 +364,20 @@ const MAX_ARGUMENT_BYTES = 8 * 1024 * 1024
 /**
  * Keep a generated file in the component's storage with its owner record.
  * The component's action stores the bytes, and only the id reaches its
- * owner-record mutation. A larger file, a video above all, is sent to one of
- * the component's upload URLs first.
+ * owner-record mutation. A larger file, a video above all, is sent to an
+ * upload URL first: the storage bucket's when there is one.
  */
 async function keepBytes(ctx: StoreCtx, rows: ProvenanceRefs, bytes: Uint8Array, record: StoreRecord): Promise<GenericId<'_storage'>> {
   if (bytes.byteLength <= MAX_ARGUMENT_BYTES) {
     return await ctx.runAction(rows.storeGeneratedImage, { bytes: bufferOf(bytes), ...record }) as GenericId<'_storage'>
   }
-  const url = await ctx.runMutation(rows.generatedUploadUrl, {})
-  // fallow-ignore-next-line security-sinks -- url is a one-time upload URL the deployment just made for its own storage, never a request's
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': record.contentType ?? 'application/octet-stream' }, body: bytes as BodyInit })
-  if (!response.ok) throw Object.assign(new Error(`[nuxt-backend] A generated file could not be stored: the deployment's storage answered ${response.status}.`), { isRetryable: true })
-  const { storageId } = await response.json() as { storageId: string }
+  const { url, method, headers, uploadId } = await ctx.runMutation(rows.generatedUpload, { size: bytes.byteLength, contentType: record.contentType ?? 'application/octet-stream' })
+  // fallow-ignore-next-line security-sinks -- url is a one-time upload URL the deployment just made for its own storage or its own bucket, never a request's
+  const response = await fetch(url, { method, headers, body: bytes as BodyInit })
+  if (!response.ok) throw Object.assign(new Error(`[nuxt-backend] A generated file could not be stored: the ${uploadId ? 'storage bucket' : 'deployment\'s storage'} answered ${response.status}.`), { isRetryable: true })
+  const sent = uploadId ? { uploadId } : { storageId: (await response.json() as { storageId: string }).storageId }
   const sha256 = toHex(await crypto.subtle.digest('SHA-256', bytes as BufferSource))
-  return await ctx.runAction(rows.keepGeneratedUpload, { storageId, size: bytes.byteLength, sha256, ...record }) as GenericId<'_storage'>
+  return await ctx.runAction(rows.keepGeneratedUpload, { ...sent, size: bytes.byteLength, sha256, ...record }) as GenericId<'_storage'>
 }
 
 /** The bytes as an ArrayBuffer of their own, as a function argument takes them. */

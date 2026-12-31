@@ -4,6 +4,7 @@ import { env } from 'nuxt-backend/app'
 import { BACKEND_ENV, CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type BackendEnvName } from '../../src/convex/core/env-registry'
 import { BACKEND_ENV_NAMES, planEnvPush } from '../../src/env-push'
 import { capabilityOfEnv, CAPABILITIES } from '../../src/convex/core/capabilities'
+import { RENAMES } from '../../src/guidance/renames'
 import before from '../fixtures/upgrade/0.7.2/surface.json'
 
 // The env registry against every other list of env names: the deployment's
@@ -89,10 +90,10 @@ describe('.env.example', () => {
 
 describe('the env names in the docs', () => {
   // STABILITY.md promises the names: the surface 0.7.2 published is the frozen list.
-  it('keeps every name 0.7.2 published', () => {
+  it('keeps every name 0.7.2 published, or says in the rename map where it went', () => {
     const published = Object.keys(before.env)
     expect(published.length).toBeGreaterThan(20)
-    expect(published.filter(name => !(name in BACKEND_ENV))).toEqual([])
+    expect(published.filter(name => !(name in BACKEND_ENV) && !RENAMES.some(entry => entry.kind === 'env' && entry.from === name))).toEqual([])
   })
 
   // The environment variables page's table is generated from the registry:

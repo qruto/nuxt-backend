@@ -52,6 +52,10 @@ import { FORWARDED_ENV } from './core/forwarded-env.js'
  *   billing is not launched (every sale is refused as `not_launched`),
  *   elsewhere checkout and the other billing actions are refused as
  *   `not_configured`.
+ * - `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`,
+ *   `STORAGE_SECRET_ACCESS_KEY` — the Cloudflare R2 or Amazon S3 bucket files
+ *   over 8 MB go to (forwarded to the `backend` component). Unset: every
+ *   file stays in Convex storage.
  * - `BILLING_WEBHOOK_SECRET` — billing events are rejected until set
  *   (`syncEntitlements` remains the on-demand fallback).
  * - `AI_GATEWAY_API_KEY` — the Vercel AI Gateway's own name, read as it is:
@@ -81,7 +85,7 @@ import { FORWARDED_ENV } from './core/forwarded-env.js'
  * providers behind the general capability (auth, email, billing, protection).
  *
  * The scaffolded `convex.config.ts` declares these with
- * `defineApp({ env })` and forwards the `EMAIL_*`,
+ * `defineApp({ env })` and forwards the `EMAIL_*`, `STORAGE_*`,
  * `BACKEND_ENVIRONMENT` and `MONITORING_DSN` refs to the `backend` component.
  * Extend the set for your own vars (the env proxy throws on undeclared ones):
  * `defineApp({ env: { ...env, MY_VAR: v.optional(v.string()) } })`.
@@ -93,6 +97,11 @@ export const env = {
   // The kind of deployment — optional; forwarded by reference to the `backend`
   // component. A value outside the four fails the deploy.
   BACKEND_ENVIRONMENT: v.optional(v.union(v.literal('development'), v.literal('preview'), v.literal('sandbox'), v.literal('production'))),
+  // Large files — optional; forwarded by reference to the `backend` component: the bucket, all four or none.
+  STORAGE_ENDPOINT: v.optional(v.string()),
+  STORAGE_BUCKET: v.optional(v.string()),
+  STORAGE_ACCESS_KEY_ID: v.optional(v.string()),
+  STORAGE_SECRET_ACCESS_KEY: v.optional(v.string()),
   // Email — optional; forwarded by reference to the `backend` component.
   EMAIL_API_KEY: v.optional(v.string()),
   EMAIL_FROM: v.optional(v.string()),
@@ -157,6 +166,10 @@ interface ForwardedEnv<Ref = unknown> {
   EMAIL_FROM: Ref
   EMAIL_WEBHOOK_SECRET: Ref
   MONITORING_DSN: Ref
+  STORAGE_ENDPOINT: Ref
+  STORAGE_BUCKET: Ref
+  STORAGE_ACCESS_KEY_ID: Ref
+  STORAGE_SECRET_ACCESS_KEY: Ref
 }
 
 /**

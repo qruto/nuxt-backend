@@ -55,7 +55,9 @@ describe('the findings registry', () => {
   it('reports each name of the deployment\'s contract with a finding of its own, but the three no finding checks yet', () => {
     // The marketing sender and the sending region list none: arriving with the checks that read them.
     expect(CONTRACT_ENV_NAMES.filter(name => BACKEND_ENV[name].findings.length === 0)).toEqual(['EMAIL_MARKETING_FROM', 'EMAIL_REGION', 'BILLING_PROVIDER'])
-    for (const name of CONTRACT_ENV_NAMES.filter(name => BACKEND_ENV[name].findings.length > 0)) {
+    // The four of the storage bucket are one finding's: they work together or not at all.
+    expect(CONTRACT_ENV_NAMES.filter(name => (BACKEND_ENV[name].findings as readonly string[]).includes('storage-bucket'))).toEqual(['STORAGE_ENDPOINT', 'STORAGE_BUCKET', 'STORAGE_ACCESS_KEY_ID', 'STORAGE_SECRET_ACCESS_KEY'])
+    for (const name of CONTRACT_ENV_NAMES.filter(name => BACKEND_ENV[name].findings.length > 0 && !name.startsWith('STORAGE_'))) {
       expect(FINDINGS[deploymentEnvId(name)]?.title, name).toBe(`Deployment ${name}`)
       expect(BACKEND_ENV[name].findings, name).toContain(deploymentEnvId(name))
     }

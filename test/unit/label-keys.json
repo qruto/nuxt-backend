@@ -1802,6 +1802,8 @@
   "legal.processors.deployment.location": [],
   "legal.processors.host.processes": [],
   "legal.processors.host.location": [],
+  "legal.processors.bucket.processes": [],
+  "legal.processors.bucket.location": [],
   "legal.processors.billing.processes": [],
   "legal.processors.billing.location": [],
   "legal.processors.email.processes": [],

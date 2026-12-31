@@ -17,6 +17,22 @@
           "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
+          "name": "STORAGE_ENDPOINT",
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
+        },
+        {
+          "name": "STORAGE_BUCKET",
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
+        },
+        {
+          "name": "STORAGE_ACCESS_KEY_ID",
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
+        },
+        {
+          "name": "STORAGE_SECRET_ACCESS_KEY",
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
+        },
+        {
           "name": "AI_GATEWAY_API_KEY",
           "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
@@ -1661,6 +1677,10 @@
           "to": "/docs/reference/cli/diagnostics#deployment-backend-environment"
         },
         {
+          "name": "storage-bucket",
+          "to": "/docs/reference/cli/diagnostics#storage-bucket"
+        },
+        {
           "name": "env-defaults",
           "to": "/docs/reference/cli/diagnostics#env-defaults"
         }
@@ -1732,9 +1752,9 @@
       "kind": "Environment variables",
       "items": [
         {
-          "name": "27 in all",
+          "name": "31 in all",
           "to": "/docs/reference/configuration/environment-variables#the-registry",
-          "label": "27 in all: environment variables"
+          "label": "31 in all: environment variables"
         }
       ]
     },
@@ -1742,9 +1762,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "119 in all",
+          "name": "120 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "119 in all: findings"
+          "label": "120 in all: findings"
         }
       ]
     }

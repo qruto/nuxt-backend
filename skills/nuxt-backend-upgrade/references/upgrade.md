@@ -24,6 +24,8 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
+| `KNOWN_ABUSE_KEY` | — | removed | name your provider's keys in `env` |
+| `deployment-known-abuse-key` | — | removed | the doctor finding about `KNOWN_ABUSE_KEY` |
 | `knownAbuse: { provider: 'arachnid-shield' }` | `knownAbuse with a match of your own` | removed | pass `{ kind: 'known-abuse', id, env, match }`; `KNOWN_ABUSE_KEY` is read by nothing |
 
 ## [An upload belongs to the person who sent it](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-upload-belongs-to-the-person-who-sent-it)

@@ -72,6 +72,11 @@ describe('the data map', () => {
     expect(listed).toContain('aiGateway')
     expect(listed).not.toContain('secondOpinion')
   })
+
+  it('lists the storage bucket\'s provider, but for an app known to have none', () => {
+    expect(subprocessorsInUse()).toContain('bucket')
+    expect(subprocessorsInUse(() => true, undefined, false)).not.toContain('bucket')
+  })
 })
 
 describe('the processors and the stored items', () => {

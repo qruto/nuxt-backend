@@ -2241,6 +2241,10 @@
           "processes": "Each request to the app, with its network address and browser. On another host, that host instead.",
           "location": "The functions region the app is deployed to; Vercel is a US company."
         },
+        "bucket": {
+          "processes": "The large files people upload, such as video, and the large ones the app makes for them.",
+          "location": "The place the storage bucket was created in; its provider is a US company."
+        },
         "billing": {
           "processes": "The customer of each paying account or workspace: name, email address, billing address, payment method, orders, subscriptions and invoices. As merchant of record it sells to customers in its own name, under its own terms.",
           "location": "The US, Canada or elsewhere outside the EEA and the UK."

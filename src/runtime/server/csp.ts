@@ -106,6 +106,10 @@ const WORKER = ['worker-src', 'child-src', 'script-src', 'default-src'] as const
 /** Where a browser's reports go: `connect-src`, which falls back to `default-src`. */
 const CONNECT = ['connect-src', 'default-src'] as const
 
+/** Where a page's pictures, and its video and sound, come from. */
+const IMAGES = ['img-src', 'default-src'] as const
+const MEDIA = ['media-src', 'default-src'] as const
+
 /** The source that lets a page compile WebAssembly, and nothing else that `'unsafe-eval'` would. */
 export const WASM_SOURCE = '\'wasm-unsafe-eval\''
 
@@ -126,8 +130,10 @@ export function urlOrigin(url: string | undefined): string | null {
   }
 }
 
-/** What the runtime decides: the challenge's site key, and the DSN the browser reports to. */
+/** What the runtime decides: the challenge's site key, the DSN the browser reports to, and the bucket large files go to. */
 export interface PolicyInput {
+  /** `STORAGE_ENDPOINT`: a page sends files there, and shows them from there. */
+  bucketEndpoint?: string
   challengeSiteKey?: string
   dsn?: string
 }
@@ -146,6 +152,8 @@ export interface PolicyInput {
  * - The challenge's origin in `script-src` and `frame-src`, with a site key.
  * - The DSN's origin in `connect-src`, which the base module narrows to the
  *   deployment in production, when reports go straight to the ingest.
+ * - The storage bucket's origin in `connect-src`, `img-src` and `media-src`,
+ *   once the server's env names one.
  *
  * Each joins the first directive of its chain the policy sets (`allowOrigin`).
  * The worker's source goes first: a `worker-src` it writes is copied from the
@@ -160,6 +168,8 @@ export function allowPackageSources(policy: Record<string, unknown>, exceptions:
   }
   const reports = exceptions.directReports ? urlOrigin(input.dsn) : null
   if (reports) allowOrigin(policy, CONNECT, reports)
+  const bucket = urlOrigin(input.bucketEndpoint)
+  if (bucket) for (const chain of [CONNECT, IMAGES, MEDIA]) allowOrigin(policy, chain, bucket)
 }
 
 /** The directives that say which scripts a page may load. */
