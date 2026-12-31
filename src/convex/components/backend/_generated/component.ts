@@ -3323,6 +3323,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           entityId: string;
           expireAfter?: number;
           externalId: string;
+          keepFor?: number;
           meterId?: string;
           name: string;
           userId: string;

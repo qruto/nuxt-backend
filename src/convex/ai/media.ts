@@ -1,7 +1,7 @@
 import type { experimental_generateVideo, SpeechModel, TranscriptionModel } from 'ai'
 import { testDoubles } from './doubles.js'
 import { type GenerationRun, type LoadedModel, loadedOnce, recordedCall, startedCall } from './generation-call.js'
-import { type GatewayLoaders, loadRoute, type ModelCall, type ModelRouting, routeId, stepSignal } from './models.js'
+import { type GatewayLoaders, loadRoute, mediaRouting, type ModelCall, type ModelRouting, routeId, stepSignal } from './models.js'
 
 // Where a video, a speech and a transcription model go (`ctx.video()`,
 // `ctx.speech()`, `ctx.transcription()` in a job step): the same route as a
@@ -59,7 +59,7 @@ function modelOf<M extends { modelId: string, provider: string }>(
   return {
     run: { kind, id, calls, routing, signal },
     load: loadedOnce(async () => typeof model === 'string'
-      ? await loadRoute(routeId(model, runtimeEnv(), routing, double), loaders)
+      ? await loadRoute(routeId(model, runtimeEnv(), mediaRouting(model, routing), double), loaders)
       : { model: model as M, pinned: false }),
     about: { specificationVersion: 'v4', provider: typeof model === 'string' ? 'gateway' : model.provider, modelId: id },
   }

@@ -160,6 +160,27 @@ All calls then go through the Vercel AI Gateway with a fixed EU region, which ne
 This covers the model call only. Your data stays in your deployment's own [region](/docs/build/data/convex), and the gateway keeps its logs by its own rules. [Privacy, GDPR and cookies](/docs/ship/compliance/privacy) lists who processes what.
 ::
 
+## Have providers keep nothing
+
+By default, a provider may keep prompts and answers for a while, for example to look for abuse. If yours mustn't be kept, say so:
+
+```ts [backend/backend.ts]
+ai: { model: 'anthropic/claude-sonnet-5.6', zeroDataRetention: true },
+```
+
+Every call then goes only to providers that promise to keep nothing (the industry calls this zero data retention). If nobody serves a model on those terms, the call is refused and costs nothing. One call can't switch the setting off.
+
+| Call | Goes through |
+|---|---|
+| Text, chat, embeddings, content checks | Your usual [gateway](/docs/build/ai/models/gateway) |
+| Images, video, speech, transcription | Always Vercel's gateway, as Convex's has no such setting for them |
+
+Vercel's gateway needs a paid plan or credits you bought there ([Vercel's terms](https://vercel.com/docs/ai-gateway/security-and-compliance/zdr)). It skips provider keys that you added to it, unless you marked them as keeping nothing. A few models always keep data, such as Claude Fable, so they are refused. You can combine the setting with `inferenceRegion`.
+
+::warning
+The setting covers these two gateways only. A model with your own provider key, a [moderation provider](/docs/build/ai/content-safety/providers) and a tool that a provider runs, such as web search, keep to their own rules. A provider may also cache a prompt for a short while. Your own deployment still stores chats, stream texts and job results ([how long](/docs/reference/backend/limits#windows-and-lifetimes)).
+::
+
 ## Develop and test
 
 Development calls real models, so it costs real money. Use a small model and a low limit.

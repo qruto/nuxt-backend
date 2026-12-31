@@ -2125,7 +2125,7 @@
         },
         "aiRequests": {
           "holds": "The metered AI streams an account started: the arguments of each while it runs, and its text.",
-          "kept": "30 days after it started; a week if it never finished."
+          "kept": "30 days after it started (defineBackend( ai: streamRetention ) for less); a week if it never finished."
         },
         "jobs": {
           "holds": "The generation jobs an account or its workspace queued (the job's arguments, who started it, its progress, result and cost), the budget each owner used per window, and how many guest tries the browser the account signed up in used, by its visitor cookie's id.",

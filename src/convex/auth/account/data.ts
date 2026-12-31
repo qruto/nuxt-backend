@@ -214,7 +214,7 @@ export const ACCOUNT_DATA_SOURCES = {
     keyedBy: ['account'],
     erasure: 'deleted',
     erasureNote: 'Every stream of the account, and every stream a workspace deleted with it paid for, goes with its text.',
-    retention: '30 days after it started; a week if it never finished.',
+    retention: '30 days after it started (`defineBackend({ ai: { streamRetention } })` for less); a week if it never finished.',
     exported: false,
     leftOut: 'It is gone within 30 days, and an answer the app keeps longer is where the app keeps it.',
   },

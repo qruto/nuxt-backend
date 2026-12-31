@@ -1,5 +1,6 @@
 import type { EmbeddingModel } from 'ai'
 import {
+  type CallTerms,
   checkRegion,
   type GatewayLoaders,
   loadRoute,
@@ -7,7 +8,7 @@ import {
   type ModelCall,
   type ModelRoute,
   type ModelRouting,
-  pinProviderOptions,
+  onTerms,
   reportedUsd,
   requireModelId,
   routeId,
@@ -47,29 +48,29 @@ export function embeddingReachable(model: AiEmbeddingModel, routing: ModelRoutin
 
 /** How an embedding model loads from each gateway. */
 const EMBEDDING_LOADERS: GatewayLoaders<EmbeddingModelObject> = {
-  convex: (provider, id) => provider.convexGateway.embeddingModel(id) as EmbeddingModelObject,
+  convex: (provider, id, options) => provider.convexGateway.embeddingModel(id, options) as EmbeddingModelObject,
   vercel: (gateway, id) => gateway.embeddingModel(id),
 }
 
 /**
  * The embedding model a knowledge store calls, recording each call's cost
- * and tokens into `calls`, and pinned to the routing's region on the
+ * and tokens into `calls`, and on the routing's terms on the
  * gateway's route.
  */
 export async function meteredEmbeddingModel(model: AiEmbeddingModel, calls: ModelCall[], { routing, dimension }: { routing: ModelRouting, dimension?: number }): Promise<EmbeddingModelObject> {
   const sdk = await loadSdk()
   const id = embeddingModelId(model)
   const { model: base, pinned } = typeof model === 'string' ? await loadRoute(routeEmbedding(model, routing, runtimeEnv(), dimension), EMBEDDING_LOADERS) : { model, pinned: false }
-  const pin = pinned ? routing.region : undefined
+  const terms: CallTerms = pinned ? routing : {}
   return sdk.wrapEmbeddingModel({
     model: base as never,
     middleware: {
       specificationVersion: 'v4',
-      ...(pin === undefined ? {} : { transformParams: async ({ params }) => ({ ...params, providerOptions: pinProviderOptions(params.providerOptions, pin) as typeof params.providerOptions }) }),
+      transformParams: async ({ params }) => onTerms(params, terms),
       wrapEmbed: async ({ doEmbed }) => {
         try {
           const result = await doEmbed()
-          checkRegion(id, result.providerMetadata, pin)
+          checkRegion(id, result.providerMetadata, terms.region)
           calls.push({ model: id, state: 'finished', usd: reportedUsd(result.providerMetadata), usage: { model: id, input: result.usage?.tokens ?? 0, output: 0 }, ...uncountedUnless(result.usage?.tokens) })
           return result
         }

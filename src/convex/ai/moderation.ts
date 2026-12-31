@@ -460,7 +460,7 @@ async function defaultClassifier(routing: ModelRouting, withImages: boolean): Pr
   const route = routeModel(DEFAULT_MODERATION_MODEL, undefined, routing)
   if (route.route === 'gateway') return vercelClassifier(route.apiKey)
   if (route.route !== 'convex') return { id: DEFAULT_MODERATION_MODEL, route }
-  const convex = await convexGatewayModel(DEFAULT_MODERATION_MODEL)
+  const convex = await convexGatewayModel(route)
   if ('model' in convex) return { id: DEFAULT_MODERATION_MODEL, route: { route: 'own', id: DEFAULT_MODERATION_MODEL, model: convex.model } }
   const { fallback } = route
   noticeConvexGateway(DEFAULT_MODERATION_MODEL, convex.unavailable, FALLBACK_NAME[fallback.route])
@@ -716,7 +716,7 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
     // The check's own calls: never priced against anyone's credits, but
     // recorded as the app's cost, against who asked when someone is signed in.
     const calls: ModelCall[] = []
-    const checking = meteredModel(route, calls, config.routing.region)
+    const checking = meteredModel(route, calls, config.routing)
     let result: Awaited<ReturnType<typeof sdk.generateText>>
     // A gateway that hangs must not hold the caller's action until it times out.
     const deadline = new AbortController()

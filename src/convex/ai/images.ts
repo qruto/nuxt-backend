@@ -1,7 +1,6 @@
 import type { ImageModel } from 'ai'
-import { backendError } from '../core/errors.js'
 import { type LoadedModel, loadedOnce, recordedCall } from './generation-call.js'
-import { type GatewayLoaders, loadRoute, type ModelCall, type ModelRoute, type ModelRouting, refusalRouting, routeId } from './models.js'
+import { type GatewayLoaders, loadRoute, type ModelCall, mediaRouting, type ModelRoute, type ModelRouting, routeId, vercelOnly } from './models.js'
 import { testDoubles } from './doubles.js'
 
 // Where an image model goes (`ctx.image()` in a job step): the same route as
@@ -44,16 +43,13 @@ const IMAGE_LOADERS: GatewayLoaders<ImageModelObject> = {
  * where it does not, before any call.
  */
 function loadEdit(id: string, routing: ModelRouting): Promise<LoadedModel<ImageModelObject>> {
-  if (!refusalRouting(id, routing).gateways.includes('vercel')) {
-    throw backendError('unavailable', { service: 'ai', reason: 'not_configured' }, `[nuxt-backend] ${id}: an image edit (input images or a mask) goes through the Vercel AI Gateway, since the Convex AI Gateway does not support image editing, and this model's order names no 'vercel'. Add it for the model: defineBackend({ ai: { routes: { '${id}': 'vercel' } } }), with AI_GATEWAY_API_KEY set.`)
-  }
-  return loadRoute(routeImage(id, { ...routing, routes: { ...routing.routes, [id]: ['vercel'] } }), IMAGE_LOADERS)
+  return loadRoute(routeImage(id, vercelOnly(id, routing, 'the Convex AI Gateway does not support an image edit: input images or a mask')), IMAGE_LOADERS)
 }
 
 /**
  * The image model a job step calls (`ctx.image()`): handed over at once and
  * loaded on its first call, recording each call's cost and tokens into
- * `calls`, and pinned to the routing's region on the gateway's route. Every
+ * `calls`, and on the routing's terms on the gateway's route. Every
  * call gets the step's deadline beside any signal of its own. An edit
  * (`files` or a `mask`) goes through the Vercel AI Gateway alone.
  */
@@ -61,7 +57,7 @@ export function meteredImageModel(model: AiImageModel, calls: ModelCall[], optio
   const { routing, signal } = options
   const id = imageModelId(model)
   const own = typeof model === 'string' ? undefined : { model: model as ImageModelObject, pinned: false }
-  const draw = loadedOnce(async () => own ?? await loadRoute(routeImage(id, routing), IMAGE_LOADERS))
+  const draw = loadedOnce(async () => own ?? await loadRoute(routeImage(id, mediaRouting(id, routing)), IMAGE_LOADERS))
   const edit = loadedOnce(async () => own ?? await loadEdit(id, routing))
   return {
     specificationVersion: 'v4',

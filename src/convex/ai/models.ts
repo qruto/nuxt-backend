@@ -62,6 +62,8 @@ export type FallbackRoute<M = ModelObject>
       id: string
       /** Pinned to a region, which only the Vercel AI Gateway serves. */
       region?: InferenceRegion
+      /** Why the Convex AI Gateway cannot serve it, where that left the Vercel AI Gateway alone ({@link vercelOnly}). */
+      only?: string
       /** The order `defineBackend({ ai: { gateway } })` named, when it is not the default one: what the refusal says was allowed. */
       gateways?: readonly AiGateway[]
       /** The `defineBackend({ ai: { routes } })` key the order came from, when one did. */
@@ -75,18 +77,27 @@ export type FallbackRoute<M = ModelObject>
  */
 export type ModelRoute<M = ModelObject>
   = | FallbackRoute<M>
-    | { route: 'convex', id: string, fallback: FallbackRoute<M> }
+    | { route: 'convex', id: string, fallback: FallbackRoute<M>, /** Ask it for endpoints that keep nothing. */ zdr?: true }
+
+/** What the app asks of every model call, whichever model it is for. */
+export interface CallTerms {
+  region?: InferenceRegion
+  /** Only endpoints whose provider keeps no prompt and no answer (`ai.zeroDataRetention`). */
+  zeroDataRetention?: true
+}
 
 /**
- * The gateways a `provider/model` id may go through, in order, and the
- * region every call is pinned to: the `ai.gateway`, `ai.routes` and
- * `ai.inferenceRegion` keys, as {@link routingOf} settles them.
+ * The gateways a `provider/model` id may go through, in order, and what
+ * every call asks of them: the `ai.gateway`, `ai.routes`,
+ * `ai.inferenceRegion` and `ai.zeroDataRetention` keys, as
+ * {@link routingOf} settles them.
  */
-export interface ModelRouting {
+export interface ModelRouting extends CallTerms {
   gateways: readonly AiGateway[]
   /** The orders `defineBackend({ ai: { routes } })` gives some ids, by id or `provider/*` pattern, over `gateways`. */
   routes?: Readonly<Record<string, readonly AiGateway[]>>
-  region?: InferenceRegion
+  /** Why the order was narrowed to the Vercel AI Gateway for one call ({@link vercelOnly}). */
+  only?: string
 }
 
 /** The order an id goes through when the AI domain names none: the Convex AI Gateway, then the Vercel AI Gateway. */
@@ -133,18 +144,20 @@ function routesOf(routes: unknown): Record<string, AiGateway[]> | undefined {
 }
 
 /**
- * the `ai.gateway`, `ai.routes` and `ai.inferenceRegion` keys, settled once:
+ * The `ai.gateway`, `ai.routes`, `ai.inferenceRegion` and `ai.zeroDataRetention` keys, settled once:
  * each order with each gateway once, narrowed to the Vercel AI Gateway by a
  * region pin, which the Convex AI Gateway documents none of. Refuses a
  * gateway it does not know, an empty order, a `routes` key that is no id or
  * pattern, and a pin with no `'vercel'` to serve it, in `gateway` or in
  * any route.
  */
-export function routingOf(config: Pick<SetupAiConfig, 'gateway' | 'inferenceRegion' | 'routes'>): ModelRouting {
-  const { gateway, inferenceRegion: region } = config
+export function routingOf(config: Pick<SetupAiConfig, 'gateway' | 'inferenceRegion' | 'routes' | 'zeroDataRetention'>): ModelRouting {
+  const { gateway, inferenceRegion: region, zeroDataRetention } = config
+  if (zeroDataRetention !== undefined && typeof zeroDataRetention !== 'boolean') throw new TypeError(`[nuxt-backend] defineBackend({ ai: { zeroDataRetention } }): use true or false, not ${JSON.stringify(zeroDataRetention)}.`)
+  const terms: CallTerms = zeroDataRetention ? { zeroDataRetention: true } : {}
   const gateways = gateway === undefined ? [...DEFAULT_GATEWAYS] : orderOf(gateway, '{ gateway }')
   const routes = routesOf(config.routes)
-  if (region === undefined) return { gateways, ...(routes ? { routes } : {}) }
+  if (region === undefined) return { gateways, ...(routes ? { routes } : {}), ...terms }
   if (!gateways.includes('vercel')) {
     throw new Error(`[nuxt-backend] defineBackend({ ai: { gateway, inferenceRegion } }): only the Vercel AI Gateway pins inference to a region, and the Convex AI Gateway documents none. Add 'vercel' to \`gateway\`, or drop \`inferenceRegion\`.`)
   }
@@ -153,7 +166,30 @@ export function routingOf(config: Pick<SetupAiConfig, 'gateway' | 'inferenceRegi
     throw new Error(`[nuxt-backend] defineBackend({ ai: { routes, inferenceRegion } }): only the Vercel AI Gateway pins inference to a region, and the route for '${unpinned[0]}' does not name 'vercel'. Add 'vercel' to that route, or drop \`inferenceRegion\`.`)
   }
   // Every order names 'vercel', and the pin narrows each to it: no route is left to choose.
-  return { gateways: ['vercel'], region }
+  return { gateways: ['vercel'], region, ...terms }
+}
+
+/**
+ * The routing of a call the Convex AI Gateway cannot serve, whatever the
+ * order: the Vercel AI Gateway alone, where the id's order names it, and
+ * refused where it does not. `why` says what the Convex one lacks.
+ */
+export function vercelOnly(id: string, routing: ModelRouting, why: string): ModelRouting {
+  if (!orderFor(id, routing).gateways.includes('vercel')) {
+    throw backendError('unavailable', { service: 'ai', reason: 'not_configured' }, `[nuxt-backend] ${id}: ${why}, and this model's order names no 'vercel'. Add it for the model: defineBackend({ ai: { routes: { '${id}': 'vercel' } } }), with AI_GATEWAY_API_KEY set.`)
+  }
+  const { routes: _, ...terms } = routing
+  return { ...terms, gateways: ['vercel'], only: why }
+}
+
+/**
+ * The routing of an image, a video, a speech or a transcription model. The
+ * Convex AI Gateway takes no data retention setting for them (convex docs,
+ * ai-gateway/api.mdx, "Provider preferences"), so an app that asks for none
+ * kept sends them through the Vercel AI Gateway alone.
+ */
+export function mediaRouting(id: string, routing: ModelRouting): ModelRouting {
+  return routing.zeroDataRetention ? vercelOnly(id, routing, 'the Convex AI Gateway takes no zeroDataRetention for a model that makes or reads media') : routing
 }
 
 /**
@@ -252,7 +288,7 @@ export function convexGatewayPossible(env: Env = runtimeEnv()): boolean {
  * model `double` answers for a test, else nowhere. The key is read only when
  * the order names the Vercel AI Gateway.
  */
-function resolveGateways<M>(id: string, gateways: readonly AiGateway[], env: Env, end: () => FallbackRoute<M>): ModelRoute<M> {
+function resolveGateways<M>(id: string, gateways: readonly AiGateway[], env: Env, end: () => FallbackRoute<M>, zdr?: true): ModelRoute<M> {
   const [first, ...rest] = gateways
   if (first === 'vercel') {
     const apiKey = env[GATEWAY_KEY_ENV]
@@ -261,7 +297,7 @@ function resolveGateways<M>(id: string, gateways: readonly AiGateway[], env: Env
   if (first === 'convex') {
     if (!convexGatewayPossible(env)) return resolveGateways(id, rest, env, end)
     // routingOf names each gateway once, so what follows the Convex AI Gateway is its fallback.
-    return { route: 'convex', id, fallback: resolveGateways(id, rest, env, end) as FallbackRoute<M> }
+    return { route: 'convex', id, fallback: resolveGateways(id, rest, env, end) as FallbackRoute<M>, ...(zdr ? { zdr } : {}) }
   }
   return end()
 }
@@ -274,14 +310,15 @@ function resolveGateways<M>(id: string, gateways: readonly AiGateway[], env: Env
  * order on one when it is not the default.
  */
 export function routeId<M>(id: string, env: Env, routing: ModelRouting, double: (id: string) => M | undefined): ModelRoute<M> {
-  const { region } = routing
+  const { region, only, zeroDataRetention } = routing
   const { gateways, routedBy } = orderFor(id, routing)
   return resolveGateways<M>(id, gateways, env, () => {
     const model = double(id)
     if (model !== undefined) return { route: 'own', id, model, double: true }
     if (region !== undefined) return { route: 'missing', id, region }
+    if (only !== undefined) return { route: 'missing', id, only }
     return { route: 'missing', id, ...(routedBy === undefined ? isDefaultOrder(gateways) ? {} : { gateways } : { gateways, routedBy }) }
-  })
+  }, zeroDataRetention)
 }
 
 /**
@@ -324,15 +361,16 @@ export function modelStatusOf(model: AiModel | undefined, env: Env = runtimeEnv(
 const KEY_FIX = 'add it to .env.local and run `npx nuxt-backend env push` (production takes a key of its own: `npx convex env set --prod AI_GATEWAY_API_KEY`), or pass a model object with your provider\'s own key.'
 
 /** What a refusal knows of an id's route: the order it went through, where that order came from, and the pinned region. */
-type RefusedRoute = { id: string, region?: InferenceRegion, gateways?: readonly AiGateway[], routedBy?: string }
+type RefusedRoute = { id: string, region?: InferenceRegion, only?: string, gateways?: readonly AiGateway[], routedBy?: string }
 
 /** Why a model with no route is refused, and the fix, by the order it went through. */
 function refusalReason(route: RefusedRoute, convexReason?: string): string {
-  const { id, region, gateways = DEFAULT_GATEWAYS, routedBy } = route
+  const { id, region, only, gateways = DEFAULT_GATEWAYS, routedBy } = route
   // The setting that named the order, and the one a fix adds 'vercel' to.
   const named = (gateway: AiGateway) => routedBy === undefined ? `defineBackend({ ai: { gateway: '${gateway}' } })` : `defineBackend({ ai: { routes: { '${routedBy}': '${gateway}' } } })`
   const setting = routedBy === undefined ? '`gateway`' : `its route in \`routes\``
   if (region) return `${id} is pinned to the '${region}' inference region, which only the Vercel AI Gateway serves, and ${GATEWAY_KEY_ENV} is not set on this deployment: ${KEY_FIX}`
+  if (only) return `${id} goes through the Vercel AI Gateway (${only}), and ${GATEWAY_KEY_ENV} is not set on this deployment: ${KEY_FIX}`
   if (!gateways.includes('vercel')) {
     const why = convexReason
       ? `The Convex AI Gateway did not answer ${id} (${convexReason})`
@@ -365,6 +403,11 @@ const GATEWAY_OFF = /AiGatewayDisabled|AiGatewayUnavailable|AI gateway is not en
 
 export type ConvexProvider = typeof import('@convex-dev/ai-sdk-provider')
 
+/** What a Convex AI Gateway model is asked for with: endpoints that keep nothing, where the route says so. */
+type ConvexOptions = { zdr: true } | undefined
+
+const convexOptions = (route: { zdr?: true }): ConvexOptions => route.zdr && { zdr: true }
+
 /**
  * The Convex AI Gateway's model for an id, or why it cannot be used here: no
  * provider package to call it through, or a token request the deployment's
@@ -372,7 +415,7 @@ export type ConvexProvider = typeof import('@convex-dev/ai-sdk-provider')
  * other refusal of the token (a spent `aiGatewayCostDollars` limit, a
  * suspended team) refuses the call: a limit is never routed around.
  */
-export async function convexGatewayModel<T = Exclude<AiModel, string>>(id: string, make: (provider: ConvexProvider) => T = provider => provider.convexGateway(id) as T): Promise<{ model: T } | { unavailable: string }> {
+export async function convexGatewayModel<T = Exclude<AiModel, string>>({ id, ...route }: { id: string, zdr?: true }, make: (provider: ConvexProvider, options: ConvexOptions) => T = (provider, options) => provider.convexGateway(id, options) as T): Promise<{ model: T } | { unavailable: string }> {
   let provider: ConvexProvider
   try {
     provider = await import('@convex-dev/ai-sdk-provider')
@@ -388,7 +431,7 @@ export async function convexGatewayModel<T = Exclude<AiModel, string>>(id: strin
     if (GATEWAY_OFF.test(message)) return { unavailable: message }
     throw backendError('unavailable', { service: 'ai', reason: 'provider_refused' }, `[nuxt-backend] The Convex AI Gateway refused ${id}: ${message}`)
   }
-  return { model: make(provider) }
+  return { model: make(provider, convexOptions(route)) }
 }
 
 export type Sdk = typeof import('ai')
@@ -436,12 +479,12 @@ export const FALLBACK_NAME = { missing: 'nothing, and is refused', gateway: 'the
 
 /** How a model of one kind loads from each gateway: an embedding, an image, a video, a speech or a transcription model. */
 export interface GatewayLoaders<M> {
-  convex: (provider: ConvexProvider, id: string) => M
+  convex: (provider: ConvexProvider, id: string, options: ConvexOptions) => M
   vercel: (gateway: ReturnType<Sdk['createGateway']>, id: string) => M
 }
 
 /**
- * The model a route of any kind loads, and whether the region pin rides on
+ * The model a route of any kind loads, and whether the app's terms ride on
  * its calls (the Vercel AI Gateway's and a test's do): the Convex AI
  * Gateway's, or its fallback's when this deployment cannot use it (said once
  * per isolate), or the refusal when there is none.
@@ -455,7 +498,7 @@ export async function loadRoute<M>(route: ModelRoute<M>, load: GatewayLoaders<M>
     case 'missing':
       throw modelRefusal(route, convexReason)
     case 'convex': {
-      const convex = await convexGatewayModel(route.id, provider => load.convex(provider, route.id))
+      const convex = await convexGatewayModel(route, (provider, options) => load.convex(provider, route.id, options))
       if ('model' in convex) return { model: convex.model, pinned: false }
       noticeConvexGateway(route.id, convex.unavailable, FALLBACK_NAME[route.fallback.route])
       return loadRoute(route.fallback, load, convex.unavailable)
@@ -469,7 +512,7 @@ export async function loadRoute<M>(route: ModelRoute<M>, load: GatewayLoaders<M>
  * there is none.
  */
 async function convexOrFallback(sdk: Sdk, route: ModelRoute & { route: 'convex' }): Promise<Exclude<AiModel, string>> {
-  const convex = await convexGatewayModel(route.id)
+  const convex = await convexGatewayModel(route)
   if ('model' in convex) return convex.model
   noticeConvexGateway(route.id, convex.unavailable, FALLBACK_NAME[route.fallback.route])
   if (route.fallback.route === 'missing') throw modelRefusal(route.fallback, convex.unavailable)
@@ -568,12 +611,16 @@ function regionOptions(region: InferenceRegion) {
   return { gateway: { inferenceRegion: { scope: 'zone', geoRegion: region } } } as const
 }
 
-/** Merge the region pin into a call's provider options, over whatever the call passed for the gateway. */
-export function pinProviderOptions<T extends Record<string, unknown> | undefined>(providerOptions: T, region: InferenceRegion): Record<string, Record<string, unknown>> {
-  const own = (providerOptions ?? {}) as Record<string, Record<string, unknown> | undefined>
-  const pin = regionOptions(region).gateway
-  // A call that passes its own `inferenceRegion` (per-provider overrides) keeps it.
-  return { ...own, gateway: { ...pin, ...own.gateway } } as Record<string, Record<string, unknown>>
+/**
+ * A call's options with the app's terms in the gateway's own words, as the
+ * Vercel AI Gateway reads them; as they came where the app has none. A call
+ * that passes its own `inferenceRegion` (per-provider overrides) keeps it.
+ * None lifts `zeroDataRetention`: it is a promise the app made for every call.
+ */
+export function onTerms<Options extends { providerOptions?: unknown }>(options: Options, { region, zeroDataRetention }: CallTerms): Options {
+  if (region === undefined && !zeroDataRetention) return options
+  const own = (options.providerOptions ?? {}) as Record<string, Record<string, unknown> | undefined>
+  return { ...options, providerOptions: { ...own, gateway: { ...(region && regionOptions(region).gateway), ...own.gateway, ...(zeroDataRetention && { zeroDataRetention }) } } }
 }
 
 /**
@@ -610,19 +657,15 @@ export function stepSignal(own: AbortSignal | undefined, deadline: AbortSignal |
  * part, which carries the usage and the cost, or `failed` at an error part.
  * A stream the handler stops reading stays `open`: its cost is unknown.
  */
-function recordCalls(id: string, calls: ModelCall[], region?: InferenceRegion, signal?: AbortSignal): LanguageModelMiddleware {
+function recordCalls(id: string, calls: ModelCall[], terms: CallTerms, signal?: AbortSignal): LanguageModelMiddleware {
+  const { region } = terms
   return {
     specificationVersion: 'v4',
-    ...(region === undefined && signal === undefined
-      ? {}
-      : {
-          transformParams: async ({ params }) => ({
-            ...params,
-            ...(region === undefined ? {} : { providerOptions: pinProviderOptions(params.providerOptions, region) as typeof params.providerOptions }),
-            // A job step's deadline, beside a signal the call brings of its own.
-            ...(signal === undefined ? {} : { abortSignal: stepSignal(params.abortSignal, signal) }),
-          }),
-        }),
+    transformParams: async ({ params }) => ({
+      ...onTerms(params, terms),
+      // A job step's deadline, beside a signal the call brings of its own.
+      ...(signal === undefined ? {} : { abortSignal: stepSignal(params.abortSignal, signal) }),
+    }),
     wrapGenerate: async ({ doGenerate }) => {
       const result = await doGenerate()
       checkRegion(id, result.providerMetadata, region)
@@ -665,14 +708,14 @@ async function recordRefusal<T>(id: string, calls: ModelCall[], call: () => Prom
  * once and loaded on its first call, that records every call into `calls`. A
  * model this deployment cannot reach refuses each call `unavailable`.
  */
-export function meteredModel(route: ModelRoute, calls: ModelCall[], region?: InferenceRegion, signal?: AbortSignal): MeteredModel {
+export function meteredModel(route: ModelRoute, calls: ModelCall[], terms: CallTerms = {}, signal?: AbortSignal): MeteredModel {
   let loaded: Promise<MeteredModel> | undefined
   const load = () => (loaded ??= (async () => {
     if (route.route === 'missing') throw modelRefusal(route)
     const sdk = await loadSdk()
-    // The pin rides on every call to an id; a model object of your own has no gateway to pin.
-    const pin = route.route === 'own' && !route.double ? undefined : region
-    return sdk.wrapLanguageModel({ model: await baseModel(sdk, route), middleware: recordCalls(route.id, calls, pin, signal) })
+    // The terms ride on every call to an id; a model object of your own has no gateway to ask.
+    const asked = route.route === 'own' && !route.double ? {} : terms
+    return sdk.wrapLanguageModel({ model: await baseModel(sdk, route), middleware: recordCalls(route.id, calls, asked, signal) })
   })())
   const provider = route.route === 'own' ? route.model.provider : route.route === 'convex' ? 'convexGateway' : route.route
   return {

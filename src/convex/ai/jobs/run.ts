@@ -169,7 +169,7 @@ export function createRun(core: QueueCore, { billStep, chargeMade, requireRefund
           const chosen = model ?? definition.model ?? aiConfig.model
           if (chosen === undefined) throw new Error('[nuxt-backend] ctx.model(): no model to call — set `model` on the step or under the `ai` key of defineBackend, or pass one.')
           requireModelId(chosen, 'ctx.model()')
-          return meteredModel(routeModel(chosen, undefined, routing), calls, routing.region, deadline.signal)
+          return meteredModel(routeModel(chosen, undefined, routing), calls, routing, deadline.signal)
         }
         /** A model that makes something other than text: the one named, else the step's own id. */
         const maker = <Model, Metered>(name: 'image' | 'video' | 'speech' | 'transcription', metered: (model: Model | string, calls: ModelCall[], options: { routing: typeof routing, signal: AbortSignal }) => Metered) => (model?: Model | string): Metered => {

@@ -78,9 +78,6 @@ const EXPIRED_VERIFICATION_RETENTION_MS = 60 * 60 * 1000
  */
 const IDLE_RATE_LIMIT_RETENTION_MS = 24 * 60 * 60 * 1000
 
-/** A metered AI stream's text, once it settled or was released, is deleted this long after it started, its request with it. */
-export const AI_STREAM_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
-
 /**
  * A request still `reserved` (or `streaming`) this long after it was created is deleted:
  * its stream's release never ran, and the credit reservation it stood for
@@ -256,9 +253,11 @@ export const MAINTENANCE_TASKS = {
     .withIndex('lastRequest', q => q.lt('lastRequest', startedAt - IDLE_RATE_LIMIT_RETENTION_MS))]),
 
   aiRequests: async (ctx: MutationCtx, startedAt: number) => {
-    const windows = [['settled', AI_STREAM_RETENTION_MS], ['released', AI_STREAM_RETENTION_MS], ['reserved', STUCK_AI_REQUEST_RETENTION_MS], ['streaming', STUCK_AI_REQUEST_RETENTION_MS]] as const
-    return remove(ctx, 'aiRequests', windows.map(([status, window]) => ctx.db.query('aiRequests')
-      .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - window))), row => dropStream(ctx, row))
+    const over = (['settled', 'released'] as const).map(status => ctx.db.query('aiRequests')
+      .withIndex('status_deleteAt', q => q.eq('status', status).lt('deleteAt', startedAt)))
+    const stuck = (['reserved', 'streaming'] as const).map(status => ctx.db.query('aiRequests')
+      .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - STUCK_AI_REQUEST_RETENTION_MS)))
+    return remove(ctx, 'aiRequests', [...over, ...stuck], row => dropStream(ctx, row))
   },
 
   invitations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'invitation', INVITATION_STATUSES.map(status => ctx.db.query('invitation')

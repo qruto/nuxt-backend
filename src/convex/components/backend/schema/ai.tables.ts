@@ -23,6 +23,8 @@ export const vAiRequest = v.object({
   createdAt: v.number(),
   /** What ends the request if nobody does: until it is opened, the wait `streamTimeout` sets; from then on, the longest its run can take. */
   timer: v.optional(v.id('_scheduled_functions')),
+  /** When its text goes, once it is over: the app's `ai.streamRetention` after it started. A row of 0.8 has none, and goes first. */
+  deleteAt: v.optional(v.number()),
 })
 
 /** A knowledge document, as the `aiDocuments` table stores it. */
@@ -93,7 +95,8 @@ export const vAiFlag = {
 export const aiTables = {
   aiRequests: defineTable(vAiRequest)
     .index('streamId', ['streamId'])
-    // Maintenance: finished requests past their window.
+    // Maintenance: finished requests past their window, and open ones nobody finished.
+    .index('status_deleteAt', ['status', 'deleteAt'])
     .index('status_createdAt', ['status', 'createdAt'])
     // An account's erasure, and a workspace's.
     .index('userId', ['userId'])

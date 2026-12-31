@@ -1,5 +1,5 @@
 import { CONTENT_REFUSAL, emptiedForSafety, NOTHING_MADE } from './job-errors.js'
-import { checkRegion, type ModelCall, type ModelRouting, pinProviderOptions, reportedUsd, stepSignal, uncountedUnless } from './models.js'
+import { type CallTerms, checkRegion, type ModelCall, type ModelRouting, onTerms, reportedUsd, stepSignal, uncountedUnless } from './models.js'
 
 // One call to a model that makes something other than text (an image, a
 // video, speech, a transcript), recorded as a language model's is: its cost,
@@ -9,10 +9,10 @@ import { checkRegion, type ModelCall, type ModelRouting, pinProviderOptions, rep
 /** What a call made, as its record names it. */
 type GenerationKind = NonNullable<ModelCall['kind']>
 
-/** A model a route loaded, and whether the region pin rides on its calls. */
+/** A model a route loaded, and whether the app's terms ride on its calls. */
 export interface LoadedModel<M> { model: M, pinned: boolean }
 
-/** What each call of one model is made with: where it is recorded, the routing's region and the step's deadline. */
+/** What each call of one model is made with: where it is recorded, the routing's terms and the step's deadline. */
 export interface GenerationRun {
   kind: GenerationKind
   id: string
@@ -72,8 +72,8 @@ const finishedCall = ({ kind, id }: GenerationRun, answer: Answer, made: Made): 
 
 /**
  * Make one call and record how it ended: the model loaded on its first call,
- * the step's deadline beside any signal of the call's own, and the region
- * pin on a gateway that takes one.
+ * the step's deadline beside any signal of the call's own, and the
+ * app's terms on a gateway that takes them.
  */
 export async function recordedCall<M, Options extends CallOptions, Result extends Answer>(
   run: GenerationRun,
@@ -84,14 +84,13 @@ export async function recordedCall<M, Options extends CallOptions, Result extend
 ): Promise<Result> {
   try {
     const { model, pinned } = await load()
-    const pin = pinned ? run.routing.region : undefined
+    const terms: CallTerms = pinned ? run.routing : {}
     const signal = stepSignal(options.abortSignal, run.signal)
     const result = await call(model, {
-      ...options,
+      ...onTerms(options, terms),
       ...(signal ? { abortSignal: signal } : {}),
-      ...(pin === undefined ? {} : { providerOptions: pinProviderOptions(options.providerOptions as Record<string, unknown> | undefined, pin) }),
     })
-    checkRegion(run.id, result.providerMetadata, pin)
+    checkRegion(run.id, result.providerMetadata, terms.region)
     run.calls.push(finishedCall(run, result, made(result)))
     return result
   }

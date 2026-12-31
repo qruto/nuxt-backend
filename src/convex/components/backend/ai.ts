@@ -4,6 +4,7 @@ import type { Doc, Id } from './_generated/dataModel.js'
 import { internal } from './_generated/api.js'
 import { action, type ActionCtx, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { releaseReservation, renewHold } from './billing.js'
+import { AI_STREAM_RETENTION_MS } from '../../ai/stream-retention.js'
 import { vAiDocument, vAiRequest, vAiStreamStatus } from './schema.js'
 import { fileOwnerOf, fileSha256, keepGenerated } from './storage.js'
 
@@ -27,14 +28,14 @@ const TEXT_PIECES = 4000
 /** Pieces deleted in one transaction. */
 const TEXT_BATCH = 500
 
-/** Make a request with its stream, and answer the stream's id. `expireAfter` ends one nobody opened by then, in ms; without it, it waits. */
+/** Make a request with its stream, and answer the stream's id. `expireAfter` ends one nobody opened by then, in ms; without it, it waits. Its text goes `keepFor` ms from now, 30 days when it says nothing. */
 export const createRequest = mutation({
-  args: vAiRequest.omit('streamId', 'status', 'createdAt', 'timer').extend({ expireAfter: v.optional(v.number()) }),
+  args: vAiRequest.omit('streamId', 'status', 'createdAt', 'timer', 'deleteAt').extend({ expireAfter: v.optional(v.number()), keepFor: v.optional(v.number()) }),
   returns: v.id('aiStreams'),
-  handler: async (ctx, { expireAfter, ...request }) => {
+  handler: async (ctx, { expireAfter, keepFor = AI_STREAM_RETENTION_MS, ...request }) => {
     const streamId = await ctx.db.insert('aiStreams', { status: 'pending' })
     const timer = expireAfter === undefined ? undefined : await ctx.scheduler.runAfter(expireAfter, internal.ai.expireRequest, { streamId })
-    await ctx.db.insert('aiRequests', { ...request, streamId, status: 'reserved', createdAt: Date.now(), timer })
+    await ctx.db.insert('aiRequests', { ...request, streamId, status: 'reserved', createdAt: Date.now(), deleteAt: Date.now() + keepFor, timer })
     return streamId
   },
 })
