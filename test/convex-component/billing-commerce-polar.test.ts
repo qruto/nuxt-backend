@@ -1,5 +1,6 @@
 import { Webhook } from 'standardwebhooks'
 import { vi } from 'vitest'
+import { POLAR_API_VERSION } from '../../src/convex/billing/providers/polar/version'
 import type { BillingEvent } from '../../src/convex/billing/types/setup'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { signingSecret } from '../helpers/secrets'
@@ -53,14 +54,14 @@ vi.mock('#hub/built-billing', async () => {
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
-  const { CATALOG, POLAR_METER, recordEmails, trip } = await import('./commerce-suite')
+  const { CATALOG, POLAR_METER, promotions, recordEmails, trip } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
     // The app's `billing:event` hook, as `defineBackend({ hooks })` hands it to billing.
     const hooks = { 'billing:event': (_ctx: unknown, event: BillingEvent) => {
       fixture.heard.push(event)
       trip('hook')
     } }
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { polar: { products: fixture.ids, meters: { credits: { meterId: POLAR_METER, eventName: 'credits', property: 'amount' } } } } }, hooks })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { polar: { products: fixture.ids, discounts: promotions(fixture.ids.pro), meters: { credits: { meterId: POLAR_METER, eventName: 'credits', property: 'amount' } } } } }, hooks })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -153,7 +154,7 @@ commerceSuite({
       const holding = Object.values(state.subscriptions)
       const [, external] = /^customers\/external\/(.+)$/.exec(call.path) ?? []
       // A customer no record links: a test holds `objects['external:<entityId>']`. One Polar does not know is a 404.
-      if (external && call.method === 'DELETE') return state.objects[`external:${decodeURIComponent(external)}`] ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: 'ResourceNotFound' }), { status: 404, headers: { 'content-type': 'application/json', 'polar-version': '2026-10' } })
+      if (external && call.method === 'DELETE') return state.objects[`external:${decodeURIComponent(external)}`] ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: 'ResourceNotFound' }), { status: 404, headers: { 'content-type': 'application/json', 'polar-version': POLAR_API_VERSION } })
       if (external) return holding.some(subscription => (subscription.customer as { external_id: string }).external_id === decodeURIComponent(external)) ? json({ id: CUSTOMER }) : undefined
       if (call.path === 'subscriptions') return page(holding.filter(subscription => subscription.customer_id === call.query.get('customer_id')))
       const orders = Object.values(state.objects).filter(object => 'billing_reason' in object)

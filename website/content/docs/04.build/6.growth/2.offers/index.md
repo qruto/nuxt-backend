@@ -44,7 +44,7 @@ Push it with `npx nuxt-backend billing sync`, and show it on your pricing page:
 The page now says "20% off for 3 months, then $12/mo" and "Offer ends Jan 31, 2027". Whoever subscribes there gets it.
 
 ::note
-Discounts from the catalog need [Polar](/docs/build/billing/providers/polar) or [Stripe](/docs/build/billing/providers/stripe#what-differs). On Dodo and Creem, make the code in their dashboard. People can type it at checkout, or you pass it as `discountCode`.
+Promotions work with every provider. A few details differ on [Stripe](/docs/build/billing/providers/stripe#what-differs), [Dodo](/docs/build/billing/providers/dodo#what-differs) and [Creem](/docs/build/billing/providers/creem#what-differs).
 ::
 
 ## Declare it
@@ -193,7 +193,7 @@ For one checkout, [pass `discount` from your own function](/docs/build/billing/s
 
 ## Put one on a subscription
 
-For someone who already pays, your server can take something off the next payments:
+For someone who already pays, your server can take something off the next payments. This needs [Polar or Stripe](/docs/build/billing/providers#capabilities):
 
 ```ts [backend/offers.ts]
 import { v } from 'convex/values'
@@ -225,7 +225,7 @@ const page = await backend.billing.discounts.list({ query: 'LAUNCH20', limit: 20
 await backend.billing.discounts.remove(discountId)
 ```
 
-For a discount in your catalog, use `retired: true` instead. Removing a discount doesn't take it from those who already have it.
+For a discount in your catalog, use `retired: true` instead. People who already have it keep it, though Creem doesn't promise that.
 
 ## Keep it honest
 

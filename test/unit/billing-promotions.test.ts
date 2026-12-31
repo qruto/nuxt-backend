@@ -86,10 +86,10 @@ describe('billing sync — promotions', () => {
     expect(discountOf('founder')).toMatchObject({ code: null, maxRedemptionsPerCustomer: 1 })
     expect(discountOf('packdeal')).toMatchObject({ type: 'fixed', amounts: { usd: 500 }, maxRedemptionsPerCustomer: 2 })
     expect(result.log.filter(entry => entry.kind === 'discount').map(entry => [entry.action, entry.key])).toEqual([
-      ['created', 'launch'], ['updated', 'launch'], ['created', 'founder'], ['updated', 'founder'], ['created', 'packdeal'], ['updated', 'packdeal'],
+      ['created', 'launch'], ['created', 'founder'], ['created', 'packdeal'],
     ])
-    // The per-customer limit is a call of its own.
-    expect(requests.filter(request => request.method === 'PATCH' && request.url.includes('/v1/discounts/'))).toHaveLength(3)
+    // The per-customer limit is there from the first moment: a public code is never out without it.
+    expect(requests.filter(request => request.method !== 'GET' && request.url.includes('/v1/discounts')).map(request => request.method)).toEqual(['POST', 'POST', 'POST'])
   })
 
   it('finds them by key the next time, and changes nothing that matches', async () => {
@@ -102,7 +102,7 @@ describe('billing sync — promotions', () => {
   it('patches the name, dates, cap, scope and limit in place, and the amount while nobody redeemed it', async () => {
     await sync(catalog({ launch }))
     const result = await sync(catalog({ launch: { ...launch, name: 'Launch', percentOff: 25, maxRedemptions: 200, perCustomer: 2, endsAt: '2099-06-30T00:00:00Z', products: { plans: ['pro', 'team'], interval: 'month' } } }))
-    expect(result.log.filter(entry => entry.kind === 'discount').map(entry => entry.note)).toEqual(['name, endsAt, maxRedemptions, products, percentOff', 'at most 2 per customer'])
+    expect(result.log.filter(entry => entry.kind === 'discount').map(entry => entry.note)).toEqual(['name, endsAt, maxRedemptions, perCustomer, products, percentOff'])
     expect(discountOf('launch')).toMatchObject({ name: 'Launch', basisPoints: 2500, maxRedemptions: 200, maxRedemptionsPerCustomer: 2, productIds: [product('pro'), product('team')] })
     expect(result.ids.discounts?.launch).toMatchObject({ percentOff: 25, endsAt: '2099-06-30T00:00:00.000Z' })
   })
@@ -124,7 +124,7 @@ describe('billing sync — promotions', () => {
     expect(old).toMatchObject({ code: null, metadata: { managedBy: 'nuxt-backend', key: 'launch', retired: true } })
     expect(old.endsAt).toBeLessThanOrEqual(Date.now())
     expect(discountOf('launch2')).toMatchObject({ code: 'LAUNCH20', basisPoints: 3000 })
-    expect(result.log.filter(entry => entry.kind === 'discount').map(entry => [entry.action, entry.key])).toEqual([['archived', 'launch'], ['created', 'launch2'], ['updated', 'launch2']])
+    expect(result.log.filter(entry => entry.kind === 'discount').map(entry => [entry.action, entry.key])).toEqual([['archived', 'launch'], ['created', 'launch2']])
     expect(Object.keys(result.ids.discounts ?? {})).toEqual(['launch2'])
     // Retired already: nothing more to do.
     const again = await sync(catalog({ launch: { ...launch, retired: true }, launch2: { ...launch, percentOff: 30 } }))
@@ -157,27 +157,6 @@ describe('billing sync — promotions', () => {
     expect(result.log).toContainEqual(expect.objectContaining({ action: 'archived', kind: 'discount', key: 'launch', id }))
     expect(fake.state.discounts[id]!.code).toBeNull()
     expect(fake.state.discounts[id]!.endsAt).toBeLessThanOrEqual(Date.now())
-  })
-
-  it('ends with a failed step when a new public code is out without its per-customer limit', async () => {
-    await sync(catalog({}))
-    const answer = globalThis.fetch
-    let limit: Response | null = new Response('{}', { status: 503 })
-    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init)
-      const asksLimit = /\/v1\/discounts\/[^/?]+$/.test(request.url)
-      return asksLimit && limit ? limit.clone() : answer(request)
-    })
-    const failed = await sync(catalog({ launch }))
-    expect(failed.log).toContainEqual(expect.objectContaining({ action: 'failed', kind: 'discount', key: 'launch', note: expect.stringContaining('per-customer limit could not be read or set') }))
-    limit = null
-    expect((await sync(catalog({ launch }))).log.filter(entry => entry.action === 'failed')).toEqual([])
-    // The provider answers, and holds another limit than the one asked for.
-    limit = null
-    const provider = { discounts: { ...polarProvider({ provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' }).discounts, customerLimit: async () => null, setCustomerLimit: async () => null } }
-    const log: Awaited<ReturnType<typeof sync>>['log'] = []
-    await syncDiscounts(catalog({ launch }), { provider, ids: { products: { pro: product('pro') }, meters: {} }, currency: 'usd', dryRun: false, adopt: {}, log })
-    expect(log).toContainEqual(expect.objectContaining({ action: 'failed', key: 'launch', note: expect.stringContaining('holds the per-customer limit at none, not 1') }))
   })
 
   it('warns about a public code without limits, and a deadline moved later after the start', async () => {

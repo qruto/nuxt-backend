@@ -140,14 +140,12 @@ describe('billing-adapter-token and billing-adapter-promotions', () => {
     expect(meter!.message).toMatch(/minutes/)
   })
 
-  it('names the catalog\'s running promotions: not synced yet on Stripe, not sold on Dodo', async () => {
+  it.each(['stripe', 'dodo', 'creem'] as const)('names the catalog\'s running promotions %s has not been sent yet', async (provider) => {
     const promoted: Catalog = { ...CATALOG, discounts: { launch: { name: 'Launch', duration: 'once', code: 'LAUNCH', percentOff: 20, products: { plans: ['studio'] } }, old: { name: 'Old', duration: 'once', code: 'OLD', percentOff: 10, retired: true, products: { plans: ['studio'] } } } }
-    const promotionsOn = async (provider: 'stripe' | 'dodo') => (await adapterBillingFindings(root, promoted, {}, provider, 'sandbox')).find(entry => entry.id === 'billing-adapter-promotions')
-    expect(await promotionsOn('stripe')).toMatchObject({ status: 'warn', message: expect.stringContaining('promotion launch:'), fixHint: expect.stringContaining('billing sync') })
+    const missing = async () => (await adapterBillingFindings(root, promoted, {}, provider, 'sandbox')).find(entry => entry.id === 'billing-adapter-promotions')
+    expect(await missing()).toMatchObject({ status: 'warn', message: expect.stringContaining('promotion launch:'), fixHint: expect.stringContaining('billing sync') })
     promoted.discounts!.launch!.endsAt = '2026-01-01'
-    expect(await promotionsOn('stripe')).toBeUndefined()
-    delete promoted.discounts!.launch!.endsAt
-    expect(await promotionsOn('dodo')).toMatchObject({ status: 'warn', message: expect.stringContaining('(launch)'), fixHint: expect.stringContaining('discountCode') })
+    expect(await missing()).toBeUndefined()
   })
 
   it('names a plan still sold that prices usage past its credits, which nothing bills there', async () => {

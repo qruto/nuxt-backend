@@ -9,6 +9,7 @@ import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabil
 import { CUSTOMER_BY_ADDRESS } from '../../src/convex/billing/providers/types'
 import { consentMetadata, PLAN_CONSENT } from '../../src/convex/billing/consent'
 import type { Order } from '../../src/convex/billing/types/options'
+import type { Discount } from '../../src/convex/billing/types/records'
 import type { BillingEvent, SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { BillingDomain } from '../../src/convex/billing/types/surface'
 import type { Billing } from '#hub/billing-records'
@@ -22,10 +23,8 @@ import { registrationBackend } from '../helpers/registration-backend'
 // checkout, a subscription and its charge filling the plan, a pack bought,
 // refunded and disputed, the portal, a cancellation taken back and ended,
 // a pause, the invoice and the admin's refund. Each provider's suite
-// (billing-commerce-dodo, billing-commerce-creem) gives its fake, its
-// event payloads and what its API was asked. Stripe has no app-level suite
-// yet: its adapter is tested on its own, in
-// test/unit/billing-provider-stripe.test.ts.
+// (billing-commerce-<provider>) gives its fake, its event payloads and what
+// its API was asked.
 
 const SITE = 'http://localhost:3000'
 
@@ -45,6 +44,9 @@ export const CATALOG: Catalog = {
   features: { priority_queue: { description: 'Your strips start drawing first' }, export_4k: { description: 'Save in 4K' } },
   quotas: { projects: { description: 'Projects' } },
 }
+
+/** A public promotion as `billing sync` leaves it in the generated map, for one product. */
+export const promotions = (productId: string): Record<string, Discount> => ({ launch: { id: 'disc_launch', name: 'Launch', code: 'LAUNCH', percentOff: 20, duration: 'once', productIds: [productId] } })
 
 /** Polar's own id of the catalog's `credits` meter. */
 export const POLAR_METER = '7d1e5b0c-6f4a-4b3d-9c2e-a1b2c3d4e5f6'
@@ -399,9 +401,16 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(url).toMatch(/^https:\/\//)
       expect(fixture.checkoutOf(opened()[0]!)).toEqual({ productId: fixture.ids.pro, entityId: ada.workspaceId })
       expect(await refusal(ada.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', pack: 'credits100', origin: SITE, successUrl: `${SITE}/billing` }))).toMatchObject({ code: 'invalid_input', data: { field: 'pack' } })
-      // A discount of the catalog is the providers' whose capability says `'catalog'`; a code goes to any that takes codes.
-      if (BILLING_CAPABILITIES[fixture.name].discounts === 'catalog') return
-      expect(await refusal(ada.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing`, discount: 'launch' }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+    })
+
+    test('puts a promotion of the catalog on the checkout by its key, and refuses it for a plan it is not for', async () => {
+      const ada = await freeAda()
+      const checkout = (item: Record<string, string>) => ada.action(fn<'action'>('backend:createCheckout'), { ...item, discount: 'launch', origin: SITE, successUrl: `${SITE}/billing` })
+      await checkout({ plan: 'pro' })
+      // Dodo's and Creem's checkouts take the discount's code, read from it; the others its id.
+      expect(JSON.stringify(opened().at(-1)!.body)).toContain(['dodo', 'creem'].includes(fixture.name) ? 'LAUNCH' : 'disc_launch')
+      expect(await refusal(checkout({ plan: 'pro', interval: 'year' }))).toMatchObject({ code: 'invalid_input', data: { field: 'discount', reason: 'discount_refused' } })
+      expect(opened()).toHaveLength(1)
     })
 
     test.runIf(fixture.name === 'creem')('puts the owner\'s one trial on the checkout, held for it, and none on the next', async () => {

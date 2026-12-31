@@ -3,11 +3,12 @@ import { fileURLToPath } from 'node:url'
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { createDodoProvider, DODO_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/dodo/index'
+import { readDodoDiscount } from '../../src/convex/billing/providers/dodo/discounts'
 import { readDodoOrder, readDodoRefund, readDodoSubscription } from '../../src/convex/billing/providers/dodo/read'
 import type { ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
-import { claimData, describeProvider, memoryPipeline, refundState, subscriptionState } from './billing-provider-suite'
+import { claimData, describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
 import type { EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
 
 // Dodo Payments under the conformance suite, and then on the wire.
@@ -271,10 +272,35 @@ function products(route: string, request: SentRequest, world: World): unknown {
   return route.startsWith('DELETE') ? new Response(null, { status: 200 }) : productAnswer(held, 'price')
 }
 
+/** The fake's discounts, kept as Dodo answers them: a code is made up where none is sent and kept in capitals, and an update changes the fields it names. */
+function discounts(route: string, request: SentRequest, world: World): unknown {
+  const held = world.objects.discounts ??= []
+  const written = (): Json => {
+    const { code, ...body } = sentBody(request)
+    return { ...body, ...(code ? { code: text(code).toUpperCase() } : {}) }
+  }
+  if (route === 'GET discounts') return page(held, request)
+  if (route === 'POST discounts') {
+    // `DISCOUNT_CURRENCY_OPTION_INVALID`, its test mode's answer on 2026-12-31.
+    const options = (sentBody(request).currency_options ?? []) as Json[]
+    if (options.some(option => option.max_amount_possible === undefined)) return refused(422)
+    const id = `dsc_${held.length + 1}`
+    const made = { id, discount_id: id, business_id: 'bus_1', code: 'MADEUPBYDODO', times_used: 0, created_at: iso(Date.UTC(2026, 11, 1)), ...written() }
+    held.push(made)
+    return made
+  }
+  const discount = held.find(({ id }) => id === segments(request)[1])
+  if (!discount) return undefined
+  if (route === 'PATCH discounts/:id') return Object.assign(discount, written())
+  if (route !== 'DELETE discounts/:id') return discount
+  world.objects.discounts = held.filter(other => other !== discount)
+  return new Response(null, { status: 204 })
+}
+
 /** The test host's API, as far as the adapter calls it. */
 function api(request: SentRequest, world: World): unknown {
   const route = routeOf(request)
-  const held = endpoints(route, request, world) ?? products(route, request, world)
+  const held = endpoints(route, request, world) ?? products(route, request, world) ?? discounts(route, request, world)
   if (held !== undefined) return held
   const customer = { ...catalog.customers[0], customer_id: 'cus_1', metadata: { entity_id: 'entity_1', entity_kind: 'user' } }
   switch (route) {
@@ -1092,5 +1118,84 @@ describe('dodo events', () => {
     expect(await verified(headers => headers.set('webhook-id', 'msg_2'))).toBeNull()
     // The same delivery, retried under its id an hour later: stale by then.
     expect(await adapter.verifyWebhook(signed.body, signed.headers, [secret], at + 3_600_000)).toBeNull()
+  })
+})
+
+describe('dodo, the catalog\'s discounts', () => {
+  const price = (id: string, interval: 'month' | 'year'): World['products'][number] => ({ id, key: id, name: id, archived: false, interval, prices: [{ currency: 'eur', amount: 699 }], trialDays: null })
+  /** The adapter over a Dodo that sells a monthly and a yearly price, and the bodies it was sent. */
+  function selling() {
+    const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [price('pdt_month', 'month'), price('pdt_year', 'year')], objects: {}, endpoints: [], rotatedSecret: '' }
+    const made = dodo((_route, request) => api(request, world))
+    return { ...made, discounts: made.adapter.discounts, held: () => world.objects.discounts ?? [], writes: () => made.sent.filter(request => request.method !== 'GET').map(request => [routeOf(request), request.body ? sentBody(request) : undefined] as const) }
+  }
+  const beta = { key: 'beta30', name: 'Beta', code: 'beta30', percentOff: 12.5, duration: 'repeating' as const, months: 3, maxRedemptions: 500, perCustomer: 1, startsAt: Date.UTC(2027, 0, 1), endsAt: Date.UTC(2027, 2, 31), productIds: ['pdt_month'] }
+
+  it('makes one object of a discount, its code, its limits and its dates, its percentage in basis points', async () => {
+    const { discounts, writes } = selling()
+    expect(await discounts.upsert(beta)).toMatchObject({ ...beta, code: 'BETA30', id: 'dsc_1', managed: true, amountOff: null, redemptions: 0 })
+    expect(writes()).toEqual([['POST discounts', {
+      name: 'Beta', type: 'percentage', amount: 1250, code: 'beta30', subscription_cycles: 3, starts_at: '2027-01-01T00:00:00.000Z', expires_at: '2027-03-31T00:00:00.000Z', usage_limit: 500, per_customer_usage_limit: 1, restricted_to: ['pdt_month'], preserve_on_plan_change: true, metadata: { key: 'beta30', managedBy: 'nuxt-backend', months: '3' },
+    }]])
+  })
+
+  it('makes up a code nobody can guess for a discount without one, and says it has none', async () => {
+    const { discounts, held } = selling()
+    const made = await discounts.upsert({ key: 'stay', name: 'Stay', amountOff: { eur: 500 }, productIds: ['pdt_month'] })
+    expect(made).toMatchObject({ code: null, percentOff: null, amountOff: { eur: 500 }, duration: 'once', months: null })
+    expect(held()[0]).toMatchObject({ type: 'flat', amount: 500, currency_options: [{ currency: 'EUR', is_default: true, max_amount_possible: 500 }], subscription_cycles: 1, code: expect.stringMatching(/^[0-9A-F]{32}$/) })
+    expect(await discounts.list()).toEqual([made])
+    // Public from now on, and hidden again under another code.
+    expect(await discounts.upsert({ id: made.id, key: 'stay', code: 'STAY' })).toMatchObject({ id: made.id, code: 'STAY' })
+    expect(await discounts.upsert({ id: made.id, key: 'stay', code: null })).toMatchObject({ id: made.id, code: null })
+    expect(held()[0]!.code).toMatch(/^[0-9A-F]{32}$/)
+  })
+
+  it('counts its months in payments: a year in one on a yearly price, and refuses to mix them', async () => {
+    const { discounts, held, writes } = selling()
+    expect(await discounts.upsert({ ...beta, months: 24, productIds: ['pdt_year'] })).toMatchObject({ duration: 'repeating', months: 24 })
+    expect(held()[0]).toMatchObject({ subscription_cycles: 2 })
+    // One payment, and still twelve months.
+    expect(await discounts.upsert({ ...beta, key: 'year', months: 12, productIds: ['pdt_year'] })).toMatchObject({ duration: 'repeating', months: 12 })
+    expect(await discounts.upsert({ ...beta, key: 'ever', duration: 'forever', months: null, productIds: ['pdt_month', 'pdt_year'] })).toMatchObject({ duration: 'forever', months: null })
+    const before = writes().length
+    await expect(discounts.upsert({ ...beta, months: 12, productIds: ['pdt_month', 'pdt_year'] })).rejects.toThrow('declare one for each')
+    expect(writes()).toHaveLength(before)
+  })
+
+  it('changes only the fields a write moves, the months of a held discount included', async () => {
+    const { discounts, writes } = selling()
+    const { id } = await discounts.upsert(beta)
+    expect(await discounts.upsert({ id, key: 'beta30', endsAt: null, perCustomer: null })).toMatchObject({ endsAt: null, perCustomer: null, months: 3, code: 'BETA30' })
+    expect(await discounts.upsert({ id, key: 'beta30', months: 6 })).toMatchObject({ months: 6 })
+    expect(writes().slice(1)).toEqual([
+      ['PATCH discounts/:id', { expires_at: null, per_customer_usage_limit: null }],
+      ['PATCH discounts/:id', { subscription_cycles: 6, metadata: { key: 'beta30', managedBy: 'nuxt-backend', months: '6' } }],
+    ])
+  })
+
+  it('retires one nobody redeemed by deleting it, and keeps a redeemed one, ended and under another code', async () => {
+    const { discounts, held, writes } = selling()
+    await discounts.retire!(await discounts.upsert(beta))
+    expect(writes().at(-1)![0]).toBe('DELETE discounts/:id')
+    expect(held()).toEqual([])
+    const made = await discounts.upsert(beta)
+    held()[0]!.times_used = 1
+    await discounts.retire!({ ...made, redemptions: 1 })
+    const [retired] = await discounts.list()
+    expect(retired).toMatchObject({ key: 'beta30', managed: true, code: null, percentOff: 12.5, redemptions: 1, metadata: { retired: 'true' } })
+    expect(retired!.endsAt).toBeLessThanOrEqual(Date.now())
+    // One that has ended keeps the end it had.
+    await discounts.retire!({ ...made, redemptions: 1, endsAt: 1 })
+    expect(writes().at(-1)![1]).not.toHaveProperty('expires_at')
+  })
+
+  it('reads a discount made in the dashboard as nobody\'s, and one it cannot read not at all', () => {
+    const own = { discount_id: 'dsc_9', code: 'SUMMER', type: 'flat', amount: 300, currency_options: [{ currency: 'USD', max_amount_possible: 300 }], subscription_cycles: 3, usage_limit: null, restricted_to: [], times_used: 4, created_at: '2026-12-01T00:00:00Z' }
+    expect(readDodoDiscount(own)).toMatchObject({ key: null, managed: false, name: 'SUMMER', code: 'SUMMER', amountOff: { usd: 300 }, duration: 'repeating', months: 3, productIds: [], redemptions: 4 })
+    expect(readDodoDiscount({ ...own, subscription_cycles: null })).toMatchObject({ duration: 'forever', months: null })
+    expect(readDodoDiscount({ ...own, amount: null })).toMatchObject({ amountOff: { usd: 300 } })
+    expect(readDodoDiscount({ ...own, amount: 300, currency_options: null })).toMatchObject({ amountOff: { usd: 300 } })
+    for (const type of ['flat', 'percentage']) expect(readDodoDiscount({ ...own, type, amount: 'much', currency_options: [] })).toBeNull()
   })
 })

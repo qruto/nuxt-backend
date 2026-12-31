@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createCreemProvider, CREEM_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/creem/index'
+import { readCreemDiscount } from '../../src/convex/billing/providers/creem/discounts'
 import { creemOrder } from '../../src/convex/billing/providers/creem/read'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { ProviderAnswerError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
@@ -239,9 +240,26 @@ function writeProduct(request: SentRequest, world: World, byId?: string): Json {
   return productAnswer(product)
 }
 
+/**
+ * Creem's discounts, as its test store answered on 2026-12-31: `POST
+ * /discounts` finds a live one by `external_id` and changes its name alone,
+ * a code is one live discount's, and one is made up where none is sent.
+ */
+function writeDiscount(request: SentRequest, world: World): Json {
+  const body = JSON.parse(request.body ?? '{}') as Json
+  const held = world.objects.discounts ??= []
+  const existing = held.find(discount => discount.external_id === body.external_id)
+  if (existing && Object.entries(body).some(([field, value]) => field !== 'name' && JSON.stringify(existing[field]) !== JSON.stringify(value))) return refused(409) as never
+  if (existing) return Object.assign(existing, body)
+  if (body.code && held.some(discount => discount.code === body.code)) return refused(409) as never
+  const made = { id: `dis_${held.length + 1}`, object: 'discount', mode: 'test', status: 'active', code: 'MADEUPBYCREEM', redeem_count: 0, created_at: iso(Date.UTC(2026, 11, 1)), updated_at: iso(Date.UTC(2026, 11, 1)), ...body }
+  held.push(made)
+  return made
+}
+
 /** The test store's API, as far as the adapter calls it. */
 function api(request: SentRequest, world: World): unknown {
-  const route = `${request.method} ${request.url.pathname.replace('/v1/', '').replace(/^subscriptions\/[^/]+\/(?=upgrade|cancel|resume|pause)/, 'subscriptions/:id/').replace(/^products\/(?!search$)[^/]+$/, 'products/:id')}`
+  const route = `${request.method} ${request.url.pathname.replace('/v1/', '').replace(/^subscriptions\/[^/]+\/(?=upgrade|cancel|resume|pause)/, 'subscriptions/:id/').replace(/^products\/(?!search$)[^/]+$/, 'products/:id').replace(/^discounts\/[^/]+\/delete$/, 'discounts/:id/delete')}`
   switch (route) {
     case 'POST checkouts': return { id: 'ch_1', object: 'checkout', status: 'pending', checkout_url: world.url ?? 'https://checkout.example/ch_1', mode: 'test' }
     case 'GET checkouts': return { id: 'ch_1', object: 'checkout', status: 'completed', order: { ...store.packOrder, transaction: world.order.id }, subscription: subscriptionAnswer(world) }
@@ -257,6 +275,13 @@ function api(request: SentRequest, world: World): unknown {
     case 'GET transactions/search': return page(transactionData(world.order), world, request)
     case 'POST refunds': return { status: 'pending' }
     case 'GET discounts': return { id: request.url.searchParams.get('discount_id'), object: 'discount', status: 'active', code: 'TAKE20' }
+    case 'GET discounts/search': return { items: world.objects.discounts ?? [], pagination: { next_page: null } }
+    case 'POST discounts': return writeDiscount(request, world)
+    case 'DELETE discounts/:id/delete': {
+      const deleted = world.objects.discounts?.find(({ id }) => request.url.pathname.includes(`/${id}/`))
+      // Its code and its `external_id` are free again.
+      return deleted && deleted.status !== 'deleted' ? Object.assign(deleted, { status: 'deleted', code: deleted.id, external_id: null }) : refused(404)
+    }
     case 'POST products': return writeProduct(request, world)
     case 'PATCH products/:id': return writeProduct(request, world, request.url.pathname.split('/').pop())
     case 'GET products': {
@@ -300,7 +325,7 @@ const fixtures: ProviderFixtures = {
   ordering: 'timestamp',
   // A transaction (the package's order) carries `created_at` alone, and getOrder reads one with `updatedAt: null`; a refund and a dispute carry `created_at` alone and are never read. A subscription carries `updated_at`.
   timeless: ['order', 'refund'],
-  lacks: { pendingChange: true, refundRead: true, reversalOutcomes: true },
+  lacks: { pendingChange: true, refundRead: true, reversalOutcomes: true, discountTerms: ['startsAt', 'perCustomer'] },
   subscriptionEvent: (state, stamp) => envelope('subscription.update', subscriptionData(state), stamp),
   statusEvent: (status, stamp, state) => envelope('subscription.update', { ...subscriptionData(subscriptionState(state)), status }, stamp),
   // The entity under every key but the subscription's own `entity_id`: other keys of its metadata, the customer's metadata and external id, the checkout's `request_id`.
@@ -970,5 +995,63 @@ describe('creem, on the wire', () => {
     const { adapter } = storeOf([{ id: 'prod_dashboard', key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null }])
     expect(await adapter.catalog.upsert({ id: 'prod_dashboard', key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })).toMatchObject({ id: 'prod_dashboard', key: 'studio' })
     expect(await adapter.catalog.list()).toEqual([expect.objectContaining({ id: 'prod_dashboard', key: 'studio' })])
+  })
+})
+
+describe('creem, the catalog\'s discounts', () => {
+  const writesOf = (sent: SentRequest[]) => sent.filter(request => request.method !== 'GET').map(request => [`${request.method} ${request.url.pathname}`, request.body ? JSON.parse(request.body) as Json : undefined])
+  const beta = { key: 'beta30', name: 'Beta', code: 'BETA30', percentOff: 30, months: 3, endsAt: Date.UTC(2027, 2, 31), maxRedemptions: 500, productIds: ['prod_a'] }
+
+  it('makes a discount under the catalog key, whose `external_id` says whether its code is public', async () => {
+    const { adapter, sent, world } = storeOf([])
+    expect(await adapter.discounts.upsert(beta)).toMatchObject({ ...beta, id: 'dis_1', managed: true, duration: 'repeating', startsAt: null, perCustomer: null, redemptions: 0 })
+    const stay = await adapter.discounts.upsert({ key: 'stay', name: 'Stay', amountOff: { eur: 500 }, productIds: ['prod_a'] })
+    // Creem made up a code, and nobody is told of it.
+    expect(world.objects.discounts?.[1]?.code).toBe('MADEUPBYCREEM')
+    expect(stay).toMatchObject({ key: 'stay', managed: true, code: null, amountOff: { eur: 500 }, percentOff: null, duration: 'once', endsAt: null })
+    expect(writesOf(sent)).toEqual([
+      ['POST /v1/discounts', { external_id: 'nuxt-backend:beta30:BETA30', code: 'BETA30', name: 'Beta', type: 'percentage', percentage: 30, duration: 'repeating', duration_in_months: 3, expiry_date: '2027-03-31T00:00:00.000Z', max_redemptions: 500, applies_to_products: ['prod_a'] }],
+      ['POST /v1/discounts', { external_id: 'nuxt-backend:stay', name: 'Stay', type: 'fixed', amount: 500, currency: 'EUR', duration: 'once', applies_to_products: ['prod_a'] }],
+    ])
+  })
+
+  it('changes a name in place, and makes a new discount for anything else, the redemptions counted on', async () => {
+    const { adapter, sent, world } = storeOf([])
+    const { id } = await adapter.discounts.upsert(beta)
+    const terms = { type: 'percentage', percentage: 30, duration: 'repeating', duration_in_months: 3, applies_to_products: ['prod_a'] }
+    expect(await adapter.discounts.upsert({ id, key: 'beta30', name: 'Beta testers' })).toMatchObject({ id, name: 'Beta testers', code: 'BETA30' })
+    world.objects.discounts![0]!.redeem_count = 120
+    // The same code: the old one goes first, and frees it.
+    const endless = await adapter.discounts.upsert({ id, key: 'beta30', endsAt: null })
+    expect(endless).toMatchObject({ id: 'dis_2', key: 'beta30', code: 'BETA30', endsAt: null, maxRedemptions: 500, redemptions: 120 })
+    world.objects.discounts![1]!.redeem_count = 5
+    expect(await adapter.discounts.upsert({ id: 'dis_2', key: 'beta30', name: 'Beta' })).toMatchObject({ id: 'dis_2', name: 'Beta', redemptions: 125 })
+    // Another code: the new one is there before the old one goes.
+    const recoded = await adapter.discounts.upsert({ id: 'dis_2', key: 'beta30', code: 'TESTERS' })
+    expect(recoded).toMatchObject({ id: 'dis_3', code: 'TESTERS', maxRedemptions: 500, redemptions: 125 })
+    expect(writesOf(sent).slice(1)).toEqual([
+      ['POST /v1/discounts', { external_id: 'nuxt-backend:beta30:BETA30', name: 'Beta testers' }],
+      ['DELETE /v1/discounts/dis_1/delete', undefined],
+      ['POST /v1/discounts', { ...terms, external_id: 'nuxt-backend:beta30:BETA30:120', code: 'BETA30', name: 'Beta testers', max_redemptions: 380 }],
+      ['POST /v1/discounts', { external_id: 'nuxt-backend:beta30:BETA30:120', name: 'Beta' }],
+      ['POST /v1/discounts', { ...terms, external_id: 'nuxt-backend:beta30:TESTERS:125', code: 'TESTERS', name: 'Beta', max_redemptions: 375 }],
+      ['DELETE /v1/discounts/dis_2/delete', undefined],
+    ])
+    // A deleted one stays in Creem's list, and in no answer here.
+    expect(await adapter.discounts.list()).toEqual([recoded])
+    // One without a code keeps its count too, and says that it has none.
+    expect(await adapter.discounts.upsert({ id: 'dis_3', key: 'beta30', code: null })).toMatchObject({ code: null, redemptions: 125 })
+    expect(world.objects.discounts!.at(-1)).toMatchObject({ external_id: 'nuxt-backend:beta30::125' })
+    // Its cap used up, it is refused with the old one still there.
+    await expect(adapter.discounts.upsert({ id: 'dis_4', key: 'beta30', maxRedemptions: 100 })).rejects.toThrow('redeemed 125 times')
+    expect(await adapter.discounts.list()).toMatchObject([{ id: 'dis_4' }])
+    await expect(adapter.discounts.upsert({ id: 'dis_1', key: 'beta30', name: 'Gone' })).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  it('reads a discount made in the dashboard as nobody\'s, its code with it', () => {
+    const own = { id: 'dis_9', status: 'expired', name: 'Summer', code: 'SUMMER', type: 'fixed', amount: 300, currency: 'USD', duration: 'forever', redeem_count: 4, applies_to_products: [], created_at: '2026-12-01T00:00:00.000Z' }
+    expect(readCreemDiscount(own)).toMatchObject({ key: null, managed: false, code: 'SUMMER', amountOff: { usd: 300 }, duration: 'forever', months: null, redemptions: 4 })
+    expect(readCreemDiscount({ ...own, external_id: 'summer-sale' })).toMatchObject({ key: null, managed: false, code: 'SUMMER' })
+    expect(readCreemDiscount({ ...own, duration: 'weekly' })).toBeNull()
   })
 })

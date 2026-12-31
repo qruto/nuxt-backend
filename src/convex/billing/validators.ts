@@ -41,7 +41,7 @@ export const vBillingCapabilities = v.object({
   scheduledChanges: v.boolean(),
   trialChanges: v.boolean(),
   trials: v.boolean(),
-  discounts: v.union(v.literal('none'), v.literal('codes'), v.literal('catalog')),
+  discounts: v.union(v.literal('checkout'), v.literal('subscription')),
   meters: v.boolean(),
   features: v.boolean(),
   catalog: v.boolean(),

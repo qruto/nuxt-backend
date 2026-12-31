@@ -28,17 +28,10 @@ const welcome: CatalogDiscount = { name: 'Welcome', amountOff: { USD: 500, eur: 
 const quarter: CatalogDiscount = { name: 'Quarter', percentOff: 20, duration: { months: 3 }, products: { plans: ['pro'] } }
 
 let fake: PolarFake
-/** Answers the per-customer calls, the only ones about one discount here, with this status instead of the fake, when set. */
-let rawStatus: number | null
 
 beforeEach(() => {
-  rawStatus = null
   fake = createPolarFake({ baseUrl: BASE, fetcher: async () => new Response('Accepted', { status: 202 }) })
-  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    if (rawStatus !== null && /\/v1\/discounts\/[^/?]+$/.test(request.url)) return Promise.resolve(new Response('{}', { status: rawStatus }))
-    return fake.handle(request)
-  })
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => fake.handle(new Request(input, init)))
 })
 afterEach(async () => {
   await fake.idle()
@@ -98,12 +91,12 @@ describe('billing sync — a dry run of changes', () => {
     expect(fake.state.discounts).toEqual(before)
 
     const limit = await sync(catalog({ quarter, welcome: { ...welcome, perCustomer: 2 } }), { dryRun: true })
-    expect(discountLog(limit)).toContainEqual({ action: 'would-update', kind: 'discount', key: 'welcome', id: stableId('discount', 'welcome'), note: 'per-customer limit 1 → 2' })
+    expect(discountLog(limit)).toContainEqual({ action: 'would-update', kind: 'discount', key: 'welcome', id: stableId('discount', 'welcome'), note: 'perCustomer' })
     expect(discountOf('welcome')!.maxRedemptionsPerCustomer).toBe(1)
   })
 })
 
-describe('billing sync — adopted discounts and the per-customer limit', () => {
+describe('billing sync — adopted discounts', () => {
   it('records an adopted discount\'s terms under its key as the provider holds them, and changes nothing of it', async () => {
     await sync(catalog({ quarter }))
     const made = discountOf('quarter')!
@@ -127,13 +120,5 @@ describe('billing sync — adopted discounts and the per-customer limit', () => 
     const result = await sync(catalog({ spring: quarter }), { adopt: { spring: 'disc_missing' } })
     expect(discountLog(result)).toContainEqual({ action: 'warn', kind: 'discount', key: 'spring', id: 'disc_missing', note: 'no discount at the provider has this id: nothing was recorded for the key' })
     expect(result.ids.discounts?.spring).toBeUndefined()
-  })
-
-  it('warns, and goes on, when the provider will not read or set the per-customer limit', async () => {
-    rawStatus = 403
-    const result = await sync(catalog({ quarter: { ...quarter, perCustomer: 1 } }))
-    expect(discountLog(result)).toContainEqual(expect.objectContaining({ action: 'warn', key: 'quarter', note: 'the per-customer limit could not be read or set (the provider answered 403): set it in the provider\'s dashboard' }))
-    expect(discountOf('quarter')).toBeDefined()
-    expect(result.ids.discounts?.quarter).toMatchObject({ percentOff: 20 })
   })
 })

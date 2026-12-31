@@ -54,14 +54,14 @@ vi.mock('#hub/built-billing', async () => {
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
-  const { CATALOG, recordEmails, trip } = await import('./commerce-suite')
+  const { CATALOG, promotions, recordEmails, trip } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
     // The app's `billing:event` hook, as `defineBackend({ hooks })` hands it to billing.
     const hooks = { 'billing:event': (_ctx: unknown, event: BillingEvent) => {
       fixture.heard.push(event)
       trip('hook')
     } }
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { dodo: { products: fixture.ids, meters: {}, passes: fixture.passes } } }, hooks })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { dodo: { products: fixture.ids, discounts: promotions(fixture.ids.pro), meters: {}, passes: fixture.passes } } }, hooks })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -130,6 +130,7 @@ commerceSuite({
         payment!.refunds = [refund]
         return new Response('{}', { status: 503 })
       }
+      if (call.path === 'discounts/disc_launch') return json({ discount_id: 'disc_launch', code: 'LAUNCH' })
       const [, kind, objectId, lines] = /^(payments|refunds|disputes)\/([^/]+)(\/line-items)?$/.exec(call.path) ?? []
       if (kind && call.method === 'GET') {
         const held = state.objects[objectId!]

@@ -434,7 +434,7 @@ const fixtures: ProviderFixtures = {
   unknownEvent: ({ id, at }) => ({ providerType: 'invoiceitem.created', body: JSON.stringify({ ...pick(others, 'invoiceitem.created'), id, created: seconds(at) }) }),
   idempotencyHeader: 'idempotency-key',
   // A coupon has no start date.
-  lacks: { discountStart: true },
+  lacks: { discountTerms: ['startsAt'] },
   subscribed: STRIPE_WEBHOOK_EVENTS,
   events,
   statuses: { incomplete: 'incomplete', incomplete_expired: 'ended', trialing: 'trialing', active: 'active', past_due: 'past_due', canceled: 'ended', unpaid: 'paused', paused: 'paused' },
@@ -920,8 +920,7 @@ describe('stripe, the catalog\'s discounts', () => {
 
   it('makes a new coupon for a term a coupon keeps, the redemptions counted on, the old one\'s code off', async () => {
     const { discounts, coupons, codes } = selling()
-    const made = await discounts.upsert(beta)
-    await discounts.setCustomerLimit!(made.id, 1)
+    const made = await discounts.upsert({ ...beta, perCustomer: 1 })
     coupons()[0]!.times_redeemed = 120
     const longer = await discounts.upsert({ id: made.id, key: 'beta30', endsAt: Date.UTC(2027, 3, 30), metadata: { product: 'pro' } })
     expect(longer).toMatchObject({ id: 'coupon_2', code: 'BETA30', maxRedemptions: 500, redemptions: 120, endsAt: Date.UTC(2027, 3, 30) })
@@ -930,7 +929,9 @@ describe('stripe, the catalog\'s discounts', () => {
     // The old coupon is out of the list, and still there for whoever holds it.
     expect((await discounts.list()).map(({ id }) => id)).toEqual(['coupon_2'])
     expect(coupons()).toHaveLength(2)
-    expect(await discounts.customerLimit!('coupon_2')).toBe(1)
+    // The limit per customer goes on with it, and changes without a new coupon.
+    expect(longer.perCustomer).toBe(1)
+    expect(await discounts.upsert({ id: 'coupon_2', key: 'beta30', perCustomer: null })).toEqual({ ...longer, perCustomer: null, metadata: expect.not.objectContaining({ per_customer: '1' }) })
   })
 
   it('keeps the coupon for the same months, whatever duration the write names with them', async () => {
@@ -950,15 +951,13 @@ describe('stripe, the catalog\'s discounts', () => {
 
   it('retires a discount by its tag and its code: a coupon cannot be ended without being deleted', async () => {
     const { discounts, coupons, codes } = selling()
-    const made = await discounts.upsert(beta)
-    const retired = await discounts.upsert({ id: made.id, key: 'beta30', endsAt: NOW, code: null, metadata: { ...made.metadata, retired: true } })
-    expect(retired).toMatchObject({ id: 'coupon_1', code: null, metadata: { retired: true } })
+    await discounts.retire!(await discounts.upsert(beta))
+    expect(await discounts.list()).toMatchObject([{ id: 'coupon_1', key: 'beta30', managed: true, code: null, metadata: { retired: 'true' } }])
     expect([coupons().length, codes()]).toEqual([1, [['BETA30', false, 'coupon_1']]])
   })
 
-  it('refuses what a coupon cannot say: a start date, a price Stripe does not list, one of two prices on a product, a spent cap', async () => {
+  it('refuses what a coupon cannot say: a price Stripe does not list, one of two prices on a product, a spent cap', async () => {
     const { discounts, coupons, sent, world } = selling()
-    await expect(discounts.upsert({ ...beta, startsAt: NOW })).rejects.toThrow('startsAt')
     await expect(discounts.upsert({ ...beta, productIds: ['price_gone'] })).rejects.toThrow('price_gone')
     expect(sent.filter(request => request.method !== 'GET')).toEqual([])
     const made = await discounts.upsert(beta)

@@ -243,21 +243,12 @@ export function createCheckoutFunctions(
     }
   }
 
-  /**
-   * The checkout's discount code, trimmed, after refusing more than one
-   * discount, and on an adapter, any the provider's capability does not
-   * take: asked before a discount is looked up.
-   */
+  /** The checkout's discount code, trimmed, after refusing more than one discount. */
   const requireOneDiscount = (options: CheckoutOptions): string | undefined => {
     const discountCode = discountCodeOf(options.discountCode)
     if (options.discount && discountCode) throw backendError('invalid_input', { field: 'discount' }, ONE_DISCOUNT)
-    if (options.discount !== undefined) requireCatalogDiscounts()
-    if (discountCode) requireCapability('discounts', 'take a discount code at checkout')
     return discountCode
   }
-
-  /** Refuse a discount of the catalog where the provider's capability does not take one (`discounts: 'catalog'`). */
-  const requireCatalogDiscounts = (): void => requireCapability('discounts', 'apply a discount of the catalog at checkout', ['catalog'])
 
   /**
    * The provider's checkout session, or {@link RefusedOffer} when it
@@ -457,8 +448,8 @@ export function createCheckoutFunctions(
     trialPayload(options.trial)
     await throttle(ctx, userId, 'checkouts')
     const { discount: _key, ...checked } = { ...options, currency, productId, ownerEmail }
-    // With none named, where the provider takes the catalog's discounts: the person's referral may have promised one, else `checkoutDiscount` picks one.
-    const offers = capabilities.discounts === 'catalog' && !discountCode && !named
+    // With none named: the person's referral may have promised one, else `checkoutDiscount` picks one.
+    const offers = !discountCode && !named
     const referral = offers ? await referralOffer(ctx, entity, checked) : undefined
     const offered = referral?.trial ? { ...checked, trial: referral.trial } : checked
     const picked = offers && !referral?.discount ? await pickedDiscount(ctx, entity, offered) : undefined
@@ -516,7 +507,6 @@ export function createCheckoutFunctions(
       await requireEntity(ctx, BILLING_ACCESS.checkout)
       // A client names only a public promotion: one with a code, which anyone may type anyway.
       if (options.discount !== undefined) {
-        requireCatalogDiscounts()
         discounts.requireDiscount(options.discount, [productOfItem(catalogIds, options)], { client: true })
       }
       return startCheckout(ctx, options)

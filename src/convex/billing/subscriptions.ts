@@ -1,5 +1,5 @@
 import { type Auth, createFunctionHandle, makeFunctionReference } from 'convex/server'
-import { adapterCall, applyLifecycleChange, discountHolds, type LifecycleChange, notOffered, type ProductView, updatedAs } from './adapter.js'
+import { adapterCall, applyLifecycleChange, discountHolds, type LifecycleChange, type ProductView, updatedAs } from './adapter.js'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import type { BillingSubscription } from './reads.js'
 import { BILLING_ACCESS, type BillingContext, resolveLimit, resolvePage } from './context.js'
@@ -40,12 +40,10 @@ export function createSubscriptions(
   /** Whether the backend keeps the plan changes that wait for the period's end (billing/pipeline/planned.ts), as the provider keeps none. */
   const backendPlans = !adapter.capabilities.scheduledChanges
 
-  /** The provider's discounts API, or the refusal where it has none. */
+  /** The provider's discounts, asked for `what`. */
   const discountApi = (what: string) => {
     requireProviderAccess(what)
-    const api = adapter.client().discounts
-    if (!api) throw notOffered(adapter.name, what)
-    return api
+    return adapter.client().discounts
   }
 
   const discounts: BillingDiscounts = {
@@ -62,7 +60,7 @@ export function createSubscriptions(
         ...(page < maxPage ? { nextCursor: String(page + 1) } : {}),
       }
     },
-    remove: discountId => adapterCall('discount deletion', () => discountApi('discount deletion').archive(discountId)),
+    remove: discountId => adapterCall('discount deletion', () => discountApi('discount deletion').remove(discountId)),
   }
 
   // --- Scheduled changes: what the synced subscriptions table does not carry ---

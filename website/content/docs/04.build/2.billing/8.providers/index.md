@@ -28,7 +28,7 @@ Start with [Polar](/docs/build/billing/providers/polar) unless you have a reason
 | Pick | When |
 |---|---|
 | [Polar](/docs/build/billing/providers/polar) | You want pay-as-you-go, pauses until a date, or the provider that covers the most |
-| [Stripe](/docs/build/billing/providers/stripe) | Your company already uses Stripe, or you want several currencies and promotions without Polar. Digital products only, and no pause |
+| [Stripe](/docs/build/billing/providers/stripe) | Your company already uses Stripe, or you want several currencies without Polar. Digital products only, and no pause |
 | [Dodo](/docs/build/billing/providers/dodo) | You can't use Polar, and want pauses until a date and part refunds |
 | [Creem](/docs/build/billing/providers/creem) | You need no gifts and no part refunds |
 
@@ -48,7 +48,7 @@ What each can do here, from the code:
 | Who keeps a plan change that waits for the period to end (`scheduledChanges`) | The provider | The provider | The provider | Your backend |
 | Refund from your app (`refunds`) | All or a part | All or a part | All or a part | All of it |
 | Open an invoice from your app (`invoices`) | Yes | Yes | Yes | No, sent by email |
-| Discounts (`discounts`) | From your catalog, and codes | From your catalog, and codes | Codes made in its dashboard | Codes made in its dashboard |
+| Discounts (`discounts`) | At checkout, and on a running plan | At checkout, and on a running plan | At checkout | At checkout |
 | Several currencies (`currencies`) | Yes | Yes | No | No |
 | Gifts (`gifts`) | Yes | Yes | Yes | No |
 | Bill usage past the credits (`meters`) | Yes | No | No | No |

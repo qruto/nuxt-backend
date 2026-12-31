@@ -144,7 +144,7 @@ export function createLifecycle(
     }
     if ('downgrade' in rule) return await downgradeTo(ctx, subscription, rule.downgrade)
     // A provider that takes codes alone makes no discount offer.
-    if (capabilities.discounts !== 'catalog') return null
+    if (capabilities.discounts !== 'subscription') return null
     const discount = discounts.discountOf(rule.discount)
     if (!discount || discount.code || !discount.productIds.includes(subscription.productId)) return null
     return { kind: 'discount' as const, discount: discount.key }

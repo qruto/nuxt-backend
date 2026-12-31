@@ -200,8 +200,8 @@ describe('the fake provider through the Polar adapter', () => {
     expect(refusal(await polarCall('PATCH', `checkouts/client/${packCheckout.clientSecret}`, { discountCode: 'NOPE' }))?.statusCode).toBe(422)
 
     // A code-free, single-use 100% discount: a $0 checkout the server confirms, then used up.
-    const gift = await provider.discounts.upsert({ key: 'gift-1', name: 'gift-1', percentOff: 100, duration: 'once', maxRedemptions: 1, productIds: [pack], metadata: { giftId: 'gift-1' } })
-    expect([await provider.discounts.customerLimit(gift.id), await provider.discounts.setCustomerLimit(gift.id, 1), await provider.discounts.customerLimit(gift.id)]).toEqual([null, 1, 1])
+    const gift = await provider.discounts.upsert({ key: 'gift-1', name: 'gift-1', percentOff: 100, duration: 'once', maxRedemptions: 1, perCustomer: 1, productIds: [pack], metadata: { giftId: 'gift-1' } })
+    expect(gift.perCustomer).toBe(1)
     const claim = ok('checkout create', await polarCall<Checkout>('POST', 'checkouts/', { products: [pack], externalCustomerId: 'org_1', discountId: gift.id, allowDiscountCodes: false, metadata: { giftId: 'gift-1', phase: 'claim' } }))
     expect(claim.totalAmount).toBe(0)
     expect(ok('checkout confirm', await polarCall<{ status: string }>('POST', `checkouts/client/${claim.clientSecret}/confirm`, {})).status).toBe('confirmed')
@@ -212,7 +212,9 @@ describe('the fake provider through the Polar adapter', () => {
     expect((await provider.discounts.list()).find(entry => entry.id === gift.id)).toMatchObject({ key: 'gift-1', redemptions: 1, productIds: [pack] })
     const endsAt = Date.now()
     expect(await provider.discounts.upsert({ id: gift.id, key: 'gift-1', endsAt })).toMatchObject({ endsAt, percentOff: 100, metadata: { giftId: 'gift-1' } })
-    await provider.discounts.archive(gift.id)
+    await provider.discounts.retire!(gift)
+    expect((await provider.discounts.list()).find(entry => entry.id === gift.id)).toMatchObject({ code: null, metadata: { retired: true } })
+    await provider.discounts.remove(gift.id)
     expect((await polarCall('GET', `discounts/${gift.id}`)).ok).toBe(false)
 
     // Orders and their invoice: asked for once, then there.

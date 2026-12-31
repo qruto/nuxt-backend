@@ -34,12 +34,12 @@ export interface BillingCapabilities {
   /** Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. */
   trials: boolean
   /**
-   * `'codes'` where a buyer's code can be passed to, or typed at, the
-   * checkout; `'catalog'` where, beside that, `billing sync` makes the
-   * catalog's discounts at the provider, so a checkout and a subscription
-   * can apply one by its key; `'none'` for neither.
+   * Where a discount applies. Every provider's checkout takes a buyer's
+   * code, and one of the catalog by its key (`billing sync` makes them).
+   * `'subscription'`: one goes on a subscription that runs already too
+   * (`applyDiscount`, and the cancel flow's offers).
    */
-  discounts: 'none' | 'codes' | 'catalog'
+  discounts: 'checkout' | 'subscription'
   /** Whether the adapter keeps usage meters at the provider: `billing sync` makes them (`meters`) and the credit ledger mirrors its spends to them (`usage.ingest`). */
   meters: boolean
   /** Whether the adapter keeps the catalog's features at the provider, attached to its products (`features`), so its own customer portal lists them. */
@@ -429,16 +429,17 @@ export interface BillingProvider {
     /** Change an endpoint that exists, and never make one: the events it is subscribed to, and on again with `enabled`. What is left out stays as it is. Rejects where the provider has no endpoint with that id. */
     update: (endpointId: string, change: { events?: readonly string[], enabled?: true }) => Promise<void>
   }
-  /** Discounts of the catalog, where `capabilities.discounts` is `catalog`. */
-  readonly discounts?: {
+  /** Discounts of the catalog. */
+  readonly discounts: {
     list: () => Promise<HeldDiscount[]>
     /** Make a discount, or with an `id` change the terms named. A provider keeps some for good: Polar the kind and the duration always, the amount and the months once it is redeemed. */
     upsert: (discount: DiscountWrite) => Promise<HeldDiscount>
-    archive: (discountId: string) => Promise<void>
-    /** How often one customer may redeem it, `null` for no limit: read and set on its own, where the provider has one. */
-    customerLimit?: (discountId: string) => Promise<number | null>
-    /** Set the limit per customer (`null` lifts it); answers the one the provider then holds. */
-    setCustomerLimit?: (discountId: string, limit: number | null) => Promise<number | null>
+    /** Delete a discount: nobody redeems it any more. */
+    remove: (discountId: string) => Promise<void>
+    /** End a discount and free its code, and keep it for whoever redeemed it: its key finds it no more. Without it, a retired discount is deleted. */
+    retire?: (discount: HeldDiscount) => Promise<void>
+    /** The terms the provider has no field for: the sync refuses a start on a later day, and says that a limit per customer is left out. */
+    missing?: ReadonlyArray<'startsAt' | 'perCustomer'>
   }
   /** The usage meters of the catalog, where `capabilities.meters`. A meter is never rewritten: its filter and aggregation decide what it counted. */
   readonly meters?: {
@@ -474,7 +475,7 @@ export interface BillingProvider {
   readonly checkoutLinks?: {
     list: () => Promise<CheckoutLink[]>
   }
-  /** Put a discount of the catalog on a subscription from its next payment, or take it off with `null`, where `capabilities.discounts` is `catalog`. */
+  /** Put a discount of the catalog on a subscription from its next payment, or take it off with `null`, where `capabilities.discounts` is `subscription`. */
   applyDiscount?: (subscriptionId: string, discountId: string | null) => Promise<ProviderSubscription>
   /** The meter mirror, where `capabilities.meters`: one way, ledger to provider, deduped by each record's id. */
   readonly usage?: {

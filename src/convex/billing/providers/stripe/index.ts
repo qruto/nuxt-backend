@@ -90,7 +90,6 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
   }
 
   const { discounts, refuseUsedUp } = stripeDiscounts({
-    get,
     post,
     remove: (operation, path) => call(operation, { method: 'DELETE', path }),
     all: listing => everyStripePage(call, listing),

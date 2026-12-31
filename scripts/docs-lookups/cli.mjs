@@ -546,9 +546,9 @@ export const FINDING_DOCS = {
     fix: 'Put the test-mode key in `.env.local` and run `npx nuxt-backend env push --force BILLING_ACCESS_TOKEN`. Set the live one with `npx convex env set --prod BILLING_ACCESS_TOKEN`.',
   },
   'billing-adapter-promotions': {
-    checks: 'The provider can apply every promotion (`discounts`) still running in your catalog. Warns on Dodo and Creem, which take no promotion from the catalog, and on Stripe before `billing sync` has created them. A checkout that names one is refused, and the pricing page offers none. No finding without a promotion.',
+    checks: 'On Stripe, Dodo or Creem, `billing sync` has created every promotion (`discounts`) still running in your catalog. A checkout that names one it has not is refused, and the pricing page offers none. No finding without a promotion.',
     why: 'A promotion the app advertises would be refused at checkout.',
-    fix: 'On Stripe, run `npx nuxt-backend billing sync`. On Dodo and Creem, create the codes in the provider\'s dashboard: a checkout takes one as `discountCode`.',
+    fix: 'Run `npx nuxt-backend billing sync`, with `--prod` for production.',
   },
   'billing-adapter-usage': {
     checks: 'On Stripe, Dodo or Creem, a plan still sold prices usage past its credits (`usage`). Only Polar bills that. No finding without one.',

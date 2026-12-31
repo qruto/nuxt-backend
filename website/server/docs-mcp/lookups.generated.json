@@ -383,7 +383,7 @@
       "capability": "billing",
       "title": "Promotions on the provider",
       "url": "/docs/reference/cli/diagnostics#billing-adapter-promotions",
-      "entry": "### `billing-adapter-promotions`\n\nThe provider can apply every promotion (`discounts`) still running in your catalog. Warns on Dodo and Creem, which take no promotion from the catalog, and on Stripe before `billing sync` has created them. A checkout that names one is refused, and the pricing page offers none. No finding without a promotion.\n\n**Promotions on the provider**. In dev: warns.\n\n**Why it matters:** A promotion the app advertises would be refused at checkout.\n\n**Fix:** On Stripe, run `npx nuxt-backend billing sync`. On Dodo and Creem, create the codes in the provider's dashboard: a checkout takes one as `discountCode`."
+      "entry": "### `billing-adapter-promotions`\n\nOn Stripe, Dodo or Creem, `billing sync` has created every promotion (`discounts`) still running in your catalog. A checkout that names one it has not is refused, and the pricing page offers none. No finding without a promotion.\n\n**Promotions on the provider**. In dev: warns.\n\n**Why it matters:** A promotion the app advertises would be refused at checkout.\n\n**Fix:** Run `npx nuxt-backend billing sync`, with `--prod` for production."
     },
     "billing-adapter-usage": {
       "capability": "billing",
