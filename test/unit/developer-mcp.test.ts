@@ -50,7 +50,8 @@ describe('the developer MCP server', () => {
     const { tools } = await client.listTools()
     expect(tools.map(tool => tool.name)).toEqual(['check', 'doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs', 'fix', 'upgrade', 'env_push'])
     const annotations = Object.fromEntries(tools.map(tool => [tool.name, tool.annotations]))
-    for (const name of ['check', 'doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs']) expect(annotations[name], name).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+    expect(annotations.check).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+    for (const name of ['doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs']) expect(annotations[name], name).toMatchObject({ readOnlyHint: true, destructiveHint: false })
     for (const name of ['fix', 'upgrade', 'env_push']) expect(annotations[name], name).toMatchObject({ readOnlyHint: false, destructiveHint: true })
     expect(annotations.billing_check).toMatchObject({ openWorldHint: true })
     // Every write takes dry_run, true by default, and confirm, false by default.

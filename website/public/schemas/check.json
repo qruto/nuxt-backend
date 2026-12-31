@@ -91,7 +91,7 @@
           }
         },
         "unchecked": {
-          "description": "What the run could not check, without failing for it, one sentence each: no test in the project, no deployment to read. Empty when it checked everything.",
+          "description": "What the run could not check, without failing for it, one sentence each: no test in the project, no deployment to read. Backend types it could not check are a failure, so they are in `errors`.",
           "type": "array",
           "items": {
             "type": "string"

@@ -92,7 +92,7 @@ export function createDeveloperMcpServer({ rootDir, prod, docs = docsClient() }:
       title: tool.title,
       description: tool.description,
       inputSchema: tool.inputSchema,
-      annotations: { title: tool.title, readOnlyHint: tool.readOnly, destructiveHint: !tool.readOnly, openWorldHint: tool.provider },
+      annotations: { title: tool.title, readOnlyHint: tool.readOnly && !tool.runsCode, destructiveHint: !tool.readOnly, openWorldHint: tool.provider },
     })),
   }))
 

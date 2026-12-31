@@ -15,7 +15,7 @@ import { checkTypes } from './types'
 export interface CheckData {
   /** Each step that ran, in order. */
   steps: CheckStep[]
-  /** What the run could not check, without failing for it, one sentence each: no test in the project, no deployment to read. Empty when it checked everything. */
+  /** What the run could not check, without failing for it, one sentence each: no test in the project, no deployment to read. Backend types it could not check are a failure, so they are in `errors`. */
   unchecked: string[]
 }
 
@@ -32,9 +32,8 @@ async function checkSetup(rootDir: string, prod: boolean): Promise<StepResult> {
   const { errors, next, deployment } = doctorOutcome(diagnosis, { prod })
   const warnings = diagnosis.findings.filter(finding => finding.status === 'warn').length
   const doctor = warnings > 0 ? `; ${warnings} ${warnings === 1 ? 'warning' : 'warnings'} in \`npx nuxt-backend doctor\`` : ''
-  // The one finding every run without the deployment's names has.
-  const unread = diagnosis.findings.some(finding => finding.id === 'deployment-env' && finding.status === 'warn')
-  const unchecked = unread ? [deployment.kind === 'none' ? 'The deployment: none is configured, so its variables and functions were not read. `npx nuxt-backend dev` sets one up.' : 'The deployment: it did not answer, so its variables and functions were not read.'] : []
+  const { unread } = diagnosis
+  const unchecked = unread.length > 0 ? [`The deployment: ${deployment.kind === 'none' ? 'none is configured' : 'it did not answer'}, so its ${unread.join(' and ')} were not read.${deployment.kind === 'none' ? ' `npx nuxt-backend dev` sets one up.' : ''}`] : []
   const step: StepResult = errors.length > 0 ? failedStep('setup', count => `${count} of doctor's checks ${count === 1 ? 'fails' : 'fail'}${doctor}`, errors) : { name: 'setup', status: 'pass', summary: `nothing in it fails${doctor}`, errors: [] }
   return { ...step, unchecked, next, deployment }
 }

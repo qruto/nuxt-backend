@@ -27,6 +27,9 @@ export function projectBin(rootDir: string, pkg: string, names: readonly string[
   }
 }
 
+/** How much of each stream a run keeps, its end: a test that logs without stopping must not fill the memory. */
+const KEPT_CHARS = 16_000_000
+
 /** How a run ended. */
 export interface ProjectRun {
   ok: boolean
@@ -50,6 +53,7 @@ export function runProjectBin(rootDir: string, cli: string, args: readonly strin
     for (const stream of ['stdout', 'stderr'] as const) {
       child[stream].setEncoding('utf8').on('data', (chunk: string) => {
         written[stream] += chunk
+        if (written[stream].length > 2 * KEPT_CHARS) written[stream] = written[stream].slice(-KEPT_CHARS)
       })
     }
     let timedOut = false

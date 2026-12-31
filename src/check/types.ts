@@ -13,6 +13,7 @@ import { packageManagerOf } from '../cli/deploy/package-manager'
 import { selectedDeployment } from '../env-push'
 import { resolveFunctionsDir } from '../functions-dir'
 import { isInstalled, outputTail, projectBin, runProjectBin } from '../project-bin'
+import { readTextIfPresent } from '../source-text'
 import { failedStep, oneLine, STEP_TIMEOUT, type StepResult } from './steps'
 
 /** A diagnostic as `vue-tsc` prints it into a pipe: `app/app.vue(3,7): error TS2322: …`. */
@@ -54,8 +55,10 @@ async function blindSpot(rootDir: string): Promise<Failure | null> {
   const functionsDir = resolveFunctionsDir(rootDir)
   if (!existsSync(join(rootDir, functionsDir))) return null
   const fix = (await selectedDeployment(rootDir)).kind === 'none' ? 'npx nuxt-backend dev --anonymous' : 'npx nuxt-backend dev'
-  if (!existsSync(join(rootDir, functionsDir, '_generated/api.d.ts'))) {
-    return { code: 'backend-types-missing', message: `${functionsDir}/_generated does not exist yet, so ${functionsDir}/ and every \`api.\` call in the app went unchecked. The backend writes it when it starts: leave the command running until it has, then check again.`, fix }
+  const types = readTextIfPresent(join(rootDir, functionsDir, '_generated/api.d.ts'))
+  // Convex writes a stub first, `api: AnyApi`, and the types once a push went through.
+  if (types === undefined || /\bapi: AnyApi\b/.test(types)) {
+    return { code: 'backend-types-missing', message: `${functionsDir}/_generated ${types === undefined ? 'does not exist yet' : 'has no types yet'}, so ${functionsDir}/ and every \`api.\` call in the app went unchecked. The backend writes it when it starts: leave the command running until it has, then check again.`, fix }
   }
   const unseen = unseenFiles(rootDir)
   return unseen.length === 0

@@ -84,7 +84,8 @@ describe('the reads, as an agent calls them', () => {
     expect(schemaErrors(checkSchema, report)).toEqual([])
     expect(report).toMatchObject({ command: 'check', deployment: { kind: 'cloud-dev' } })
     expect(report.data.steps.map(step => step.name)).toEqual(['tests', 'setup'])
-    expect(report.data.unchecked).toEqual(['Tests: Vitest is not installed, so no test ran.'])
+    // This deployment lists its variables, and answers no `function-spec`.
+    expect(report.data.unchecked).toEqual(['Tests: Vitest is not installed, so no test ran.', 'The deployment: it did not answer, so its functions were not read.'])
     await close()
   })
 

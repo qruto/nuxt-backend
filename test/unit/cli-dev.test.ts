@@ -113,6 +113,8 @@ describe('runDev', () => {
     expect(convexCalls.map(call => call.args)).toEqual([['dev', '--once', '--typecheck', 'disable']])
     expect(lines.at(-1)).toContain('its lines above say why')
     expect(lines.at(-1)).toContain('npx nuxt-backend dev --anonymous')
+    // A host past the first may be the blocked one.
+    expect(lines.at(-1)).toContain('*.convex.cloud')
   })
 
   it.each([

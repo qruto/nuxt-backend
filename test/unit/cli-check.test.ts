@@ -103,6 +103,13 @@ describe('the types step', () => {
     expect(next).toEqual(['npx nuxt-backend dev --anonymous'])
   })
 
+  it('takes the stub Convex writes before a push for no types at all', async () => {
+    installNuxt()
+    put('backend/notes.ts', 'export const list = 1\n')
+    put('backend/_generated/api.d.ts', 'import type { AnyApi } from "convex/server";\nexport declare const api: AnyApi;\nexport declare const internal: AnyApi;\n')
+    expect((await types()).errors).toMatchObject([{ code: 'backend-types-missing', message: expect.stringContaining('backend/_generated has no types yet') as string }])
+  })
+
   it('starts the backend on the deployment the project has', async () => {
     installNuxt()
     put('.env.local', 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
@@ -171,13 +178,20 @@ describe('the tests step', () => {
     expect((await tests()).data).toEqual({ steps: [{ name: 'tests', status: 'pass', summary: '3 of 3 tests passed' }], unchecked: [] })
   })
 
+  it('never counts a test marked to be skipped as checked', async () => {
+    installVitest({ numTotalTests: 2, numPassedTests: 0, testResults: [] })
+    expect((await tests()).data.steps[0]).toMatchObject({ status: 'skipped', summary: 'all 2 tests are marked to be skipped, so no test ran' })
+    installVitest({ numTotalTests: 3, numPassedTests: 2, testResults: [] })
+    expect((await tests()).data).toEqual({ steps: [{ name: 'tests', status: 'pass', summary: '2 of 3 tests passed' }], unchecked: ['Tests: 1 of 3 is marked to be skipped and did not run.'] })
+  })
+
   it('names each failed test by its file, without the stack', async () => {
     installVitest({ numTotalTests: 2, numPassedTests: 1, testResults: [
       { name: join(rootDir, 'test/notes.test.ts'), status: 'failed', assertionResults: [{ fullName: 'notes lists', status: 'failed', failureMessages: ['AssertionError: expected 1 to be 2\n    at /app/test/notes.test.ts:3:9'] }, { fullName: 'notes adds', status: 'passed' }] },
     ] }, 1)
     const { data, errors } = await tests()
     expect(data.steps[0]!.summary).toBe('1 failed')
-    expect(errors).toEqual([{ code: 'test-failed', message: `${join('test', 'notes.test.ts')} › notes lists: AssertionError: expected 1 to be 2` }])
+    expect(errors).toEqual([{ code: 'test-failed', message: 'test/notes.test.ts › notes lists: AssertionError: expected 1 to be 2' }])
   })
 
   it('fails with what Vitest printed when it failed outside a test, report or none', async () => {

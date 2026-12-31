@@ -29,13 +29,13 @@ function formatCheck(results: readonly StepResult[], unchecked: readonly string[
 
 export const check = withContract('check', {
   sideEffects: ['reads only'],
-  data: '`{ steps: [{ name, status, summary }], unchecked }`: `name` is `types`, `tests` or `setup`, `status` is `pass`, `fail` or `skipped`, and `unchecked` says what the run could not look at',
+  data: '`{ steps: [{ name, status, summary }], unchecked }`: `name` is `types`, `tests` or `setup`, `status` is `pass`, `fail` or `skipped`, and `unchecked` says what the run left out without failing for it. Backend types it could not check are in `errors`, as `backend-types-missing` or `backend-types-stale`',
   exitCodes: {
-    0: 'nothing failed; `unchecked` says what the run could not look at',
+    0: 'nothing failed; `unchecked` says what the run left out',
     1: 'a type error, a failed test or a failing finding, or `backend/_generated/` is missing or behind, so the backend\'s types were not checked',
   },
 }, {
-  meta: { name: 'check', description: 'Check that a change is done: `nuxt typecheck` over the app and the backend, the Vitest tests, and what `doctor` fails for. It names what it could not check, and passes only when nothing failed' },
+  meta: { name: 'check', description: 'Check that a change is done: `nuxt typecheck` over the app and the backend, the Vitest tests, and what `doctor` fails for. It names what it could not check, and passes only when nothing failed. It changes nothing itself; Nuxt writes its build directory, and your tests do what they do' },
   args: {
     only: { type: 'string', description: `Run only these steps, comma-separated: ${CHECK_STEPS.join(', ')}` },
   },

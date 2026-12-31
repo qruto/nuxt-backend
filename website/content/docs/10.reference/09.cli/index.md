@@ -181,11 +181,13 @@ A check that could not run never counts as passed. Before the backend has run fo
 
 What does not make it fail, such as a project with no tests or with no deployment to read, is listed in `unchecked`.
 
+`check` changes nothing itself. The type check writes Nuxt's build directory, and your tests do whatever you wrote them to do.
+
 It lists the first 20 failures of each step. `errors[].code` is `type-error`, `test-failed`, the id of a finding, or what kept a step from running.
 
 <!-- generated:cli-check (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** reads only. **`--json`:** `data` is `{ steps: [{ name, status, summary }], unchecked }`: `name` is `types`, `tests` or `setup`, `status` is `pass`, `fail` or `skipped`, and `unchecked` says what the run could not look at. **Exit codes:** `0` nothing failed; `unchecked` says what the run could not look at; `1` a type error, a failed test or a failing finding, or `backend/_generated/` is missing or behind, so the backend's types were not checked.
+**Side effects:** reads only. **`--json`:** `data` is `{ steps: [{ name, status, summary }], unchecked }`: `name` is `types`, `tests` or `setup`, `status` is `pass`, `fail` or `skipped`, and `unchecked` says what the run left out without failing for it. Backend types it could not check are in `errors`, as `backend-types-missing` or `backend-types-stale`. **Exit codes:** `0` nothing failed; `unchecked` says what the run left out; `1` a type error, a failed test or a failing finding, or `backend/_generated/` is missing or behind, so the backend's types were not checked.
 
 <!-- /generated:cli-check -->
 
@@ -514,7 +516,7 @@ Run the developer MCP server over stdio: a few tools over the commands' own code
 - **Read:** `check`, `doctor`, `upgrade_plan` (`upgrade --dry-run`), `capabilities`, `billing_check`, `inbox` and `docs` (search, read a page).
 - **Write:** `fix` (`doctor --fix`), `upgrade` and `env_push`. Each takes `dry_run`, true by default, and writes only with `dry_run: false` and `confirm: true`.
 
-Every tool carries the protocol's read-only and destructive annotations. `--prod` reads production, and lists no tool that writes.
+Every tool carries the protocol's read-only and destructive annotations; `check` is not marked read-only, because it runs your tests. `--prod` reads production, and lists no tool that writes.
 
 After you update the package, restart the server. Until then it runs the old version: `upgrade_plan` and the write tools are refused, and the others add a note to their answer.
 

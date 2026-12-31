@@ -608,13 +608,13 @@ Run Convex and Nuxt together: set up the dev deployment on the first run, provis
 
 ### `npx nuxt-backend check`
 
-Check that a change is done: `nuxt typecheck` over the app and the backend, the Vitest tests, and what `doctor` fails for. It names what it could not check, and passes only when nothing failed.
+Check that a change is done: `nuxt typecheck` over the app and the backend, the Vitest tests, and what `doctor` fails for. It names what it could not check, and passes only when nothing failed. It changes nothing itself; Nuxt writes its build directory, and your tests do what they do.
 
 - `--cwd`: Project directory
 - `--only`: Run only these steps, comma-separated: types, tests, setup
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ steps: [{ name, status, summary }], unchecked }`: `name` is `types`, `tests` or `setup`, `status` is `pass`, `fail` or `skipped`, and `unchecked` says what the run could not look at.
+`--json`: the envelope, whose `data` is `{ steps: [{ name, status, summary }], unchecked }`: `name` is `types`, `tests` or `setup`, `status` is `pass`, `fail` or `skipped`, and `unchecked` says what the run left out without failing for it. Backend types it could not check are in `errors`, as `backend-types-missing` or `backend-types-stale`.
 
 ### `npx nuxt-backend doctor`
 

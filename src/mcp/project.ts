@@ -29,7 +29,8 @@ export function projectTools(): DevTool[] {
     defineTool({
       name: 'check',
       title: 'Check',
-      description: 'Whether a change is done: `nuxt typecheck` over the app and the backend, the Vitest tests, and what `doctor` fails for, as `npx nuxt-backend check --json` prints it. Call it after a change, before saying that it works. `ok` is true only when nothing failed, and `data.unchecked` names what it could not look at. It takes as long as the type check and the tests do. The setup it reads is production\'s when the server runs with --prod.',
+      description: 'Whether a change is done: `nuxt typecheck` over the app and the backend, the Vitest tests, and what `doctor` fails for, as `npx nuxt-backend check --json` prints it. Call it after a change, before saying that it works. `ok` is true only when nothing failed, and `data.unchecked` names what it left out without failing for it; backend types it could not check are in `errors`. It runs the project\'s tests, which do what they do, and takes as long as the type check and the tests do. The setup it reads is production\'s when the server runs with --prod.',
+      runsCode: true,
       input: z.object({ only: z.array(z.enum(CHECK_STEPS)).optional().describe('Run only these steps') }),
       run: async ({ only }, { rootDir, prod }) => {
         const { results: _, ...outcome } = await runCheck(rootDir, { prod, ...(only?.length ? { only } : {}) }, toStderr)

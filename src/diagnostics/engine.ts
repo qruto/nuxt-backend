@@ -90,6 +90,8 @@ export interface Diagnosis {
   findings: PreflightFinding[]
   report: StatusReport
   project: ProjectVersions
+  /** What the run would have read from the deployment and could not: with none configured, or one that did not answer. */
+  unread: ReadonlyArray<'variables' | 'functions'>
   /** The capabilities the run was limited to: a repair it suggests is limited to them too. */
   only?: readonly CapabilityName[]
 }
@@ -132,6 +134,8 @@ export async function diagnose(rootDir: string, scope: DoctorScope): Promise<Dia
     findingsOf(context, scope.only),
     scope.prod ? context.posture().then(switchesOf) : readSwitches(rootDir, { prod: false }, names ?? []),
   ])
+  // The function contract's own read, which the context keeps: no second one.
+  const functions = wantsCapability(scope.only, 'data') ? await context.identifiers() : undefined
   const local = computeDeployment(rootDir, context.env)
   const deployment: StatusReport['deployment'] = scope.prod ? { kind: 'production' } : { kind: local.kind, ...(local.id ? { id: local.id } : {}) }
   // The app reports errors once the SDK is wired: installed, with a DSN. Under --prod the env here is not production's: the app's side is unknown.
@@ -143,6 +147,7 @@ export async function diagnose(rootDir: string, scope: DoctorScope): Promise<Dia
     findings,
     report: { deployment, status: healthStatus(states), capabilities, summary: capabilitySummary(states) },
     project: { package: requestedRange(rootDir), installed: installedVersion(rootDir), backend: null },
+    unread: [...names === null ? ['variables' as const] : [], ...functions === null ? ['functions' as const] : []],
     ...(scope.only?.length ? { only: scope.only } : {}),
   }
 }

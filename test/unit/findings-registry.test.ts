@@ -133,7 +133,7 @@ describe('the JSON Schema', () => {
     const report = doctorEnvelope({
       findings: [failing],
       report: { deployment: { kind: 'cloud-dev' }, status: 'failing', capabilities: [capability], summary: '0 live' },
-      project: { package: '^0.7.0', installed: '0.7.0', backend: null },
+      project: { package: '^0.7.0', installed: '0.7.0', backend: null }, unread: [],
     }, { prod: false, dryRun: false, repairs: [] })
     expect(Object.keys(report).sort()).toEqual(Object.keys(schema.properties).sort())
     expect([...schema.required].sort()).toEqual(Object.keys(report).sort())
@@ -150,7 +150,7 @@ describe('the JSON Schema', () => {
     const report = doctorEnvelope({
       findings: [pending],
       report: { deployment: { kind: 'none' }, status: 'degraded', capabilities: [], summary: '0 live' },
-      project: { package: '^0.7.0', installed: '0.7.0', backend: null },
+      project: { package: '^0.7.0', installed: '0.7.0', backend: null }, unread: [],
     }, { prod: false, dryRun: false, repairs: ['project files', 'email sync'], failedRepairs: ['email sync'] })
     expect(schemaErrors(schema as unknown as Record<string, unknown>, JSON.parse(JSON.stringify(report)))).toEqual([])
     expect(report).toMatchObject({ ok: false, deployment: { kind: 'none' }, errors: [{ code: 'repair-failed' }] })
@@ -160,7 +160,7 @@ describe('the JSON Schema', () => {
     const envelope = (...findings: ReturnType<typeof finding>[]) => doctorEnvelope({
       findings,
       report: { deployment: { kind: 'cloud-dev' }, status: 'failing', capabilities: [], summary: '' },
-      project: { package: '^0.7.0', installed: '0.7.0', backend: null },
+      project: { package: '^0.7.0', installed: '0.7.0', backend: null }, unread: [],
     }, { prod: false, dryRun: false })
     const contract = finding('function-contract', 'fail', 'Deployed functions missing: backend:getPricing.')
     expect(envelope(contract).next).toEqual(['npx nuxt-backend dev'])

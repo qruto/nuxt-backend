@@ -28,8 +28,9 @@ export async function reachesHost(rootDir: string, host: string): Promise<boolea
 /** Why there is no deployment to start on, and what to do about it. `local` for an account-free one on this machine. */
 export async function noDeploymentMessage(local: boolean, reaches: (host: string) => Promise<boolean>): Promise<string> {
   const hosts = HOSTS[local ? 'local' : 'cloud']
+  const list = hosts.join(', ')
   if (!await reaches(hosts[0])) {
-    return `Convex set up no deployment, and this machine cannot reach ${hosts[0]}. In a cloud sandbox or behind a firewall, allow all of these hosts in its network settings, then run this again: ${hosts.join(', ')}.`
+    return `Convex set up no deployment, and this machine cannot reach ${hosts[0]}. In a cloud sandbox or behind a firewall, allow all of these hosts in its network settings, then run this again: ${list}.`
   }
-  return `Convex set up no deployment, so there is nothing to start: its lines above say why. Then run this again${local ? '' : ', or `npx nuxt-backend dev --anonymous` to start on this machine without a Convex account'}.`
+  return `Convex set up no deployment, so there is nothing to start: its lines above say why. Then run this again${local ? '' : ', or `npx nuxt-backend dev --anonymous` to start on this machine without a Convex account'}. If they name a host this machine cannot reach, allow all of these in its network settings first: ${list}.`
 }
