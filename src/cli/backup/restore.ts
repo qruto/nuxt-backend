@@ -9,7 +9,7 @@ import { canPrompt } from '../contract'
 import { CommandFailure, refusal } from '../failure'
 import { copyName, inPrivateFolder, makeCopy, readSnapshot, SNAPSHOT_TIMEOUT_MS } from './copy'
 import { decryptFile, PRIVATE_KEY_NAME, publicKeyOf, readPublicKeys, SealedCopy } from './keys'
-import { resume, startQueues, type StoppedWorkflow, underWay } from './resume'
+import { endLostRuns, inComponent, resume, startQueues, type StoppedWorkflow, underWay } from './resume'
 import type { Snapshot, SnapshotTable } from './snapshot'
 
 // Putting a copy back. The copy is opened and read whole before anything on
@@ -30,7 +30,7 @@ export interface BackupRestoreReport {
   safetyCopy: string | null
   /** The ids of the accounts the copy brought back: the deployment had deleted them since. `null` when the two were not compared. */
   returned: string[] | null
-  /** The workflows of the copy that can't go on in this deployment, because the copy is another one's; `null` when the app was not asked. */
+  /** The workflows of the copy that can't go on in this deployment, because the copy is another one's or the app no longer has their functions; `null` when the app was not asked. */
   stoppedWorkflows: StoppedWorkflow[] | null
 }
 
@@ -102,15 +102,17 @@ export async function restoreCopy(rootDir: string, file: string, { prod, dryRun,
     if (dryRun) return { report, next: [] }
 
     const before = safetyCopy ? await copyBefore(rootDir, { prod, files: copy.files !== null, privateKey, print }) : undefined
+    const signingKeys = before?.signingKeys ?? await signingKeysHere(rootDir, prod)
     print(`[nuxt-backend] backup restore: replacing everything the ${prod ? 'production' : 'dev'} deployment holds…`)
     await runConvex(rootDir, ['import', ...deploymentFlags({ prod }), '--replace-all', '-y', plain], { timeout: SNAPSHOT_TIMEOUT_MS })
     const waiting = await startQueues(rootDir, prod, copy.underWay.queues, print)
     const { stopped, left } = await resume(rootDir, prod, copy.underWay.workflows, print)
     report.stoppedWorkflows = stopped
+    await endLostRuns(rootDir, prod, copy.underWay.pools, print)
+    if (copy.signingKeys.size > 0 && ![...copy.signingKeys].some(id => signingKeys.has(id))) await dropSigningKeys(rootDir, prod, print)
     const next = [...waiting, ...left, ...await nextSteps(rootDir, prod)]
     if (!before) return { report, next }
 
-    if (copy.signingKeys.size > 0 && ![...copy.signingKeys].some(id => before.signingKeys.has(id))) await dropSigningKeys(rootDir, prod, print)
     const returned = returnedAccounts(copy, before)
     if (returned.length > 0) print(`[nuxt-backend] backup restore: ${returned.length} ${returned.length === 1 ? 'account is' : 'accounts are'} back that had been deleted since the copy was made: ${returned.join(', ')}. Erase again those whose owners asked for it.`)
     return { report: { ...report, safetyCopy: before.file, returned }, next }
@@ -130,6 +132,10 @@ async function copyBefore(rootDir: string, { prod, files, privateKey, print }: {
   print(`[nuxt-backend] backup restore: what the deployment holds now is in ${file}, to undo this restore with`)
   return { file, ...seen! }
 }
+
+/** The ids of the signing keys the deployment holds before the import, asked for when no copy of it was made. None when it does not answer: a key too many costs ten minutes of sign-ins, one that can't be read all of them. */
+const signingKeysHere = async (rootDir: string, prod: boolean): Promise<Set<string>> =>
+  new Set(await inComponent<string[]>(rootDir, prod, 'backend', 'return (await ctx.db.query(\'jwks\').take(100)).map(key => key._id)').catch(() => []))
 
 /**
  * Remove the session signing keys of a copy made under another `AUTH_SECRET`:

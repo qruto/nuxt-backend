@@ -127,7 +127,7 @@ Before a risky change: `npx nuxt-backend backup create --prod`.
   flag it replaces **everything** the dev deployment holds. Production takes `--prod --yes`, and only when the
   user asks for that restore. It first saves the current state as `before-restore-*.zip.age`: keep that file.
 - A copy of another deployment, a new one included: the restore names the workflows that can't go on there.
-  Tell the user to start again the ones they need. AI jobs that waited start, and the ones that were running fail as `stalled`.
+  Tell the user to start again the ones they need. AI jobs that waited start, and the ones that were running fail.
 - After a restore of production: `billing resync --prod --yes`, erase again the accounts it names whose owners
   asked for it, then `doctor --fix --prod`. https://nuxt-backend.dev/docs/operate/runbooks#restore-production
 

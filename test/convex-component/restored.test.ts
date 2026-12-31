@@ -73,7 +73,8 @@ describe('an account whose data came from another deployment\'s backup', () => {
     expect(await rows('accountErasures')).toEqual([])
     expect([await rows('aiThreads'), await rows('aiDocuments')]).toEqual([[], []])
     expect(await t.run(ctx => ctx.runQuery(agent.threads.getThread, { threadId }))).toBeNull()
-  })
+    // The first call loads the whole app, which takes a loaded CI machine longer than the default allows.
+  }, 30_000)
 
   test('whose erasure was under way when the backup was made is erased', async () => {
     await put('aiThreads', chat('ada', 'thread-1'))
