@@ -55,10 +55,13 @@ export interface CopyOptions {
   publicKeys: readonly string[]
 }
 
-/** The name a copy gets: `backup-production-2026-12-31-0317.zip.age`, the time in UTC. */
-export function copyName(kind: string, prod: boolean, now = new Date()): string {
-  const [date, time] = now.toISOString().split('T')
-  return `${kind}-${prod ? 'production' : 'dev'}-${date}-${time!.slice(0, 5).replace(':', '')}.zip.age`
+/** The name a copy gets: `backup-production-2026-12-31-0317.zip.age`, the time in UTC, or `…-0317-2.zip.age` for a second one in that minute. */
+export function copyName(rootDir: string, kind: string, prod: boolean): string {
+  const [date, time] = new Date().toISOString().split('T')
+  const name = `${kind}-${prod ? 'production' : 'dev'}-${date}-${time!.slice(0, 5).replace(':', '')}`
+  let file = `${name}.zip.age`
+  for (let count = 2; existsSync(resolve(rootDir, file)); count++) file = `${name}-${count}.zip.age`
+  return file
 }
 
 /**

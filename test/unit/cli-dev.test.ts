@@ -37,6 +37,12 @@ const writeManifest = (scripts: Record<string, string>, indent = 2) =>
   writeFileSync(join(rootDir, 'package.json'), `${JSON.stringify({ name: 'app', private: true, scripts }, null, indent)}\n`)
 const readScripts = () => (JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf-8')) as { scripts: Record<string, string> }).scripts
 const configureDeployment = (deployment: string) => writeFileSync(join(rootDir, '.env.local'), `CONVEX_DEPLOYMENT=${deployment}\n`)
+/** A local deployment as the Convex CLI leaves one: named in .env.local, its data under .convex. */
+function createLocalDeployment(deployment: string) {
+  configureDeployment(deployment)
+  mkdirSync(join(rootDir, '.convex/local/default'), { recursive: true })
+  writeFileSync(join(rootDir, '.convex/local/default/config.json'), '{}')
+}
 
 const cleanPush: EnvPushRunResult = {
   deployment: 'dev:brave-fox-123',
@@ -289,7 +295,7 @@ describe('runDev', () => {
 
   it('runs nothing beside Convex on a local deployment: the providers\' sandboxes are the only billing', async () => {
     mkdirSync(join(rootDir, 'backend'))
-    configureDeployment('local:my-app')
+    createLocalDeployment('local:my-app')
     markEnvProvisioned(rootDir, 'local:my-app')
     const { steps, convexCalls } = recordingSteps()
 
@@ -380,15 +386,84 @@ describe('--anonymous', () => {
     expect(convexCalls.some(call => 'CONVEX_AGENT_MODE' in call.env && call.env.CONVEX_AGENT_MODE !== undefined)).toBe(false)
   })
 
-  it('says so, and keeps a deployment the app already names', async () => {
+  it.each([
+    ['the app', 'CONVEX_DEPLOYMENT', () => configureDeployment('dev:brave-fox-123')],
+    ['a deploy key', 'the env here', () => vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:brave-fox-123|secret')],
+  ])('says so, and keeps a deployment %s already names', async (_label, where, configure) => {
     mkdirSync(join(rootDir, 'backend'))
-    configureDeployment('dev:brave-fox-123')
+    configure()
     markEnvProvisioned(rootDir, 'dev:brave-fox-123')
     const { steps, convexCalls, lines } = recordingSteps()
 
     expect(await runDev(rootDir, [], steps, { anonymous: true })).toBe(0)
     expect(convexCalls.map(call => call.args)).toEqual([['dev', '--start', 'nuxt dev']])
-    expect(lines[0]).toContain('CONVEX_DEPLOYMENT already names dev:brave-fox-123')
+    expect(lines[0]).toContain(`${where} already names dev:brave-fox-123`)
+  })
+})
+
+// The Convex CLI gives a new local deployment the name the last one had, so the marker of a deleted one says its env is set.
+describe('a local deployment set up again under the same name', () => {
+  const NAME = 'anonymous:anonymous-agent'
+  const SET_UP = ['dev', '--once', '--typecheck', 'disable']
+  const START = ['dev', '--start', 'nuxt dev']
+
+  beforeEach(() => {
+    mkdirSync(join(rootDir, 'backend'))
+    // The Convex CLI once kept local deployments in the home directory.
+    vi.stubEnv('HOME', join(rootDir, 'home'))
+    vi.stubEnv('USERPROFILE', join(rootDir, 'home'))
+    markEnvProvisioned(rootDir, NAME)
+  })
+
+  it.each([
+    ['.convex and .env.local were deleted', () => {}],
+    ['only .convex was deleted', () => configureDeployment(NAME)],
+  ])('gets its env before Nuxt starts when %s', async (_label, leave) => {
+    leave()
+    const { steps, convexCalls } = recordingSteps({ onOnce: () => createLocalDeployment(NAME) })
+
+    expect(await runDev(rootDir, [], steps, { anonymous: true })).toBe(0)
+    expect(convexCalls.map(call => call.args)).toEqual([SET_UP, START])
+    expect(steps.envPush).toHaveBeenCalledOnce()
+    expect(isEnvProvisioned(rootDir, NAME)).toBe(true)
+  })
+
+  it.each([
+    ['was interrupted', async () => 130],
+    ['died with its terminal', async () => Promise.reject(new Error('nothing after this runs'))],
+  ])('gets its env on the next run when the first one %s', async (_label, end) => {
+    const first = recordingSteps({
+      convex: () => {
+        createLocalDeployment(NAME)
+        return end()
+      },
+    })
+    await runDev(rootDir, [], first.steps, { anonymous: true }).catch(() => {})
+
+    const { steps, convexCalls } = recordingSteps()
+    expect(await runDev(rootDir, [], steps, { anonymous: true })).toBe(0)
+    expect(convexCalls.map(call => call.args)).toEqual([START])
+    expect(steps.envPush).toHaveBeenCalledOnce()
+  })
+
+  const keepAtHome = (deployment: string, folder: string) => {
+    configureDeployment(deployment)
+    mkdirSync(join(rootDir, 'home/.convex', folder), { recursive: true })
+  }
+  const OF_A_PROJECT = 'local:local-my_team-my_app'
+
+  it.each([
+    ['in the app', NAME, () => createLocalDeployment(NAME)],
+    ['in the home directory', NAME, () => keepAtHome(NAME, 'anonymous-convex-backend-state/anonymous-agent')],
+    ['in the home directory, for one of a Convex project', OF_A_PROJECT, () => keepAtHome(OF_A_PROJECT, 'convex-backend-state/local-my_team-my_app')],
+  ])('starts straight away while its data is still there, %s', async (_label, deployment, keep) => {
+    keep()
+    markEnvProvisioned(rootDir, deployment)
+    const { steps, convexCalls } = recordingSteps()
+
+    expect(await runDev(rootDir, [], steps)).toBe(0)
+    expect(convexCalls.map(call => call.args)).toEqual([START])
+    expect(steps.envPush).not.toHaveBeenCalled()
   })
 })
 

@@ -385,6 +385,27 @@ describe('backup restore', () => {
     expect(deployment.data).toEqual(since)
   })
 
+  // The names say the minute, and a restore of a small app takes seconds.
+  it('can be undone within the minute, and keeps a copy of what was there each time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T15:57:00Z') })
+    try {
+      const before = structuredClone(deployment.data)
+      deployment.data = { ...before, strips: [{ _id: 's3', idea: 'made since' }] }
+      const since = structuredClone(deployment.data)
+
+      const first = await backup<BackupRestoreReport>('restore', copy)
+      const undone = await backup<BackupRestoreReport>('restore', first.data.safetyCopy!)
+      expect(undone.errors).toEqual([])
+      expect(deployment.data).toEqual(since)
+      expect([first, undone].map(({ data }) => data.safetyCopy)).toEqual(['before-restore-dev-2026-12-31-1557.zip.age', 'before-restore-dev-2026-12-31-1557-2.zip.age'])
+      await backup('restore', undone.data.safetyCopy!, '--no-safety-copy')
+      expect(deployment.data).toEqual(before)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('leaves the uploads alone for a copy without them, and puts back those of a copy with them', async () => {
     await backup('create', '--files', '--out', 'files.zip.age')
     deployment.uploads = { '_storage/f3.txt': 'drawn since' }

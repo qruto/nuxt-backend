@@ -563,6 +563,22 @@ describe('a running job', () => {
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
   })
 
+  // As a restored backup holds one: marked running, with nothing left that runs it. The restore runbook says what follows.
+  test.each([
+    ['long over', 6 * MINUTE, 'failed', 'running'],
+    ['not over yet', MINUTE, 'running', 'queued'],
+  ])('that nothing runs any more, its time %s, meets its workspace\'s next job', async (_label, since, left, next) => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const restored = await running(t, ada)
+    vi.setSystemTime(Date.now() + since)
+    const { jobId: added } = await ada.mutation(ref.create, { idea: 'A second fox', panels: 1 })
+    await t.mutation(ref.runQueue, { op: 'pick' })
+    expect(await row(t, restored)).toMatchObject({ status: left })
+    expect(await row(t, added)).toMatchObject({ status: next })
+  })
+
   test('whose workflow cannot be canceled still fails once stalled, and the line moves on', async () => {
     const t = testApp()
     const policy = { concurrency: 2, perOwner: 1, stallAfter: 5 * MINUTE, tiers: [] }

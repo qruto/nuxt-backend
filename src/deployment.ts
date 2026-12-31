@@ -14,6 +14,7 @@
  * Pure and injectable for tests: pass `env` and read files under `rootDir`.
  */
 import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { siteFromCloudUrl } from './convex/core/urls'
 import type { DevtoolsDeployment } from './devtools/rpc-types'
@@ -35,6 +36,19 @@ export function isDevDeploymentId(deployment: string | null | undefined): deploy
  */
 export function isLocalDeploymentId(deployment: string | null | undefined): boolean {
   return /^(?:local|anonymous):/.test(deployment ?? '')
+}
+
+/**
+ * Whether a local deployment `.env.local` still names has lost its data:
+ * someone deleted `.convex`. The Convex CLI then makes an empty one, mostly
+ * under the same name. It keeps the data in the app, and kept it in the home
+ * directory before.
+ */
+export function lostLocalData(rootDir: string, deployment: string): boolean {
+  const homeFolder = deployment.replace(/^anonymous:/, 'anonymous-convex-backend-state/').replace(/^local:/, 'convex-backend-state/')
+  return isLocalDeploymentId(deployment)
+    && !existsSync(join(rootDir, '.convex/local/default/config.json'))
+    && !existsSync(join(homedir(), '.convex', homeFolder))
 }
 
 /**

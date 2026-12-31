@@ -91,7 +91,8 @@ export async function backupTrip({ app, env, owner, strip, expect, until, auth, 
   const again = await drawn()
   expect('a new sign-in reads it too', again.id === before.id && again.picture, again)
 
-  expect('a copy without files restores', (await backup('restore', 'rows.zip.age', '--no-safety-copy')).ok)
+  const without = await backup('restore', 'rows.zip.age', '--no-safety-copy')
+  expect('a copy without files restores', without.ok, without)
   // Who signed in since the copy was made is signed out by it.
   await signIn(owner)
   const kept = await drawn()
@@ -102,7 +103,8 @@ export async function backupTrip({ app, env, owner, strip, expect, until, auth, 
   await convex('run', '--component', 'backend', 'signingKeys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER }))
   await signIn(MEMBER)
   expect('the deployment signs sessions under its own secret', Boolean(await token()))
-  expect('another deployment\'s copy restores', (await backup('restore', 'rows.zip.age')).ok)
+  const foreign = await backup('restore', 'rows.zip.age')
+  expect('another deployment\'s copy restores', foreign.ok, foreign)
   await signIn(MEMBER)
   expect('and people sign in, although its signing key can\'t be read here', Boolean(await token()))
 }
