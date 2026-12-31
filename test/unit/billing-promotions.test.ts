@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectBillingFindings, syncBillingCatalog, type BillingOrganizationState } from '../../src/cli/billing'
-import { DISCOUNT_LIMIT_API_VERSION } from '../../src/convex/billing/providers/polar/catalog'
 import { syncDiscounts } from '../../src/cli/billing/discounts'
 import { missingProductionIds } from '../../src/cli/billing/doctor'
 import { polarProvider, type ProviderIds } from '../../src/cli/billing/provider'
@@ -89,9 +88,8 @@ describe('billing sync — promotions', () => {
     expect(result.log.filter(entry => entry.kind === 'discount').map(entry => [entry.action, entry.key])).toEqual([
       ['created', 'launch'], ['updated', 'launch'], ['created', 'founder'], ['updated', 'founder'], ['created', 'packdeal'], ['updated', 'packdeal'],
     ])
-    // The per-customer limit is the raw call's, pinned to an API version that has it.
-    const raw = requests.filter(request => request.method === 'PATCH' && request.url.includes('/v1/discounts/'))
-    expect(raw.map(request => request.headers.get('polar-version'))).toEqual([DISCOUNT_LIMIT_API_VERSION, DISCOUNT_LIMIT_API_VERSION, DISCOUNT_LIMIT_API_VERSION])
+    // The per-customer limit is a call of its own.
+    expect(requests.filter(request => request.method === 'PATCH' && request.url.includes('/v1/discounts/'))).toHaveLength(3)
   })
 
   it('finds them by key the next time, and changes nothing that matches', async () => {
@@ -167,7 +165,7 @@ describe('billing sync — promotions', () => {
     let limit: Response | null = new Response('{}', { status: 503 })
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init)
-      const asksLimit = request.headers.get('polar-version') === DISCOUNT_LIMIT_API_VERSION
+      const asksLimit = /\/v1\/discounts\/[^/?]+$/.test(request.url)
       return asksLimit && limit ? limit.clone() : answer(request)
     })
     const failed = await sync(catalog({ launch }))

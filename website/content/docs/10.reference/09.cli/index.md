@@ -377,7 +377,7 @@ Push `billing.catalog.ts` to the provider, archive the plans it [retires](/docs/
 | `--prod` | Sync the live catalog, and write the production deployment. It takes the live `BILLING_ACCESS_TOKEN` from the shell only, never from `.env.local`, which holds development's |
 | `--env <environment>` | `sandbox` or `production`: the billing environment, where it is not the deployment's own. `--prod --env sandbox` syncs the test catalog for the production deployment of a [demo](/docs/ship/deploy/previews#deploy-a-demo-or-staging-app) |
 | `--webhook <url>` | Point the webhook endpoint elsewhere than the deployment's `/billing/events`; `off` leaves it alone |
-| `--force` | Store the endpoint's secret over a `BILLING_WEBHOOK_SECRET` the deployment already holds |
+| `--force` | Store the endpoint's secret over a `BILLING_WEBHOOK_SECRET` the deployment already holds. Polar shows a secret only when it makes one, so there the endpoint gets a new one |
 | `--adopt <key>=<id>` | Take over objects the provider already has, each by its catalog key and id, comma-separated |
 
 <!-- generated:cli-billing-sync (pnpm docs:lookups, from src/cli/contract.ts) -->

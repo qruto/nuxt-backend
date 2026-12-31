@@ -251,11 +251,12 @@ interface SecretContext {
 /**
  * What the provider sync is told about the webhook: the endpoint's URL, and
  * why a missing one must not be created — a new endpoint's secret replaces
- * the deployment's own only when `--force` asks for it.
+ * the deployment's own only when `--force` asks for it. The same two cases
+ * take an existing endpoint's secret.
  */
-function webhookSyncOptions(plan: GoingAhead, { force, where }: SecretContext): Pick<BillingSyncOptions, 'webhookUrl' | 'webhookBlocked'> {
+function webhookSyncOptions(plan: GoingAhead, { force, where }: SecretContext): Pick<BillingSyncOptions, 'webhookUrl' | 'webhookBlocked' | 'webhookTakesSecret'> {
   if (!('url' in plan)) return {}
-  if (!plan.secretSet || force) return { webhookUrl: plan.url }
+  if (!plan.secretSet || force) return { webhookUrl: plan.url, webhookTakesSecret: true }
   return {
     webhookUrl: plan.url,
     webhookBlocked: `not created: ${where} already holds a BILLING_WEBHOOK_SECRET, which a new endpoint's secret would replace — run again with --force to create it and store its secret`,
@@ -284,10 +285,10 @@ async function settleWebhook(rootDir: string, plan: GoingAhead, { result, dryRun
 /**
  * Store an endpoint's secret on the deployment, through the env push engine
  * (on `convex env set`'s stdin). A deployment that already holds one keeps it
- * unless `--force` says otherwise. A secret that cannot be stored is not
- * lost: Polar and Dodo report it to the next run, which stores it, and
- * Stripe, which reveals it to the API only as it makes the endpoint, shows
- * it in its dashboard.
+ * unless `--force` says otherwise. A secret that cannot be stored is made
+ * good by the next run, which has Polar make a new one and reads Dodo's
+ * again; Stripe, which reveals it to the API only as it makes the endpoint,
+ * shows it in its dashboard.
  */
 async function storeEndpointSecret(rootDir: string, plan: { url: string, secretSet: boolean }, endpoint: ProvisionedWebhook, { provider, force, prod, where, updated }: SecretContext & { updated: boolean }, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['webhook']> {
   const { url } = plan
@@ -299,20 +300,35 @@ async function storeEndpointSecret(rootDir: string, plan: { url: string, secretS
   }
   const error = endpoint.secret ? await setWebhookSecret(rootDir, endpoint.secret, prod, deps) : 'the provider did not report it'
   if (error === null) {
-    print(`[nuxt-backend] ${storedLine(endpoint.created, plan.secretSet, where)}`)
+    print(`[nuxt-backend] ${storedLine(endpoint, plan.secretSet, where)}`)
     return { url, action, secret: 'stored' }
   }
-  const setByHand = `\`npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET\` asks for it — copy it from the provider dashboard (Webhooks → the endpoint)`
-  const remedy = provider === 'stripe'
-    ? `Stripe reveals it to billing sync only as it makes the endpoint, so set it yourself: ${setByHand}`
-    : `Run billing sync again once that is fixed — it finds the endpoint and stores the secret — or set it yourself: ${setByHand}`
-  const note = `its secret could not be stored on ${where} (${error}). ${remedy}`
+  const note = `its secret could not be stored on ${where} (${error}). ${secretRemedy(provider, { prod, replaces: plan.secretSet })}`
   print(`[nuxt-backend] Webhook endpoint ${endpoint.created ? 'created' : 'found'}, but ${note}.`)
   return { url, action, secret: 'not-stored', note }
 }
 
+/** What puts an endpoint's secret on the deployment after a run that could not; `replaces` where the deployment holds another. */
+function secretRemedy(provider: BillingProviderName, { prod, replaces }: { prod: boolean, replaces: boolean }): string {
+  const command = `\`npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET\` asks for it`
+  if (provider === 'polar') {
+    return `Run billing sync again${replaces ? ' with --force' : ''} once that is fixed: it has Polar make a new secret, which Polar shows only then, and stores it. Or reset the secret in Polar's dashboard (Webhooks → the endpoint) and set it yourself: ${command}`
+  }
+  const setByHand = `${command} — copy it from the provider dashboard (Webhooks → the endpoint)`
+  return provider === 'stripe'
+    ? `Stripe reveals it to billing sync only as it makes the endpoint, so set it yourself: ${setByHand}`
+    : `Run billing sync again once that is fixed — it finds the endpoint and stores the secret — or set it yourself: ${setByHand}`
+}
+
+/** The command that puts it there: on Polar the sync itself, which has a new one made. */
+function secretFix(plan: GoingAhead, { provider, prod }: SecretContext): string {
+  if (provider !== 'polar') return `npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET`
+  return `npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}${'secretSet' in plan && plan.secretSet ? ' --force' : ''}`
+}
+
 /** The line that says which secret a run stored, and where. */
-function storedLine(created: boolean, replaced: boolean, where: string): string {
+function storedLine({ created, reset }: ProvisionedWebhook, replaced: boolean, where: string): string {
+  if (reset) return `${replaced ? 'Replaced' : 'Stored'} BILLING_WEBHOOK_SECRET on ${where} with a new secret for the endpoint${replaced ? ' (--force)' : ', which it lacked'}: the provider does not show the one it had, and signs with the new one from now on.`
   if (created) return `Stored the new endpoint's secret on ${where} as BILLING_WEBHOOK_SECRET.`
   return replaced
     ? `Replaced BILLING_WEBHOOK_SECRET on ${where} with the endpoint's secret (--force).`
@@ -391,7 +407,10 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
   const generated = dryRun ? null : await writeGenerated(rootDir, environment, provider, result.ids, print)
   return {
     data: { environment, log: result.log, generated, webhook },
-    errors: [...result.log.filter(entry => entry.action === 'failed').map(entry => ({ code: 'billing-incomplete', message: `${entry.kind} ${entry.key}: ${entry.note}.` })), ...webhook.secret === 'not-stored' ? [{ code: 'billing-webhook-secret', message: `the webhook endpoint's ${webhook.note}.`, fix: `npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET` }] : []],
+    errors: [
+      ...result.log.filter(entry => entry.action === 'failed').map(entry => ({ code: 'billing-incomplete', message: `${entry.kind} ${entry.key}: ${entry.note}.` })),
+      ...webhook.secret === 'not-stored' ? [{ code: 'billing-webhook-secret', message: `the webhook endpoint's ${webhook.note}.`, fix: secretFix(plan, context) }] : [],
+    ],
   }
 }
 
@@ -411,7 +430,7 @@ export const billingSync = withContract('billing sync', {
     prod: { type: 'boolean', description: 'Sync the live catalog to the provider\'s production, and write the production deployment', default: false },
     env: { type: 'string', description: 'The billing environment to sync, where it is not the target\'s own: `--prod --env sandbox` syncs the test catalog for a demo app\'s production deployment (sandbox | production; default: production with --prod, else the one the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)' },
     webhook: { type: 'string', description: 'Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)' },
-    force: { type: 'boolean', description: 'Store the webhook endpoint\'s secret even over a BILLING_WEBHOOK_SECRET the deployment already holds', default: false },
+    force: { type: 'boolean', description: 'Store the webhook endpoint\'s secret even over a BILLING_WEBHOOK_SECRET the deployment already holds (on Polar, which shows a secret only as it makes one, the endpoint gets a new one)', default: false },
     adopt: { type: 'string', description: 'Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched' },
   },
   async run({ args, rootDir, dryRun, print }): Promise<Outcome<BillingSyncReport>> {

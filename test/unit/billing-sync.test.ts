@@ -6,6 +6,7 @@ import type { Catalog } from '#hub/catalog'
 import { polarProvider } from '../../src/cli/billing/provider'
 import type { PolarProvider } from '../../src/convex/billing/providers/polar/index'
 import type { WebhookEndpoint } from '../../src/convex/billing/providers/provider'
+import { BillingHttpError, ProviderAnswerError } from '../../src/convex/billing/providers/types'
 import { polarWire } from '../fixtures/polar-wire'
 
 /** Polar's catalog API, a mock a call: what the package's adapter sends, and what each answers. */
@@ -28,13 +29,17 @@ const catalog: Catalog = {
 
 const options = { rootDir: '/tmp/x', provider: 'polar' as const, environment: 'sandbox' as const, accessToken: 'tok', dryRun: false, adopt: {} }
 
-/** The Polar adapter's webhook side, holding `held` (none by default); `ensure` makes `wh_1`, whose secret Polar reports. */
+/** The Polar adapter's webhook side, holding `held` (none by default): its secret is shown as `ensure` makes `wh_1`, and as `rotateSecret` makes a new one. */
 function polarWebhooks(held: WebhookEndpoint | null = null) {
   const find = vi.fn(async () => held)
-  const ensure = vi.fn(async () => ({ id: held?.id ?? 'wh_1', secret: 'whsec_new' }))
+  const ensure = vi.fn(async () => ({ id: held?.id ?? 'wh_1', secret: held ? null : 'whsec_new' }))
+  const rotateSecret = vi.fn(async () => ({ secret: 'whsec_reset' }))
   const provider = polarProvider(options)
-  return { find, ensure, provider: { ...provider, webhooks: { ...provider.webhooks, find, ensure } } satisfies PolarProvider }
+  return { find, ensure, rotateSecret, provider: { ...provider, rotateSecret, webhooks: { ...provider.webhooks, find, ensure } } satisfies PolarProvider }
 }
+
+/** The endpoint as a sync leaves it, and as Polar shows it: without its secret. */
+const asWanted: WebhookEndpoint = { id: 'wh_1', enabled: true, events: [...BILLING_WEBHOOK_PROVISION_EVENTS], secret: null }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -352,19 +357,51 @@ describe('syncBillingCatalog', () => {
     expect(none.ensure).toHaveBeenCalledWith(url, BILLING_WEBHOOK_PROVISION_EVENTS)
     expect(first.webhook).toEqual({ id: 'wh_1', secret: 'whsec_new', created: true })
 
-    // Found by URL the next time — with the secret the provider reports on
-    // every read, so a secret the first run could not store is not lost —
-    // and left alone, as it is what the sync wants.
-    const held = polarWebhooks({ id: 'wh_1', enabled: true, events: [...BILLING_WEBHOOK_PROVISION_EVENTS], secret: 'whsec_held' })
+    // Found by URL the next time, and left alone, as it is what the sync wants: the deployment keeps the secret it has.
+    const held = polarWebhooks(asWanted)
     const second = await syncBillingCatalog(catalog, { ...options, webhookUrl: url }, held.provider)
-    expect(second.webhook).toEqual({ id: 'wh_1', secret: 'whsec_held', created: false })
+    expect(second.webhook).toEqual({ id: 'wh_1', secret: undefined, created: false })
     expect(second.log).toContainEqual({ action: 'exists', kind: 'webhook', key: url, id: 'wh_1' })
     expect(held.ensure).not.toHaveBeenCalled()
+    expect(held.rotateSecret).not.toHaveBeenCalled()
+  })
+
+  it('makes an endpoint that exists a new secret for a deployment that takes one, as Polar shows none it has', async () => {
+    const url = 'https://x.convex.site/billing/events'
+    const held = polarWebhooks(asWanted)
+    const note = expect.stringContaining('a new signing secret for the deployment')
+
+    // A dry run says so, and resets nothing.
+    const planned = await syncBillingCatalog(catalog, { ...options, dryRun: true, webhookUrl: url, webhookTakesSecret: true }, held.provider)
+    expect(planned.log).toContainEqual({ action: 'would-update', kind: 'webhook', key: url, id: 'wh_1', note })
+    expect(held.rotateSecret).not.toHaveBeenCalled()
+
+    const result = await syncBillingCatalog(catalog, { ...options, webhookUrl: url, webhookTakesSecret: true }, held.provider)
+    expect(result.log).toContainEqual({ action: 'updated', kind: 'webhook', key: url, id: 'wh_1', note })
+    expect(result.webhook).toEqual({ id: 'wh_1', secret: 'whsec_reset', created: false, reset: true })
+    expect(held.rotateSecret).toHaveBeenCalledExactlyOnceWith('wh_1')
+    expect(held.ensure).not.toHaveBeenCalled()
+
+    // An answer without the secret is one the sync reports, and a refusal ends it.
+    held.rotateSecret.mockRejectedValueOnce(new ProviderAnswerError('polar', 'webhook secret rotation'))
+    const unseen = await syncBillingCatalog(catalog, { ...options, webhookUrl: url, webhookTakesSecret: true }, held.provider)
+    expect(unseen.webhook).toEqual({ id: 'wh_1', secret: undefined, created: false, reset: true })
+    held.rotateSecret.mockRejectedValueOnce(new BillingHttpError('polar', 'webhook secret rotation', 403))
+    await expect(syncBillingCatalog(catalog, { ...options, webhookUrl: url, webhookTakesSecret: true }, held.provider)).rejects.toMatchObject({ statusCode: 403 })
+  })
+
+  it('moves an endpoint whose payloads come in an older API version', async () => {
+    const url = 'https://x.convex.site/billing/events'
+    const held = polarWebhooks({ ...asWanted, outdated: { from: '2026-04', to: '2026-10' } })
+    const result = await syncBillingCatalog(catalog, { ...options, webhookUrl: url }, held.provider)
+    expect(result.log).toContainEqual({ action: 'updated', kind: 'webhook', key: url, id: 'wh_1', note: 'its payloads come in API version 2026-04, not 2026-10' })
+    expect(held.ensure).toHaveBeenCalledWith(url, BILLING_WEBHOOK_PROVISION_EVENTS)
+    expect(held.rotateSecret).not.toHaveBeenCalled()
   })
 
   it('says a dry run would turn a disabled endpoint back on, and holds no secret then', async () => {
     const url = 'https://x.convex.site/billing/events'
-    const webhooks = polarWebhooks({ id: 'wh_1', enabled: false, events: [...BILLING_WEBHOOK_PROVISION_EVENTS], secret: 'whsec_1' })
+    const webhooks = polarWebhooks({ id: 'wh_1', enabled: false, events: [...BILLING_WEBHOOK_PROVISION_EVENTS], secret: null })
 
     const result = await syncBillingCatalog(catalog, { ...options, dryRun: true, webhookUrl: url }, webhooks.provider)
 
@@ -375,13 +412,13 @@ describe('syncBillingCatalog', () => {
 
   it('turns a disabled endpoint back on and subscribes it to the events it misses', async () => {
     const url = 'https://x.convex.site/billing/events'
-    const webhooks = polarWebhooks({ id: 'wh_1', enabled: false, events: ['order.paid'], secret: 'whsec_1' })
+    const webhooks = polarWebhooks({ id: 'wh_1', enabled: false, events: ['order.paid'], secret: null })
 
     const result = await syncBillingCatalog(catalog, { ...options, webhookUrl: url }, webhooks.provider)
 
     expect(webhooks.ensure).toHaveBeenCalledWith(url, BILLING_WEBHOOK_PROVISION_EVENTS)
     expect(result.log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'webhook', id: 'wh_1', note: expect.stringContaining('not subscribed to checkout.expired') }))
-    expect(result.webhook).toEqual({ id: 'wh_1', secret: 'whsec_new', created: false })
+    expect(result.webhook).toEqual({ id: 'wh_1', secret: undefined, created: false })
   })
 
   it('creates no endpoint when told not to, and logs why in its place', async () => {
