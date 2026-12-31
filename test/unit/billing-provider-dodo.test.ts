@@ -1160,6 +1160,9 @@ describe('dodo, the catalog\'s discounts', () => {
     expect(await discounts.upsert({ ...beta, key: 'ever', duration: 'forever', months: null, productIds: ['pdt_month', 'pdt_year'] })).toMatchObject({ duration: 'forever', months: null })
     const before = writes().length
     await expect(discounts.upsert({ ...beta, months: 12, productIds: ['pdt_month', 'pdt_year'] })).rejects.toThrow('declare one for each')
+    // A dry run refuses the same.
+    await expect(discounts.check!(undefined, { ...beta, months: 12, productIds: ['pdt_month', 'pdt_year'] })).rejects.toThrow('declare one for each')
+    await discounts.check!(undefined, { ...beta, months: 24, productIds: ['pdt_year'] })
     expect(writes()).toHaveLength(before)
   })
 

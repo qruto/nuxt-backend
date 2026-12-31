@@ -1,4 +1,4 @@
-import { capLeft, durationOf, NO_TERMS, readDuration, REDEEMED_BEFORE } from '../discounts.js'
+import { capLeft, checkCap, durationOf, NO_TERMS, readDuration, REDEEMED_BEFORE } from '../discounts.js'
 import { idOf, millis, num, pathSegment as id, str, stringMetadata } from '../http.js'
 import type { Listing } from '../listing.js'
 import type { DiscountTerms, DiscountWrite, HeldDiscount, ProviderMetadata } from '../objects.js'
@@ -112,6 +112,13 @@ function amountBody({ percentOff, amountOff }: DiscountTerms): Raw {
   }
 }
 
+/** A held discount's terms after a write, and whether they take a new coupon. */
+function movesOf(held: HeldDiscount, { id: _id, key: _key, metadata: _tags, ...asked }: DiscountWrite): { terms: DiscountTerms, anew: boolean } {
+  const merged: DiscountTerms = { ...held, ...asked }
+  const terms = { ...merged, duration: durationOf(merged) }
+  return { terms, anew: FIXED.some(term => sorted(held[term]) !== sorted(terms[term])) }
+}
+
 /** The discounts of the Stripe adapter, and the check of a customer's own redemptions its checkout makes. */
 export function stripeDiscounts({ post, remove, all }: StripeCalls): { discounts: BillingProvider['discounts'], refuseUsedUp: (coupon: Raw | undefined, customerId: string | undefined) => Promise<void> } {
   const activeCodes = (coupon?: string) => all<ActiveCode>({
@@ -188,16 +195,16 @@ export function stripeDiscounts({ post, remove, all }: StripeCalls): { discounts
   }
 
   /** A held discount in line with a write: the same coupon where Stripe lets it change, else a new one in its place. */
-  const change = async (held: HeldDiscount, { id: _id, key, metadata, ...asked }: DiscountWrite): Promise<string> => {
-    const merged: DiscountTerms = { ...held, ...asked }
-    const terms = { ...merged, duration: durationOf(merged) }
-    if (FIXED.some(term => sorted(held[term]) !== sorted(terms[term]))) {
+  const change = async (held: HeldDiscount, discount: DiscountWrite): Promise<string> => {
+    const { key, metadata } = discount
+    const { terms, anew } = movesOf(held, discount)
+    if (anew) {
       const made = await create(key, terms, metadata ?? held.metadata, held)
       await setCode(made, key, terms.code)
       return made
     }
     await post('coupon update', `coupons/${id(held.id)}`, { name: terms.name, metadata: { ...metadata, [LIMIT]: terms.perCustomer ?? '', key, managedBy: MANAGED_BY } })
-    if (asked.code !== undefined) await setCode(held.id, key, terms.code)
+    if (discount.code !== undefined) await setCode(held.id, key, terms.code)
     return held.id
   }
 
@@ -227,6 +234,7 @@ export function stripeDiscounts({ post, remove, all }: StripeCalls): { discounts
   return {
     discounts: {
       list,
+      check: checkCap(movesOf),
       upsert: async (discount) => {
         const { id: couponId, key, metadata = {}, ...terms } = discount
         if (couponId) return find('discount write', await change(await find('discount read', couponId), discount))

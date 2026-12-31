@@ -436,6 +436,8 @@ export interface BillingProvider {
     list: () => Promise<HeldDiscount[]>
     /** Make a discount, or with an `id` change the terms named. A provider keeps some for good: Polar the kind and the duration always, the amount and the months once it is redeemed. */
     upsert: (discount: DiscountWrite) => Promise<HeldDiscount>
+    /** Refuse what `upsert` refuses before it asks the provider, with nothing written: a dry run says so too. `held` is the discount the write would change. */
+    check?: (held: HeldDiscount | undefined, discount: DiscountWrite) => Promise<void>
     /** Delete a discount: nobody redeems it any more. */
     remove: (discountId: string) => Promise<void>
     /** End a discount and free its code, and keep it for whoever redeemed it: its key finds it no more. Without it, a retired discount is deleted. */

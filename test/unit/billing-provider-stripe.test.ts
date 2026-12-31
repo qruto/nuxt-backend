@@ -978,6 +978,12 @@ describe('stripe, the catalog\'s discounts', () => {
     const made = await discounts.upsert(beta)
     coupons()[0]!.times_redeemed = 500
     await expect(discounts.upsert({ id: made.id, key: 'beta30', endsAt: Date.UTC(2027, 3, 30) })).rejects.toThrow('redeemed 500 times')
+    // A dry run asks the same first. A new name or code keeps the coupon, whatever is left of its cap.
+    const [used] = await discounts.list()
+    await expect(discounts.check!(used, { id: made.id, key: 'beta30', endsAt: Date.UTC(2027, 3, 30) })).rejects.toThrow('redeemed 500 times')
+    await discounts.check!(used, { id: made.id, key: 'beta30', name: 'Beta testers', code: 'TESTERS' })
+    await discounts.check!(used, { id: made.id, key: 'beta30', maxRedemptions: 501 })
+    await discounts.check!(undefined, beta)
     expect(world.objects.coupons).toHaveLength(1)
     const shared = harness((request) => {
       if (request.method !== 'GET' || !request.url.pathname.endsWith('/prices')) return undefined

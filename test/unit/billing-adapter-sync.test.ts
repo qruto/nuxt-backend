@@ -236,6 +236,29 @@ describe('the catalog\'s discounts on a provider that holds them', () => {
     expect(log).toContainEqual({ action: 'warn', kind: 'discount', key: 'abroad', note: 'is for nothing the provider sells: left out' })
   })
 
+  it('refuses on a dry run what the provider would refuse, for a new one and for a changed one', async () => {
+    const { client, writes } = promoting()
+    const { ids } = await syncAdapterCatalog(PROMOTED, options('creem'), client)
+    const asked: unknown[] = []
+    const check: BillingProvider['discounts']['check'] = async (held, { key, id, endsAt }) => {
+      asked.push([key, held?.id, id, endsAt])
+      throw new TypeError(`${key} is used up`)
+    }
+    const held = adapterProducts(CATALOG, 'creem').map(product => ({ ...product, id: ids.products[product.key]!, archived: false }) as ProviderProduct)
+    const dry: BillingProvider = { ...client, catalog: { ...client.catalog, list: async () => held }, discounts: { ...client.discounts, check } }
+    const madeSoFar = [...writes]
+    const ends: Catalog = { ...PROMOTED, discounts: { stay: { ...PROMOTED.discounts!.stay!, endsAt: '2030-01-01' } } }
+    await expect(syncAdapterCatalog(ends, options('creem', { dryRun: true, previous: ids }), dry)).rejects.toThrow('stay is used up')
+    const more: Catalog = { ...PROMOTED, discounts: { more: { ...PROMOTED.discounts!.stay! } } }
+    await expect(syncAdapterCatalog(more, options('creem', { dryRun: true, previous: ids }), dry)).rejects.toThrow('more is used up')
+    const { id } = ids.discounts!.stay!
+    expect(asked).toEqual([['stay', id, id, Date.UTC(2030, 0, 1)], ['more', undefined, undefined, null]])
+    expect(writes).toEqual(madeSoFar)
+    // Nothing to change is nothing to refuse.
+    const same = await syncAdapterCatalog(PROMOTED, options('creem', { dryRun: true, previous: ids }), dry)
+    expect(same.log.filter(entry => entry.kind === 'discount')).toEqual([expect.objectContaining({ action: 'exists', key: 'stay' })])
+  })
+
   it('deletes a retired one where the provider cannot keep it ended, and says so', async () => {
     const { client, writes } = promoting()
     const { ids } = await syncAdapterCatalog(PROMOTED, options('creem'), client)
