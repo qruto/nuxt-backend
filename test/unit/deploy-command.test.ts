@@ -260,7 +260,6 @@ describe('nuxt-backend deploy, the command', () => {
     { app: 'that uses another gateway alone', ai: 'gateway: \'vercel\'', dollars: [] },
   ])('sets the usage warnings through the Convex CLI on production, for an app $app', async ({ ai, dollars }) => {
     production.limits = [{ metric: 'databaseIoGb', window: 'month', limitType: 'warning', limit: 40, enabled: true }]
-    mkdirSync(join(rootDir, 'backend'))
     writeFileSync(join(rootDir, 'backend/backend.ts'), `export const backend = defineBackend({ ...config, ai: { ${ai} } })\n`)
     // The gateway's provider in the app's node_modules, as an install leaves it.
     const provider = join(rootDir, 'node_modules/@convex-dev/ai-sdk-provider')
