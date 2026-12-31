@@ -4,7 +4,7 @@ import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
 import { type BillingAdapter, type CatalogProduct, catalogProductOf, catalogProductsById } from './adapter.js'
 import type { BillingContext } from './context.js'
 import type { DeliveryCatalog } from './pipeline/route.js'
-import { LIVE_STATUSES } from './reads.js'
+import { isHeld } from './reads.js'
 import { logBackend } from '../core/log.js'
 import { heldPass } from './passes.js'
 import type { FreePlanStart, QueueCtx } from './free-plan.js'
@@ -175,7 +175,7 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
    * runs the cycle again ({@link startCycle}).
    */
   const monthlyCredits = async (ctx: RunWriteCtx, entityId: string, now: number, personalOf?: string): Promise<CycleMonth[]> => {
-    const held = (await reads.subscriptions(ctx, entityId)).filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
+    const held = (await reads.subscriptions(ctx, entityId)).filter(isHeld)
     // A paused plan past the period it paid for: its own credits lapse now, whatever the free plan grants in their place.
     for (const paused of held.filter(subscription => !grantsAt(subscription, now))) {
       await ctx.runMutation(ledger.lapseSubscription, { provider: adapter.name, entityId, subscriptionId: paused.id })

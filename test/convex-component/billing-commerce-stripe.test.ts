@@ -25,7 +25,7 @@ vi.mock('#hub/built-billing', async () => {
   nameFunctionsUnderBackend()
   const { CATALOG, recordEmails } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { stripe: { products: fixture.ids, meters: {} } } } })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { stripe: { products: fixture.ids, meters: {} } } } })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -152,6 +152,9 @@ commerceSuite({
         return json({ id: CUSTOMER, object: 'customer' })
       }
       if (call.path === `customers/${CUSTOMER}` && call.method === 'DELETE') return json({ id: CUSTOMER, object: 'customer', deleted: true })
+      if (call.path === `customers/${CUSTOMER}`) return state.objects.otherAccount ? undefined : json({ id: CUSTOMER, object: 'customer' })
+      // Stripe refuses to list for a customer it does not know.
+      if (call.path === 'subscriptions' && state.objects.otherAccount) return new Response(JSON.stringify({ error: { type: 'invalid_request_error', code: 'resource_missing', param: 'customer' } }), { status: 400, headers: { 'content-type': 'application/json' } })
       if (call.path === 'subscriptions') return list(Object.values(state.subscriptions).filter(subscription => subscription.customer === query('customer')))
       const subscription = /^subscriptions\/([^/]+)$/.exec(call.path)?.[1]
       if (subscription) return subscriptionCall(call, state, subscription)

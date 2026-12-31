@@ -496,11 +496,11 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(String((refusal as Error).message)).not.toContain('ada@example.com')
   })
 
-  it('says a plan change whose card was declined is not paid, and leaves another refusal as it was', async () => {
+  it('says that the card was declined for a plan change, and leaves another refusal as it was', async () => {
     const billing = make()
     withSubscriptions()
     api.answers['PATCH subscriptions'] = json({ error: 'PaymentFailed', detail: 'Payment failed' }, 402)
-    await expect(billing.changePlan(makeCtx() as never, { plan: 'b' })).rejects.toMatchObject({ data: { code: 'not_ready', reason: 'not_paid' } })
+    await expect(billing.changePlan(makeCtx() as never, { plan: 'b' })).rejects.toMatchObject({ data: { code: 'not_ready', reason: 'payment_declined' } })
     await expect(billing.cancelSubscription(makeCtx() as never)).rejects.toMatchObject({ data: { code: 'unavailable', reason: 'provider_refused' } })
   })
 })
@@ -1422,17 +1422,13 @@ describe('multipleSubscriptions', () => {
     }
   })
 
-  it('excludes a trial the records have not caught up on yet', async () => {
-    const billing = make({ multipleSubscriptions: true })
-
-    // The records follow the provider's deliveries, so they can lag the
-    // trial-end transition — the single-subscription read drops these, and
-    // both modes have to agree on what subscribed means.
-    expect((await readBilling(billing, [{ ...first, subscriptionId: 'sub_t', status: 'trialing', trialEnd: Date.parse('2020-01-01T00:00:00.000Z') }])).subscription).toBeNull()
-
-    const live = await readBilling(billing, [{ ...first, subscriptionId: 'sub_t', status: 'trialing', trialEnd: Date.parse('2099-01-01T00:00:00.000Z') }])
-    expect(live.subscription?.id).toBe('sub_t')
-    expect(live.subscription?.trialEnd).toBe(Date.parse('2099-01-01T00:00:00.000Z'))
+  it('still holds a trial past its end while the provider has not said what became of it, so the plan is not for sale again', async () => {
+    // Dodo charges some minutes after the trial's end, and a checkout is refused meanwhile: the page must not offer one.
+    for (const billing of [make(), make({ multipleSubscriptions: true })]) {
+      for (const trialEnd of [Date.parse('2020-01-01T00:00:00.000Z'), Date.parse('2099-01-01T00:00:00.000Z')]) {
+        expect((await readBilling(billing, [{ ...first, subscriptionId: 'sub_t', status: 'trialing', trialEnd }])).subscription).toMatchObject({ id: 'sub_t', plan: 'a', trialEnd })
+      }
+    }
   })
 
   it('returns null for a claimless caller either way', async () => {

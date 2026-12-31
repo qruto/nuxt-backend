@@ -4,7 +4,8 @@ import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { isIpAddress } from '../../src/convex/core/ip'
-import { type BillingLifecycleOps, refuseInvalidLifecycle, remindsItself, withdrawalEnds } from '../../src/convex/billing/lifecycle'
+import { type BillingLifecycleOps, refuseInvalidLifecycle, remindsItself } from '../../src/convex/billing/lifecycle'
+import { withdrawalEnds } from '../../src/convex/billing/withdrawal'
 import { trialAddress } from '../../src/convex/billing/welcome'
 
 // The subscription lifecycle against a mocked component and a fake of
@@ -32,7 +33,7 @@ const components = {
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
-    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'settleWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'refundLeft', 'settleWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
@@ -370,7 +371,7 @@ describe('the withdrawal button', () => {
 
     expect(patched()).toEqual([['sub_1', { revoke: true }]])
     expect(ctx.calls).toContainEqual(['ref:lifecycle.recordWithdrawal', { entityId: 'u1', subscriptionId: 'sub_1', userId: 'u1', productId: 'prod_pro', at: withdrawnAt }])
-    expect(sent).toEqual([{ name: 'withdrawalReceipt', data: { email: 'u1@example.com', plan: 'Pro', withdrawnAt } }])
+    expect(sent).toEqual([{ name: 'withdrawalReceipt', data: { email: 'u1@example.com', kind: 'plan', item: 'Pro', withdrawnAt, refund: null } }])
   })
 
   it('refuses a withdrawal outside the period, or already made', async () => {
@@ -568,7 +569,7 @@ describe('the Billing tab', () => {
   it('reads the lifecycle\'s records for an administrator, each product named, and nothing for anyone else', async () => {
     const rows = {
       saveOffers: [{ id: 'off_1', entityId: 'org_1', subscriptionId: 'sub_1', reason: 'too_expensive', offer: { kind: 'pause', months: 2, resumesAt: 1 }, madeAt: 10 }],
-      withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', userId: 'u2', productId: 'prod_pro', at: 20 }, { entityId: 'org_1', orderId: 'ord_1', userId: 'u2', productId: 'prod_pack', at: 15, refund: { due: 250, currency: 'eur', sent: false } }],
+      withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', userId: 'u2', productId: 'prod_pro', at: 20 }, { entityId: 'org_1', orderId: 'ord_1', userId: 'u2', productId: 'prod_pack', at: 15, refund: { amount: 250, currency: 'eur', status: 'open' } }],
       consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', productId: 'prod_starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, userId: 'u1', consentedAt: 30 }],
     }
     const admin = makeCtx({ 'lifecycle.lifecycleConsole': rows, 'findOne': { role: 'admin', banned: false, email: 'root@example.com' } })
@@ -576,7 +577,7 @@ describe('the Billing tab', () => {
     expect(admin.calls).toContainEqual(['ref:lifecycle.lifecycleConsole', { entityId: 'org_1' }])
     expect(read).toEqual({
       saveOffers: [{ id: 'off_1', entityId: 'org_1', subscriptionId: 'sub_1', reason: 'too_expensive', kind: 'pause', months: 2, plan: null, discount: null, madeAt: 10, acceptedAt: null }],
-      withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', orderId: null, userId: 'u2', plan: 'Pro', at: 20, refund: null }, { entityId: 'org_1', subscriptionId: null, orderId: 'ord_1', userId: 'u2', plan: 'Pack', at: 15, refund: { due: 250, currency: 'eur', sent: false } }],
+      withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', orderId: null, userId: 'u2', plan: 'Pro', at: 20, refund: null }, { entityId: 'org_1', subscriptionId: null, orderId: 'ord_1', userId: 'u2', plan: 'Pack', at: 15, refund: { amount: 250, currency: 'eur', status: 'open' } }],
       consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, termsVersion: null, startConsent: null, consentedAt: 30 }],
     })
     const member = makeCtx({ 'lifecycle.lifecycleConsole': rows })

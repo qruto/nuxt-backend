@@ -722,9 +722,9 @@ Read every billing entity's entitlements again from the billing provider into th
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `failed` or `planned`.
+`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `unknown`, `failed` or `planned`. `unknown` means the provider does not know its customer, and its records stay as they were.
 
-A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`) and the totals at the end (`billing.resync_done`).
+A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`), each one whose customer the provider does not know (`billing.resync_unknown`) and the totals at the end (`billing.resync_done`).
 
 ### `npx nuxt-backend access admit`
 

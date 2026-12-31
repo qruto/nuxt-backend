@@ -89,6 +89,8 @@ const ERROR_LABELS = {
   invalid_input_no_cancel_scheduled: 'This plan isn\'t set to cancel, so there is nothing to undo.',
   invalid_input_trial_running: 'This plan can\'t be changed during its trial. Change it once the trial ends.',
   invalid_input_trial_ended: 'Your trial no longer covers this switch, so your plan hasn\'t changed. Check what it costs now, then switch again.',
+  // A checkout's discount or code: the checkout did not open, and the next one goes without it.
+  invalid_input_discount_refused: 'That discount can\'t be used: it ended, ran out or isn\'t for this purchase. You can still buy at the regular price.',
   invalid_input_discount_active: 'This plan can\'t be changed while a discount applies to it.',
   invalid_input_former_provider: 'Our previous payment provider still bills this plan. To cancel or change it, use the link in that provider\'s receipt email.',
   invalid_input_withdrawal_closed: 'No purchase is inside its withdrawal period any more, so there is nothing to withdraw from.',
@@ -119,6 +121,8 @@ const ERROR_LABELS = {
   not_ready_no_catalog: 'Nothing to buy yet. This app has no plans or packs set up.',
   // A gift not paid for yet, or a plan change Stripe holds until its declined invoice is paid.
   not_ready_not_paid: 'This isn\'t paid for yet. Nothing changes until it is.',
+  // A plan change made at once whose payment the bank declined: the plan stays as it was.
+  not_ready_payment_declined: 'Your card was declined, so your plan hasn\'t changed. Update your card, then try again.',
   not_ready_not_synced: 'Nothing to show yet. No credits have reached this account. Open billing to refresh, or get a credit pack.',
   // A demo or staging app (BACKEND_ENVIRONMENT=sandbox) makes no model call without a daily AI spend limit.
   not_ready_no_budget: 'AI is turned off in this demo for now.',
@@ -139,7 +143,9 @@ const ERROR_LABELS = {
   unavailable_checkout_paused: 'Purchases are paused for now. Try again later.',
   unavailable_not_launched: 'Plans open soon. Nothing can be bought yet.',
   unavailable_ai_paused: 'AI features are paused for now. Try again later.',
-  // The payment provider declines a refund for good (its balance is short, the payment is past its refund window): a retry changes nothing.
+  // The merchant's balance at the payment provider doesn't cover an administrator's refund: it passes once there is money on it.
+  unavailable_refund_balance_low: 'Your balance at the payment provider is too low for this refund, so nothing was refunded. Try again once new payments have settled there.',
+  // The payment provider declines a refund for good (the payment is past its refund window, or refunded already): a retry changes nothing.
   unavailable_refund_refused: 'The payment provider declined this refund, so this request refunded nothing.',
   // The provider's API has no such call (`BILLING_PROVIDER` decides): a retry changes nothing.
   unavailable_provider_unsupported: 'The payment provider can\'t do this, so nothing changed.',

@@ -41,7 +41,7 @@
     "getActivation": "query 5151b7eb8536aa97 1821d43a8eff42ac user",
     "getAdminAccess": "query 5151b7eb8536aa97 71c9916d7cc98bbe admin",
     "getAdminAnnouncements": "query 5151b7eb8536aa97 c6eae9dafbb53626 admin",
-    "getAdminBilling": "query 8d49614b92e13c35 58a02007e51e3ba1 admin",
+    "getAdminBilling": "query 8d49614b92e13c35 b468029ed2dfb1a3 admin",
     "getAdminCosts": "query e78aa252a693279c 2865978f41c2b9e0 admin",
     "getAdminFunnel": "query a7998442b9f0787d 463c8b5630b55973 admin",
     "getAdminInbox": "query 5151b7eb8536aa97 69370e266f82603c admin",

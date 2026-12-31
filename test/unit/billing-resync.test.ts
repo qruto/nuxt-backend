@@ -32,6 +32,8 @@ const handler = (billing.api.resyncEntitlements as unknown as { _handler: (ctx: 
 
 /** The provider's answers, per entity: each read takes the next, the last repeats. */
 let answers: Record<string, Array<'ok' | number | 'error' | 'limited'>>
+/** The entities whose customer the provider does not know: its lists are empty for them, and the customer a 404. */
+let strangers: Set<string>
 /** When each entity was asked, on the fake clock. */
 let asked: Array<{ id: string, at: number }>
 
@@ -44,10 +46,13 @@ beforeEach(() => {
   vi.useFakeTimers()
   answers = {}
   asked = []
+  strangers = new Set()
   vi.stubGlobal('fetch', async (input: string | URL) => {
     const url = new URL(String(input))
     // The customer's paid orders, read back after its subscriptions: none.
     if (url.href.startsWith(POLAR) && url.pathname === '/v1/orders/') return new Response(JSON.stringify({ items: [], pagination: { total_count: 0, max_page: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } })
+    const customer = /^\/v1\/customers\/cus_(\w+)$/.exec(url.pathname)?.[1]
+    if (url.href.startsWith(POLAR) && customer) return new Response(JSON.stringify(strangers.has(customer) ? { error: 'ResourceNotFound' } : { id: `cus_${customer}` }), { status: strangers.has(customer) ? 404 : 200, headers: { 'content-type': 'application/json', 'polar-version': '2026-10' } })
     if (!url.href.startsWith(POLAR) || url.pathname !== '/v1/subscriptions/') throw new Error(`unexpected fetch to ${url.href}`)
     // The customer is the entity's, as `records.customerOf` answers below.
     const entityId = url.searchParams.get('customer_id')!.replace(/^cus_/, '')
@@ -72,6 +77,7 @@ const ctx = (page: { page: Array<{ _id: string }>, isDone: boolean, continueCurs
   runQuery: vi.fn(async (ref: unknown, args?: unknown) => {
     const name = String(ref)
     if (name === 'adapter.findMany') return page
+    if (name === 'records.linkedCustomers') return page.page.map(({ _id }) => `cus_${_id}`)
     if (name === 'account.isDeleting') return false
     const { entityId } = (args ?? {}) as { entityId?: string }
     if (name === 'records.customerOf') return unlinked.includes(entityId!) ? null : `cus_${entityId}`
@@ -92,15 +98,33 @@ async function run(context: ReturnType<typeof ctx>, args: object): Promise<unkno
   return await done
 }
 
-const ZERO = { synced: 0, unlinked: 0, gone: 0, failed: 0, failedIds: [] }
+const ZERO = { synced: 0, unlinked: 0, gone: 0, unknown: 0, failed: 0, failedIds: [] }
 const logged = (level: 'info' | 'warn', code: string) => vi.mocked(console[level]).mock.calls.map(([line]) => String(line)).filter(line => line.includes(code))
 
 describe('the sweep', () => {
-  it('starts by counting the first page and handing it to the paced runs, asking the provider nothing', async () => {
+  it('starts by counting the first page and handing it to the paced runs, reading no entity itself', async () => {
     const start = ctx({ page: [{ _id: 'a' }, { _id: 'b' }], isDone: false, continueCursor: 'c1' })
     await expect(run(start, {})).resolves.toEqual({ queued: 2, more: true })
     expect(asked).toEqual([])
     expect(start.scheduler.runAfter).toHaveBeenCalledWith(0, expect.anything(), { pending: ['a', 'b'], cursor: 'c1', last: false, tally: ZERO })
+  })
+
+  it('stops before it reads anything, when the provider knows none of the linked customers', async () => {
+    strangers = new Set(['a', 'b'])
+    const start = ctx({ page: [{ _id: 'a' }, { _id: 'b' }], isDone: true, continueCursor: '' })
+    await expect(run(start, {})).resolves.toBe('another_account')
+    expect(start.scheduler.runAfter).not.toHaveBeenCalled()
+    // One it knows, and the key is of the right account.
+    strangers = new Set(['a'])
+    await expect(run(start, {})).resolves.toEqual({ queued: 2, more: false })
+  })
+
+  it('leaves an entity whose customer the provider does not know as it was, logs it by id, and counts it in the closing line', async () => {
+    strangers = new Set(['b'])
+    const page = ctx()
+    await run(page, { pending: ['a', 'b'], last: true, tally: ZERO })
+    expect(logged('warn', 'billing.resync_unknown')).toEqual([expect.stringContaining('does not know the customer billing entity b is linked to, so its records were left as they were')])
+    expect(logged('warn', 'billing.resync_done')[0]).toContain('1 read again, 1 left as they were (the provider does not know their customer), 0 left to an erasure')
   })
 
   it('reads one entity a second at most', async () => {
@@ -148,12 +172,12 @@ describe('the sweep', () => {
   it('hands the next page on with the tally, and logs nothing until the last', async () => {
     answers.b = [1]
     const page = ctx()
-    await run(page, { pending: ['a', 'b'], cursor: 'c2', last: false, tally: { synced: 4, unlinked: 0, gone: 1, failed: 0, failedIds: [] } })
-    expect(page.scheduler.runAfter).toHaveBeenCalledWith(0, expect.anything(), { cursor: 'c2', tally: { synced: 5, unlinked: 0, gone: 1, failed: 1, failedIds: ['b'] } })
+    await run(page, { pending: ['a', 'b'], cursor: 'c2', last: false, tally: { synced: 4, unlinked: 0, gone: 1, unknown: 0, failed: 0, failedIds: [] } })
+    expect(page.scheduler.runAfter).toHaveBeenCalledWith(0, expect.anything(), { cursor: 'c2', tally: { synced: 5, unlinked: 0, gone: 1, unknown: 0, failed: 1, failedIds: ['b'] } })
     expect(logged('info', 'billing.resync_done')).toEqual([])
     // The next run reads that page itself.
     const next = ctx({ page: [{ _id: 'c' }], isDone: true, continueCursor: '' })
-    await run(next, { cursor: 'c2', tally: { synced: 5, unlinked: 0, gone: 1, failed: 1, failedIds: ['b'] } })
+    await run(next, { cursor: 'c2', tally: { synced: 5, unlinked: 0, gone: 1, unknown: 0, failed: 1, failedIds: ['b'] } })
     expect(next.runQuery.mock.calls.find(([ref]) => String(ref) === 'adapter.findMany')?.[1]).toMatchObject({ paginationOpts: { cursor: 'c2', numItems: 100 } })
     expect(logged('info', 'billing.resync_done')[0]).toContain('6 read again, 1 left to an erasure, 1 given up on. Given up on: b;')
   })

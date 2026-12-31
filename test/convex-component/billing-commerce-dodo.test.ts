@@ -61,7 +61,7 @@ vi.mock('#hub/built-billing', async () => {
       fixture.heard.push(event)
       trip('hook')
     } }
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { dodo: { products: fixture.ids, meters: {}, passes: fixture.passes } } }, hooks })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { dodo: { products: fixture.ids, meters: {}, passes: fixture.passes } } }, hooks })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -117,7 +117,7 @@ commerceSuite({
       }
       // The session as a return reads it: paid once a test holds `objects.checkout`.
       if (/^checkouts\/cks_\d+$/.test(call.path)) return json(state.objects.checkout ?? { session_id: 'cks_1', payment_status: null, payment_id: null })
-      if (/^customers\/[^/]+$/.test(call.path)) return json({ customer_id: call.path.split('/')[1], email: state.address })
+      if (/^customers\/[^/]+$/.test(call.path)) return state.objects.otherAccount ? undefined : json({ customer_id: call.path.split('/')[1], email: state.address })
       if (/^customers\/[^/]+\/customer-portal\/session$/.test(call.path)) return json({ link: 'https://test.customer.dodopayments.com/portal/1' })
       // A test holds `objects.refundAnswer`: `{ code }` for a refusal Dodo answers with, `{ status: 'failed' }` for a refund that fails at once, `{ lost: 'made' | 'never' }` for a 503, the refund made or not.
       if (call.path === 'refunds') {
@@ -143,6 +143,10 @@ commerceSuite({
         return json({ items: holding.map(subscription => ({ ...subscription.customer as object, email: call.query.get('email'), metadata: state.objects.linkedOnly ? {} : subscription.metadata })) })
       }
       // Its paid orders, where a test reads them back (`objects.linkedOnly`); none in the others, which deliver them.
+      // With `objects.declined`, the declined charge of the plan change just asked for.
+      if (call.path === 'payments' && call.method === 'GET' && call.query.get('subscription_id')) {
+        return json({ items: state.objects.declined ? [{ payment_id: 'order_declined', subscription_id: call.query.get('subscription_id'), charge_type: 'plan_change', status: 'failed', error_code: 'CARD_DECLINED', created_at: iso(Date.now()) }] : [] })
+      }
       if (call.path === 'payments' && call.method === 'GET') return json({ items: state.objects.linkedOnly ? Object.values(state.objects).filter(object => 'payment_id' in object && 'product_cart' in object) : [] })
       if (call.path === 'subscriptions' && call.method === 'GET') {
         return json({ items: holding.filter(subscription => (subscription.customer as { customer_id: string }).customer_id === call.query.get('customer_id')) })
@@ -156,9 +160,13 @@ commerceSuite({
       const held = id ? state.subscriptions[id] : undefined
       if (!held) return undefined
       if (call.method === 'PATCH') Object.assign(held, call.body)
+      // A pause at the next billing date, taken as if the date were here: paused, until `resumes_at`.
+      if (call.body.pause_at_next_billing_date === true) Object.assign(held, { status: 'paused', pause_at_next_billing_date: false })
       // A change for the next billing date waits for it, as `scheduled_change`; one made now replaces it.
       if (action === 'change-plan' && call.body.effective_at === 'next_billing_date') held.scheduled_change = { product_id: call.body.product_id, effective_at: held.next_billing_date }
-      else if (action === 'change-plan') Object.assign(held, { product_id: call.body.product_id, scheduled_change: null })
+      // One made now is charged first: Dodo answers that it was taken, whether the charge goes through or not.
+      else if (action === 'change-plan' && !state.objects.declined) Object.assign(held, { product_id: call.body.product_id, scheduled_change: null })
+      if (action === 'change-plan') return json({ payment_id: null, payment_link: null, client_secret: null, expires_on: null })
       if (action === 'change-plan/scheduled' && call.method === 'DELETE') held.scheduled_change = null
       return json(held)
     })
@@ -230,7 +238,7 @@ commerceSuite({
   lifecycle: {
     cancel: call => call.method === 'PATCH' && call.body.cancel_at_next_billing_date === true,
     uncancel: call => call.method === 'PATCH' && call.body.cancel_at_next_billing_date === false,
-    pause: call => call.method === 'PATCH' && call.body.status === 'paused',
+    pause: call => call.method === 'PATCH' && call.body.pause_at_next_billing_date === true,
     cancelNow: call => call.method === 'PATCH' && call.body.status === 'cancelled',
   },
   invoices: true,

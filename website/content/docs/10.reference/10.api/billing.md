@@ -256,7 +256,7 @@ interface BillingProvider {
     handOver?: (customerId: string, owner: { … }) => Promise<void>
     delete: (customerId: string) => Promise<void>
     deleteByEntity?: (entityId: string) => Promise<void>
-    known?: (customerId: string) => Promise<boolean>
+    known: (customerId: string) => Promise<boolean>
     emailOf?: (customerId: string) => Promise<string | null>
   }
   // A subscription as the provider holds it now

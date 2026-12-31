@@ -61,6 +61,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'ai.dropText': { idle: 'never', ends: 'when no piece of a removed stream\'s text is left' },
   'storage.removeMoreFiles': { idle: 'never', ends: 'when every file a removal names was looked at' },
   'storage.removeMoreCopies': { idle: 'never', ends: 'when no copy of a removed file is left' },
+  'subscriptions.checkRefund': { idle: 'never', ends: 'when a withdrawal\'s refund has arrived, or fifteen days after the withdrawal' },
   'ai/reports/index.ts closeReportsRef': { idle: 'never', ends: 'when no report the decision covers is open' },
   'email/sequences.ts sweepReference': { idle: 'never', ends: 'a day after nobody is in the email sequence any more: once a day until then' },
   'core/retention.ts next': { idle: 'never', ends: 'when no row is past the rule' },

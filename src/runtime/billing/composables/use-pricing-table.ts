@@ -14,7 +14,7 @@ import { createPlanChangeConfirm, type PlanChangeConfirm } from '../utils/plan-c
 import { useDigitalConsent } from '../utils/digital-consent'
 import { usePlanSwitch } from '../utils/plan-switch'
 import { onSite, pricingBindings, shownInterval, type PricingBindings } from '../utils/pricing-bindings'
-import { pricingCheckout } from '../utils/pricing-checkout'
+import { pageDiscounts, pricingCheckout } from '../utils/pricing-checkout'
 import { shownSubscription } from '../utils/shown-subscription'
 import { useBilling, type UseBillingReturn } from './use-billing'
 import { useCampaign } from './use-campaign'
@@ -216,9 +216,9 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   const billing = useBilling()
   const credits = useCredits()
   const campaign = useCampaign()
-  /** The promotion the table shows: the option's, else the campaign link's code. */
-  const asked = () => toValue(options.discount) ?? campaign.discountCode.value
-  const pricing = usePricing({ discount: asked })
+  // The promotion the table shows: the option's, else the campaign link's code.
+  const discounts = pageDiscounts(campaign, () => toValue(options.discount))
+  const pricing = usePricing({ discount: discounts.asked })
   // A subscriber's switch keeps the subscription's currency (the provider's
   // rule), so its confirmation states the price in it: the page's where it is
   // in it, else read apart, in the browser, only while the page shows another.
@@ -257,8 +257,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     return given === undefined ? (config.billing.contact ? asWritten<PricingContact>(config.billing.contact) : null) : given
   })
 
-  // The promotion that runs now, by the page's clock.
-  const promotion = computed(() => pricing.activePromotion.value)
+  // The promotion that runs now, by the page's clock: none from the moment the server refuses it.
+  const promotion = computed(() => (discounts.offers() ? pricing.activePromotion.value : undefined))
 
   // The plan and interval the subscription is on: a price the catalog no
   // longer sells still reads as its plan's key, so its card stays current.
@@ -403,11 +403,12 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
    * A checkout with the address's campaign, its discount code and UTM, in the
    * currency the card's price shows in: the table's own promotion goes in
    * the code's place on a price it is offered on, one discount per
-   * checkout, and a discount the server refuses never blocks the purchase.
+   * checkout. One the server refuses leaves the cards, and the next press
+   * buys at the regular price.
    */
   const { payIn, withCampaign } = pricingCheckout({
     campaign,
-    asked,
+    discounts,
     active: () => pricing.activePromotion.value,
     currencies: () => pricing.currencies.value,
   })

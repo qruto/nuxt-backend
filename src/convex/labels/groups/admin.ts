@@ -616,7 +616,7 @@ const ADMIN_LABELS = {
     offersHint: 'The offers the cancel flow made, for the reason the person gave, and whether they took it.',
     offersEmpty: 'No save offers yet.',
     withdrawalsTitle: 'Withdrawals',
-    withdrawalsHint: 'Each purchase ended at once. A plan\'s refund is yours to send within 14 days. Someone who agreed at checkout to pay for what they use gets the unused credits\' share back. Anyone else gets everything back. A credit pack\'s refund goes out by itself, unless its row says to send it.',
+    withdrawalsHint: 'Each purchase ended at once, and its refund goes out by itself. Where the table asks you to send one, do it within 14 days: the share they did not use if the person agreed at checkout to pay for what they use, otherwise everything.',
     withdrawalsEmpty: 'No withdrawals.',
     consentsTitle: 'Renewal consent proofs',
     consentsHint: 'What each renewing checkout showed and who agreed to it, kept at least three years.',
@@ -636,11 +636,11 @@ const ADMIN_LABELS = {
       startConsent: 'Agreed to pay for use',
       refund: 'Refund',
     },
-    // A withdrawal's refund: a plan's (yours to send, `proposed` with what goes back), and a credit pack's.
+    // A withdrawal's refund: yours to send (`due` where the amount is known), on its way, sent, or nothing due.
     refunds: {
       manual: 'Yours to send',
-      proposed: 'Yours to send: {amount}',
       due: 'Send {amount}',
+      pending: 'On its way',
       sent: 'Sent',
       none: 'Nothing due',
     },

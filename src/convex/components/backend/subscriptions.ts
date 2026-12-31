@@ -1,6 +1,9 @@
+import type { WithoutSystemFields } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
-import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { internal } from './_generated/api.js'
+import { internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { needsAttention } from './alerts.js'
 import { lapseSubscriptionIn, type PackCredits, packCreditsOf, planCreditsOf, takeUnusedPack } from './ledger.js'
 import { vBillingProvider, vRenewalConsent, vSaveOfferTerms } from './schema.js'
 
@@ -11,6 +14,9 @@ import { vBillingProvider, vRenewalConsent, vSaveOfferTerms } from './schema.js'
 // checked and taken once.
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** How many days after a withdrawal its refund is due (Directive 2011/83/EU, Art. 13(1)). */
+const REFUND_DAYS = 14
 
 /** How long an offer stays open after the cancel flow made it: the flow is one sitting. */
 export const SAVE_OFFER_OPEN_MS = 60 * 60 * 1000
@@ -199,7 +205,7 @@ export const recordWithdrawal = mutation({
   handler: async (ctx, args) => {
     const existing = await ctx.db.query('billingWithdrawals').withIndex('subscriptionId', q => q.eq('subscriptionId', args.subscriptionId)).first()
     if (existing) return false
-    await ctx.db.insert('billingWithdrawals', args)
+    await keepWithdrawal(ctx, args)
     return true
   },
 })
@@ -226,36 +232,79 @@ export const withdrawalOf = query({
 })
 
 /**
+ * What a withdrawal owes: `due` in all, in the currency's smallest unit,
+ * tax included (`null` where the records can't say), and the orders the
+ * package refunds it from. No orders: an administrator decides.
+ */
+const vOwed = v.object({
+  due: v.union(v.number(), v.null()),
+  currency: v.string(),
+  orders: v.array(v.object({ orderId: v.string(), amount: v.number(), whole: v.boolean() })),
+})
+
+/** An amount spread over the orders it was paid by, the newest first, never more than an order still holds; `whole` says all of it goes back. */
+function spread(amount: number, orders: Array<Doc<'billingOrders'>>): Infer<typeof vOwed>['orders'] {
+  let left = amount
+  return [...orders].sort((a, b) => b.paidAt - a.paidAt).flatMap(({ orderId, ...order }) => {
+    const held = order.amount - order.refundedAmount
+    const part = Math.min(left, held)
+    left -= part
+    return part > 0 ? [{ orderId, amount: part, whole: part === held }] : []
+  })
+}
+
+/**
+ * What of an order's amount paid for the time still to come at `at`: of its
+ * own period, or of the subscription's where the provider names none,
+ * counted from the payment. `null` where neither has an end.
+ */
+function paidAhead(order: Doc<'billingOrders'>, period: { start: number, end: number | null }, at: number): number | null {
+  const { start, end } = order.periodStart !== null && order.periodEnd !== null && order.periodEnd > order.periodStart ? { start: order.periodStart, end: order.periodEnd } : period
+  const from = Math.max(start, order.paidAt)
+  return end === null || end <= from ? null : order.amount * Math.min(end - from, Math.max(0, end - at)) / (end - from)
+}
+
+/**
+ * What a buyer who agreed to pay for what they use gets back for a plan,
+ * rounded up to them: the share of the credits they did not use, or, for a
+ * plan without credits, of the time it had left to run, as the Court of
+ * Justice counts it (C-641/19). `null` where neither can be told.
+ */
+function unusedOf(orders: Array<Doc<'billingOrders'>>, credits: { total: number, used: number }, period: { start: number, end: number | null }, at: number): number | null {
+  if (credits.total > 0) return Math.ceil(orders.reduce((total, order) => total + order.amount, 0) * (credits.total - credits.used) / credits.total)
+  const ahead = orders.map(order => paidAhead(order, period, at))
+  return ahead.includes(null) ? null : Math.ceil(ahead.reduce<number>((total, amount) => total + amount!, 0))
+}
+
+/**
  * Settle the withdrawal from a plan once its subscription ended: what is
  * left of its credits leaves the balance, those that roll over too, and the
- * withdrawal keeps what goes back of what was paid since `since`, the
+ * withdrawal keeps what it owes of what was paid since `since`, the
  * purchase, less what was refunded of it already. A buyer who asked at
- * checkout for the plan to start at once (`asked`) pays for what they used,
- * so it is what the credits not used come to (`null` without credits); one
- * who didn't gets everything (Directive 2011/83/EU, Art. 14(3) and (4)). A
- * proposal: how much goes back is an administrator's to say. `null` where
- * no payment is known.
+ * checkout for the plan to start at once pays for what they used
+ * ({@link unusedOf}); one who didn't gets everything (Directive 2011/83/EU,
+ * Art. 14(3) and (4)). An administrator sends that one where credits were
+ * used, so nobody takes them for free by withdrawing again and again. A
+ * `trial` owes nothing. `null` where no payment is known.
  */
 export const settleWithdrawal = mutation({
-  args: { provider: vBillingProvider, subscriptionId: v.string(), since: v.number() },
-  returns: v.union(v.null(), v.object({ paid: v.number(), due: v.union(v.number(), v.null()), currency: v.string(), credits: v.object({ total: v.number(), used: v.number() }), asked: v.boolean() })),
-  handler: async (ctx, { provider, subscriptionId, since }) => {
+  args: { provider: vBillingProvider, subscriptionId: v.string(), since: v.number(), period: v.object({ start: v.number(), end: v.union(v.number(), v.null()) }), currency: v.string(), trial: v.boolean() },
+  returns: v.union(v.null(), vOwed),
+  handler: async (ctx, { provider, subscriptionId, since, period, trial, ...args }) => {
     const row = await ctx.db.query('billingWithdrawals').withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId)).first()
     if (!row) return null
     await lapseSubscriptionIn(ctx, provider, row.entityId, subscriptionId)
     // A day early: the purchase and its order are dated by two clocks.
     const orders = (await planOrders(ctx, provider, subscriptionId)).filter(order => order.amount > 0 && order.paidAt >= since - DAY_MS)
-    if (orders.length === 0) return null
-    const { currency } = orders[0]!
-    const amount = orders.reduce((total, order) => total + order.amount, 0)
-    const refundedAmount = orders.reduce((total, order) => total + order.refundedAmount, 0)
+    if (orders.length === 0 && !trial) return null
+    const currency = orders[0]?.currency ?? args.currency
+    const refunded = orders.reduce((total, order) => total + order.refundedAmount, 0)
     const credits = await planCreditsOf(ctx, subscriptionId, new Set(orders.map(order => order.orderId)))
-    const unused = credits.total - credits.used
     const asked = (await latestConsent(ctx, subscriptionId))?.startConsent !== undefined
-    const share = credits.total > 0 ? Math.max(0, Math.ceil(amount * unused / credits.total) - refundedAmount) : null
-    const due = asked ? share : amount - refundedAmount
-    await ctx.db.patch('billingWithdrawals', row._id, { refund: { provider, credits: unused, due, currency, before: await refundedOf(ctx, provider, subscriptionId) } })
-    return { paid: amount - refundedAmount, due, currency, credits, asked }
+    const owed = asked ? unusedOf(orders, credits, period, row.at) : orders.reduce((total, order) => total + order.amount, 0)
+    const due = owed === null ? null : Math.max(0, owed - refunded)
+    await ctx.db.patch('billingWithdrawals', row._id, { refund: { provider, due, currency, before: await refundedOf(ctx, provider, subscriptionId) } })
+    return { due, currency, orders: due !== null && (asked || credits.used === 0) ? spread(due, orders) : [] }
   },
 })
 
@@ -332,7 +381,7 @@ export const withdrawablePacks = query({
  */
 export const withdrawPack = mutation({
   args: { entityId: v.string(), provider: vBillingProvider, orderId: v.string(), userId: v.string(), askedAtOnce: v.boolean() },
-  returns: v.union(v.null(), v.object({ at: v.number(), productId: v.string(), due: v.union(v.number(), v.null()), currency: v.string(), whole: v.boolean() })),
+  returns: v.union(v.null(), vOwed.extend({ at: v.number(), productId: v.string() })),
   handler: async (ctx, { entityId, provider, orderId, userId, askedAtOnce }) => {
     const order = await withdrawable(ctx, await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique())
     if (!order || order.entityId !== entityId) return null
@@ -342,10 +391,17 @@ export const withdrawPack = mutation({
     await takeUnusedPack(ctx, order)
     const at = Date.now()
     const productId = order.productId ?? ''
-    await ctx.db.insert('billingWithdrawals', { entityId, orderId, userId, productId, at, refund: { provider, credits: left.unused, due, currency: order.currency, before: order.refundedAmount } })
-    return { at, productId, due, currency: order.currency, whole: due === order.amount - order.refundedAmount }
+    await keepWithdrawal(ctx, { entityId, orderId, userId, productId, at, refund: { provider, due, currency: order.currency, before: order.refundedAmount } })
+    return { at, productId, due, currency: order.currency, orders: due === null ? [] : spread(due, [order]) }
   },
 })
+
+/**
+ * Where a withdrawal's refund stands: `open`, an administrator's to send;
+ * `pending`, asked of the provider and not confirmed yet; `sent`; or
+ * `none` where nothing is due.
+ */
+const vRefundStatus = v.union(v.literal('open'), v.literal('pending'), v.literal('sent'), v.literal('none'))
 
 const vWithdrawalRow = v.object({
   entityId: v.string(),
@@ -354,22 +410,80 @@ const vWithdrawalRow = v.object({
   userId: v.string(),
   productId: v.string(),
   at: v.number(),
-  /** Of a credit pack: what is owed, and whether the order's refunds since cover it. Of a plan: what its unused credits come to, and whether anything was refunded since. */
-  refund: v.optional(v.object({ due: v.union(v.number(), v.null()), currency: v.string(), sent: v.boolean() })),
+  /** `amount` is what is still to send while `open` (`null` where the administrator decides it), else what was due. */
+  refund: v.optional(v.object({ amount: v.union(v.number(), v.null()), currency: v.string(), status: vRefundStatus })),
 })
 
-/** A withdrawal as the admin console lists it: whether its refund went out is read from its orders as they are now. */
-async function withdrawalRow(ctx: { db: QueryCtx['db'] }, { entityId, subscriptionId, orderId, refund, userId, productId, at }: Doc<'billingWithdrawals'>): Promise<typeof vWithdrawalRow.type> {
+/** The orders a withdrawal is refunded from. */
+async function ordersOf(ctx: { db: QueryCtx['db'] }, { subscriptionId, orderId }: Doc<'billingWithdrawals'>, provider: Infer<typeof vBillingProvider>): Promise<Array<Doc<'billingOrders'>>> {
+  if (subscriptionId !== undefined) return await planOrders(ctx, provider, subscriptionId)
+  if (orderId === undefined) return []
+  return await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
+}
+
+/** The refunds of these orders the provider was asked for and has not confirmed. */
+async function pendingOf(ctx: { db: QueryCtx['db'] }, orders: Array<Doc<'billingOrders'>>): Promise<number> {
+  let pending = 0
+  for (const { provider, orderId } of orders) {
+    const reversals = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
+    for (const { kind, status, amount } of reversals) if (kind === 'refund' && status === 'pending') pending += amount
+  }
+  return pending
+}
+
+/** A withdrawal as the admin console lists it: where its refund stands is read from its orders as they are now. */
+async function withdrawalRow(ctx: { db: QueryCtx['db'] }, withdrawal: Doc<'billingWithdrawals'>): Promise<typeof vWithdrawalRow.type> {
+  const { entityId, subscriptionId, orderId, refund, userId, productId, at } = withdrawal
   const row = { entityId, subscriptionId, orderId, userId, productId, at }
   if (!refund) return row
-  // How much of a plan's goes back is the administrator's to say, so any refund since settles it.
-  if (subscriptionId !== undefined) return { ...row, refund: { due: refund.due, currency: refund.currency, sent: await refundedOf(ctx, refund.provider, subscriptionId) > refund.before } }
-  if (orderId === undefined) return row
-  const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', refund.provider).eq('orderId', orderId)).unique()
-  const since = (order?.refundedAmount ?? 0) - refund.before
-  // A provider that adds the tax itself may round by one.
-  return { ...row, refund: { due: refund.due, currency: refund.currency, sent: refund.due === 0 || (since > 0 && since + 1 >= (refund.due ?? 0)) } }
+  const { due, currency, before } = refund
+  const stand = (status: typeof vRefundStatus.type, amount = due) => ({ ...row, refund: { amount, currency, status } })
+  if (due === 0) return stand('none')
+  const orders = await ordersOf(ctx, withdrawal, refund.provider)
+  const returned = orders.reduce((total, order) => total + order.refundedAmount, 0) - before
+  // A provider that adds the tax itself may round by one. Where the administrator decides the amount, any refund settles it.
+  const covers = (amount: number) => amount > 0 && (due === null || amount + 1 >= due)
+  if (covers(returned)) return stand('sent')
+  const pending = await pendingOf(ctx, orders)
+  return covers(returned + pending) ? stand('pending') : stand('open', due === null ? null : due - returned - pending)
 }
+
+/** The day of a withdrawal's 14 its refund is looked at first: four are left to send it. */
+const REFUND_LOOK_DAYS = 10
+
+/** Keep a withdrawal, and look at its refund before it is due ({@link checkRefund}). */
+async function keepWithdrawal(ctx: MutationCtx, row: WithoutSystemFields<Doc<'billingWithdrawals'>>): Promise<void> {
+  const withdrawalId = await ctx.db.insert('billingWithdrawals', row)
+  await ctx.scheduler.runAt(row.at + REFUND_LOOK_DAYS * DAY_MS, internal.subscriptions.checkRefund, { withdrawalId })
+}
+
+/** Raise an alert while a withdrawal's refund has not arrived, each day until the one after it was due: nobody could turn an older one off. */
+export const checkRefund = internalMutation({
+  args: { withdrawalId: v.id('billingWithdrawals') },
+  returns: v.null(),
+  handler: async (ctx, { withdrawalId }): Promise<null> => {
+    // Gone: the provider refused to end the subscription.
+    const withdrawal = await ctx.db.get('billingWithdrawals', withdrawalId)
+    if (!withdrawal) return null
+    const status = (await withdrawalRow(ctx, withdrawal)).refund?.status
+    if (status === 'sent' || status === 'none') return null
+    const due = withdrawal.at + REFUND_DAYS * DAY_MS
+    await needsAttention(ctx, 'withdrawal_due', `The refund of a withdrawal has not arrived, and is due by ${new Date(due).toISOString().slice(0, 10)}: the admin console's Billing tab lists what is left to send.`)
+    const next = Date.now() + DAY_MS
+    if (next <= due + DAY_MS) await ctx.scheduler.runAt(next, internal.subscriptions.checkRefund, { withdrawalId })
+    return null
+  },
+})
+
+/** Raise the alert that a withdrawal's refund did not go out by itself, wholly or in part. */
+export const refundLeft = mutation({
+  args: { provider: vBillingProvider },
+  returns: v.null(),
+  handler: async (ctx, { provider }) => {
+    await needsAttention(ctx, 'withdrawal', `Someone withdrew from a purchase at ${provider}, and its refund, or a part of it, did not go out by itself. It is due within ${REFUND_DAYS} days: the admin console's Billing tab lists it.`)
+    return null
+  },
+})
 
 /** How many of each kind of record the admin console's Billing tab lists. */
 const CONSOLE_ROWS = 50

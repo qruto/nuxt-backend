@@ -88,6 +88,7 @@ function subscriptionData(state: ProviderSubscription): Json {
     recurring_pre_tax_amount: state.amount,
     currency: state.currency?.toUpperCase(),
     scheduled_change: state.pendingChange ? { ...(sub.yearly.scheduled_change as Json), product_id: state.pendingChange.productId, effective_at: iso(state.pendingChange.appliesAt) } : null,
+    ...(state.resumesAt === null ? {} : { resumes_at: iso(state.resumesAt), pause_at_next_billing_date: state.status !== 'paused' }),
     metadata: claimData(state),
   }
 }
@@ -177,8 +178,12 @@ const events: EventCase[] = [
   subscriptionCase('subscription.plan_changed', { ...sub.monthly, product_id: STUDIO_YEARLY }, { status: 'active', productId: STUDIO_YEARLY }),
   subscriptionCase('subscription.on_hold', { ...sub.trial, status: 'on_hold' }, { status: 'past_due', endedAt: null }),
   subscriptionCase('subscription.past_due', { ...sub.monthly, status: 'past_due' }, { status: 'past_due', endedAt: null }),
-  subscriptionCase('subscription.paused', { ...sub.monthly, status: 'paused', paused_at: '2026-12-09T10:00:00Z' }, { status: 'paused', resumesAt: null }),
-  subscriptionCase('subscription.unpaused', sub.monthly, { status: 'active' }),
+  subscriptionCase('subscription.paused', { ...sub.monthly, status: 'paused', paused_at: '2026-12-09T10:00:00Z' }, { status: 'paused', resumesAt: null, currentPeriodEnd: time('2026-12-09T10:00:00Z') }),
+  // Set to pause at its next billing date: it runs until then, with the date it resumes.
+  subscriptionCase('subscription.updated', { ...sub.monthly, pause_at_next_billing_date: true, resumes_at: '2027-03-01T00:00:00Z' }, { status: 'active', resumesAt: time('2027-03-01T00:00:00Z'), currentPeriodEnd: time(sub.monthly.next_billing_date) }),
+  subscriptionCase('subscription.paused', { ...sub.monthly, status: 'paused', paused_at: sub.monthly.next_billing_date, resumes_at: '2027-03-01T00:00:00Z' }, { status: 'paused', resumesAt: time('2027-03-01T00:00:00Z'), currentPeriodEnd: time(sub.monthly.next_billing_date) }),
+  // Resumed, or never to pause: a date left on it says nothing.
+  subscriptionCase('subscription.unpaused', { ...sub.monthly, pause_at_next_billing_date: false, resumes_at: '2027-03-01T00:00:00Z', paused_at: null }, { status: 'active', resumesAt: null }),
   subscriptionCase('subscription.cancelled', sub.cancelled, { status: 'ended', endedAt: time(sub.cancelled.cancelled_at), currentPeriodEnd: null, cancelAtPeriodEnd: false }),
   subscriptionCase('subscription.failed', { ...sub.monthly, status: 'failed' }, { status: 'ended', endedAt: time(sub.monthly.created_at) }),
   subscriptionCase('subscription.expired', { ...sub.monthly, status: 'expired', expires_at: '2027-01-01T10:46:56Z' }, { status: 'ended', endedAt: time('2027-01-01T10:46:56Z') }),
@@ -823,7 +828,7 @@ describe('dodo, on the wire', () => {
   })
 
   it('changes a plan at once with proration, or at the next billing date for the new plan\'s whole price, and reads the subscription after it', async () => {
-    const { adapter, sent, calls } = dodo(route => route === 'GET subscriptions/:id' ? state : { status: 'succeeded' })
+    const { adapter, sent, calls } = dodo(route => route === 'GET subscriptions/:id' ? { ...state, product_id: 'pdt_b' } : { payment_id: null })
     await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' })
     expect(calls()).toEqual(['POST /subscriptions/sub_1/change-plan', 'GET /subscriptions/sub_1'])
     expect(sentBody(sent[0]!)).toEqual({ product_id: 'pdt_b', quantity: 1, proration_billing_mode: 'prorated_immediately', effective_at: 'immediately', on_payment_failure: 'prevent_change', cancel_scheduled_change_plan: true })
@@ -837,6 +842,46 @@ describe('dodo, on the wire', () => {
     const refusing = dodo(() => refused(422, 'INVALID_REQUEST'))
     expect(await rejection(refusing.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' }))).toMatchObject({ statusCode: 422, code: 'INVALID_REQUEST' })
     expect(refusing.sent).toHaveLength(1)
+  })
+
+  it('waits for the payment of a plan change made at once: the new plan once it went through, a 402 once it is declined, the plan as it is while it is pending', async () => {
+    const change = { subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' as const }
+    const quick = { paging: { planChangeMs: 0 } }
+    const charge = (status: string, at = Date.now()): Json => ({ payment_id: `pay_${status}`, subscription_id: 'sub_1', charge_type: 'plan_change', status, error_code: status === 'failed' ? 'CARD_DECLINED' : null, created_at: iso(at) })
+    /** The plan moves at the read numbered `after`; the payments listed are what the change left. */
+    const world = (after: number, listed: Json[], taken: Json = { payment_id: null }) => {
+      let reads = 0
+      return dodo((route, request) => {
+        if (route === 'POST subscriptions/:id/change-plan') return taken
+        if (route === 'GET payments') return { items: listed }
+        if (route === 'GET payments/:id') return byId(listed, 'payment_id', request)
+        reads += 1
+        return reads > after ? { ...state, product_id: 'pdt_b' } : state
+      }, quick)
+    }
+    // Processing at first: the plan is read again until it is the new one.
+    const paid = world(2, [charge('processing')])
+    expect(await paid.adapter.changePlan(change)).toMatchObject({ productId: 'pdt_b' })
+    const asked = paid.sent.find(request => routeOf(request) === 'GET payments')!.url.searchParams
+    expect(asked.get('subscription_id')).toBe('sub_1')
+    expect(Date.now() - Date.parse(asked.get('created_at_gte')!)).toBeLessThan(10_000)
+    // Declined: the latest plan change's payment says so, whatever else the subscription was charged for.
+    const declined = world(99, [charge('succeeded', Date.now() - 5000), { ...charge('succeeded'), charge_type: 'renewal' }, charge('failed')])
+    expect(await rejection(declined.adapter.changePlan(change))).toMatchObject({ statusCode: 402, code: 'CARD_DECLINED', retryable: false })
+    // By the payment's own id, where the change names one.
+    const named = world(99, [charge('failed')], { payment_id: 'pay_failed' })
+    expect(await rejection(named.adapter.changePlan(change))).toMatchObject({ statusCode: 402 })
+    expect(named.calls()).toContain('GET /payments/pay_failed')
+    // Still not settled after every look: the subscription as it is, the delivery brings the rest.
+    const slow = world(99, [charge('requires_customer_action')])
+    expect(await slow.adapter.changePlan(change)).toMatchObject({ productId: state.product_id })
+    // A payment that can't be read says nothing against a change Dodo took.
+    const unread = dodo(route => route === 'GET payments' ? refused(500, 'INTERNAL') : route === 'GET subscriptions/:id' ? state : { payment_id: null }, quick)
+    expect(await unread.adapter.changePlan(change)).toMatchObject({ productId: state.product_id })
+    // At the next billing date nothing is charged yet: read once.
+    const later = world(99, [charge('failed')])
+    await later.adapter.changePlan({ ...change, proration: 'next_period' })
+    expect(later.calls()).toEqual(['POST /subscriptions/sub_1/change-plan', 'GET /subscriptions/sub_1'])
   })
 
   it('takes a scheduled plan change back, and one that is not there is already taken back', async () => {
@@ -864,9 +909,10 @@ describe('dodo, on the wire', () => {
     // A reason that is none of Dodo's eight is `other`, and kept as the comment.
     expect(await bodyOf(adapter.cancelSubscription('sub_1', { reason: 'moving abroad' }))).toEqual({ cancel_at_next_billing_date: true, cancellation_feedback: 'other', cancellation_comment: 'moving abroad' })
     expect(await bodyOf(adapter.uncancelSubscription('sub_1'))).toEqual({ cancel_at_next_billing_date: false })
-    // `paused` and `active` are sent alone: Dodo answers 422 to anything beside them.
-    expect(await bodyOf(adapter.pauseSubscription('sub_1'))).toEqual({ status: 'paused' })
+    // A pause waits for the period paid for, and its fields are sent alone: Dodo answers 422 to anything beside them.
+    expect(await bodyOf(adapter.pauseSubscription('sub_1', { until: Date.UTC(2027, 2, 1) }))).toEqual({ pause_at_next_billing_date: true, resumes_at: '2027-03-01T00:00:00.000Z' })
     expect(await bodyOf(adapter.resumeSubscription('sub_1'))).toEqual({ status: 'active' })
+    expect(await bodyOf(adapter.resumeSubscription('sub_1', { scheduled: true }))).toEqual({ pause_at_next_billing_date: false })
     // Each answer is the subscription as the `PATCH` left it: no read follows.
     expect(sent.every(request => request.method === 'PATCH')).toBe(true)
   })
@@ -1014,6 +1060,7 @@ describe('dodo events', () => {
     expect(await found.adapter.customers.emailOf!('cus_1')).toBe('ada@example.com')
     expect(found.sent[0]!.url.pathname).toBe('/customers/cus_1')
     expect(await dodo(() => refused(404)).adapter.customers.emailOf!('cus_1')).toBeNull()
+    expect([await found.adapter.customers.known('cus_1'), await dodo(() => refused(404)).adapter.customers.known('cus_1')]).toEqual([true, false])
     await expect(dodo(() => refused(500)).adapter.customers.emailOf!('cus_1')).rejects.toMatchObject({ statusCode: 500 })
     const open = dodo(() => ({ session_id: 'cks_1', checkout_url: 'https://checkout.example/cks_1' }))
     await open.adapter.createCheckout({ productId: 'pdt_a', kind: 'one_time', entity: { id: 'entity_1', kind: 'user', email: '' }, successUrl: 'https://app.example/thanks', idempotencyKey: 'row_1' })

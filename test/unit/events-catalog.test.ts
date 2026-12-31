@@ -49,6 +49,7 @@ const WRITE_POINTS = [
   'src/convex/billing/gifts.ts',
   'src/convex/billing/passes.ts',
   'src/convex/billing/lifecycle.ts',
+  'src/convex/billing/withdrawal.ts',
   'src/convex/ai/balance.ts',
   'src/convex/ai/jobs/api.ts',
   'src/convex/email/index.ts',

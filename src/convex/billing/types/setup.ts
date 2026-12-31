@@ -188,13 +188,14 @@ export interface BillingComponents {
       markOnce: FunctionReference<'mutation', 'internal', { key: string, every?: number }, boolean>
       recordWithdrawal: FunctionReference<'mutation', 'internal', { entityId: string, subscriptionId: string, userId: string, productId: string, at: number }, boolean>
       dropWithdrawal: FunctionReference<'mutation', 'internal', { subscriptionId: string }, null>
-      settleWithdrawal: FunctionReference<'mutation', 'internal', { provider: BillingProviderName, subscriptionId: string, since: number }, { paid: number, due: number | null, currency: string, credits: { total: number, used: number }, asked: boolean } | null>
+      settleWithdrawal: FunctionReference<'mutation', 'internal', { provider: BillingProviderName, subscriptionId: string, since: number, period: { start: number, end: number | null }, currency: string, trial: boolean }, { due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
+      refundLeft: FunctionReference<'mutation', 'internal', { provider: BillingProviderName }, null>
       withdrawablePacks: FunctionReference<'query', 'internal', { entityId: string, provider: BillingProviderName, orderId?: string }, Array<{ orderId: string, productId: string | null, paidAt: number, currency: string, metadata: Record<string, string>, credits: { total: number, unused: number }, dueAtOnce: number | null, due: number | null }>>
-      withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, due: number | null, currency: string, whole: boolean } | null>
+      withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
       withdrawalOf: FunctionReference<'query', 'internal', { subscriptionId: string }, { at: number, userId: string } | null>
       lifecycleConsole: FunctionReference<'query', 'internal', { entityId?: string }, {
         saveOffers: Array<{ id: string, entityId: string, subscriptionId: string, reason: string, offer: SaveOfferTerms, madeAt: number, acceptedAt?: number }>
-        withdrawals: Array<{ entityId: string, subscriptionId?: string, orderId?: string, userId: string, productId: string, at: number, refund?: { due: number | null, currency: string, sent: boolean } }>
+        withdrawals: Array<{ entityId: string, subscriptionId?: string, orderId?: string, userId: string, productId: string, at: number, refund?: { amount: number | null, currency: string, status: 'open' | 'pending' | 'sent' | 'none' } }>
         consents: Array<{ entityId: string, subscriptionId?: string, productId: string, amount: number, currency: string, interval: string, intervalCount: number, termsVersion?: string, startConsent?: string, userId?: string, consentedAt: number }>
       }>
     }

@@ -1306,7 +1306,7 @@
         "offersHint": "The offers the cancel flow made, for the reason the person gave, and whether they took it.",
         "offersEmpty": "No save offers yet.",
         "withdrawalsTitle": "Withdrawals",
-        "withdrawalsHint": "Each purchase ended at once. A plan's refund is yours to send within 14 days. Someone who agreed at checkout to pay for what they use gets the unused credits' share back. Anyone else gets everything back. A credit pack's refund goes out by itself, unless its row says to send it.",
+        "withdrawalsHint": "Each purchase ended at once, and its refund goes out by itself. Where the table asks you to send one, do it within 14 days: the share they did not use if the person agreed at checkout to pay for what they use, otherwise everything.",
         "withdrawalsEmpty": "No withdrawals.",
         "consentsTitle": "Renewal consent proofs",
         "consentsHint": "What each renewing checkout showed and who agreed to it, kept at least three years.",
@@ -1328,8 +1328,8 @@
         },
         "refunds": {
           "manual": "Yours to send",
-          "proposed": "Yours to send: {amount}",
           "due": "Send {amount}",
+          "pending": "On its way",
           "sent": "Sent",
           "none": "Nothing due"
         },
@@ -2940,6 +2940,7 @@
       "invalid_input_no_cancel_scheduled": "This plan isn't set to cancel, so there is nothing to undo.",
       "invalid_input_trial_running": "This plan can't be changed during its trial. Change it once the trial ends.",
       "invalid_input_trial_ended": "Your trial no longer covers this switch, so your plan hasn't changed. Check what it costs now, then switch again.",
+      "invalid_input_discount_refused": "That discount can't be used: it ended, ran out or isn't for this purchase. You can still buy at the regular price.",
       "invalid_input_discount_active": "This plan can't be changed while a discount applies to it.",
       "invalid_input_former_provider": "Our previous payment provider still bills this plan. To cancel or change it, use the link in that provider's receipt email.",
       "invalid_input_withdrawal_closed": "No purchase is inside its withdrawal period any more, so there is nothing to withdraw from.",
@@ -2965,6 +2966,7 @@
       "not_ready_no_customer": "Nothing to show yet. This opens after your first purchase.",
       "not_ready_no_catalog": "Nothing to buy yet. This app has no plans or packs set up.",
       "not_ready_not_paid": "This isn't paid for yet. Nothing changes until it is.",
+      "not_ready_payment_declined": "Your card was declined, so your plan hasn't changed. Update your card, then try again.",
       "not_ready_not_synced": "Nothing to show yet. No credits have reached this account. Open billing to refresh, or get a credit pack.",
       "not_ready_no_budget": "AI is turned off in this demo for now.",
       "not_ready_sandbox": "This app is a demo, so this is turned off here.",
@@ -2980,6 +2982,7 @@
       "unavailable_checkout_paused": "Purchases are paused for now. Try again later.",
       "unavailable_not_launched": "Plans open soon. Nothing can be bought yet.",
       "unavailable_ai_paused": "AI features are paused for now. Try again later.",
+      "unavailable_refund_balance_low": "Your balance at the payment provider is too low for this refund, so nothing was refunded. Try again once new payments have settled there.",
       "unavailable_refund_refused": "The payment provider declined this refund, so this request refunded nothing.",
       "unavailable_provider_unsupported": "The payment provider can't do this, so nothing changed.",
       "unavailable_stalled": "This job stopped responding. Your credits were refunded.",
@@ -3171,23 +3174,25 @@
         }
       },
       "withdrawalReceipt": {
-        "subject": "We received your withdrawal from {plan}",
-        "intro": "We received your withdrawal from the {plan} contract on {at} (UTC).",
-        "next": "The plan has ended. Any refund due is sent to the original payment method within 14 days.",
-        "nextPack": "The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.",
-        "nextPackOpen": "The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days."
+        "subject": "We received your withdrawal from {item}",
+        "intro": "We received your withdrawal from the {item} contract on {at} (UTC).",
+        "plan": "The plan has ended. We refund {amount} to the original payment method within 14 days.",
+        "planOpen": "The plan has ended. Any refund due is sent to the original payment method within 14 days.",
+        "pack": "The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.",
+        "packOpen": "The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days."
       },
-      "withdrawalReceived": {
-        "subject": "Refund due: a withdrawal from {plan}",
-        "intro": "Someone withdrew from the {plan} plan on {at} (UTC). The plan and its credits have ended.",
-        "paid": "They paid {amount}.",
-        "unpaid": "No payment for it is on record. Check with your billing provider.",
-        "unknown": "What they paid and used could not be read. Look the payment up at your billing provider.",
-        "used": "At checkout they agreed to pay for what they use. They used {used} of {total} credits, so {amount} goes back.",
-        "agreed": "At checkout they agreed to pay for what they use. The plan has no credits to count, so work out the share from the days it ran.",
-        "whole": "They didn't agree at checkout to pay for what they use, so everything goes back: {amount}.",
-        "share": "Keep a share for what they used only if they agreed to that at checkout. Otherwise, refund everything.",
-        "next": "Send the refund at your billing provider by {until}. The subscription is {id}."
+      "withdrawalRefundDue": {
+        "subject": "Refund due: a withdrawal from {item}",
+        "intro": "Someone withdrew from {item} on {at} (UTC). It has ended, and a refund is left for you to send.",
+        "reasons": {
+          "partial": "Your billing provider refunds whole orders only, and only a part of this one goes back.",
+          "declined": "Your billing provider declined the refund.",
+          "unconfirmed": "Your billing provider did not confirm the refund. Check there first whether it went out, and send only what is missing.",
+          "no_consent": "They used some of it, but did not agree at checkout to pay for what they use, so everything they paid goes back.",
+          "unknown": "What goes back could not be worked out. Look the payment up at your billing provider, and keep a share for what they used only if they agreed to that at checkout."
+        },
+        "amount": "The amount is {amount}.",
+        "next": "Send it by {until}. The purchase at your billing provider is {id}."
       },
       "purchaseConfirmation": {
         "subject": "Your purchase: {item}",

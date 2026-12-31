@@ -439,13 +439,15 @@ Rebuild the billing records from the provider: each billing entity's subscriptio
 
 **Side effects:** writes the dev deployment; --prod --yes: writes production.
 
-**`--json`:** `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `failed` or `planned`.
+**`--json`:** `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `unknown`, `failed` or `planned`. `unknown` means the provider does not know its customer, and its records stay as they were.
 
-A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`) and the totals at the end (`billing.resync_done`).
+A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`), each one whose customer the provider does not know (`billing.resync_unknown`) and the totals at the end (`billing.resync_done`).
 
 **Exit codes:**
 
 - `0`: the entitlements are queued to be read again, or were read again for each entity `--entity` names.
+- `1`: the provider does not know the customer of an entity `--entity` names.
+- `2`: the provider knows none of the customers the records link, so `BILLING_ACCESS_TOKEN` names another account: nothing was read.
 - `4`: the deployment did not answer, or the provider kept refusing an entity `--entity` names.
 
 <!-- /generated:cli-billing-resync -->
