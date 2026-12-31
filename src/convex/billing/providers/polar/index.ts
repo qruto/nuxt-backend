@@ -6,6 +6,7 @@ import { BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { type PolarCatalog, polarCatalog } from './catalog.js'
 import { everyPolarPage, notFound, type Page, pageOf, type Raw, readAs } from './pages.js'
 import { polarDispute, polarEvent, polarOrder, polarOrderPaid, polarRefund, polarSubscription } from './read.js'
+import { olderVersion, versionedFetch } from './version.js'
 import { verifyPolarSignature } from './webhook.js'
 
 export { POLAR_READ_EVENTS } from './read.js'
@@ -15,10 +16,11 @@ export { POLAR_READ_EVENTS } from './read.js'
 //
 // - API: https://docs.polar.sh/api-reference, under `/v1` on
 //   `sandbox-api.polar.sh` and `api.polar.sh`. Lists are pages
-//   (`page`, `limit`, `pagination.max_page`). Polar dates its API: a webhook
-//   endpoint keeps the version it was made with and every delivery says
-//   which (`api_version`: `2026-04` and `2026-10` on the sandbox). The
-//   fields read here are in both.
+//   (`page`, `limit`, `pagination.max_page`). Polar dates its API: every
+//   request names one version (version.ts), a webhook endpoint keeps the one
+//   it was made with, and every delivery says which (`api_version`:
+//   `2026-04` and `2026-10` on the sandbox). The fields read here are in
+//   both, and in `2027-01`.
 // - Webhooks: Standard Webhooks, under either reading of the secret
 //   (webhook.ts). A delivery is `{ type, timestamp, data }`, `data` the
 //   object as the API returns it.
@@ -59,7 +61,8 @@ export interface PolarProvider extends Omit<BillingProvider, keyof PolarCatalog>
 
 /** The Polar adapter. */
 export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS, onRefusal }: BillingProviderOptions): PolarProvider {
-  const call = providerClient('polar', BASE_URLS[environment], { authorization: `Bearer ${apiKey}` }, fetchImpl, { timeoutMs, onRefusal })
+  const versioned = versionedFetch(fetchImpl)
+  const call = providerClient('polar', BASE_URLS[environment], { authorization: `Bearer ${apiKey}` }, versioned.fetch, { timeoutMs, onRefusal })
   const id = pathSegment
   const patchSubscription = async (operation: string, subscriptionId: string, body: Raw): Promise<ProviderSubscription> =>
     readAs(operation, polarSubscription(await call(operation, { method: 'PATCH', path: `subscriptions/${id(subscriptionId)}`, body })))
@@ -252,14 +255,23 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     webhooks: {
       find: async (url) => {
         const endpoint = await endpointAt(url)
-        // Polar reveals an endpoint's secret on every read.
-        return endpoint ? { id: readAs('webhook endpoint list', str(endpoint.id)), enabled: endpoint.enabled !== false, events: strs(endpoint.events), secret: str(endpoint.secret) } : null
+        if (!endpoint) return null
+        const wanted = versioned.version()
+        return {
+          id: readAs('webhook endpoint list', str(endpoint.id)),
+          enabled: endpoint.enabled !== false,
+          events: strs(endpoint.events),
+          // Polar shows a secret only as it makes one: a read answers an empty one, and none from 2027-01 on.
+          secret: str(endpoint.secret),
+          ...(wanted && olderVersion(endpoint.api_version, wanted) ? { outdated: { from: endpoint.api_version, to: wanted } } : {}),
+        }
       },
       ensure: async (url, events) => {
         const existing = await endpointAt(url)
         const endpoint = existing
-          ? await patchEndpoint(String(existing.id), { events, enabled: true })
-          : await call<Raw>('webhook endpoint creation', { method: 'POST', path: 'webhooks/endpoints', body: { url, format: 'raw', events } })
+          // One in a later version than the adapter's was put there by hand, and stays.
+          ? await patchEndpoint(String(existing.id), { events, enabled: true, api_version: olderVersion(existing.api_version, versioned.version()) ? versioned.version() : undefined })
+          : await call<Raw>('webhook endpoint creation', { method: 'POST', path: 'webhooks/endpoints', body: { url, format: 'raw', events, api_version: versioned.version() } })
         return { id: readAs('webhook endpoint write', str(endpoint?.id)), secret: str(endpoint?.secret) }
       },
       update: async (endpointId, change) => {

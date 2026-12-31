@@ -1,9 +1,9 @@
 import { vOnCompleteArgs } from '@convex-dev/workpool'
 import { type Infer, v } from 'convex/values'
-import { Resend } from 'resend'
 import { undeliverableReason } from '../../core/delivery.js'
 import { DAY_MS, quietHoursEnd, vResolvedCaps } from '../../email/preferences/rules.js'
 import { ANNUAL_SWITCH_AFTER_PAYMENTS, type FlowSettings, TRIAL_ENDING_MIN_DAYS, vFlowSettings } from '../../email/lifecycle/flows.js'
+import { emailProvider } from '../../email/provider.js'
 import { logBackend } from '../../core/log.js'
 import { normalizeEmail } from '../../core/tokens.js'
 import { internal } from './_generated/api.js'
@@ -259,7 +259,7 @@ const FLOW_UNSENT = 'its lifecycle email goes at most once'
 
 /** Send one event to the email provider: `limited` when it took nothing and asks for it later, `unsent` for any other failure, with its error. */
 async function sendProviderEvent(key: string | undefined, args: { event: string, email: string, payload?: Record<string, unknown> }): Promise<{ outcome: 'sent' } | { outcome: 'limited' | 'unsent', error: unknown }> {
-  const { error } = await new Resend(key).events.send({ event: args.event, email: args.email, ...(args.payload ? { payload: args.payload } : {}) })
+  const { error } = await (await emailProvider(key)).events.send({ event: args.event, email: args.email, ...(args.payload ? { payload: args.payload } : {}) })
   if (!error) return { outcome: 'sent' }
   return { outcome: rateLimited(error) ? 'limited' : 'unsent', error }
 }

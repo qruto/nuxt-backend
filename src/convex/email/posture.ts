@@ -1,4 +1,5 @@
-import { Resend } from 'resend'
+import type { Resend } from 'resend'
+import { emailProvider } from './provider.js'
 
 // What a deployment can tell of its own email, for `doctor --prod`: the
 // domain its sender is on and, read with its own key through the email
@@ -216,7 +217,7 @@ export async function emailPosture(config: { from?: string, apiKey?: string }, c
   const domain = from ? senderDomain(from) : null
   const sender: EmailPosture['sender'] = !from ? 'unset' : domain ? { domain } : 'malformed'
   if (!config.apiKey) return { sender, provider: null }
-  const reads = client ?? new Resend(config.apiKey)
+  const reads = client ?? await emailProvider(config.apiKey)
   const { readout, found } = await readDomain(domain, reads)
   if (readout.access !== 'full') return { sender, provider: readout }
   const { week, answer } = await readWeek(reads)
