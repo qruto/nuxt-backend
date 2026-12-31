@@ -43,11 +43,11 @@ export function readPublicKeys(rootDir: string): string[] | undefined {
 
 /** Encrypt the file at `from` for each of these keys, into a new file at `to`. */
 export async function encryptFile(from: string, to: string, publicKeys: readonly string[]): Promise<void> {
-  const encrypter = new (await age()).Encrypter()
+  const sealer = new (await age()).Encrypter()
   let content: Bytes
   try {
-    for (const key of publicKeys) encrypter.addRecipient(key)
-    content = await encrypter.encrypt(read(from))
+    for (const key of publicKeys) sealer.addRecipient(key)
+    content = await sealer.encrypt(read(from))
   }
   catch (error) {
     throw refusal(`a key in ${PUBLIC_KEYS_FILE} can't be used: ${error instanceof Error ? error.message : error}.`, { code: 'backup-key' })

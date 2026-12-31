@@ -1,8 +1,9 @@
 // A copy and back on a real Convex backend, with made-up data: what the
 // stand-in of test/unit/cli-backup.test.ts can't answer. That a snapshot holds
 // the tables and the files of the components; that an import replaces them, and
-// leaves the files alone for a copy without them; and that people can still
-// sign in after it, on this deployment and on another one.
+// leaves the files alone for a copy without them; that the job queues run
+// after it; and that people can still sign in, on this deployment and on
+// another one.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
@@ -11,12 +12,15 @@ import { text } from 'node:stream/consumers'
 
 const LEAVING = 'delivered+leaving@resend.dev'
 const MEMBER = 'delivered+member@resend.dev'
+/** The queue every app has: the rate limiter's. */
+const QUEUE = 'rateLimiter/batchWorker'
+const HOUR = 3_600_000
 
 /**
  * `app` is the running copy of templates/panels, with its sample data in it
  * and `owner` signed in. The functions are check-panels.mjs's own.
  */
-export async function backupTrip({ app, env, owner, strip, expect, auth, signIn, call, local }) {
+export async function backupTrip({ app, env, owner, strip, expect, until, auth, signIn, call, local }) {
   // Not a synchronous one: the app's own output has to be read meanwhile, or it stops at a full pipe.
   const npx = async (...args) => {
     const child = spawn('npx', args, { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -35,8 +39,9 @@ export async function backupTrip({ app, env, owner, strip, expect, auth, signIn,
     }
   }
   const convex = async (...args) => {
-    const { status, stderr } = await npx('convex', ...args)
+    const { status, stdout, stderr } = await npx('convex', ...args)
     if (status !== 0) throw new Error(`convex ${args[0]} failed:\n${stderr.trim()}`)
+    return stdout
   }
   const token = async () => (await auth('/convex/token')).token
   /** The strip, and whether its first picture loads. */
@@ -47,10 +52,24 @@ export async function backupTrip({ app, env, owner, strip, expect, auth, signIn,
     return { id: found?._id, picture: Boolean(url) && (await local(url)).ok }
   }
 
+  /** The row that says whether the queue runs. */
+  const queue = async () => JSON.parse((await convex('data', '--component', QUEUE, 'workers', '--format', 'jsonl')).trim().split('\n')[0])
+  /** How many turns it has taken: a number JSON can't hold, printed as `347n`. */
+  const turns = async () => Number((await convex('data', '--component', QUEUE, 'workerState', '--format', 'jsonl')).match(/"generation": ?(\d+)n/)[1])
+
   const { data: setup } = await backup('init')
   expect('`backup init` writes a workflow and a key pair', setup.key === 'created' && setup.files.includes('.github/workflows/backup.yml') && setup.files.includes('backup.pub'), setup)
   const before = await drawn()
   expect('the strip\'s picture loads', before.picture, before)
+
+  // A queue that says it runs, while its run is only due in an hour: what a copy made during a job holds.
+  const { name, workQuery, workerMutation } = await until('the queue to rest', async () => {
+    const row = await queue()
+    return row.status.kind === 'idle' && row
+  })
+  await convex('run', '--component', QUEUE, 'lib:ping', JSON.stringify({ name, workQuery, workerMutation, config: { debounceMs: HOUR } }))
+  const busy = await queue()
+  expect('a queue is running when the copy is made', busy.status.kind === 'running', busy)
 
   const whole = await backup('create', '--files', '--out', 'whole.zip.age')
   const rows = await backup('create', '--out', 'rows.zip.age')
@@ -71,6 +90,10 @@ export async function backupTrip({ app, env, owner, strip, expect, auth, signIn,
   const restored = await backup('restore', 'whole.zip.age')
   expect('`backup restore` puts the copy back, and names the account that had been deleted', restored.ok && restored.data.returned?.length === 1, restored)
   expect('what was there before is in an encrypted copy of its own', existsSync(join(app, restored.data.safetyCopy ?? '-')), restored)
+  // It stays running for the hour the copy says, so what shows is that it takes turns.
+  const taken = await turns()
+  await until('the queue to run again after the restore', async () => await turns() > taken)
+  expect('the queue the copy says is running does run', true)
   const back = await drawn()
   expect('the owner is still signed in, and the strip is back with its picture', back.id === before.id && back.picture, back)
   await signIn(owner)
@@ -78,6 +101,8 @@ export async function backupTrip({ app, env, owner, strip, expect, auth, signIn,
   expect('a new sign-in reads it too', again.id === before.id && again.picture, again)
 
   expect('a copy without files restores', (await backup('restore', 'rows.zip.age', '--no-safety-copy')).ok)
+  // Who signed in since the copy was made is signed out by it.
+  await signIn(owner)
   const kept = await drawn()
   expect('and leaves the deployment\'s files alone', kept.id === before.id && kept.picture, kept)
 

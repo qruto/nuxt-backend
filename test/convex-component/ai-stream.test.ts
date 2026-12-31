@@ -23,7 +23,7 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers())
 
-const start = (options: { expireAfter?: number } = {}) => t.mutation(api.ai.createRequest, { ...request, ...options })
+const start = (options: { expireAfter?: number, keepFor?: number } = {}) => t.mutation(api.ai.createRequest, { ...request, ...options })
 const open = (streamId: string) => t.mutation(api.ai.claimRequest, { streamId })
 const append = (streamId: string, order: number, text: string) => t.mutation(api.ai.appendText, { streamId, order, text })
 const read = (streamId: string) => t.query(api.ai.readStream, { streamId })
@@ -37,6 +37,14 @@ const pass = async (ms: number) => {
 }
 
 describe('a stream\'s text', () => {
+  test('goes when the app says, counted from its start, and after 30 days when it says nothing', async () => {
+    const now = Date.now()
+    await start({ keepFor: 7 * 24 * 60 * MINUTE })
+    await start()
+    const deleteAt = await t.run(async ctx => (await ctx.db.query('aiRequests').collect()).map(row => row.deleteAt! - now))
+    expect(deleteAt.map(ms => ms / (24 * 60 * MINUTE))).toEqual([7, 30])
+  })
+
   test('is saved a piece at a time, and read back in the order it was written', async () => {
     const streamId = await start()
     expect(await read(streamId)).toEqual({ text: '', status: 'pending' })

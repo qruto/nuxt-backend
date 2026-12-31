@@ -578,6 +578,14 @@ export interface Pricing {
    */
   promotion?: PricedPromotion
   /**
+   * What the catalog's quotas count, in catalog order: how a pricing page
+   * names the limits in {@link Plan.quotas}. Absent when the catalog
+   * declares none.
+   *
+   * @experimental
+   */
+  quotas?: Array<{ key: string, description: string }>
+  /**
    * Whether billing sells on this deployment yet: `false` on a production
    * deployment with no provider token or no production catalog, where a
    * pricing page reads "Plans open soon" and every checkout is refused

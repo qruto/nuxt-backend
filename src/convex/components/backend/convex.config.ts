@@ -50,7 +50,9 @@ import workpool from '@convex-dev/workpool/convex.config'
  * `EMAIL_API_KEY` is set. `MONITORING_DSN` is where the component's cron checks
  * in (see `monitoring.ts`), from a deployment whose `BACKEND_ENVIRONMENT`
  * says it is neither a dev nor a preview one; unset, it checks in nowhere.
- * `BACKEND_ENVIRONMENT` also decides the email test mode.
+ * `BACKEND_ENVIRONMENT` also decides the email test mode. `STORAGE_*` names
+ * the bucket large files go to (see `bucket.ts`); without it they stay in
+ * the component's storage.
  */
 const component = defineComponent('backend', {
   env: {
@@ -59,6 +61,10 @@ const component = defineComponent('backend', {
     EMAIL_FROM: v.optional(v.string()),
     EMAIL_WEBHOOK_SECRET: v.optional(v.string()),
     MONITORING_DSN: v.optional(v.string()),
+    STORAGE_ACCESS_KEY_ID: v.optional(v.string()),
+    STORAGE_BUCKET: v.optional(v.string()),
+    STORAGE_ENDPOINT: v.optional(v.string()),
+    STORAGE_SECRET_ACCESS_KEY: v.optional(v.string()),
   },
 })
 

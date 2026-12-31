@@ -1,3 +1,19 @@
+# This app
+
+- The public pages are the home page (`app/pages/index.vue`), the prices, the blog and the legal
+  pages. They share `app/layouts/site.vue`, which `routeRules` in `nuxt.config.ts` gives them with
+  `appLayout`. Pages for signed-in people are in `app/layouts/default.vue`. A new public page needs
+  a rule there too.
+- Never write a price into a page. `<PricingTable>` and `usePricing()` read the catalog,
+  `backend/billing.catalog.ts`. `useSells()` says whether the app sells anything yet.
+- A blog post is a file in `content/blog` with a `title`, a `description` and a `date`
+  (`content.config.ts` holds the schema). The blog is prerendered by `nuxt build`, so read it with
+  `queryCollection` in `app/pages/blog` alone: a query on a page rendered on request needs a
+  database that some hosts don't have.
+- The headline, the line under it and the description on the home page, and both posts, are
+  placeholders until the app's owner says what it does. Don't invent customers, quotes or numbers.
+- Colours come from the `--bk-*` tokens. Set `--bk-accent` rather than a colour of your own.
+
 <!-- nuxt-backend-start -->
 ## nuxt-backend
 

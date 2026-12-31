@@ -280,6 +280,29 @@ describe('component tokens', () => {
     expect(controls).toBeGreaterThan(20)
   })
 
+  it('grounds everything that floats over the page in --bk-background-overlay, with the ink that reads on it', () => {
+    // The browser's own pair until an app sets the ground, which the ink then follows.
+    expect(defaults['--bk-background-overlay']).toBe('Canvas')
+    expect(defaults['--bk-ink-overlay']).toBe('CanvasText')
+    expect(tokens).toMatch(/@supports \(color: contrast-color\(red\)\) \{\s*:root \{\s*--bk-ink-overlay: contrast-color\(var\(--bk-background-overlay\)\);/)
+    let floating = 0
+    for (const [name, css] of stylesheets) {
+      if (name === 'core/components/tokens.css') continue
+      for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const rule = `${name} ${selector!.trim()}`
+        // A ground named here is one an app can't match to its own page.
+        expect(body, rule).not.toMatch(/background(?:-color)?:[^;]*\bCanvas\b/)
+        // The text around a menu is a header's, in any colour: it takes no part here.
+        if (/background:[^;]*var\(--bk-background-overlay\)/.test(body!)) expect(body, rule).not.toMatch(/(?:^|[;\s])color: (?!var\(--bk-ink-overlay\);)/)
+        if (!/box-shadow:[^;]*var\(--bk-shadow-overlay\)/.test(body!)) continue
+        floating++
+        expect(body, rule).toContain('background: var(--bk-background-overlay);')
+        expect(body, rule).toContain('color: var(--bk-ink-overlay);')
+      }
+    }
+    expect(floating).toBeGreaterThanOrEqual(8)
+  })
+
   it('never fills with the ink where it sets a text color: the ink is the text\'s color, and would hide it', () => {
     for (const [name, css] of stylesheets) {
       for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

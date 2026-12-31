@@ -45,6 +45,10 @@ type Env = {
   readonly EMAIL_FROM: string | undefined;
   readonly EMAIL_WEBHOOK_SECRET: string | undefined;
   readonly MONITORING_DSN: string | undefined;
+  readonly STORAGE_ACCESS_KEY_ID: string | undefined;
+  readonly STORAGE_BUCKET: string | undefined;
+  readonly STORAGE_ENDPOINT: string | undefined;
+  readonly STORAGE_SECRET_ACCESS_KEY: string | undefined;
 };
 
 /**

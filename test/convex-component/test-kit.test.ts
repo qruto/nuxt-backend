@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import workflow from '@convex-dev/workflow/test'
-import { asUser, backendTest, drain, fileExists, fixtures, seedBilling, seedCredits, seedWorkspace, stubBilling, stubStorage, upload } from 'nuxt-backend/test'
+import { asUser, backendTest, drain, fileExists, fixtures, seedBilling, seedCredits, seedWorkspace, stubBilling, stubStorage } from 'nuxt-backend/test'
 import { setupAi } from '#hub/ai'
 import { setupStorage } from '#hub/storage'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
@@ -138,7 +138,7 @@ describe('upload, drain and stubStorage', () => {
     try {
       const t = testApp()
       const ada = await asUser(t)
-      const fileId = await t.upload()
+      const fileId = await ada.upload()
       await ada.mutation(claimRef, { fileId })
       // Checked in the background: no URL until the scheduled check ran.
       expect(await t.query(fileUrlRef, { fileId })).toBeNull()
@@ -151,21 +151,24 @@ describe('upload, drain and stubStorage', () => {
     }
   })
 
-  test('upload takes bytes, a Blob or text, as the standalone helper too', async () => {
+  test('upload takes bytes, a Blob or text, and is the person\'s who sent it', async () => {
     const t = testApp()
+    const ada = await asUser(t)
     const ids = [
-      await upload(t, fixtures.png),
-      await t.upload(new Blob([fixtures.png], { type: 'image/png' })),
-      await t.upload('not a photo', { type: 'text/plain' }),
+      await ada.upload(fixtures.png),
+      await ada.upload(new Blob([fixtures.png], { type: 'image/png' })),
+      await ada.upload('not a photo', { type: 'text/plain' }),
     ]
     expect(new Set(ids).size).toBe(3)
+    const other = await asUser(t)
+    await expect(other.mutation(claimRef, { fileId: ids[0]! })).rejects.toMatchObject({ data: { code: 'invalid_input', reason: 'upload_gone' } })
   })
 
   test('upload sends a Node Buffer\'s own bytes, not the pool it is a window on', async () => {
     const t = testApp()
     const buffer = Buffer.from(btoa(String.fromCharCode(...fixtures.png)), 'base64')
     expect(buffer.buffer.byteLength).toBeGreaterThan(buffer.byteLength)
-    const fileId = await t.upload(buffer)
+    const fileId = await (await asUser(t)).upload(buffer)
     const stored = await t.action(components.backend.storage.bytes as unknown as FunctionReference<'action', 'internal'>, { storageId: fileId }) as ArrayBuffer
     expect(new Uint8Array(stored)).toEqual(fixtures.png)
   })
@@ -186,9 +189,9 @@ describe('upload, drain and stubStorage', () => {
     const restore = stubStorage()
     try {
       const urlOf = async (bytes: string) => fixtures.storageUrl + encodeURIComponent(btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bytes))))))
-      await testApp().upload('first instance')
+      await (await asUser(testApp())).upload('first instance')
       expect((await fetch(await urlOf('first instance'))).status).toBe(200)
-      await testApp().upload('second instance')
+      await (await asUser(testApp())).upload('second instance')
       expect((await fetch(await urlOf('first instance'))).status).toBe(404)
       expect(await (await fetch(await urlOf('second instance'))).text()).toBe('second instance')
     }
@@ -205,7 +208,7 @@ describe('upload, drain and stubStorage', () => {
     vi.useFakeTimers()
     const t = testApp()
     const ada = await asUser(t)
-    const fileId = await t.upload()
+    const fileId = await ada.upload()
     await ada.mutation(claimRef, { fileId })
     let checks = 0
     // Holds at the first look: the background check has not run yet.
@@ -218,7 +221,7 @@ describe('upload, drain and stubStorage', () => {
 
   test('fileExists reads whether a file is still in the component\'s storage', async () => {
     const t = testApp()
-    const fileId = await t.upload()
+    const fileId = await (await asUser(t)).upload()
     expect(await t.fileExists(fileId)).toBe(true)
     expect(await fileExists(t, fileId)).toBe(true)
     await t.mutation(components.backend.storage.discard as unknown as FunctionReference<'mutation'>, { storageId: fileId })
@@ -298,9 +301,10 @@ describe('the safety classifier under test', () => {
     expect(await t.action(classifyRef, { text: 'A fox who wants to fly' })).toEqual([])
     expect(await t.action(classifyRef, { text: `My address: ${fixtures.unsafe('S7')}` })).toEqual(['S7'])
     expect(await t.action(classifyRef, { text: '[[unsafe]]' })).toEqual(['S1'])
-    const marked = await t.upload(new Uint8Array([...fixtures.png, ...new TextEncoder().encode(fixtures.unsafe('S12'))]))
+    const ada = await asUser(t)
+    const marked = await ada.upload(new Uint8Array([...fixtures.png, ...new TextEncoder().encode(fixtures.unsafe('S12'))]))
     expect(await t.action(classifyRef, { images: [marked] })).toEqual(['S12'])
-    expect(await t.action(classifyRef, { images: [await t.upload()] })).toEqual([])
+    expect(await t.action(classifyRef, { images: [await ada.upload()] })).toEqual([])
   })
 })
 

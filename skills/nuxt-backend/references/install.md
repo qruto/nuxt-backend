@@ -74,6 +74,12 @@ functions folder), `convex.json` when that folder is not `convex/`, `.env.exampl
 `app/app.vue` so the module's pages render, and writes `app/pages/index.vue` when no page answers
 `/` and the app extends no layer. It never replaces a file that exists.
 
+When the user has said what the app sells, name it: `npx nuxt-backend init --catalog subscription`,
+`--catalog ai-credits` or `--catalog team` also writes first plans to `billing.catalog.ts` and turns
+billing on in `backend.ts`. Leave the flag out when they haven't:
+`npx nuxt-backend add billing --catalog <name>` does the same later. Tell them that the names, prices
+and limits in it are examples, for them to decide.
+
 Check what `init` printed:
 
 - `nuxt.config.ts` lists `'nuxt-backend'` in `modules`.

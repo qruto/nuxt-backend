@@ -116,6 +116,8 @@ const COMPOSABLE_NAMES = [
   'useHumanCheck',
   'useRateLimit',
   'useShareLink',
+  'useUpload',
+  'useUploadQueue',
   'preparePhoto',
   'isPhotoFile',
   'PhotoPrepError',

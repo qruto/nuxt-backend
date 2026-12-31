@@ -1141,6 +1141,28 @@ describe('useCredits', () => {
     expect(result.meterId.value).toBe('m1')
   })
 
+  it('says whether the app has the meter, once the answer is there', async () => {
+    seed(store => store.setQuery(creditsRef, {}, { meters: [{ ...credits.meters[0]!, name: 'credits' }] }))
+    const meter = ref<string>()
+    const { result } = await mountWithConvex(client, () => useCredits({ meter: () => meter.value, api: billingApi }))
+    expect(result.hasMeter.value).toBe(true)
+    meter.value = 'tokens'
+    await nextTick()
+    expect(result.hasMeter.value).toBe(false)
+  })
+
+  it('says an app without credits has none, and nothing where it can\'t be told', async () => {
+    seed(store => store.setQuery(creditsRef, {}, { meters: [] }))
+    const { result } = await mountWithConvex(client, () => useCredits({ api: billingApi }))
+    expect([result.hasMeter.value, result.balance.value]).toEqual([false, 0])
+    // Signed out, and with no billing entity yet.
+    const { result: visitor } = await mountWithConvex(client, () => useCredits({ api: billingApi }), { provide: () => provide(ConvexAuthStateKey, authState(ref(false))) })
+    expect(visitor.hasMeter.value).toBeUndefined()
+    seed(store => store.setQuery(creditsRef, {}, null))
+    const { result: early } = await mountWithConvex(client, () => useCredits({ api: billingApi }))
+    expect(early.hasMeter.value).toBeUndefined()
+  })
+
   it('follows a meter given as a getter', async () => {
     seed(store => store.setQuery(creditsRef, {}, {
       meters: [

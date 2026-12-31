@@ -1,5 +1,5 @@
 import { type FileHandle, open } from 'node:fs/promises'
-import type { Readable } from 'node:stream'
+import { Readable } from 'node:stream'
 import { crc32, createInflateRaw } from 'node:zlib'
 
 // What `convex export` writes, read without unpacking it: a ZIP with a
@@ -43,11 +43,18 @@ const LOCAL = 0x04034B50
 const IN_ZIP64 = 0xFFFFFFFF
 /** The end record, with the longest comment it may carry. */
 const LONGEST_END = 22 + 0xFFFF
+/** How much of a file is read at once. */
+const PART = 256 * 1024
 
 async function readAt(file: FileHandle, position: number, length: number): Promise<Buffer> {
   const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, position)
   if (bytesRead < length) throw new UnreadableSnapshot('it ends too soon')
   return buffer
+}
+
+/** The bytes from `position` on, a part at a time. A stream of the file's own would leave a listener on it for each table. */
+async function* bytesAt(file: FileHandle, position: number, length: number): AsyncGenerator<Buffer> {
+  for (let at = 0; at < length; at += PART) yield await readAt(file, position + at, Math.min(PART, length - at))
 }
 
 /** Where the directory starts, and its length in bytes. */
@@ -100,12 +107,11 @@ async function* contentOf(file: FileHandle, entry: ZipEntry): AsyncGenerator<Buf
   const header = await readAt(file, entry.offset, 30)
   if (header.readUInt32LE(0) !== LOCAL || (entry.method !== 0 && entry.method !== 8)) throw new UnreadableSnapshot(`${entry.name} is damaged`)
   if (entry.compressed === 0) return
-  const start = entry.offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28)
-  const raw = file.createReadStream({ start, end: start + entry.compressed - 1, autoClose: false })
+  const raw = bytesAt(file, entry.offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28), entry.compressed)
   let crc = 0
   try {
-    const content: Readable = entry.method === 0 ? raw : raw.compose(createInflateRaw())
-    for await (const chunk of content as AsyncIterable<Buffer>) {
+    const content: AsyncIterable<Buffer> = entry.method === 0 ? raw : Readable.from(raw).compose(createInflateRaw())
+    for await (const chunk of content) {
       crc = crc32(chunk, crc)
       yield chunk
     }
@@ -130,8 +136,8 @@ export interface Snapshot {
   files: number
   /** Whether it was made with files, even if there were none. */
   withFiles: boolean
-  /** One field of a table's documents: `_id` of `backend/user`. None when the snapshot lacks the table. */
-  values: (table: string, field: string) => Promise<Set<string>>
+  /** A table's documents, one at a time. None when the snapshot lacks the table. */
+  documents: (table: string) => AsyncIterable<Record<string, unknown>>
 }
 
 /** Open the ZIP at `path` for as long as `work` runs. Throws {@link UnreadableSnapshot} when it cannot be read. */
@@ -152,9 +158,9 @@ export async function withSnapshot<T>(path: string, work: (snapshot: Snapshot) =
       },
       files: stored.filter(entry => !/\/$|\/documents\.jsonl$/.test(entry.name)).length,
       withFiles: stored.length > 0,
-      values: async (table, field) => {
+      documents: async function* (table) {
         const entry = documents.get(table)
-        return entry ? valuesIn(contentOf(file, entry), field) : new Set()
+        if (entry) yield* documentsIn(contentOf(file, entry))
       },
     })
   }
@@ -170,20 +176,14 @@ async function countLines(content: AsyncIterable<Buffer>): Promise<number> {
   return lines
 }
 
-/** One field of each document, where it is text. */
-async function valuesIn(content: AsyncIterable<Buffer>, field: string): Promise<Set<string>> {
-  const values = new Set<string>()
-  const take = (line: string) => {
-    const value = line.trim() ? (JSON.parse(line) as Record<string, unknown>)[field] : undefined
-    if (typeof value === 'string') values.add(value)
-  }
+/** Each document, from its line. */
+async function* documentsIn(content: AsyncIterable<Buffer>): AsyncGenerator<Record<string, unknown>> {
   const decoder = new TextDecoder()
   let rest = ''
   for await (const chunk of content) {
     const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n')
     rest = lines.pop()!
-    lines.forEach(take)
+    for (const line of lines) if (line.trim()) yield JSON.parse(line) as Record<string, unknown>
   }
-  take(rest)
-  return values
+  if (rest.trim()) yield JSON.parse(rest) as Record<string, unknown>
 }

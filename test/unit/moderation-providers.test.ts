@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getBackendError } from '#hub/errors'
-import { arachnidShield, azureContentSafety, azureReading, imageSize, type ModerationProvider, openaiModeration, openAiReading } from '../../src/convex/ai/moderation-providers'
+import { askKnownAbuse, azureContentSafety, azureReading, imageSize, type KnownAbuseProvider, type ModerationProvider, openaiModeration, openAiReading } from '../../src/convex/ai/moderation-providers'
 import { classifierReading, combineReadings, DEFAULT_THRESHOLDS, flaggedCategories, inGrayBand, requireThresholds, thresholdsFor } from '../../src/convex/ai/moderation-taxonomy'
 import { installTestDoubles } from '../../src/convex/ai/doubles'
 import { TEST_IMAGE_PNG } from '../../src/convex/ai/test-models'
@@ -179,7 +179,8 @@ describe('an image\'s size, from its header', () => {
 })
 
 const IMAGE = { bytes: new Uint8Array([0x89, 0x50, 0x4E, 0x47]), mediaType: 'image/png' }
-const KEY = { KNOWN_ABUSE_KEY: 'org:secret' }
+/** A list of the app's own, whose answer each test gives. */
+const listAnswering = (match: KnownAbuseProvider['match']): KnownAbuseProvider => ({ kind: 'known-abuse', id: 'photodna', env: ['PHOTODNA_KEY'], match })
 
 /** What a check threw, as the backend's refusal reads it. */
 async function refusalOf(check: Promise<unknown>) {
@@ -187,22 +188,18 @@ async function refusalOf(check: Promise<unknown>) {
   return getBackendError(error)
 }
 
-describe('Project Arachnid Shield', () => {
-  afterEach(() => {
-    installTestDoubles({ moderation: undefined })
+describe('a known-abuse list of the app\'s own', () => {
+  it('gets the image and the deployment\'s env, and its answer stands', async () => {
+    const match = vi.fn<KnownAbuseProvider['match']>(async () => ({ matched: true, code: 'A1' }))
+    expect(await askKnownAbuse(listAnswering(match), IMAGE, { PHOTODNA_KEY: 'key' })).toEqual({ matched: true, code: 'A1' })
+    expect(match).toHaveBeenCalledWith(IMAGE, { PHOTODNA_KEY: 'key' })
+    expect(await askKnownAbuse(listAnswering(async () => ({ matched: false })), IMAGE, {})).toEqual({ matched: false })
   })
 
-  it('clears an image on an explicit no-match only, and matches csam and harmful-abusive-material', async () => {
-    for (const [classification, result] of [['no-known-match', { matched: false }], ['csam', { matched: true, code: 'csam' }], ['harmful-abusive-material', { matched: true, code: 'harmful-abusive-material' }]] as const) {
-      installTestDoubles({ moderation: () => ({ classification }) })
-      expect(await arachnidShield().match(IMAGE, KEY)).toEqual(result)
-    }
-  })
-
-  it('refuses the content as unchecked on a missing or unknown classification, never as clear', async () => {
-    for (const answer of [{}, { classification: 'maybe' }, { data: { classification: 'no-known-match' } }, null]) {
-      installTestDoubles({ moderation: () => answer })
-      expect(await refusalOf(arachnidShield().match(IMAGE, KEY))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
+  it('refuses the image as unchecked on an answer that says neither, or an error, never as clear', async () => {
+    const answers = [{}, { matched: 'no' }, null].map(answer => async () => answer as never)
+    for (const match of [...answers, () => Promise.reject(new TypeError('fetch failed'))]) {
+      expect(await refusalOf(askKnownAbuse(listAnswering(match), IMAGE, {}))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     }
   })
 })
@@ -279,18 +276,19 @@ describe('a provider that fails', () => {
     ]
     for (const [at, failure] of failures.entries()) {
       vi.stubGlobal('fetch', vi.fn(failure))
-      const refused = await refusalOf(arachnidShield().match(IMAGE, KEY))
+      const refused = await refusalOf(openaiModeration().check({ images: [IMAGE] }, { SECOND_OPINION_KEY: 'key' }))
       expect(refused).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
-      if (at === 0) await expect(arachnidShield().match(IMAGE, KEY)).rejects.toThrow(/did not answer within 30 s/)
+      if (at === 0) await expect(openaiModeration().check({ images: [IMAGE] }, { SECOND_OPINION_KEY: 'key' })).rejects.toThrow(/did not answer within 30 s/)
     }
   })
 })
 
 describe('the test kit\'s image and fakes', () => {
-  const ENV = { CONTENT_SAFETY_ENDPOINT: 'https://x.cognitiveservices.azure.com', CONTENT_SAFETY_KEY: 'key', SECOND_OPINION_KEY: 'key', KNOWN_ABUSE_KEY: 'user:key' }
+  const ENV = { CONTENT_SAFETY_ENDPOINT: 'https://x.cognitiveservices.azure.com', CONTENT_SAFETY_KEY: 'key', SECOND_OPINION_KEY: 'key' }
+  const list = listAnswering(() => Promise.reject(new Error('A test reaches no list.')))
 
   beforeEach(() => installTestModerationProviders())
-  afterEach(() => installTestDoubles({ moderation: undefined }))
+  afterEach(() => installTestDoubles({ moderation: undefined, knownAbuse: undefined }))
 
   it('pass every provider with the picture a test draws and uploads', async () => {
     const image = { bytes: TEST_IMAGE_PNG, mediaType: 'image/png' }
@@ -298,7 +296,7 @@ describe('the test kit\'s image and fakes', () => {
     for (const provider of [azureContentSafety({ region: 'francecentral' }), openaiModeration()]) {
       expect((await provider.check({ images: [image], stage: 'output' }, ENV)).scores.violence).toMatchObject({ supported: true })
     }
-    expect(await arachnidShield().match(image, ENV)).toMatchObject({ matched: false })
+    expect(await askKnownAbuse(list, image, ENV)).toMatchObject({ matched: false })
   })
 
   it('find a marker in a picture as large as a camera\'s', async () => {
@@ -308,6 +306,6 @@ describe('the test kit\'s image and fakes', () => {
     const image = { bytes, mediaType: 'image/png' }
     expect((await azureContentSafety({ region: 'francecentral' }).check({ images: [image] }, ENV)).scores.violence?.score).toBe(1)
     expect((await openaiModeration().check({ images: [image] }, ENV)).scores.violence?.score).toBe(0.98)
-    expect(await arachnidShield().match(image, ENV)).toMatchObject({ matched: true })
+    expect(await askKnownAbuse(list, image, ENV)).toMatchObject({ matched: true })
   })
 })

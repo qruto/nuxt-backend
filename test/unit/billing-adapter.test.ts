@@ -92,6 +92,17 @@ describe('an adapter at the package boundary', () => {
     expect(adapterFailure('text', 'x').message).toBe('text')
   })
 
+  test('says a refund the provider turned down was declined, with why, and leaves the other failures to a retry', () => {
+    const declined = (status: number, code?: string, operation = 'refund') => adapterFailure(new BillingHttpError('creem', operation, status, code), operation)
+    const reasonOf = (error: Error) => (getBackendError(error)?.data as { reason?: string }).reason
+    expect(declined(400, 'insufficient_balance').message).toContain('creem declined the refund (insufficient_balance): Creem pays a refund from your store\'s balance')
+    // A code the package has no word for still says which it was.
+    expect(declined(400, 'transaction_too_old').message).toContain('creem declined the refund (HTTP 400, transaction_too_old), so nothing was paid back')
+    expect(reasonOf(declined(400, 'transaction_too_old'))).toBe('refund_refused')
+    // An outage, a rate limit, a rejected key, the same request under way and a list of refunds say nothing of the refund.
+    for (const failure of [declined(0), declined(429), declined(503), declined(401), declined(409, 'idempotency_key_in_use'), declined(400, undefined, 'refund list')]) expect(reasonOf(failure)).toBe('provider_refused')
+  })
+
   test('builds on every provider, Polar the default, and sells nothing without a catalog', () => {
     expect(adapterOf({}, undefined, 'sandbox', 'k').name).toBe('polar')
     for (const name of ['polar', 'stripe', 'dodo', 'creem']) expect(adapterOf({}, name, 'sandbox', 'k')).toMatchObject({ name, products: [], ids: { products: {} } })

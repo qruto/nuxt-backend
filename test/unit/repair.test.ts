@@ -59,7 +59,7 @@ const CUSTOM = { brand: 'Panels', label: 'Your strip is ready', login: '/sign-in
 function customize(root = dir) {
   mkdirSync(join(root, 'app'), { recursive: true })
   writeFileSync(join(root, 'app/app.config.ts'), `export default defineAppConfig({ backend: { brand: { name: '${CUSTOM.brand}' }, labels: { notifications: { strip_ready: { title: '${CUSTOM.label}' } } } } })\n`)
-  change('nuxt.config.ts', '  modules: [\'nuxt-backend\'],\n', `  modules: ['nuxt-backend'],\n  backend: { pages: { login: '${CUSTOM.login}' } },\n`, root)
+  change('nuxt.config.ts', '  devtools: { enabled: true },\n', `  devtools: { enabled: true },\n  backend: { pages: { login: '${CUSTOM.login}' } },\n`, root)
 }
 
 describe('the starter', () => {

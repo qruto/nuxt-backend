@@ -21,7 +21,7 @@ import { useWorkspace, type UseWorkspaceReturn, type Workspace } from './use-wor
 
 /** Options for {@link useWorkspaceSettings}. */
 export interface UseWorkspaceSettingsOptions {
-  /** The sections shown, in order. Default: `['workspaces', 'billing', 'credits']`. An app without billing shows neither of the last two. */
+  /** The sections shown, in order. Default: `['workspaces', 'billing', 'credits']`. An app without billing shows neither of the last two, and one whose catalog has no credits leaves out `credits`. */
   sections?: MaybeRefOrGetter<WorkspaceSettingsSection[] | undefined>
   /** Pricing page path for the "view plans" link. Default: the resolved default-page path. */
   pricingPath?: MaybeRefOrGetter<string | undefined>
@@ -103,11 +103,12 @@ export interface UseWorkspaceSettingsReturn {
 export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}): UseWorkspaceSettingsReturn {
   // An app without the `billing` key has no plan and no credits to show, or to wait for.
   const sells = useApiNamespace('billing') !== undefined
-  const sections = computed<WorkspaceSettingsSection[]>(() => (toValue(options.sections) ?? ['workspaces', 'billing', 'credits']).filter(section => section === 'workspaces' || sells))
+  const credits = withoutWarning('billing', () => useCredits())
+  const isShown = (section: WorkspaceSettingsSection) => section === 'workspaces' || (sells && (section !== 'credits' || credits.hasMeter.value !== false))
+  const sections = computed<WorkspaceSettingsSection[]>(() => (toValue(options.sections) ?? ['workspaces', 'billing', 'credits']).filter(isShown))
   const workspace = useWorkspace()
-  const { billing, credits, features, plan, pricing } = withoutWarning('billing', () => ({
+  const { billing, features, plan, pricing } = withoutWarning('billing', () => ({
     billing: useBilling(),
-    credits: useCredits(),
     features: useFeatures(),
     // The plan's state and its rules. The prices it can switch to are read in the
     // browser only, only when the plan section shows, and in the subscription's own

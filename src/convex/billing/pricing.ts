@@ -317,7 +317,8 @@ export function createPricing({ reads, products, retiredProductIds, catalogIds, 
       ...(catalogIds?.currency ? { catalogCurrency: catalogIds.currency } : {}),
       ...(promotion ? { promotion } : {}),
     })
-    return { ...pricing, launched: launch.launched, capabilities }
+    const quotas = Object.entries(catalogIds?.quotas ?? {}).map(([key, description]) => ({ key, description }))
+    return { ...pricing, ...(quotas.length > 0 ? { quotas } : {}), launched: launch.launched, capabilities }
   }
 
   /**

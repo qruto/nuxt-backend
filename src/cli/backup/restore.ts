@@ -18,6 +18,8 @@ import type { Snapshot, SnapshotTable } from './snapshot'
 /** The tables the comparison below reads, in the package's own component. */
 const ACCOUNTS = 'backend/user'
 const SIGNING_KEYS = 'backend/jwks'
+/** Where `@convex-dev/batch-worker` keeps its queues: the workpool, the workflows, the emails and the rate limiter each nest one. */
+const QUEUES = /(?:^|\/)batchWorker\/workers$/
 
 /** What `backup restore` did, or under `--dry-run` would do. */
 export interface BackupRestoreReport {
@@ -60,7 +62,30 @@ interface Known {
 }
 
 async function known(snapshot: Snapshot): Promise<Known> {
-  return { accounts: await snapshot.values(ACCOUNTS, '_id'), signingKeys: await snapshot.values(SIGNING_KEYS, '_id') }
+  const ids = async (table: string) => {
+    const found = new Set<string>()
+    for await (const { _id } of snapshot.documents(table)) found.add(String(_id))
+    return found
+  }
+  return { accounts: await ids(ACCOUNTS), signingKeys: await ids(SIGNING_KEYS) }
+}
+
+/** A queue that runs jobs: the component that keeps it, such as `workflow/workpool/batchWorker`, and its name there. */
+interface Queue {
+  component: string
+  name: string
+}
+
+/** The queues of a copy, but for one the app had stopped itself. */
+async function queuesOf(snapshot: Snapshot, tables: readonly SnapshotTable[]): Promise<Queue[]> {
+  const queues: Queue[] = []
+  for (const { name: table } of tables) {
+    if (!QUEUES.test(table)) continue
+    for await (const { name, status } of snapshot.documents(table)) {
+      if ((status as { kind?: string } | undefined)?.kind !== 'stopped') queues.push({ component: table.replace(/\/workers$/, ''), name: String(name) })
+    }
+  }
+  return queues
 }
 
 /** The accounts of the copy the deployment had no more. None when they have no account in common: the copy is another deployment's. */
@@ -85,7 +110,10 @@ export async function restoreCopy(rootDir: string, file: string, { prod, dryRun,
   return inPrivateFolder(async (dir) => {
     const plain = join(dir, 'snapshot.zip')
     await open(path, plain, privateKey)
-    const copy = await readSnapshot(plain, 'the copy', async snapshot => ({ tables: await snapshot.tables(), files: snapshot.withFiles ? snapshot.files : null, ...await known(snapshot) }))
+    const copy = await readSnapshot(plain, 'the copy', async (snapshot) => {
+      const tables = await snapshot.tables()
+      return { tables, files: snapshot.withFiles ? snapshot.files : null, queues: await queuesOf(snapshot, tables), ...await known(snapshot) }
+    })
     print(contents(copy))
     const report: BackupRestoreReport = { tables: copy.tables, files: copy.files, safetyCopy: null, returned: null }
     if (dryRun) return { report, next: [] }
@@ -93,12 +121,13 @@ export async function restoreCopy(rootDir: string, file: string, { prod, dryRun,
     const before = safetyCopy ? await copyBefore(rootDir, { prod, files: copy.files !== null, privateKey, print }) : undefined
     print(`[nuxt-backend] backup restore: replacing everything the ${prod ? 'production' : 'dev'} deployment holds…`)
     await runConvex(rootDir, ['import', ...deploymentFlags({ prod }), '--replace-all', '-y', plain], { timeout: SNAPSHOT_TIMEOUT_MS })
-    if (!before) return { report, next: await nextSteps(rootDir, prod) }
+    const next = [...await startQueues(rootDir, prod, copy.queues, print), ...await nextSteps(rootDir, prod)]
+    if (!before) return { report, next }
 
     if (copy.signingKeys.size > 0 && ![...copy.signingKeys].some(id => before.signingKeys.has(id))) await dropSigningKeys(rootDir, prod, print)
     const returned = returnedAccounts(copy, before)
     if (returned.length > 0) print(`[nuxt-backend] backup restore: ${returned.length} ${returned.length === 1 ? 'account is' : 'accounts are'} back that had been deleted since the copy was made: ${returned.join(', ')}. Erase again those whose owners asked for it.`)
-    return { report: { ...report, safetyCopy: before.file, returned }, next: await nextSteps(rootDir, prod) }
+    return { report: { ...report, safetyCopy: before.file, returned }, next }
   })
 }
 
@@ -117,13 +146,37 @@ async function copyBefore(rootDir: string, { prod, files, privateKey, print }: {
 }
 
 /**
- * Remove the session signing keys that came with another deployment's copy.
- * They are encrypted with that deployment's `AUTH_SECRET`, so this one can't
- * sign with them and nobody could sign in. The next sign-in makes a new one.
+ * Start each queue. Its row came with the copy, the run it had scheduled did
+ * not, and a queue that says it is running ignores every job that asks it to:
+ * emails, workflows and jobs would wait for good. Answers the commands for
+ * those that did not start: the data is back, so the restore goes on.
+ */
+async function startQueues(rootDir: string, prod: boolean, queues: readonly Queue[], print: (line: string) => void): Promise<string[]> {
+  const left: string[] = []
+  for (const { component, name } of queues) {
+    const flags = [...deploymentFlags({ prod }), '--component', component]
+    const input = JSON.stringify({ name })
+    try {
+      await runConvex(rootDir, ['run', ...flags, 'lib:kick', input])
+    }
+    catch {
+      left.push(`npx convex run ${flags.join(' ')} lib:kick '${input}'`)
+    }
+  }
+  if (queues.length > left.length) print(`[nuxt-backend] backup restore: started ${queues.length - left.length} job ${queues.length - left.length === 1 ? 'queue' : 'queues'} again`)
+  if (left.length > 0) print(`[nuxt-backend] backup restore: the data is back, but ${left.length} job ${left.length === 1 ? 'queue' : 'queues'} did not start, so what waits there stays there. Run what is listed next.`)
+  return left
+}
+
+/**
+ * Remove the session signing keys of a copy made under another `AUTH_SECRET`:
+ * another deployment's, or this one's from before `env rotate`. They are
+ * encrypted with it, so this deployment can't sign with them and nobody could
+ * sign in. The next sign-in makes a new one.
  */
 async function dropSigningKeys(rootDir: string, prod: boolean, print: (line: string) => void): Promise<void> {
   await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', 'keys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER })])
-  print('[nuxt-backend] backup restore: the copy is from another deployment, so this one makes a session signing key of its own. Sign-in may be refused for up to ten minutes. An authenticator app works only under the AUTH_SECRET it was set up with.')
+  print('[nuxt-backend] backup restore: the copy was made under another AUTH_SECRET than this deployment has, so the next sign-in makes a new session signing key. Sign-in may be refused for up to ten minutes. An authenticator app works only under the AUTH_SECRET it was set up with.')
 }
 
 /** What a restore leaves to do: production's providers know what happened since the copy, and the checks find the rest. */

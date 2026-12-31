@@ -61,6 +61,7 @@ export interface AiComponents {
         cost: number
         externalId: string
         expireAfter?: number
+        keepFor?: number
       }, string>
       getByStream: FunctionReference<'query', 'internal', { streamId: string }, {
         streamId: string
@@ -312,6 +313,13 @@ export interface SetupAiConfig {
    * itself after ten.
    */
   streamTimeout?: number | false
+  /**
+   * How long a stream's text is kept after it started, once it is over (ms):
+   * an hourly pass deletes it, and the stream then reads as failed. Default
+   * 30 days, which is also the most, as an account's export leaves the text
+   * out. Keep an answer longer in a table of your own.
+   */
+  streamRetention?: number
   /** What happens to a visitor's guest jobs (`backend.ai.defineQueue({ guest })`) once they sign up. See {@link AiGuestConfig}. */
   guest?: AiGuestConfig
   /**
@@ -344,6 +352,23 @@ export interface SetupAiConfig {
    */
   inferenceRegion?: InferenceRegion
   /**
+   * Have providers keep nothing: `true` sends every call to a
+   * `provider/model` id only to providers that commit to delete the prompt
+   * and the answer once the call is done. A model none of them serves is
+   * refused, and the run's reservation released. A call's own
+   * `providerOptions` can't lift it.
+   *
+   * Through the Convex AI Gateway it adds `zdr` to language and embedding
+   * models. That gateway takes no such setting for images, video, speech and
+   * transcription, so those go through the Vercel AI Gateway, which adds
+   * `providerOptions.gateway.zeroDataRetention` and needs a paid Vercel plan
+   * or credits bought there. An order without `'vercel'` refuses them.
+   *
+   * It covers those gateways only: a model object of your own, a moderation
+   * provider and what your deployment stores itself keep their own rules.
+   */
+  zeroDataRetention?: boolean
+  /**
    * A gateway order for some models, over `gateway` ({@link ModelRoutes}):
    * keyed by `provider/model` id or a pattern ending in `*`, each a gateway
    * or an order. Applies to language, embedding and image models alike. A
@@ -363,7 +388,8 @@ export interface SetupAiConfig {
    * `PROVENANCE_PRIVATE_KEY` and the IPTC `trainedAlgorithmicMedia` digital
    * source type, and a provenance record of the models, the time and its
    * inputs' ids; job results carry `provenance`. `true` for the defaults,
-   * `{ name }` for the generator name each manifest shows.
+   * `{ name, timestamp, watermark }` for the generator name each manifest
+   * shows, who says when it was signed, and an invisible watermark.
    */
   provenance?: ProvenanceConfig
   /**

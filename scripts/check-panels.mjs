@@ -139,7 +139,7 @@ try {
   const { token } = await auth('/convex/token')
   const strips = await call('strips:list', token)
   expect(`the owner's strips hold "${strip}", drawn once`, strips.value?.filter(each => each.idea === strip && each.status === 'ready').length === 1, strips)
-  await backupTrip({ app, env, owner, strip, expect, auth, signIn, call, local })
+  await backupTrip({ app, env, owner, strip, expect, until, auth, signIn, call, local })
   console.log('\ncheck:panels: the playground starts as its page says, and comes back from a backup.')
 }
 catch (error) {

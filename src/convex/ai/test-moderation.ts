@@ -12,7 +12,8 @@ import { latin1 } from './test-models.js'
 //   `violence`, `self_harm`, `hate`, `weapons`, `drugs`, `minors_sexual`);
 // - `[[faint:<category>]]` finds it faintly: Azure's lowest severity above
 //   none, OpenAI's score of 0.3, a score a threshold may sit just above;
-// - `[[known-abuse]]` in an image's bytes matches the known-abuse list.
+// - `[[known-abuse]]` in an image's bytes matches the app's known-abuse list,
+//   whose own `match` is never called.
 //
 // A category a provider cannot judge stays unjudged, as the real one leaves
 // it: OpenAI reads no `sexual/minors` in an image.
@@ -83,16 +84,9 @@ function openai(request: ProviderRequest) {
   }
 }
 
-/** Project Arachnid Shield's answer: a known match, or none. */
-function arachnid(request: ProviderRequest) {
-  const matched = latin1(request.body as Uint8Array).includes(KNOWN_ABUSE_MARKER)
-  return { classification: matched ? 'csam' : 'no-known-match', sha256_hex: '0'.repeat(64), match_type: matched ? 'exact' : null }
-}
-
 const FAKES: Readonly<Record<string, (request: ProviderRequest) => unknown>> = {
   'azure-content-safety': azure,
   'openai-moderation': openai,
-  'arachnid-shield': arachnid,
 }
 
 /** Answer as the provider would, or refuse a provider with no fake as the real one would refuse a call that cannot reach it. */
@@ -104,5 +98,5 @@ function testModerationProvider(provider: string, request: ProviderRequest): unk
 
 /** Answer every moderation provider with its fake, as `backendTest` does. */
 export function installTestModerationProviders(): void {
-  installTestDoubles({ moderation: testModerationProvider })
+  installTestDoubles({ moderation: testModerationProvider, knownAbuse: ({ bytes }) => latin1(bytes).includes(KNOWN_ABUSE_MARKER) })
 }

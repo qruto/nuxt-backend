@@ -18,9 +18,9 @@ import type { AppLabels } from '../convex/labels/index.js'
  */
 export interface PricingPlan {
   key: string
-  /** One-line marketing blurb. */
+  /** One line under the price. Default: the plan's `description` in the catalog. */
   blurb?: string
-  /** What the plan unlocks, in your words (display only; grants come from billing). Default: its feature benefits' names. */
+  /** What the plan gives, in your words (display only; grants come from billing). Default: its limits and its features, as the catalog names them. */
   features?: string[]
   /** Visually emphasize this plan. */
   highlight?: boolean
@@ -29,6 +29,7 @@ export interface PricingPlan {
 /** How a credit pack reads on the pricing page; `key` is its catalog key. Its price and credits come live from billing. */
 export interface CreditPack {
   key: string
+  /** One line on the card. Default: the pack's `description` in the catalog. */
   blurb?: string
 }
 

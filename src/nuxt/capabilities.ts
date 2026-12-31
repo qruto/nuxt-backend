@@ -10,8 +10,6 @@ import { PROVIDE_API_TEMPLATE } from './registry/data'
  * Which of the app's domains exist, as the build reads them: the one answer
  * the client plugins, the stylesheets and the admin console's tabs are
  * gated on. Published as `runtimeConfig.public.backend.capabilities`.
- *
- * @internal
  */
 export interface BuildCapabilities {
   /** `defineBackend` has a `billing` key, or options the build cannot read. */

@@ -19,7 +19,6 @@ nuxt-backend
   check                types, tests and setup, in one run
   doctor               every capability's state and findings
   deploy               production, in one command
-  upgrade              move the app to the installed version
   env push | rotate
   billing sync | check | reset | resync
   email sync | inbox
@@ -108,18 +107,20 @@ Beside them it writes `backend/api.lock.json`, the committed list of your public
 | Flag | Effect |
 |---|---|
 | `--force` | Overwrite `backend.ts`, the lock, an edited managed file and `.env.example`, and replace the agent files another version wrote |
+| `--catalog <name>` | Turn billing on too, as [`add billing`](#add) does, with a [first catalog](/docs/build/billing/setup#pick-a-first-catalog): `subscription`, `ai-credits` or `team`. A catalog you have is kept, with `--force` too |
 | `--agents` | Rewrite only the agent files; `--no-agents` skips them |
 
 <!-- generated:cli-init (pnpm docs:lookups, from src/cli/contract.ts) -->
 
 **Side effects:** writes project files.
 
-**`--json`:** `data` is `{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency }`. With `--agents`, it is `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`. `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names. `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null.
+**`--json`:** `data` is `{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency, catalog }`. With `--agents`, it is `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`. `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names. `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null. `catalog` is what became of the catalog with `--catalog`: `written`, `current`, `kept` or null.
 
 **Exit codes:**
 
 - `0`: done: every file written, or already in place.
 - `1`: a file could not be written, or AGENTS.md was left alone: its nuxt-backend markers don't pair up.
+- `3`: with `--catalog`: `backend.ts` has a shape init does not edit, so a person adds the two lines it names.
 
 <!-- /generated:cli-init -->
 
@@ -130,16 +131,17 @@ Turn one of the twelve [capabilities](/docs/reference/capabilities) on: `add <ca
 A flag's value that `add` doesn't know exits `2`. A secret is never a flag: `add` looks for it in the environment, `.env` and `.env.local`, and while it is unset it exits `3` and names it.
 
 ```bash
-npx nuxt-backend add billing
+npx nuxt-backend add billing --catalog subscription
 npx nuxt-backend add email --from "Acme <hello@example.com>"
 ```
 
 | Flag | Effect |
 |---|---|
+| `--catalog <name>` | With `billing`: the [first catalog](/docs/build/billing/setup#pick-a-first-catalog) to write, `subscription`, `ai-credits` (the default) or `team` |
 | `--provider <name>` | With `billing`: `polar` (the default), `stripe`, `dodo` or `creem`, written to `.env.local` as `BILLING_PROVIDER` |
 | `--from <sender>` | With `email`: written to `.env.local` as `EMAIL_FROM` |
 
-- **`add billing`** writes a starter `backend/billing.catalog.ts` and an empty `billing.generated.ts`, adds the `billing` option to `defineBackend` in `backend.ts`, and lists `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN` and `BILLING_WEBHOOK_SECRET` in `.env.example`. Without the token, `errors` holds `billing-access`, with `open billing` as its fix. With it, `next` is `env push`, then `billing sync`.
+- **`add billing`** writes a first `backend/billing.catalog.ts`, never over one you have, and an empty `billing.generated.ts`, adds the `billing` option to `defineBackend` in `backend.ts`, and lists `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN` and `BILLING_WEBHOOK_SECRET` in `.env.example`. Without the token, `errors` holds `billing-access`, with `open billing` as its fix. With it, `next` is `env push`, then `billing sync`.
 - **`add email`** writes no code, since the templates are packaged: it lists email's env names in `.env.example`. Without `EMAIL_API_KEY` the fix is `open email`, and sign-in codes keep printing in the dev console. With it, `next` is `env push`, then `email sync`.
 - `auth`, `data`, `jobs` and `flags` are on from `init`: `add` only runs their checks. Any other capability gets the env names the Capabilities page lists for it.
 
@@ -149,7 +151,7 @@ npx nuxt-backend add email --from "Acme <hello@example.com>"
 
 **Side effects:** writes project files.
 
-**`--json`:** `data` is `{ capability, state, files, env: [{ name, set }] }`. `state` is `live`, `test`, `missing` or `failing`. `files` lists the files it wrote, and `set` says whether a name is set here. Values never appear.
+**`--json`:** `data` is `{ capability, state, files, env: [{ name, set }], catalog }`. `state` is `live`, `test`, `missing` or `failing`. `files` lists the files it wrote, and `set` says whether a name is set here. Values never appear. `catalog` is what became of the catalog with `billing`: `written`, `current` or `kept`, and null otherwise.
 
 **Exit codes:**
 
@@ -252,7 +254,7 @@ nuxt-backend doctor · dev:happy-otter-123 (cloud dev deployment)
 nuxt-backend 0.8.0 installed
 
 ◐ auth          test       Better Auth: sign-in codes print in the dev console, or reach the email provider's test addresses
-◐ data          test       Convex: runs on the cloud dev deployment
+◐ data          test       Convex, Cloudflare R2: runs on the cloud dev deployment
 ◐ jobs          test       Convex: runs on the cloud dev deployment
 ○ billing       missing    Polar, Stripe, Dodo Payments, Creem: BILLING_ACCESS_TOKEN is not set
 ◐ email         test       Resend: BACKEND_ENVIRONMENT is development: only the provider's test addresses receive mail
@@ -536,7 +538,7 @@ The file is in the [age](https://age-encryption.org) format. Without `--out` its
 
 | Flag | Effect |
 |---|---|
-| `--files` | Copy the files people uploaded too |
+| `--files` | Copy the files people uploaded too, but for those in [your own bucket](/docs/build/data/files/large-files) |
 | `--out <file>` | The file to write. One that exists is never overwritten |
 
 <!-- generated:cli-backup-create (pnpm docs:lookups, from src/cli/contract.ts) -->
@@ -555,7 +557,9 @@ The file is in the [age](https://age-encryption.org) format. Without `--out` its
 
 Put a copy back in place of everything a deployment holds ([Restore production](/docs/operate/runbooks#restore-production)). The whole copy is opened and checked before anything changes, and what the deployment holds now is copied first. With `--dry-run` it stops after the check, and needs no deployment.
 
-The private key is `BACKUP_PRIVATE_KEY`, from the environment or `.env.local`. Without it, the command asks at a terminal. A copy from another deployment has session signing keys this one can't read, so the restore drops them, and the next sign-in makes a new one.
+The private key is `BACKUP_PRIVATE_KEY`, from the environment or `.env.local`. Without it, the command asks at a terminal. A copy made under another `AUTH_SECRET` has session signing keys this deployment can't read. The restore drops them, and the next sign-in makes a new one.
+
+After the import it starts each job queue again, because the run a queue had scheduled is not part of a copy. For a queue that doesn't start, `next` has the command.
 
 | Flag | Effect |
 |---|---|

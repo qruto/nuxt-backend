@@ -333,11 +333,11 @@ export const DEFAULT_LIMITS = {
    */
   write: { kind: 'token bucket', rate: 120, period: MINUTE, capacity: 60 },
   /**
-   * Upload URLs, per account. An upload URL takes a file of any size and the
-   * size is checked only once it has arrived, so this rate is what bounds the
-   * bytes one account can push into storage before `storage.claim` refuses them
-   * (`generateUploadUrl`). The burst lets one batch of `useUploadQueue`
-   * through.
+   * Uploads, per account (`startUpload`). An upload URL takes a file of any
+   * size, whatever size the browser named, and the size is checked only once
+   * it has arrived, so this rate is what bounds the bytes one account can push
+   * into storage before `storage.claim` refuses them. The burst lets one batch
+   * of `useUploadQueue` through.
    */
   upload: { kind: 'token bucket', rate: 100, period: HOUR, capacity: 20 },
 } as const satisfies Record<string, RateLimitConfig>

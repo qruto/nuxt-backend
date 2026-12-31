@@ -61,11 +61,12 @@ On your machine, a missing key is fine: without an email key, for example, sign-
 | `deployment-ai-gateway-api-key` | Your app calls a model, and has no gateway to reach it through |
 | `ai-components` | Chat or knowledge search is declared, but its component isn't in `convex.config.ts` |
 | `ai-spend-limit` | A public demo has no daily AI limit, so every AI call is refused |
-| `deployment-content-safety-endpoint`, `deployment-content-safety-key`, `deployment-second-opinion-key`, `deployment-known-abuse-key` | A moderation provider has no key, so all content it should check is refused |
+| `deployment-content-safety-endpoint`, `deployment-content-safety-key`, `deployment-second-opinion-key` | A moderation provider has no key, so all content it should check is refused |
 | `ai-moderation-providers` | Images are checked without a match against known abuse material, or outside the EU although you asked for the EU |
 | `deployment-provenance-private-key`, `deployment-provenance-certificate` | Generated images can't be signed ([Label AI-generated content](/docs/build/ai/provenance#the-signing-key)) |
 | `protection-guest-jobs` | Guests may start a job, but `PROTECTION_PROOF_SECRET` is missing, so each is refused |
 | `account-deletions` | An account is still there more than a day after its deletion date. Run `npx nuxt-backend doctor --fix --prod --yes` |
+| `storage-bucket` | Only some of the four `STORAGE_` names are set, so [large files](/docs/build/data/files/large-files) don't go to your bucket |
 | `api-overrides` | Your `backend.ts` replaces a packaged function, and `api.lock.json` doesn't say so |
 
 Everything else keeps its normal weight. `deployment-auth-secret` and `deployment-site-url` fail in every environment.

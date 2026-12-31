@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { crc32 } from 'node:zlib'
 import { runCommand } from 'citty'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { main } from '../../src/cli/main'
+import { encryptFile, readPublicKeys } from '../../src/cli/backup/keys'
 import type { Envelope } from '../../src/cli/contract'
 import type { BackupCreateReport } from '../../src/cli/backup/command'
 import type { BackupRestoreReport } from '../../src/cli/backup/restore'
@@ -25,6 +27,7 @@ type Data = Record<string, Rows>
 
 const USERS = '_components/backend/user'
 const KEYS = '_components/backend/jwks'
+const QUEUES = '_components/workflow/_components/workpool/_components/batchWorker/workers'
 const olive = { _id: 'u1', email: 'olive@example.test' }
 const piet = { _id: 'u2', email: 'piet@example.test' }
 
@@ -67,8 +70,56 @@ async function convex(_rootDir: string, args: string[]): Promise<{ stdout: strin
     replaceAll(readFileSync(args.at(-1)!))
   }
   else if (args.includes('keys:retire')) deployment.data[KEYS] = []
+  else if (args.includes('lib:kick')) {
+    if (args.at(-1)!.includes('gone')) throw new Error('convex run exited with code 1')
+  }
   else throw new Error(`the stand-in has no answer for ${args.join(' ')}`)
   return { stdout: '', stderr: '' }
+}
+
+/** A ZIP as one past 4 GB is written: each size and place in a ZIP64 field, and a directory end of its own. */
+function large(files: Record<string, string>): Buffer {
+  const parts: Buffer[] = []
+  const directory: Buffer[] = []
+  let offset = 0
+  for (const [name, text] of Object.entries(files)) {
+    const [path, content] = [Buffer.from(name), Buffer.from(text)]
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034B50, 0)
+    local.writeUInt16LE(path.length, 26)
+    const entry = Buffer.alloc(46, 0)
+    entry.writeUInt32LE(0x02014B50, 0)
+    entry.writeUInt32LE(crc32(content), 16)
+    for (const at of [20, 24, 42]) entry.writeUInt32LE(0xFFFFFFFF, at)
+    entry.writeUInt16LE(path.length, 28)
+    // A field of another kind first, such as a time, then the three numbers.
+    const extra = Buffer.alloc(8 + 28)
+    extra.writeUInt16LE(0x5455, 0)
+    extra.writeUInt16LE(4, 2)
+    extra.writeUInt16LE(1, 8)
+    extra.writeUInt16LE(24, 10)
+    ;[content.length, content.length, offset].forEach((number, index) => extra.writeBigUInt64LE(BigInt(number), 12 + index * 8))
+    entry.writeUInt16LE(extra.length, 30)
+    parts.push(local, path, content)
+    directory.push(entry, path, extra)
+    offset += 30 + path.length + content.length
+  }
+  const end = Buffer.alloc(56 + 20 + 22)
+  end.writeUInt32LE(0x06064B50, 0)
+  end.writeBigUInt64LE(BigInt(Buffer.concat(directory).length), 40)
+  end.writeBigUInt64LE(BigInt(offset), 48)
+  end.writeUInt32LE(0x07064B50, 56)
+  end.writeBigUInt64LE(BigInt(offset + Buffer.concat(directory).length), 64)
+  end.writeUInt32LE(0x06054B50, 76)
+  end.fill(0xFF, 88, 96)
+  return Buffer.concat([...parts, ...directory, end])
+}
+
+/** `plain`, encrypted for the app's keys as `file`. */
+async function encryptedAs(file: string, plain: Buffer): Promise<void> {
+  write('plain.zip', '')
+  writeFileSync(join(rootDir, 'plain.zip'), plain)
+  await encryptFile(join(rootDir, 'plain.zip'), join(rootDir, file), readPublicKeys(rootDir)!)
 }
 
 /** What the Convex CLI was run with, a ZIP's path left out. */
@@ -345,6 +396,48 @@ describe('backup restore', () => {
     // The uploads it replaces are in the safety copy.
     expect(ran()[0]).toBe('export --path --include-file-storage')
     expect(deployment.uploads).toEqual(UPLOADS)
+  })
+
+  it('starts the job queues again, which would wait for a run that did not come with the copy', async () => {
+    const queue = (name: string, kind: string) => ({ _id: name, name, status: { kind } })
+    deployment.data[QUEUES] = [queue('main', 'running'), queue('gone', 'running'), queue('mail', 'idle'), queue('paused', 'stopped')]
+    await backup('create', '--out', 'queues.zip.age')
+    vi.mocked(runConvex).mockClear()
+    const { ok, next } = await backup<BackupRestoreReport>('restore', 'queues.zip.age', '--no-safety-copy')
+    // The app had stopped one itself.
+    expect(ran()).toEqual(['import --replace-all -y', ...['main', 'gone', 'mail'].map(name => `run --component workflow/workpool/batchWorker lib:kick {"name":"${name}"}`)])
+    // One that does not start fails nothing: the data is back.
+    expect(ok).toBe(true)
+    expect(stderr.join('\n')).toContain('started 2 job queues again')
+    expect(next).toEqual(['npx convex run --component workflow/workpool/batchWorker lib:kick \'{"name":"gone"}\'', 'npx nuxt-backend doctor --fix'])
+  })
+
+  it('reads a copy with many tables without a warning', async () => {
+    for (let n = 0; n < 20; n++) deployment.data[`table${n}`] = [{ _id: `${n}` }]
+    const warnings: string[] = []
+    const heard = (warning: Error) => void warnings.push(warning.message)
+    process.on('warning', heard)
+    await backup('create', '--out', 'many.zip.age')
+    expect((await backup<BackupRestoreReport>('restore', 'many.zip.age', '--dry-run')).data.tables).toHaveLength(23)
+    await new Promise(resolve => setImmediate(resolve))
+    process.off('warning', heard)
+    expect(warnings).toEqual([])
+  })
+
+  it('reads the ZIP a large export is, whose sizes and places are 64 bits long', async () => {
+    const plain = large({ 'strips/documents.jsonl': '{"_id":"s1"}\n{"_id":"s2"}\n', '_storage/documents.jsonl': '', '_storage/f1.txt': 'a drawing' })
+    await encryptedAs('large.zip.age', plain)
+    expect((await backup<BackupRestoreReport>('restore', 'large.zip.age', '--dry-run')).data).toMatchObject({ tables: [{ name: 'strips', rows: 2 }], files: 1 })
+
+    // One damaged where the encryption can't tell: Convex's own ZIP was, or the disk under it.
+    for (const [at, what] of [[0, 'strips/documents.jsonl is damaged'], [60, 'strips/documents.jsonl is damaged'], [plain.length - 98, 'its directory is damaged']] as const) {
+      const damaged = Buffer.from(plain)
+      damaged[at]! ^= 1
+      await encryptedAs(`damaged-${at}.zip.age`, damaged)
+      const { errors } = await backup('restore', `damaged-${at}.zip.age`)
+      expect(errors[0]).toMatchObject({ code: 'backup-unreadable', message: expect.stringContaining(what) })
+    }
+    expect(ran()).toEqual([])
   })
 
   it('drops the signing keys of another deployment, which this one cannot read', async () => {
