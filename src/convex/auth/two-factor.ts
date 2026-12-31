@@ -19,7 +19,7 @@ import { twoFactor } from 'better-auth/plugins'
 export const FIRST_FACTOR_ROUTES: ReadonlySet<string> = new Set(['/sign-in/email-otp', '/email-otp/verify-email'])
 
 /** The id of the step that asks for the second factor after a code. */
-export const TWO_FACTOR_STEP_PLUGIN_ID = 'two-factor-after-code'
+const TWO_FACTOR_STEP_PLUGIN_ID = 'two-factor-after-code'
 
 /** The id of the plugin that lets the app's code confirm a session (`reauthenticationPlugin`). */
 export const REAUTHENTICATION_PLUGIN_ID = 'reauthentication-second-step'

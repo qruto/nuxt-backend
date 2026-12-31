@@ -102,7 +102,7 @@ async function ensureSigningKey(ctx: AuthHookCtx): Promise<void> {
 }
 
 /** The plugin's id: the component adapter lists it too, so both plugin sets stay one. */
-export const SECRET_ROTATION_PLUGIN_ID = 'nuxt-backend-secret-rotation'
+const SECRET_ROTATION_PLUGIN_ID = 'nuxt-backend-secret-rotation'
 
 /**
  * The plugin that keeps sessions signed before a rotation working until the
