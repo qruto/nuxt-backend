@@ -7,7 +7,7 @@ import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides, type
 import { usePagePath } from '../../core/composables/use-page-path'
 import { asWritten } from '../../core/utils/as-written'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { formatDate, formatMoney, formatPercent, formatUnitPrice } from '../../core/utils/format'
+import { capitalized, formatDate, formatMoney, formatNumber, formatPercent, formatUnitPrice } from '../../core/utils/format'
 import type { PlanAction, PlanTrial, ResolvedPack, ResolvedPlan } from '../components/pricing-table'
 import { type CancelConfirm, createCancelConfirm } from '../utils/cancel-confirm'
 import { createPlanChangeConfirm, type PlanChangeConfirm } from '../utils/plan-change-confirm'
@@ -282,6 +282,20 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   /** The currency a plan's price reads in. The free plan is free in every one: in the page's, whatever its product's. */
   const currencyOf = (offer: Plan, own: string) => (offer.free ? pricing.currency.value ?? own : own)
 
+  /** The plan's limits in words, in catalog order: "Projects: 3". One it allows none of is left out. */
+  const limitsOf = ({ quotas }: Plan) => pricing.quotas.value.flatMap(({ key, description }) => {
+    const limit = quotas && Object.hasOwn(quotas, key) ? quotas[key] : undefined
+    if (!limit) return []
+    const quota = capitalized(description, locale.value)
+    return [limit === 'unlimited' ? t('unlimited', { quota }) : t('limit', { quota, limit: formatNumber(limit, undefined, locale.value) })]
+  })
+
+  /** A card's line of copy: the app's own, else the catalog's description. */
+  const blurbOf = (card: { blurb?: string }, offer: { description: string | null }) => {
+    const blurb = card.blurb ?? offer.description
+    return blurb ? { blurb } : {}
+  }
+
   function resolvePlan(card: PricingPlan, offer: Plan): ResolvedPlan | null {
     // The interval the card shows: an archived price only to its subscriber.
     const at = shownInterval(offer, interval.value, held.value?.plan === offer.key ? held.value.interval ?? undefined : undefined)
@@ -292,6 +306,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     const scheduledFor = planSwitch.scheduledFor(offer.key, at) ?? undefined
     return {
       ...card,
+      ...blurbOf(card, offer),
       offer,
       name: offer.name,
       interval: at,
@@ -300,7 +315,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
       ...(priceAt.credits ? { credits: priceAt.credits } : {}),
       ...(priceAt.savings === undefined ? {} : { savings: priceAt.savings }),
       ...(priceAt.trial ? { trial: priceAt.trial } : {}),
-      features: card.features ?? offer.features,
+      features: card.features ?? [...limitsOf(offer), ...offer.features],
       isCurrent,
       isCurrentPrice: isCurrent && held.value?.interval === at,
       ...(scheduledFor ? { scheduledFor } : {}),
@@ -332,6 +347,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
       if (!offer) return []
       return [{
         ...card,
+        ...blurbOf(card, offer),
         offer,
         name: offer.name,
         price: formatMoney(offer.amount, offer.currency, locale.value),

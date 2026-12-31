@@ -42,6 +42,9 @@ const PRICING_LABELS = {
   },
   // The free plan's welcome credits (credits: { once: true }), granted once. `{unit}` as in `credits`.
   welcome: '{count} {unit} to start',
+  // How many of a thing a plan allows, by the catalog's quotas. {quota} is the quota's `description`, with a capital.
+  limit: '{quota}: {limit}',
+  unlimited: '{quota}: unlimited',
   // A retired plan, shown only to the people still on it.
   retired: 'No longer offered',
   // A credit pack: what it holds, and what one of its units costs, compared.
@@ -96,6 +99,8 @@ const PRICING_LABELS = {
   openingPortal: 'Opening the portal…',
   // What a workspace member who manages none of its billing reads in place of the plan and pack buttons.
   managed: 'Your workspace\'s owner and admins manage its plan and buy its {unit}.',
+  // The same where no credits are sold.
+  managedPlan: 'Your workspace\'s owner and admins manage its plan.',
   // Back from checkout, while the new plan is read.
   finishingPurchase: 'Finishing your purchase…',
   // Back from a checkout whose payment the provider says failed.

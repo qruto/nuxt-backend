@@ -69,7 +69,7 @@
     "getModerationStatement": "query acefabfc02a44459 96df5d8d01b1104b user",
     "getNotificationChannels": "query 5151b7eb8536aa97 4a06d160ff2c73a5 user+sensitive",
     "getOnboarding": "query 5151b7eb8536aa97 ce2f7399bce03d27 user",
-    "getPricing": "query d79be52005dcce59 b71c9f706e631a2a public",
+    "getPricing": "query d79be52005dcce59 d38bddd7e5c8a5b2 public",
     "getPushConfig": "query 5151b7eb8536aa97 c8884188451dbeb5 public",
     "getRateLimit": "query c65d613d63397626 729acd4392d77006 user",
     "getReferralPreview": "query 7ce6507fc4db4d21 517d04abd964a46c public",

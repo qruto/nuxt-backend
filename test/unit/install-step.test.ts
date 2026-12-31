@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Nuxt } from '@nuxt/schema'
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { announceUpgrade, installProject, type InstallSurroundings } from '../../src/nuxt/install'
 import { formatNextSteps } from '../../src/setup'
 import { isSourceDir, runsFromSource } from '../../src/dirs'
+import { STARTER_CATALOG_NAMES, STARTER_CATALOGS } from '../../src/cli/billing/starter-catalogs'
 import backendModule from 'nuxt-backend'
 
 // The module's onInstall: what `npx nuxt module add nuxt-backend` sets up.
@@ -25,11 +26,14 @@ afterEach(() => {
 const nuxtAt = (options: { dev?: boolean, _prepare?: boolean, test?: boolean } = {}) =>
   ({ options: { rootDir, dev: false, _prepare: true, test: false, ...options } }) as unknown as Nuxt
 
-function surroundings(overrides: Partial<InstallSurroundings> & { answer?: unknown } = {}) {
+/** What a person answers: `answer` to the agent files, `sells` to what the app will sell. */
+function surroundings(overrides: Partial<InstallSurroundings> & { answer?: unknown, sells?: unknown } = {}) {
   const lines: string[] = []
   const given: InstallSurroundings = {
     terminal: {
-      prompt: vi.fn(async () => 'answer' in overrides ? overrides.answer : true),
+      prompt: vi.fn(async (_message, options) => (options?.type === 'select'
+        ? 'sells' in overrides ? overrides.sells : 'nothing'
+        : 'answer' in overrides ? overrides.answer : true) as never),
       withTerminal: vi.fn(async work => work()),
     },
     interactive: true,
@@ -57,27 +61,66 @@ describe('the install step', () => {
     expect(manifest.dependencies.convex).toMatch(/^[\^>]/)
     expect(given.install).toHaveBeenCalledWith(rootDir, 'pnpm')
     // Installed here, so the next steps start at the dev script.
-    expect(lines.at(-1)).toBe(formatNextSteps({ convexDependency: manifest.dependencies.convex!, packageManager: 'npm', start: 'npm run dev' }, { installed: true }))
+    expect(lines.at(-1)).toBe(formatNextSteps({ convexDependency: manifest.dependencies.convex!, packageManager: 'npm', start: 'npm run dev' }, { installed: true, billing: 'none' }))
+    expect(existsSync(join(rootDir, 'backend/billing.catalog.ts'))).toBe(false)
     expect(lines.at(-1)).not.toContain('npm install')
   })
 
-  it('asks once whether to write the agent files, and skips them on a no', async () => {
+  it.each(STARTER_CATALOG_NAMES)('turns billing on with the %s catalog when that is what the app sells', async (sells) => {
+    const { given, lines } = surroundings({ sells })
+    await installProject(nuxtAt(), given)
+
+    expect(read('backend/billing.catalog.ts')).toBe(STARTER_CATALOGS[sells].text)
+    expect(read('backend/backend.ts')).toContain('billing: { catalog, products }')
+    expect(lines.at(-1)).toMatch(/npx nuxt-backend add billing$/)
+  })
+
+  it('offers every first catalog, and nothing to start with', async () => {
+    const { given } = surroundings()
+    await installProject(nuxtAt(), given)
+    const [message, options] = vi.mocked(given.terminal.prompt).mock.calls[1]! as unknown as [string, { initial: string, options: Array<{ value: string, label: string }> }]
+    expect(message).toMatch(/^What will your app sell\?/)
+    expect(options.initial).toBe('nothing')
+    expect(options.options.map(({ value }) => value)).toEqual(['nothing', ...STARTER_CATALOG_NAMES])
+  })
+
+  it('does not ask what an app that has a catalog sells, nor a Convex Auth app', async () => {
+    const convexAuth = join(import.meta.dirname, '../fixtures/convex-auth/backend')
+    for (const prepare of [
+      () => {
+        mkdirSync(join(rootDir, 'backend'))
+        writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default {}\n')
+      },
+      () => cpSync(convexAuth, join(rootDir, 'backend'), { recursive: true }),
+    ]) {
+      rmSync(join(rootDir, 'backend'), { recursive: true, force: true })
+      prepare()
+      const { given, lines } = surroundings()
+      await installProject(nuxtAt(), given)
+      expect(given.terminal.prompt).toHaveBeenCalledOnce()
+      expect(lines.at(-1)).not.toContain('add billing')
+    }
+  })
+
+  it('asks whether to write the agent files, and skips them on a no', async () => {
     const { given } = surroundings({ answer: false })
     await installProject(nuxtAt(), given)
 
-    expect(given.terminal.prompt).toHaveBeenCalledOnce()
     expect(existsSync(join(rootDir, 'AGENTS.md'))).toBe(false)
     expect(existsSync(join(rootDir, '.mcp.json'))).toBe(false)
     expect(existsSync(join(rootDir, 'backend/convex.config.ts'))).toBe(true)
   })
 
   // consola resolves a prompt cancelled with Ctrl+C or Esc to its `initial`, unless told what to answer.
-  it.each([null, undefined, Symbol.for('cancel')])('writes and installs nothing when the question is cancelled (%s), and names init', async (answer) => {
+  it.each([
+    ...[null, undefined, Symbol.for('cancel')].map(answer => ({ answer })),
+    ...[null, undefined, Symbol.for('cancel')].map(sells => ({ sells })),
+  ])('writes and installs nothing when a question is cancelled (%o), and names init', async (cancelled) => {
     const before = read('package.json')
-    const { given, lines } = surroundings({ answer })
+    const { given, lines } = surroundings(cancelled)
     await installProject(nuxtAt(), given)
 
-    expect(given.terminal.prompt).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ cancel: 'null' }))
+    for (const [, options] of vi.mocked(given.terminal.prompt).mock.calls) expect(options).toMatchObject({ cancel: 'null' })
     expect(readdirSync(rootDir)).toEqual(['package.json'])
     expect(read('package.json')).toBe(before)
     expect(given.install).not.toHaveBeenCalled()
@@ -159,6 +202,18 @@ describe('the next steps', () => {
     ])
     expect(formatNextSteps({ convexDependency: null, mcpSdkDependency: '^1.32.1', packageManager: 'npm', start: 'npm run dev' }).split('\n')[1]).toBe('  npm install                # links the MCP SDK added above')
     expect(formatNextSteps({ convexDependency: '^1.48.0', mcpSdkDependency: '^1.32.1', packageManager: 'npm', start: 'npm run dev' }).split('\n')[1]).toBe('  npm install                # links convex and the MCP SDK, added above')
+  })
+
+  it('name how to start selling, or what a first payment waits on, through the project\'s package manager', () => {
+    const setup = { convexDependency: null, packageManager: 'pnpm' as const, start: 'pnpm run dev' }
+    expect(formatNextSteps(setup, { billing: 'none' }).split('\n').slice(-2)).toEqual([
+      '  Selling something? Start with a ready catalog (subscription, ai-credits, team):',
+      '  pnpm exec nuxt-backend add billing --catalog subscription',
+    ])
+    expect(formatNextSteps(setup, { billing: 'started' }).split('\n').slice(-2)).toEqual([
+      '  Make the plans in billing.catalog.ts yours. What a first test payment still needs:',
+      '  pnpm exec nuxt-backend add billing',
+    ])
   })
 
   it('install through the project\'s package manager', () => {

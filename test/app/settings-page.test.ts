@@ -46,13 +46,13 @@ const NONE = { page: [], isDone: true, continueCursor: '' }
 /** What the server answers only whoever manages the workspace or its billing. */
 const MANAGERS = ['backend:listWorkspaceActivity', 'backend:listOrders']
 
-function person(role: 'owner' | 'member'): { asked: Set<string> } {
+function person(role: 'owner' | 'member', credits: unknown = []): { asked: Set<string> } {
   const backend = mockBackend({ user: {}, workspaces: [{ id: 'ws-1', name: 'Acme', slug: 'acme', role }], activeWorkspace: 'ws-1' })
   const asked = new Set<string>()
   const answers = {
     'backend:getPricing': pricingRead([], []),
     'backend:getBilling': billingRead({ subscription: null, canManage: role === 'owner' }),
-    'backend:getCredits': [],
+    'backend:getCredits': credits,
     'backend:listOrders': NONE,
     'backend:listUsageEvents': NONE,
     'backend:listWorkspaceActivity': NONE,
@@ -93,6 +93,15 @@ describe('/settings', () => {
     expect(wrapper.find('[data-history="root"]').exists()).toBe(false)
     expect(wrapper.find('[data-audit="root"]').exists()).toBe(true)
     expect([...asked]).toEqual(['backend:listWorkspaceActivity'])
+  })
+
+  it('leaves the credits and the usage out where the catalog sells none', async () => {
+    const { asked } = person('owner', { meters: [] })
+    const wrapper = await page(SettingsPage)
+    expect(wrapper.findAll('section[data-settings]').map(section => section.attributes('data-settings'))).toEqual(['section-workspaces', 'section-billing'])
+    expect(wrapper.find('[data-usage="root"]').exists()).toBe(false)
+    expect(wrapper.find('[data-history="root"]').exists()).toBe(true)
+    expect(asked.has('backend:getCredits')).toBe(true)
   })
 
   it('shows an owner the charges and the workspace\'s activity', async () => {

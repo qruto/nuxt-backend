@@ -1,7 +1,6 @@
 import type { MeterUnit } from '../../../convex/billing/catalog.js'
 import { useLabels } from '../../core/composables/use-labels'
-import { pluralRule } from '../../core/utils/format'
-import { inLocale } from '../../core/utils/intl'
+import { capitalized, pluralRule } from '../../core/utils/format'
 
 /** What the packaged labels fill `{unit}` with: a meter's unit in the reader's words. */
 export interface MeterUnitWords {
@@ -39,7 +38,7 @@ export function useMeterUnit(): MeterUnitWords {
     },
     title: (unit) => {
       if (!unit) return lookup('credits.unitTitle') ?? ''
-      return inLocale(locale.value ?? 'en', tag => unit.other.charAt(0).toLocaleUpperCase(tag)) + unit.other.slice(1)
+      return capitalized(unit.other, locale.value)
     },
   }
 }
