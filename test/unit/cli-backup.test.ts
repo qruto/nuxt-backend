@@ -69,7 +69,7 @@ async function convex(_rootDir: string, args: string[]): Promise<{ stdout: strin
     zips.push(args.at(-1)!)
     replaceAll(readFileSync(args.at(-1)!))
   }
-  else if (args.includes('keys:retire')) deployment.data[KEYS] = []
+  else if (args.includes('signingKeys:retire')) deployment.data[KEYS] = []
   else if (args.includes('lib:kick')) {
     if (args.at(-1)!.includes('gone')) throw new Error('convex run exited with code 1')
   }
@@ -443,7 +443,7 @@ describe('backup restore', () => {
   it('drops the signing keys of another deployment, which this one cannot read', async () => {
     deployment.data = { [USERS]: [{ _id: 'other' }], [KEYS]: [{ _id: 'k9' }] }
     const { data } = await backup<BackupRestoreReport>('restore', copy)
-    expect(ran().at(-1)).toBe(`run --component backend keys:retire {"keyVersion":${Number.MAX_SAFE_INTEGER}}`)
+    expect(ran().at(-1)).toBe(`run --component backend signingKeys:retire {"keyVersion":${Number.MAX_SAFE_INTEGER}}`)
     expect(deployment.data[KEYS]).toEqual([])
     // No account in common: these are not accounts someone deleted.
     expect(data.returned).toEqual([])
