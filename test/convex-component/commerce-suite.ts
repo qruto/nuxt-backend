@@ -2628,34 +2628,59 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(orders.items).toMatchObject([{ id: 'order_plan_1', hasInvoice: fixture.invoices }])
     })
 
-    test('withdraws from a purchase inside its 14 days by the provider\'s immediate cancellation', async () => {
+    /** What a withdrawal asked the provider to refund. */
+    const refunds = () => api.calls.filter(call => call.path === 'refunds' && call.method === 'POST')
+    /** The withdrawal's emails to its buyer, and to the team for a refund that is theirs to send. */
+    const receipts = () => sentEmails.filter(email => email.name === 'withdrawalReceipt').map(email => email.data)
+    const teamTold = () => sentEmails.filter(email => email.name === 'withdrawalRefundDue').map(email => email.data)
+    /** The withdrawals as the admin console lists them. */
+    const listed = async () => {
+      const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
+      return (await admin.query(fn<'query'>('backend:getAdminBilling'), {}) as { withdrawals: Array<Record<string, unknown>> }).withdrawals
+    }
+    const partial = BILLING_CAPABILITIES[fixture.name].refunds.includes('partial' as never)
+    /** The delivery of a refund of `amount`. */
+    const refundOf = (orderId: string, amount: number): FakeEvent => {
+      const event = events.refund(orderId, 'refund_1')
+      return { ...event, object: { ...event.object, ...('refund_amount' in event.object ? { refund_amount: amount } : { amount }) } }
+    }
+
+    test('withdraws from a purchase inside its 14 days by the provider\'s immediate cancellation, and refunds all of it by itself', async () => {
       const { ada, subscription } = await subscribedAda()
       expect(await ada.query(fn<'query'>('backend:getWithdrawal'), {})).toMatchObject({ periods: [{ kind: 'plan', subscriptionId: String(subscription.id ?? subscription.subscription_id) }] })
       expect(await ada.action(fn<'action'>('backend:withdraw'), {})).toMatchObject({ withdrawnAt: expect.any(Number) })
       expect(api.calls.some(fixture.lifecycle.cancelNow)).toBe(true)
       // Withdrawn once: the period is closed.
       expect(await ada.query(fn<'query'>('backend:getWithdrawal'), {})).toEqual({ periods: [] })
+      expect(refunds()).toHaveLength(1)
+      expect(receipts()).toEqual([{ email: 'ada@example.com', kind: 'plan', item: expect.any(String), withdrawnAt: expect.any(Number), refund: { amount: 1200, currency: 'usd' } }])
+      expect(await listed()).toMatchObject([{ refund: { amount: 1200, currency: 'usd', status: 'pending' } }])
+      await deliver(refundOf('order_plan_1', 1200))
+      expect(await listed()).toMatchObject([{ refund: { amount: 1200, status: 'sent' } }])
+      expect(teamTold()).toEqual([])
     })
 
-    test('takes a withdrawn plan\'s credits at once, leaves a pack\'s, and proposes the refund their unused share comes to', async () => {
+    test('takes a withdrawn plan\'s credits at once, leaves a pack\'s, and leaves the refund to the team for a buyer who used some and never agreed to pay for that', async () => {
       const { ada, subscription } = await subscribedAda()
       expect(await credits(ada)).toBe(400)
       await deliver(events.pack(ada.workspaceId!, 'pi_pack_kept', { openedBy: ada.userId }))
       await spend(ada, 100)
       await ada.action(fn<'action'>('backend:withdraw'), {})
       expect(await credits(ada)).toBe(100)
-      const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
-      const listed = async () => (await admin.query(fn<'query'>('backend:getAdminBilling'), {}) as { withdrawals: Array<Record<string, unknown>> }).withdrawals
-      // Its buyer saw no box to tick, so all of the $12 goes back.
-      expect(await listed()).toMatchObject([{ subscriptionId: String(subscription.id ?? subscription.subscription_id), refund: { due: 1200, currency: 'usd', sent: false } }])
+      const id = String(subscription.id ?? subscription.subscription_id)
+      // All of the $12 goes back.
+      expect(refunds()).toEqual([])
+      expect(receipts()).toMatchObject([{ kind: 'plan', refund: null }])
+      expect(teamTold()).toEqual([{ email: 'billing@acme.com', item: expect.any(String), id, withdrawnAt: expect.any(Number), refund: { amount: 1200, currency: 'usd' }, reason: 'no_consent' }])
+      expect(await listed()).toMatchObject([{ subscriptionId: id, refund: { amount: 1200, currency: 'usd', status: 'open' } }])
       // The end the provider reports after it takes nothing more.
       await deliver(events.ended(subscription))
       expect(await credits(ada)).toBe(100)
-      await deliver(events.refund('order_plan_1', 'refund_1'))
-      expect(await listed()).toMatchObject([{ refund: { due: 1200, sent: true } }])
+      await deliver(refundOf('order_plan_1', 1200))
+      expect(await listed()).toMatchObject([{ refund: { amount: 1200, status: 'sent' } }])
     })
 
-    test('confirms a plan bought with the consent to its buyer by email, once, and keeps the share of what they used when they withdraw', async () => {
+    test('confirms a plan bought with the consent to its buyer by email, once, and refunds the share they did not use when they withdraw', async () => {
       const ada = await freeAda()
       await ada.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing`, digitalConsent: true })
       // The provider got the proof with the sale, and brings it back on every order of the subscription.
@@ -2674,10 +2699,14 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
       await spend(ada, 100)
       await ada.action(fn<'action'>('backend:withdraw'), {})
-      const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
       // 300 of the 400 credits its $12 bought are left.
+      const left = { amount: 900, currency: 'usd' }
+      expect(refunds()).toHaveLength(partial ? 1 : 0)
+      expect(receipts()).toMatchObject([{ kind: 'plan', refund: left }])
+      expect(teamTold()).toEqual(partial ? [] : [{ email: 'billing@acme.com', item: expect.any(String), id, withdrawnAt: expect.any(Number), refund: left, reason: 'partial' }])
+      const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
       expect(await admin.query(fn<'query'>('backend:getAdminBilling'), {})).toMatchObject({
-        withdrawals: [{ subscriptionId: id, refund: { due: 900, currency: 'usd', sent: false } }],
+        withdrawals: [{ subscriptionId: id, refund: { ...left, status: partial ? 'pending' : 'open' } }],
         consents: [{ subscriptionId: id, startConsent: PLAN_CONSENT.version }],
       })
     })
@@ -2709,25 +2738,18 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         const withdraw = () => ada.action(fn<'action'>('backend:withdraw'), { orderId: 'pi_pack_1' })
         return { ada, periods, withdraw }
       }
-      const refunds = () => api.calls.filter(call => call.path === 'refunds' && call.method === 'POST')
-      const receipts = () => sentEmails.filter(email => email.name === 'withdrawalReceipt').map(email => email.data)
-      const console_ = async () => {
-        const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
-        return (await admin.query(fn<'query'>('backend:getAdminBilling'), {}) as { withdrawals: Array<Record<string, unknown>> }).withdrawals
-      }
-      const partial = BILLING_CAPABILITIES[fixture.name].refunds.includes('partial' as never)
-
       test('refunds the whole price while no credit is used, takes the credits at once and settles with the refund\'s delivery', async () => {
         const { ada, periods, withdraw } = await boughtPack(true)
         expect(await periods()).toMatchObject([{ kind: 'pack', orderId: 'pi_pack_1', pack: 'credits100', credits: { total: 100, unused: 100 }, refund: 500, currency: 'usd' }])
         await withdraw()
         expect(await credits(ada)).toBe(30)
         expect(refunds()).toHaveLength(1)
-        expect(receipts()).toEqual([{ email: 'ada@example.com', plan: '100 credits', withdrawnAt: expect.any(Number), pack: { refund: 500, currency: 'usd' } }])
-        expect(await console_()).toMatchObject([{ orderId: 'pi_pack_1', subscriptionId: null, refund: { due: 500, sent: false } }])
+        expect(receipts()).toEqual([{ email: 'ada@example.com', kind: 'pack', item: '100 credits', withdrawnAt: expect.any(Number), refund: { amount: 500, currency: 'usd' } }])
+        expect(await listed()).toMatchObject([{ orderId: 'pi_pack_1', subscriptionId: null, refund: { amount: 500, status: 'pending' } }])
         await deliver(events.refund('pi_pack_1', 'refund_1'))
         expect(await credits(ada)).toBe(30)
-        expect(await console_()).toMatchObject([{ refund: { due: 500, sent: true } }])
+        expect(await listed()).toMatchObject([{ refund: { amount: 500, status: 'sent' } }])
+        expect(teamTold()).toEqual([])
         // Withdrawn once.
         expect(await periods()).toEqual([])
         expect(await refusal(withdraw())).toMatchObject({ code: 'invalid_input', data: { reason: 'withdrawal_closed' } })
@@ -2745,23 +2767,24 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await credits(ada)).toBe(0)
         expect(refunds()).toHaveLength(partial ? 1 : 0)
         expect(failed()).toBe(partial ? before : before + 1)
-        expect(await console_()).toMatchObject([{ refund: { due: 375, sent: false } }])
+        expect(teamTold()).toMatchObject(partial ? [] : [{ id: 'pi_pack_1', refund: { amount: 375, currency: 'usd' }, reason: 'partial' }])
+        expect(await listed()).toMatchObject([{ refund: { amount: 375, status: partial ? 'pending' : 'open' } }])
         // The part's delivery, and credits bought since: no more of them leave.
         await deliver(events.pack(ada.workspaceId!, 'pi_pack_2'))
-        const refund = events.refund('pi_pack_1', 'refund_1')
-        await deliver({ ...refund, object: { ...refund.object, ...('refund_amount' in refund.object ? { refund_amount: 375 } : { amount: 375 }) } })
+        await deliver(refundOf('pi_pack_1', 375))
         expect(await credits(ada)).toBe(100)
-        expect(await console_()).toMatchObject([{ refund: { sent: true } }])
+        expect(await listed()).toMatchObject([{ refund: { amount: 375, status: 'sent' } }])
       })
 
-      test('sends the operator to the provider first when nobody knows whether the refund went out', async () => {
+      test('sends the team to the provider first when nobody knows whether the refund went out', async () => {
         const { withdraw } = await boughtPack(true)
         const said = () => vi.mocked(console.error).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.withdrawal_refund_failed')).at(-1)
         api.objects.refundAnswer = { lost: 'made' }
         await withdraw()
         delete api.objects.refundAnswer
         expect(said()).toMatch(/look at the order's refunds at \w+ first/)
-        expect(await console_()).toMatchObject([{ refund: { due: 500, sent: false } }])
+        expect(teamTold()).toMatchObject([{ email: 'billing@acme.com', id: 'pi_pack_1', refund: { amount: 500 }, reason: 'unconfirmed' }])
+        expect(await listed()).toMatchObject([{ refund: { amount: 500, status: 'pending' } }])
       })
 
       test('says to refund by hand when the provider refused', async () => {
@@ -2770,6 +2793,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await withdraw()
         delete api.objects.refundAnswer
         expect(vi.mocked(console.error).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.withdrawal_refund_failed')).at(-1)).toMatch(/did not go out: refund 500 .+ by hand/)
+        expect(teamTold()).toMatchObject([{ refund: { amount: 500 }, reason: 'declined' }])
+        expect(await listed()).toMatchObject([{ refund: { amount: 500, status: 'open' } }])
       })
 
       if (fixture.name !== 'creem') {
@@ -2788,7 +2813,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(await credits(ada)).toBe(30)
           // A refund of its own for the rest: the earlier one is not taken for it.
           expect(refunds()).toHaveLength(2)
-          expect(await console_()).toMatchObject([{ refund: { due: 400, sent: false } }])
+          expect(await listed()).toMatchObject([{ refund: { amount: 400, status: 'pending' } }])
         })
       }
 
@@ -2814,8 +2839,9 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await periods()).toMatchObject([{ credits: { unused: 0 }, refund: null }])
         await withdraw()
         expect(refunds()).toEqual([])
-        expect(receipts()).toMatchObject([{ pack: { refund: null, currency: 'usd' } }])
-        expect(await console_()).toMatchObject([{ refund: { due: null, sent: false } }])
+        expect(receipts()).toMatchObject([{ kind: 'pack', refund: null }])
+        expect(teamTold()).toMatchObject([{ refund: null, reason: 'no_consent' }])
+        expect(await listed()).toMatchObject([{ refund: { amount: null, status: 'open' } }])
       })
 
       test('reaches no pack of another account, and names one purchase at a time', async () => {

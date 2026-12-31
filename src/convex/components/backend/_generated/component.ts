@@ -8021,7 +8021,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             entityId: string;
             orderId?: string;
             productId: string;
-            refund?: { currency: string; due: number | null; sent: boolean };
+            refund?: {
+              amount: number | null;
+              currency: string;
+              status: "open" | "pending" | "sent" | "none";
+            };
             subscriptionId?: string;
             userId: string;
           }>;
@@ -8100,6 +8104,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
+      refundLeft: FunctionReference<
+        "mutation",
+        "internal",
+        { provider: "polar" | "stripe" | "dodo" | "creem" },
+        null,
+        Name
+      >;
       releaseOffer: FunctionReference<
         "mutation",
         "internal",
@@ -8111,16 +8122,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          currency: string;
+          period: { end: number | null; start: number };
           provider: "polar" | "stripe" | "dodo" | "creem";
           since: number;
           subscriptionId: string;
+          trial: boolean;
         },
         null | {
-          asked: boolean;
-          credits: { total: number; used: number };
           currency: string;
           due: number | null;
-          paid: number;
+          orders: Array<{ amount: number; orderId: string; whole: boolean }>;
         },
         Name
       >;
@@ -8187,8 +8199,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           at: number;
           currency: string;
           due: number | null;
+          orders: Array<{ amount: number; orderId: string; whole: boolean }>;
           productId: string;
-          whole: boolean;
         },
         Name
       >;

@@ -509,7 +509,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "8d49614b92e13c35",
-      "returns": "58a02007e51e3ba1",
+      "returns": "b468029ed2dfb1a3",
       "policy": {
         "access": "admin"
       },

@@ -279,7 +279,7 @@
     "src/convex/email/templates.ts:WaitlistAdmittedEmailData",
     "src/convex/email/templates.ts:TopicConfirmationEmailData",
     "src/convex/email/templates.ts:ReportReceivedEmailData",
-    "src/convex/email/templates.ts:WithdrawalReceivedEmailData",
+    "src/convex/email/templates.ts:WithdrawalRefundDueEmailData",
     "src/convex/email/templates.ts:NoticeReceivedEmailData",
     "src/convex/email/templates.ts:NoticeDecidedEmailData",
     "src/convex/email/templates.ts:ContentRestrictedEmailData",

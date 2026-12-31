@@ -146,27 +146,28 @@ const EMAIL_LABELS = {
       month: 'every month | every {count} months',
     },
   },
+  // `plan` and `pack` say what goes back; `planOpen` and `packOpen` are for a refund still worked out.
   withdrawalReceipt: {
-    subject: 'We received your withdrawal from {plan}',
-    intro: 'We received your withdrawal from the {plan} contract on {at} (UTC).',
-    next: 'The plan has ended. Any refund due is sent to the original payment method within 14 days.',
-    // Of a credit pack: what goes back for the credits not used, or that it is still worked out.
-    nextPack: 'The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.',
-    nextPackOpen: 'The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days.',
+    subject: 'We received your withdrawal from {item}',
+    intro: 'We received your withdrawal from the {item} contract on {at} (UTC).',
+    plan: 'The plan has ended. We refund {amount} to the original payment method within 14 days.',
+    planOpen: 'The plan has ended. Any refund due is sent to the original payment method within 14 days.',
+    pack: 'The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.',
+    packOpen: 'The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days.',
   },
-  // To the team, as a person withdraws from a plan: what it owes them, and until when.
-  withdrawalReceived: {
-    subject: 'Refund due: a withdrawal from {plan}',
-    intro: 'Someone withdrew from the {plan} plan on {at} (UTC). The plan and its credits have ended.',
-    paid: 'They paid {amount}.',
-    unpaid: 'No payment for it is on record. Check with your billing provider.',
-    unknown: 'What they paid and used could not be read. Look the payment up at your billing provider.',
-    // By the box they ticked at checkout (`PLAN_CONSENT`): `used` with credits, `agreed` without, `whole` where none is on record.
-    used: 'At checkout they agreed to pay for what they use. They used {used} of {total} credits, so {amount} goes back.',
-    agreed: 'At checkout they agreed to pay for what they use. The plan has no credits to count, so work out the share from the days it ran.',
-    whole: 'They didn\'t agree at checkout to pay for what they use, so everything goes back: {amount}.',
-    share: 'Keep a share for what they used only if they agreed to that at checkout. Otherwise, refund everything.',
-    next: 'Send the refund at your billing provider by {until}. The subscription is {id}.',
+  // To the team, for a refund of a withdrawal that did not go out by itself: why, how much, and until when.
+  withdrawalRefundDue: {
+    subject: 'Refund due: a withdrawal from {item}',
+    intro: 'Someone withdrew from {item} on {at} (UTC). It has ended, and a refund is left for you to send.',
+    reasons: {
+      partial: 'Your billing provider refunds whole orders only, and only a part of this one goes back.',
+      declined: 'Your billing provider declined the refund.',
+      unconfirmed: 'Your billing provider did not confirm the refund. Check there first whether it went out, and send only what is missing.',
+      no_consent: 'They used some of it, but did not agree at checkout to pay for what they use, so everything they paid goes back.',
+      unknown: 'What goes back could not be worked out. Look the payment up at your billing provider, and keep a share for what they used only if they agreed to that at checkout.',
+    },
+    amount: 'The amount is {amount}.',
+    next: 'Send it by {until}. The purchase at your billing provider is {id}.',
   },
   // What the buyer agreed to and their right to withdraw are what the confirmation is for (Directive 2011/83/EU, Art. 8(7)): keep both in any wording. `credits` is for credits, `plan` for a plan, `consent` for digital content.
   purchaseConfirmation: {

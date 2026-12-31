@@ -1230,7 +1230,7 @@
         "offersHint": "Las ofertas que hizo el flujo de cancelación, según el motivo que dio la persona, y si las aceptó.",
         "offersEmpty": "Aún no hay ofertas de retención.",
         "withdrawalsTitle": "Desistimientos",
-        "withdrawalsHint": "Cada compra finalizó de inmediato. Te corresponde enviar el reembolso de un plan en un plazo de 14 días: el importe es lo que suponen los créditos no usados si al pagar aceptó pagar por lo que usara, y todo si no lo aceptó. El de un paquete de créditos sale solo: envíalo tú donde se indique.",
+        "withdrawalsHint": "Cada compra finalizó de inmediato y su reembolso sale solo. Donde la tabla te pida enviar uno, hazlo en un plazo de 14 días: la parte no usada si al pagar aceptó pagar por lo que usara, y todo si no lo aceptó.",
         "withdrawalsEmpty": "No hay desistimientos.",
         "consentsTitle": "Pruebas de consentimiento de renovación",
         "consentsHint": "Lo que mostró cada pago con renovación y quién lo aceptó, conservado al menos tres años.",
@@ -1252,8 +1252,8 @@
         },
         "refunds": {
           "manual": "Te corresponde enviarlo",
-          "proposed": "Te corresponde enviarlo: {amount}",
           "due": "Envía {amount}",
+          "pending": "En camino",
           "sent": "Enviado",
           "none": "Nada que reembolsar"
         },
@@ -3077,23 +3077,25 @@
         }
       },
       "withdrawalReceipt": {
-        "subject": "Recibimos tu desistimiento de {plan}",
-        "intro": "Recibimos tu desistimiento del contrato de {plan} el {at} (UTC).",
-        "next": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
-        "nextPack": "Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
-        "nextPackOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
+        "subject": "Recibimos tu desistimiento de {item}",
+        "intro": "Recibimos tu desistimiento del contrato de {item} el {at} (UTC).",
+        "plan": "El plan ha terminado. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
+        "planOpen": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
+        "pack": "Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
+        "packOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
       },
-      "withdrawalReceived": {
-        "subject": "Reembolso pendiente: desistimiento de {plan}",
-        "intro": "Alguien desistió del plan {plan} el {at} (UTC). El plan y sus créditos han terminado.",
-        "paid": "Pagó {amount}.",
-        "unpaid": "No consta ningún pago. Compruébalo en tu proveedor de pagos.",
-        "unknown": "No se pudo leer lo que pagó y usó. Busca el pago en tu proveedor de pagos.",
-        "used": "Al pagar aceptó pagar por lo que usara. Usó {used} de {total} créditos, así que se le devuelven {amount}.",
-        "agreed": "Al pagar aceptó pagar por lo que usara. El plan no tiene créditos que contar: calcula la parte según los días que estuvo activo.",
-        "whole": "Al pagar no aceptó pagar por lo que usara, así que se le devuelve todo: {amount}.",
-        "share": "Quédate con una parte por lo usado solo si lo aceptó al pagar. Si no, reembolsa todo.",
-        "next": "Envía el reembolso en tu proveedor de pagos antes de que acabe el {until}. La suscripción es {id}."
+      "withdrawalRefundDue": {
+        "subject": "Reembolso pendiente: desistimiento de {item}",
+        "intro": "Alguien desistió de {item} el {at} (UTC). La compra ha terminado y te queda un reembolso por enviar.",
+        "amount": "El importe es {amount}.",
+        "reasons": {
+          "partial": "Tu proveedor de pagos solo reembolsa pedidos completos, y de este solo se devuelve una parte.",
+          "declined": "Tu proveedor de pagos rechazó el reembolso.",
+          "unconfirmed": "Tu proveedor de pagos no confirmó el reembolso. Comprueba primero allí si salió y envía solo lo que falte.",
+          "no_consent": "Usó una parte, pero al pagar no aceptó pagar por lo que usara, así que se le devuelve todo lo que pagó.",
+          "unknown": "No se pudo calcular cuánto se devuelve. Busca el pago en tu proveedor de pagos y quédate con una parte por lo usado solo si lo aceptó al pagar."
+        },
+        "next": "Envíalo antes de que acabe el {until}. La compra en tu proveedor de pagos es {id}."
       },
       "purchaseConfirmation": {
         "subject": "Tu compra: {item}",

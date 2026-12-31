@@ -115,7 +115,7 @@ Where the command checks an item, its finding is named. The rest is yours.
 - [ ] The catalog is at the provider's live account, and the new `billing.generated.ts` is committed and deployed ([Go live](/docs/build/billing/setup#go-live)).
 - [ ] You bought something with a real card, and refunded it.
 - [ ] Your refund policy and terms are online.
-- [ ] If you sell to consumers in the EU, the [withdrawal button](/docs/ship/compliance/subscriptions#show-the-withdrawal-button) is on, and you know who sends the refunds.
+- [ ] If you sell to consumers in the EU, the [withdrawal button](/docs/ship/compliance/subscriptions#show-the-withdrawal-button) is on, and `notify` names who hears about [a refund to send](/docs/ship/compliance/subscriptions#when-a-refund-is-yours-to-send).
 - [ ] The [consent box](/docs/ship/compliance/subscriptions#credit-packs) for credit packs is on, and says what fits what you sell: credits or digital content.
 
 #### Webhooks

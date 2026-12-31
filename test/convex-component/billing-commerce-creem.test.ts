@@ -25,7 +25,7 @@ vi.mock('#hub/built-billing', async () => {
   nameFunctionsUnderBackend()
   const { CATALOG, heardChanges, recordEmails } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } }, hooks: { 'billing:event': (_ctx: unknown, event: BillingEvent) => void (event.change && heardChanges.push(event.change)) } })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } }, hooks: { 'billing:event': (_ctx: unknown, event: BillingEvent) => void (event.change && heardChanges.push(event.change)) } })
     return fixture.billing
   }
   return { ...source, setupBilling }

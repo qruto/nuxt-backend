@@ -8,12 +8,11 @@ import type { BackendError } from '../../core/utils/backend-error'
  * from 2026-06-19): "Withdraw from contract here", for a purchase inside its
  * withdrawal period, a plan or a credit pack, then a confirm step, "Confirm
  * withdrawal", where a person with several of them chooses one. The server
- * emails a receipt with the date and time. It ends a plan at once, and the
- * refund is an administrator's; it takes a pack's unused credits back and
- * refunds them itself, and what it can't refund waits in the admin console's
- * Billing tab. Nothing renders outside the period, for a member who
- * manages no billing, or while `billing.lifecycle.withdrawal`
- * is off. Its words are the `withdrawal` labels.
+ * emails a receipt with the date and time, ends the purchase at once, takes
+ * its unused credits back and sends the refund; what it can't refund waits in
+ * the admin console's Billing tab. Nothing renders outside the period, for a
+ * member who manages no billing, or while `billing.lifecycle.withdrawal` is
+ * off. Its words are the `withdrawal` labels.
  * The logic is `useWithdrawalButton`, so markup of your own can do the same.
  *
  * @example

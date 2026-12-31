@@ -60,7 +60,7 @@ vi.mock('#hub/built-billing', async () => {
       fixture.heard.push(event)
       trip('hook')
     } }
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { polar: { products: fixture.ids, meters: { credits: { meterId: POLAR_METER, eventName: 'credits', property: 'amount' } } } } }, hooks })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { polar: { products: fixture.ids, meters: { credits: { meterId: POLAR_METER, eventName: 'credits', property: 'amount' } } } } }, hooks })
     return fixture.billing
   }
   return { ...source, setupBilling }

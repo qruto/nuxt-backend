@@ -1230,7 +1230,7 @@
         "offersHint": "Die Angebote aus dem Kündigungsablauf, zum angegebenen Grund, und ob sie angenommen wurden.",
         "offersEmpty": "Noch keine Halteangebote.",
         "withdrawalsTitle": "Widerrufe",
-        "withdrawalsHint": "Jeder Kauf endete sofort. Die Erstattung für einen Tarif müssen Sie innerhalb von 14 Tagen veranlassen: Der Betrag entspricht den nicht genutzten Credits, wenn die Person beim Kauf zugestimmt hat, für die Nutzung zu zahlen, sonst allem. Die für ein Credit-Paket geht von selbst raus: Senden Sie sie dort selbst, wo es angegeben ist.",
+        "withdrawalsHint": "Jeder Kauf endete sofort, und seine Erstattung geht von selbst raus. Wo die Tabelle Sie bittet, eine zu senden, tun Sie das innerhalb von 14 Tagen: den nicht genutzten Anteil, wenn die Person beim Kauf zugestimmt hat, für die Nutzung zu zahlen, sonst alles.",
         "withdrawalsEmpty": "Keine Widerrufe.",
         "consentsTitle": "Nachweise der Verlängerungszustimmung",
         "consentsHint": "Was jeder Checkout mit Verlängerung angezeigt hat und wer zugestimmt hat, mindestens drei Jahre lang aufbewahrt.",
@@ -1252,8 +1252,8 @@
         },
         "refunds": {
           "manual": "Von Ihnen zu senden",
-          "proposed": "Von Ihnen zu senden: {amount}",
           "due": "{amount} senden",
+          "pending": "Unterwegs",
           "sent": "Gesendet",
           "none": "Nichts fällig"
         },
@@ -3077,23 +3077,25 @@
         }
       },
       "withdrawalReceipt": {
-        "subject": "Wir haben Ihren Widerruf für {plan} erhalten",
-        "intro": "Wir haben Ihren Widerruf des Vertrags über {plan} am {at} (UTC) erhalten.",
-        "next": "Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.",
-        "nextPack": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
-        "nextPackOpen": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
+        "subject": "Wir haben Ihren Widerruf für {item} erhalten",
+        "intro": "Wir haben Ihren Widerruf des Vertrags über {item} am {at} (UTC) erhalten.",
+        "plan": "Der Tarif ist beendet. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
+        "planOpen": "Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.",
+        "pack": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
+        "packOpen": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
       },
-      "withdrawalReceived": {
-        "subject": "Erstattung fällig: Widerruf von {plan}",
-        "intro": "Jemand hat den Tarif {plan} am {at} (UTC) widerrufen. Der Tarif und seine Credits sind beendet.",
-        "paid": "Bezahlt wurden {amount}.",
-        "unpaid": "Dazu ist keine Zahlung erfasst. Prüfen Sie es bei Ihrem Zahlungsanbieter.",
-        "unknown": "Was bezahlt und genutzt wurde, ließ sich nicht lesen. Suchen Sie die Zahlung bei Ihrem Zahlungsanbieter.",
-        "used": "Beim Kauf hat die Person zugestimmt, für die Nutzung zu zahlen. Genutzt wurden {used} von {total} Credits, also gehen {amount} zurück.",
-        "agreed": "Beim Kauf hat die Person zugestimmt, für die Nutzung zu zahlen. Der Tarif hat keine Credits zum Zählen: Berechnen Sie den Anteil nach den Tagen, die er lief.",
-        "whole": "Beim Kauf hat die Person nicht zugestimmt, für die Nutzung zu zahlen. Deshalb geht alles zurück: {amount}.",
-        "share": "Behalten Sie einen Anteil für die Nutzung nur, wenn die Person dem beim Kauf zugestimmt hat. Erstatten Sie sonst alles.",
-        "next": "Senden Sie die Erstattung bis {until} bei Ihrem Zahlungsanbieter. Das Abonnement ist {id}."
+      "withdrawalRefundDue": {
+        "subject": "Erstattung fällig: Widerruf von {item}",
+        "intro": "Jemand hat {item} am {at} (UTC) widerrufen. Der Kauf ist beendet, und eine Erstattung müssen Sie noch senden.",
+        "amount": "Der Betrag ist {amount}.",
+        "reasons": {
+          "partial": "Ihr Zahlungsanbieter erstattet nur ganze Bestellungen, und von dieser geht nur ein Teil zurück.",
+          "declined": "Ihr Zahlungsanbieter hat die Erstattung abgelehnt.",
+          "unconfirmed": "Ihr Zahlungsanbieter hat die Erstattung nicht bestätigt. Prüfen Sie dort zuerst, ob sie rausging, und senden Sie nur, was fehlt.",
+          "no_consent": "Die Person hat einen Teil genutzt, beim Kauf aber nicht zugestimmt, für die Nutzung zu zahlen. Deshalb geht alles zurück, was sie bezahlt hat.",
+          "unknown": "Was zurückgeht, ließ sich nicht berechnen. Suchen Sie die Zahlung bei Ihrem Zahlungsanbieter, und behalten Sie einen Anteil für die Nutzung nur, wenn die Person dem beim Kauf zugestimmt hat."
+        },
+        "next": "Senden Sie sie bis {until}. Der Kauf bei Ihrem Zahlungsanbieter ist {id}."
       },
       "purchaseConfirmation": {
         "subject": "Ihr Kauf: {item}",

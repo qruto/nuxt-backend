@@ -1230,7 +1230,7 @@
         "offersHint": "Les offres proposées lors de la résiliation, selon le motif donné par la personne, et si elle les a acceptées.",
         "offersEmpty": "Aucune offre de rétention pour l’instant.",
         "withdrawalsTitle": "Rétractations",
-        "withdrawalsHint": "Chaque achat a pris fin immédiatement. C’est à vous d’envoyer le remboursement d’un forfait sous 14 jours : le montant correspond aux crédits non utilisés si la personne a accepté, lors du paiement, de payer ce qu’elle utilise, et à la totalité sinon. Celui d’un pack de crédits part tout seul : envoyez-le vous-même là où c’est indiqué.",
+        "withdrawalsHint": "Chaque achat a pris fin immédiatement, et son remboursement part tout seul. Là où le tableau vous demande d’en envoyer un, faites-le sous 14 jours : la part non utilisée si la personne a accepté, lors du paiement, de payer ce qu’elle utilise, la totalité sinon.",
         "withdrawalsEmpty": "Aucune rétractation.",
         "consentsTitle": "Preuves de consentement au renouvellement",
         "consentsHint": "Ce que chaque paiement avec renouvellement a affiché et qui l’a accepté, conservé au moins trois ans.",
@@ -1252,8 +1252,8 @@
         },
         "refunds": {
           "manual": "À envoyer par vous",
-          "proposed": "À envoyer par vous : {amount}",
           "due": "Envoyez {amount}",
+          "pending": "En cours",
           "sent": "Envoyé",
           "none": "Rien à rembourser"
         },
@@ -3077,23 +3077,25 @@
         }
       },
       "withdrawalReceipt": {
-        "subject": "Nous avons reçu votre rétractation : {plan}",
-        "intro": "Nous avons reçu votre rétractation du contrat {plan} le {at} (UTC).",
-        "next": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
-        "nextPack": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
-        "nextPackOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
+        "subject": "Nous avons reçu votre rétractation : {item}",
+        "intro": "Nous avons reçu votre rétractation du contrat {item} le {at} (UTC).",
+        "plan": "Le forfait a pris fin. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
+        "planOpen": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
+        "pack": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
+        "packOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
       },
-      "withdrawalReceived": {
-        "subject": "Remboursement dû : rétractation du forfait {plan}",
-        "intro": "Une personne s’est rétractée du forfait {plan} le {at} (UTC). Le forfait et ses crédits ont pris fin.",
-        "paid": "Elle a payé {amount}.",
-        "unpaid": "Aucun paiement n’est enregistré. Vérifiez auprès de votre prestataire de paiement.",
-        "unknown": "Impossible de lire ce qu’elle a payé et utilisé. Cherchez le paiement chez votre prestataire de paiement.",
-        "used": "Lors du paiement, la personne a accepté de payer ce qu’elle utilise. Elle a utilisé {used} crédits sur {total} : {amount} lui reviennent.",
-        "agreed": "Lors du paiement, la personne a accepté de payer ce qu’elle utilise. Le forfait n’a pas de crédits à compter : calculez la part selon les jours où il a été actif.",
-        "whole": "Lors du paiement, la personne n’a pas accepté de payer ce qu’elle utilise. Tout lui revient donc : {amount}.",
-        "share": "Ne gardez une part pour l’utilisation que si la personne l’a accepté lors du paiement. Sinon, remboursez tout.",
-        "next": "Envoyez le remboursement chez votre prestataire de paiement au plus tard le {until}. L’abonnement est {id}."
+      "withdrawalRefundDue": {
+        "subject": "Remboursement dû : rétractation de {item}",
+        "intro": "Une personne s’est rétractée de l’achat {item} le {at} (UTC). Il a pris fin, et il vous reste un remboursement à envoyer.",
+        "amount": "Le montant est de {amount}.",
+        "reasons": {
+          "partial": "Votre prestataire de paiement ne rembourse que des commandes entières, et seule une partie de celle-ci est à rendre.",
+          "declined": "Votre prestataire de paiement a refusé le remboursement.",
+          "unconfirmed": "Votre prestataire de paiement n’a pas confirmé le remboursement. Vérifiez d’abord chez lui s’il est parti, et n’envoyez que ce qui manque.",
+          "no_consent": "La personne en a utilisé une partie, mais n’a pas accepté, lors du paiement, de payer ce qu’elle utilise : tout ce qu’elle a payé lui revient.",
+          "unknown": "Le montant à rendre n’a pas pu être calculé. Cherchez le paiement chez votre prestataire de paiement, et ne gardez une part pour l’utilisation que si la personne l’a accepté lors du paiement."
+        },
+        "next": "Envoyez-le au plus tard le {until}. L’achat chez votre prestataire de paiement est {id}."
       },
       "purchaseConfirmation": {
         "subject": "Votre achat : {item}",
