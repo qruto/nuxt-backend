@@ -19,16 +19,17 @@
     --key: light-dark(#fafdfb, #29302c);
     --lit: light-dark(#ffffff, rgb(222 255 234 / 0.28));
     --foot: light-dark(rgb(9 74 38 / 0.13), rgb(2 12 7 / 0.2));
-    --dent: light-dark(rgb(9 74 38 / 0.24), rgb(0 5 2 / 0.9));
-    --lip: light-dark(#ffffff, rgb(200 255 220 / 0.17));
+    --dent: light-dark(rgb(9 74 38 / 0.1), rgb(0 5 2 / 0.45));
+    --lip: light-dark(#ffffff, rgb(200 255 220 / 0.05));
     --cast: light-dark(rgb(9 74 38 / 0.13), rgb(0 5 2 / 0.6));
     --wall: light-dark(#b3c4ba, #1c2f24);
     /* A card, a key on its wall, the same key pressed, and a cut. A face is one
-       colour: a contrast checker can't read text on a gradient. */
+       colour: a contrast checker can't read text on a gradient. A cut has the
+       same thin line all round, and only a little shade under its top edge. */
     --card-shadow: inset 0 1px 0 var(--lit), inset 0 -1px 0 var(--foot), 0 2px 2px var(--cast), 0 10px 18px -10px var(--cast);
     --key-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.4), rgb(222 255 234 / 0.28)), inset 0 -1px 0 var(--foot), 0 1px 0 var(--wall), 0 2px 2px var(--cast);
-    --pressed-shadow: inset 0 1px 0 var(--dent), inset 0 -1px 0 var(--lit), 0 0 0 var(--wall), 0 1px 0 var(--lip);
-    --well-shadow: inset 0 2px 0 var(--dent), 0 1px 0 var(--lip);
+    --pressed-shadow: inset 0 1px 0 var(--dent), inset 0 -1px 0 var(--lip), 0 0 0 var(--wall), 0 1px 0 var(--lip);
+    --well-shadow: inset 0 1px 0 var(--dent), 0 1px 0 var(--lip);
     /* A title is cast on the page, in `em`, so a larger one stands higher. A small label is cut into it. */
     --title: light-dark(#137a40, #dcebe2);
     --title-shadow: 0 min(-0.5px, -0.03em) 0 light-dark(#62cf95, #ffffff), 0 max(0.5px, 0.03em) 0 light-dark(#06361b, #23583a), 0 0.09em 0.08em light-dark(rgb(9 74 38 / 0.3), rgb(0 5 2 / 0.85));
@@ -36,7 +37,7 @@
     /* The packaged pages and buttons take the same surfaces from their tokens. */
     --bk-radius: 12px;
     --bk-radius-control: 10px;
-    --bk-edge: light-dark(rgb(9 74 38 / 0.2), rgb(170 255 205 / 0.16));
+    --bk-edge: light-dark(rgb(9 74 38 / 0.2), rgb(170 255 205 / 0.15));
     --bk-muted: light-dark(#4f6858, #9da79f);
     --bk-surface: var(--raised);
     --bk-shadow: var(--card-shadow);
@@ -63,9 +64,9 @@
   /* A place in the header is lettering, and the one you are in is sunk in the
      bar, in place of the packaged underline: `!important` turns the order of
      the layers round. */
-  [data-shell='nav'] a { padding: 0.3rem 0.65rem; border-radius: var(--bk-radius-control); }
+  [data-shell='nav'] a { padding: 0.3rem 0.65rem; border: 1px solid transparent; border-radius: var(--bk-radius-control); }
   [data-shell='nav'] a:hover { background: var(--key); box-shadow: var(--key-shadow); }
-  [data-shell='nav'] a.router-link-exact-active { background: var(--well); box-shadow: var(--well-shadow); text-decoration: none !important; }
+  [data-shell='nav'] a.router-link-exact-active { border-color: var(--bk-edge); background: var(--well); box-shadow: var(--well-shadow); text-decoration: none !important; }
   h1 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 0; }
   .cover h1 { font-size: 3rem; }
   .cover p { margin: 0; }
@@ -96,7 +97,7 @@
   .log article[data-role='user'] { justify-self: end; background: color-mix(in oklab, var(--raised), var(--bk-accent) 12%); }
   .log > div { display: grid; gap: 0.6rem; }
   .log button { justify-self: start; text-align: start; }
-  .script li { display: grid; gap: 0.4rem; align-content: start; min-height: 6rem; box-sizing: border-box; padding: 0.75rem; border-radius: 6px; background: var(--well); box-shadow: var(--well-shadow); }
+  .script li { display: grid; gap: 0.4rem; align-content: start; min-height: 6rem; box-sizing: border-box; padding: 0.75rem; border: 1px solid var(--bk-edge); border-radius: 6px; background: var(--well); box-shadow: var(--well-shadow); }
   .votes li { flex-wrap: wrap; }
   .votes button { flex: 0 1 20rem; text-align: start; }
   blockquote { margin: 0.5rem 0 0; padding-inline-start: 0.8rem; border-inline-start: 3px solid color-mix(in srgb, currentColor 25%, transparent); }
@@ -104,7 +105,7 @@
 
 /* The writers' room (app/pages/writers-room.vue): the chat's log, a long
    field of a form, the script's lines and the vote. */
-.log { width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: var(--bk-radius-control); background: var(--well); box-shadow: var(--well-shadow); min-height: 8rem; max-height: 24rem; overflow-y: auto; display: grid; gap: 0.75rem; align-content: start; }
+.log { width: 100%; box-sizing: border-box; padding: 0.75rem; border: 1px solid var(--bk-edge); border-radius: var(--bk-radius-control); background: var(--well); box-shadow: var(--well-shadow); min-height: 8rem; max-height: 24rem; overflow-y: auto; display: grid; gap: 0.75rem; align-content: start; }
 .page .field { display: grid; gap: 0.3rem; width: 100%; }
 .script { margin: 0; padding: 0; list-style: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
