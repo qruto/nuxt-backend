@@ -296,9 +296,8 @@ declare module '@nuxt/schema' {
       monitoring: MonitoringPublicConfig
       /**
        * Which of the app's domains exist, as the build read them: the admin
-       * console's tabs and the shell's bell show by it.
-       *
-       * @internal
+       * console's tabs and the shell's bell show by it, and a page of yours
+       * can show its prices by it.
        */
       capabilities: BuildCapabilities
       /**

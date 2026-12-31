@@ -88,7 +88,7 @@ export function prepareExampleApp(rootDir: string, functionsDir = 'backend'): Pr
 }
 
 /** What a build writes, and what `prepareExampleApp` provisions: none of it is the app's own. */
-const BUILD_OUTPUT = new Set(['node_modules', '.nuxt', '.output', '_generated'])
+const BUILD_OUTPUT = new Set(['node_modules', '.nuxt', '.output', '.data', '_generated'])
 
 /** Every file of an app's own, by its path under the app, with a hash of its content. */
 export function appFiles(rootDir: string): Record<string, string> {
