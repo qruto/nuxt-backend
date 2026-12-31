@@ -148,14 +148,21 @@ export const backend = defineBackend({
       description: 'Three more ideas to start a strip from.',
     },
   },
-  // What a workspace's own programs may be allowed to do. Owners and
-  // administrators make API keys on the settings page, and pick from these by
-  // the words here. v1.ts lists what each one opens.
+  // What a program may be allowed to do. Owners and administrators pick from
+  // these for an API key on the settings page, and a person for their AI
+  // assistant on the consent page, by the words here. v1.ts lists what each
+  // one opens.
   permissions: {
     'strips:read': 'Read strips',
     'strips:draw': 'Draw strips, for credits',
   },
   apiKeys: {},
+  // People connect Claude, ChatGPT or another AI assistant to Panels at
+  // /mcp, and see and disconnect them at /connected-apps. The assistant's
+  // model reads this text.
+  agents: {
+    instructions: 'Panels turns an idea into a comic strip of three panels. A strip belongs to a workspace, and drawing one costs credits.',
+  },
   // Photos only, up to 8 MB, 200 files and 500 MB a workspace, stripped of
   // their EXIF and GPS data.
   storage: {
@@ -201,7 +208,8 @@ export const backend = defineBackend({
 })
 
 // The builders of Panels' own functions: a signed-in person, a member of the
-// active workspace, an admin, and a workspace's program with an API key (v1.ts).
+// active workspace, an admin, and a program: a workspace's API key, or a
+// person's AI assistant (v1.ts).
 export const { user, member, admin, key } = backend.functions
 
 // A finished strip can be shared by a link: a long random token in a URL

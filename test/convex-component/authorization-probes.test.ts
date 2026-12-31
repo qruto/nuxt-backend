@@ -16,6 +16,7 @@ import { products } from '../fixtures/registration/backend/billing.generated'
 import { SENSITIVE_ACTIONS } from '../../src/convex/core/sensitive-actions'
 import { sha256Hex } from '../../src/convex/core/tokens'
 import { inviteHash, inviteLinkToken } from '../../src/convex/access/tickets'
+import { type AgentApp, registerApp } from '../../src/convex/agents/apps'
 import { billingPolicies } from './authorization-policies/billing'
 import { CALLERS, type InputRule, OPT_IN_POLICIES, type Policy, POLICIES, type Probe, refusingRule } from './authorization-policies'
 import { GAPS } from './authorization-gaps'
@@ -70,6 +71,10 @@ vi.stubEnv('AUTH_SECRET', SECRET)
 // the authorization, and an unknown contact reads as nothing left to leave.
 const LINK_TOKEN = await unsubscribeToken(SECRET, 'contact_probe', '*')
 const CONFIRM_TOKEN = await confirmationToken(SECRET, 'contact_probe', 'probe', Date.now() + 86_400_000)
+
+// An AI assistant's request, as the link it opens the consent page with carries it.
+const ASSISTANT = await registerApp({ client_name: 'Assistant', redirect_uris: ['http://127.0.0.1:41999/callback'] }, 'probe-secret-for-the-authorization-suite-0123456789') as AgentApp
+const ASSISTANT_QUERY = new URLSearchParams({ response_type: 'code', client_id: ASSISTANT.id, redirect_uri: 'http://127.0.0.1:41999/callback', code_challenge: 'A'.repeat(43), code_challenge_method: 'S256', resource: `${SITE}/mcp` }).toString()
 
 beforeAll(() => {
   // Sending an email and starting a stream schedule follow-up work; nothing
@@ -412,6 +417,11 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:getReferralPreview': owned => ({ code: owned.optIn!.referralCode }),
   'backend:setReferralSharing': () => ({ share: true }),
   'backend:resolveReferral': () => ({ id: 'referral_probe', resolution: 'void' }),
+  'backend:reviewConnection': () => ({ query: ASSISTANT_QUERY }),
+  'backend:approveConnection': owned => ({ requestId: owned.optIn!.connectRequestId, workspaceId: owned.workspaceId, permissions: ['strips:read'] }),
+  'backend:declineConnection': owned => ({ requestId: owned.optIn!.connectRequestId }),
+  // An id nothing has: past every gate, nothing is disconnected.
+  'backend:disconnectApp': () => ({ connectionId: 'connection_probe' }),
   'backend:submitContactMessage': () => ({ name: 'Probe', email: 'sender@example.com', message: 'A probe of the contact form.' }),
   'backend:getSandboxInbox': () => ({ address: 'delivered@resend.dev' }),
   'backend:replyToInbox': () => ({ kind: 'contact', id: 'contact_probe', text: 'Probe.' }),
@@ -443,7 +453,7 @@ const INPUT_FIELDS: Record<InputRule, readonly string[]> = {
  * answered as no such id (`invalid_input` on that field), so the answer never
  * tells which ids exist: `revokeSession` does.
  */
-const OWNED_FIELDS = ['sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId', 'file']
+const OWNED_FIELDS = ['requestId', 'sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId', 'file']
 
 /** The `forbidden` reasons that refuse a caller for each rule a probe breaks. */
 const RULE_REASONS: Record<string, readonly string[]> = {
@@ -684,6 +694,8 @@ interface OptInOwned {
   roomSessionToken: string
   /** A moderation decision about the principal's upload. */
   flagId: string
+  /** An AI assistant's request the principal has on the consent page. */
+  connectRequestId: string
   /** A working API key of the principal's workspace. */
   apiKeyId: string
 }
@@ -695,7 +707,7 @@ const internalRef = (path: string) => makeFunctionReference<'mutation'>(path) as
 
 /** The principal's things the opt-in functions act on. */
 async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Owned> {
-  const { reports, storage, waitlist, referrals, moderation, apiKeys } = components.backend!
+  const { reports, storage, waitlist, referrals, moderation, apiKeys, agents } = components.backend!
   const [stripId, hiddenId, appealedId] = await Promise.all([0, 1, 2].map(() => run<string>(t, internalRef('probe:seedStrip'), { authorId: principal.userId })))
   const subject = (id: string) => ({ table: 'strips', id })
   for (const id of [stripId!, hiddenId!, appealedId!]) await run(t, reports!.fileReport!, { subject: subject(id), reporterId: 'reporter_probe', reason: 'abuse' })
@@ -713,9 +725,10 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   const { code: referralCode } = await run<{ code: string }>(t, referrals!.codeFor!, { userId: principal.userId })
   const { roomToken, sessionToken: roomSessionToken } = await run<{ roomToken: string, sessionToken: string }>(t, (components.presence as unknown as { public: Record<string, FunctionReference<'mutation', 'internal'>> }).public.heartbeat!, { roomId: 'probe', userId: principal.userId, sessionId: 'tab_seed', interval: 10_000 })
   await run(t, moderation!.record!, { userId: principal.userId, stage: 'upload', categories: ['sexual'], blocked: true, escalate: false, model: 'azure-content-safety', providers: ['azure-content-safety'], automated: true, days: 90 })
+  const connectRequestId = await run<string>(t, agents!.request!, { userId: principal.userId, app: { id: 'https://assistant.example/client.json', name: 'Assistant', host: 'assistant.example' }, redirectUri: 'https://assistant.example/callback', codeChallenge: 'probe', permissions: ['strips:read'] })
   const flags = await t.query(moderation!.list! as unknown as FunctionReference<'query', 'internal'>, { paginationOpts: { numItems: 1, cursor: null } }) as { page: Array<{ id: string }> }
   const apiKeyId = await run<string>(t, apiKeys!.create!, { workspaceId: owned.workspaceId, name: 'Probe', permissions: ['strips:read'], createdBy: principal.userId, secret: { hash: 'probe', start: 'app_test_prob', end: 'e' }, maxLive: 5 })
-  return { ...owned, optIn: { apiKeyId, stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id } }
+  return { ...owned, optIn: { apiKeyId, stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id, connectRequestId } }
 }
 
 const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }

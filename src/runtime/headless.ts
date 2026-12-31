@@ -24,6 +24,8 @@ export { useSecuritySettings } from './auth/composables/use-security-settings'
 export type { UseSecuritySettingsOptions, UseSecuritySettingsReturn } from './auth/composables/use-security-settings'
 export { useAccountData } from './auth/composables/use-account-data'
 export type { AccountDataSection, UseAccountDataOptions, UseAccountDataReturn } from './auth/composables/use-account-data'
+export { useConnectApp } from './auth/composables/use-connect-app'
+export type { ConnectAppApi, ConnectAppState, UseConnectAppOptions, UseConnectAppReturn } from './auth/composables/use-connect-app'
 
 // Workspaces and the admin panel.
 export { useWorkspaceSettings } from './auth/composables/use-workspace-settings'

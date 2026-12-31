@@ -3,6 +3,8 @@
 import acceptInvitation from './accept-invitation'
 import accessibility from './accessibility'
 import admin from './admin'
+import connect from './connect'
+import connectedApps from './connected-apps'
 import gifts from './gifts'
 import invite from './invite'
 import join from './join'
@@ -26,6 +28,8 @@ export const BACKEND_PAGE_DEFS = [
   acceptInvitation,
   accessibility,
   admin,
+  connect,
+  connectedApps,
   gifts,
   invite,
   join,
@@ -60,6 +64,10 @@ export interface ModulePagesOptions {
   accessibility?: string | false
   /** The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). Default `/admin`. */
   admin?: string | false
+  /** Where a person allows an AI assistant or refuses it: the assistant sends them here (private, and only in an app whose backend has `agents`). Default `/connect`. The module writes it into the functions directory's `config.generated.ts`, which the backend names to assistants. */
+  connect?: string | false
+  /** The AI assistants a person connected, each with a button that ends its access, and the address to connect one more (private, and only in an app whose backend has `agents`). Default `/connected-apps`. */
+  connectedApps?: string | false
   /** The gifts a person sent and received, with resend, change, cancel and claim (private). Default `/gifts`, in an app with billing. */
   gifts?: string | false
   /** The page an access link opens (public, kept out of search indexes). It checks the link's token, or a code typed by hand, and sends the person on to sign in. Default `/invite`. */

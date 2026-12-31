@@ -33,6 +33,8 @@ describe('resolvedBackendPages', () => {
       security: '/security',
       acceptInvitation: '/accept-invitation',
       join: '/join',
+      connect: '/connect',
+      connectedApps: '/connected-apps',
       admin: '/admin',
       invite: '/invite',
       waitlist: '/waitlist',
@@ -53,7 +55,7 @@ describe('resolvedBackendPages', () => {
 
 describe('privatePagePaths', () => {
   it('lists the pages behind the auth middleware, at their paths', () => {
-    expect(privatePagePaths(undefined).sort()).toEqual(['/accept-invitation', '/admin', '/gifts', '/profile', '/security', '/settings', '/welcome'])
+    expect(privatePagePaths(undefined).sort()).toEqual(['/accept-invitation', '/admin', '/connect', '/connected-apps', '/gifts', '/profile', '/security', '/settings', '/welcome'])
     expect(privatePagePaths({ profile: '/me/' })).toContain('/me')
   })
 
@@ -94,6 +96,15 @@ describe('pageRouteRules', () => {
     expect(keep).toMatchObject({ auth: false, noindex: true, uncached: true })
     // It is public, so the page guard never sends a signed-out visitor away from it.
     expect(privatePagePaths(undefined)).not.toContain('/account/keep')
+  })
+
+  it('lets no other site show the page that grants access inside its own', () => {
+    const connect = BACKEND_PAGE_DEFS.find(def => def.key === 'connect')!
+    expect(connect).toMatchObject({ auth: true, unframed: true })
+    const rules = pageRouteRules(connect)
+    expect(rules).toStrictEqual({ ...pageRouteRules({ auth: true }), headers: { 'cache-control': 'private, no-store', 'x-frame-options': 'DENY' } })
+    // The rest leave that to the app.
+    expect(BACKEND_PAGE_DEFS.filter(def => def.unframed).map(def => def.key)).toEqual(['connect'])
   })
 
   it('asks the frame for the robots tag exactly where the page says noindex', () => {

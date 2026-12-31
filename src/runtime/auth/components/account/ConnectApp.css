@@ -1,0 +1,118 @@
+/*
+ * ConnectApp's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-connect='root'],
+  [data-connect='form'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    max-width: 30rem;
+    color: var(--bk-ink);
+    font-size: 0.95rem;
+    line-height: 1.55;
+  }
+
+  [data-connect='root'] :where(p) {
+    margin: 0;
+  }
+
+  /* The assistant's own name: a long one breaks rather than push the page wide. */
+  [data-connect='root'] :where(strong) {
+    overflow-wrap: anywhere;
+  }
+
+  [data-connect='lead'] {
+    font-size: 1.1rem;
+  }
+
+  [data-connect='account'],
+  [data-connect='destination'],
+  [data-connect='hint'],
+  [data-connect='withheld'] {
+    color: var(--bk-muted);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  [data-connect='origin'][data-tone='warn'] {
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--bk-radius);
+    background: color-mix(in srgb, var(--bk-warn) 12%, transparent);
+    color: var(--bk-warn);
+  }
+
+  [data-connect='note'][data-tone='error'] {
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--bk-radius);
+    background: color-mix(in srgb, var(--bk-error) 12%, transparent);
+    color: var(--bk-error);
+  }
+
+  /* Focus rests on the outcome only after the button pressed went: a place, not a control. */
+  [data-connect='note']:focus {
+    outline: none;
+  }
+
+  :where(label)[data-connect='workspace'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  :where(fieldset)[data-connect='permissions'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.8rem 0.9rem;
+    border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
+    border-radius: var(--bk-radius);
+  }
+
+  [data-connect='permissions-title'] {
+    padding: 0 0.3rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  [data-connect='permission'] {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+  }
+
+  [data-connect='permission-input'] {
+    accent-color: var(--bk-accent);
+  }
+
+  [data-connect='actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  [data-connect='actions'] > :where(button) {
+    flex: 1;
+  }
+
+  [data-connect='allow'] {
+    border-color: transparent;
+    background: var(--bk-background-accent, var(--bk-accent));
+    color: var(--bk-on-accent);
+  }
+
+  [data-connect='back'],
+  [data-connect='manage'] {
+    align-self: flex-start;
+  }
+
+  [data-connect='manage'] {
+    color: inherit;
+  }
+}

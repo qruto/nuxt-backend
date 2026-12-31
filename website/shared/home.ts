@@ -186,7 +186,7 @@ export const HOME_FILE_NOTES: Readonly<Record<HomeFiles['owner'], string>> = {
 export const FUNCTION_GROUPS: ReadonlyArray<{ name: string, domains: ReadonlyArray<keyof typeof FACTS.functions> }> = [
   { name: 'Billing and credits', domains: ['billing'] },
   { name: 'Email and notifications', domains: ['email', 'notifications'] },
-  { name: 'Sign-in and accounts', domains: ['auth', 'account'] },
+  { name: 'Sign-in and accounts', domains: ['auth', 'account', 'agents'] },
   { name: 'Access and waitlist', domains: ['access', 'waitlist'] },
   { name: 'Files, presence and API keys', domains: ['storage', 'presence', 'permissions', 'apiKeys'] },
   { name: 'Activity and referrals', domains: ['events', 'referrals'] },

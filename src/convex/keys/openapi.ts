@@ -1,6 +1,6 @@
 import { BACKEND_ERRORS } from '../core/errors.js'
 import type { JsonSchema } from './json-schema.js'
-import type { ApiRouteDescription } from './routes.js'
+import { type ApiRouteDescription, operationNames } from './routes.js'
 
 // The API described in OpenAPI, from the app's own list: what a program's
 // author, a client generator and a documentation page read at
@@ -21,23 +21,6 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json | 
 type JsonObject = { [key: string]: Json | undefined }
 
 const ref = (kind: string, name: string): JsonObject => ({ $ref: `#/components/${kind}/${name}` })
-
-/** The words of a route as one name: `GET /strips/{id}/pages` is `getStripsByIdPages`. */
-function operationName({ method, path }: ApiRouteDescription): string {
-  const words = path.slice(1).split('/').flatMap(part => part.startsWith('{') ? ['by', part.slice(1, -1)] : part.split(/[._-]/))
-  return method.toLowerCase() + words.filter(Boolean).map(word => word[0]!.toUpperCase() + word.slice(1)).join('')
-}
-
-/** Each route's name, a number after the second that reads alike (`/a-b` and `/a/b`): a generator makes a function of each. */
-function operationNames(routes: readonly ApiRouteDescription[]): string[] {
-  const taken = new Map<string, number>()
-  return routes.map((route) => {
-    const name = operationName(route)
-    const count = (taken.get(name) ?? 0) + 1
-    taken.set(name, count)
-    return count === 1 ? name : `${name}${count}`
-  })
-}
 
 /** What an endpoint answers, by status: `null` is an empty 204, as `http.ts` sends it. */
 function answers(output: JsonSchema): JsonObject {

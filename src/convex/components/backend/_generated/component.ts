@@ -3277,6 +3277,233 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    agents: {
+      approve: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          codeHash: string;
+          permissions: Array<string>;
+          requestId: string;
+          userId: string;
+          workspaceId: string;
+        },
+        | { ok: true; redirectUri: string; state?: string }
+        | { ok: false; reason: "expired" | "not_a_member" | "too_many" },
+        Name
+      >;
+      check: FunctionReference<
+        "query",
+        "internal",
+        { accessHash: string },
+        | {
+            connection: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            ok: true;
+            touch: boolean;
+            user: { id: string; name: string };
+            workspace: { id: string; name: string; role: string; slug: string };
+          }
+        | {
+            end?: string;
+            ok: false;
+            reason: "unknown" | "expired" | "reused" | "banned" | "access_lost";
+          },
+        Name
+      >;
+      connection: FunctionReference<
+        "query",
+        "internal",
+        { connectionId: string },
+        | {
+            connection: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            ok: true;
+            touch: boolean;
+            user: { id: string; name: string };
+            workspace: { id: string; name: string; role: string; slug: string };
+          }
+        | {
+            end?: string;
+            ok: false;
+            reason: "unknown" | "expired" | "reused" | "banned" | "access_lost";
+          },
+        Name
+      >;
+      decline: FunctionReference<
+        "mutation",
+        "internal",
+        { requestId: string; userId: string },
+        null | { redirectUri: string; state?: string },
+        Name
+      >;
+      end: FunctionReference<
+        "mutation",
+        "internal",
+        { connectionId: string; userId?: string },
+        null | {
+          app: { host?: string; id: string; name: string };
+          id: string;
+          permissions: Array<string>;
+          userId: string;
+          workspaceId: string;
+        },
+        Name
+      >;
+      endIn: FunctionReference<
+        "mutation",
+        "internal",
+        { userId?: string; workspaceId: string },
+        null,
+        Name
+      >;
+      exchange: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          accessHash: string;
+          appId: string;
+          codeChallenge: string;
+          codeHash: string;
+          redirectUri?: string;
+          refreshHash: string;
+        },
+        | {
+            connection: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            expiresIn: number;
+            ok: true;
+          }
+        | {
+            ended?: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            ok: false;
+            reason:
+              | "unknown"
+              | "mismatch"
+              | "expired"
+              | "access_lost"
+              | "reused"
+              | "too_many";
+          },
+        Name
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        { userId: string },
+        Array<{
+          app: { host?: string; id: string; name: string };
+          createdAt: number;
+          expiresAt: number;
+          id: string;
+          lastUsedAt: number;
+          permissions: Array<string>;
+          workspace: { id: string; name: string; role: string };
+        }>,
+        Name
+      >;
+      refresh: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          accessHash: string;
+          appId: string;
+          refreshHash: string;
+          token: string;
+        },
+        | {
+            connection: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            expiresIn: number;
+            ok: true;
+          }
+        | {
+            ended?: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            ok: false;
+            reason:
+              | "unknown"
+              | "mismatch"
+              | "expired"
+              | "access_lost"
+              | "reused"
+              | "too_many";
+          },
+        Name
+      >;
+      request: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          app: { host?: string; id: string; name: string };
+          codeChallenge: string;
+          permissions: Array<string>;
+          redirectUri: string;
+          state?: string;
+          userId: string;
+        },
+        string,
+        Name
+      >;
+      revoke: FunctionReference<
+        "mutation",
+        "internal",
+        { tokenHash: string },
+        null | {
+          app: { host?: string; id: string; name: string };
+          id: string;
+          permissions: Array<string>;
+          userId: string;
+          workspaceId: string;
+        },
+        Name
+      >;
+      touch: FunctionReference<
+        "mutation",
+        "internal",
+        { accessHash: string },
+        null,
+        Name
+      >;
+      workspaces: FunctionReference<
+        "query",
+        "internal",
+        { userId: string },
+        Array<{ id: string; name: string; role: string }>,
+        Name
+      >;
+    };
     ai: {
       appendText: FunctionReference<
         "mutation",
@@ -3892,7 +4119,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           page: Array<{
             actor: {
               id: string | null;
-              kind: "you" | "user" | "administrator" | "app" | "erased";
+              kind:
+                | "you"
+                | "user"
+                | "key"
+                | "agent"
+                | "administrator"
+                | "app"
+                | "erased";
               name: string | null;
             };
             at: number;
@@ -3901,7 +4135,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             impersonated: boolean;
             subject: {
               id: string | null;
-              kind: "you" | "user" | "administrator" | "app" | "erased";
+              kind:
+                | "you"
+                | "user"
+                | "key"
+                | "agent"
+                | "administrator"
+                | "app"
+                | "erased";
               name: string | null;
             } | null;
             targetId: string | null;
@@ -6072,6 +6313,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {},
         {
+          agents: boolean;
           gifts: boolean;
           passes: boolean;
           referrals: boolean;
@@ -6105,7 +6347,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           isDone: boolean;
           page: Array<{
             actor: {
-              kind: "you" | "user" | "administrator" | "app" | "erased";
+              kind:
+                | "you"
+                | "user"
+                | "key"
+                | "agent"
+                | "administrator"
+                | "app"
+                | "erased";
               name: string | null;
             };
             at: number;
@@ -6161,7 +6410,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         null | {
           actor: {
-            kind: "you" | "user" | "administrator" | "app" | "erased";
+            kind:
+              | "you"
+              | "user"
+              | "key"
+              | "agent"
+              | "administrator"
+              | "app"
+              | "erased";
             name: string | null;
           };
           email: string | null;

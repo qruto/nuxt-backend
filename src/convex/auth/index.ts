@@ -53,6 +53,7 @@ const vBackendPaths = v.object({
   report: v.string(),
   settings: v.string(),
   privacy: v.string(),
+  connect: v.string(),
 })
 
 /** `createAuth`: the auth instance for one request ctx. */

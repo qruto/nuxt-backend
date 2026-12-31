@@ -15,7 +15,7 @@ interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'acti
 const rows = manifest.functions as Row[]
 
 /** The domains, every one of whose functions is on the package's builder. */
-const ON_THE_BUILDER = ['access', 'account', 'admin', 'ai', 'apiKeys', 'auth', 'billing', 'email', 'events', 'flags', 'limits', 'notifications', 'permissions', 'presence', 'referrals', 'storage', 'waitlist', 'webhooks']
+const ON_THE_BUILDER = ['access', 'account', 'admin', 'agents', 'ai', 'apiKeys', 'auth', 'billing', 'email', 'events', 'flags', 'limits', 'notifications', 'permissions', 'presence', 'referrals', 'storage', 'waitlist', 'webhooks']
 
 describe('the package\'s functions on its builder', () => {
   it('lists every domain', () => {
@@ -85,6 +85,7 @@ const EXPECTED: Record<string, string> = {
   admitEmails: 'admin+recentSignIn',
   admitWaitlist: 'admin+recentSignIn',
   appealDecision: 'public',
+  approveConnection: 'user+recentSignIn',
   authConfig: 'public',
   cancelAccountDeletion: 'public',
   cancelAnnouncement: 'admin+recentSignIn',
@@ -107,6 +108,10 @@ const EXPECTED: Record<string, string> = {
   createPortal: 'user+entity=manage+sensitive',
   decideAppeal: 'admin+recentSignIn',
   decideReport: 'admin+recentSignIn',
+  declineConnection: 'user+sensitive',
+  disconnectApp: 'user+sensitive',
+  listConnectedApps: 'user',
+  reviewConnection: 'user+sensitive',
   declineWaitlist: 'admin+recentSignIn',
   runDelivery: 'internal',
   dismissActivation: 'user+sensitive',

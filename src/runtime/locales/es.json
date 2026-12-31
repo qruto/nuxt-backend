@@ -143,6 +143,7 @@
       "backupCodesNew": "Crear nuevos códigos de respaldo",
       "backupCodesMaking": "Creando códigos nuevos…",
       "sessions": "Sesiones activas",
+      "connectedApps": "Aplicaciones conectadas",
       "sessionsLoading": "Cargando sesiones…",
       "unknownDevice": "Dispositivo desconocido",
       "device": "{browser} · {os}",
@@ -252,6 +253,62 @@
         "expired": "Este enlace de invitación ha caducado. Pide uno nuevo a quien te lo envió.",
         "usedUp": "Todas las plazas de este enlace de invitación están ocupadas. Pide uno nuevo a quien te lo envió."
       }
+    },
+    "connect": {
+      "title": "Conectar un asistente",
+      "loading": "Comprobando quién lo pide…",
+      "asks": "{app} quiere usar esta aplicación por ti.",
+      "proven": "La solicitud viene de {host}.",
+      "unproven": "Nadie ha comprobado este nombre: cualquier programa puede llamarse así. Continúa solo si acabas de iniciar esto tú.",
+      "signedInAs": "Has iniciado sesión como {email}.",
+      "workspace": "Espacio de trabajo en el que actuará",
+      "onlyWorkspace": "Solo actuará en {workspace}.",
+      "permissions": "Qué podrá hacer",
+      "permissionsHint": "Nunca podrá hacer más que tú.",
+      "noPermissions": "Verá tu nombre y el nombre del espacio de trabajo, y nada más.",
+      "withheld": "Ha pedido más de lo que permite tu rol en {workspace}, así que eso queda fuera.",
+      "answersTo": "Tu respuesta se envía a {host}.",
+      "answersToDevice": "Tu respuesta se envía a un programa de este dispositivo.",
+      "allow": "Permitir",
+      "allowing": "Conectando…",
+      "deny": "No permitir",
+      "denying": "Rechazando…",
+      "allowed": "{app} está conectado. Si no se abre nada más, cierra esta página y vuelve allí.",
+      "declined": "{app} no se ha conectado.",
+      "manage": "Ver tus aplicaciones conectadas",
+      "returned": "{app} ha pedido algo que esta aplicación no puede darle, así que no se ha conectado nada.",
+      "goBack": "Volver a {app}",
+      "refused": {
+        "bad_request": "Este enlace no está completo. Vuelve a tu asistente y conéctalo de nuevo.",
+        "unknown_app": "No hemos podido comprobar quién lo pide, así que no se ha conectado nada. Vuelve a tu asistente e inténtalo de nuevo.",
+        "redirect_mismatch": "Este enlace enviaría tu respuesta a una dirección que el asistente nunca indicó, así que lo hemos detenido.",
+        "no_workspace": "Todavía no estás en ningún espacio de trabajo, así que no hay nada que conectar. Crea uno y vuelve a conectar tu asistente."
+      },
+      "failed": "No ha funcionado. {message}"
+    },
+    "connectedApps": {
+      "title": "Aplicaciones conectadas",
+      "add": "Conectar un asistente de IA",
+      "addHint": "En Claude, ChatGPT, Cursor u otro asistente, añade un conector (algunos lo llaman servidor MCP) con esta dirección. Te traerá de vuelta aquí para elegir qué puede hacer.",
+      "address": "Dirección para tu asistente",
+      "copy": "Copiar dirección",
+      "copied": "Dirección copiada.",
+      "copyFailed": "El navegador no ha permitido copiar. Selecciona la dirección y cópiala tú.",
+      "list": "Conectadas ahora",
+      "loading": "Cargando las aplicaciones conectadas…",
+      "empty": "No hay ningún asistente conectado.",
+      "unproven": "nombre sin comprobar",
+      "worksIn": "Actúa en {workspace}",
+      "noPermissions": "Solo ve tu nombre y el del espacio de trabajo",
+      "connectedOn": "Conexión: {date}",
+      "lastUsed": "Último uso: {date}",
+      "disconnect": "Desconectar",
+      "disconnectNamed": "Desconectar {app} de {workspace}",
+      "disconnecting": "Desconectando…",
+      "disconnectConfirm": "¿Desconectar {app}? Perderá el acceso a {workspace} de inmediato.",
+      "disconnected": "{app} se ha desconectado.",
+      "confirmAccept": "Desconectar",
+      "confirmCancel": "Cancelar"
     },
     "pricing": {
       "title": "Precios",
@@ -652,6 +709,8 @@
         "app": "La app",
         "key": "La clave de API {name}",
         "keyUnnamed": "Una clave de API eliminada",
+        "agent": "El asistente {name}",
+        "agentUnnamed": "Un asistente desconectado",
         "erased": "Una cuenta eliminada",
         "unknown": "Alguien"
       },
@@ -661,6 +720,8 @@
         "app": "la app",
         "key": "la clave de API {name}",
         "keyUnnamed": "una clave de API eliminada",
+        "agent": "el asistente {name}",
+        "agentUnnamed": "un asistente desconectado",
         "erased": "una cuenta eliminada",
         "unknown": "alguien"
       },
@@ -692,6 +753,11 @@
           "email_changed": "{actor} cambió la dirección de correo",
           "session_revoked": "{actor} cerró una sesión",
           "new_device": "{actor} inició sesión desde un dispositivo nuevo"
+        },
+        "agent": {
+          "connected": "{actor} conectó {app} a {workspace}",
+          "disconnected": "{actor} desconectó {app} de {workspace}",
+          "token_reused": "{actor} desconectó {app} de {workspace}: se volvió a usar un token ya gastado"
         },
         "workspace": {
           "created": "{actor} creó {workspace}",
@@ -2263,6 +2329,10 @@
           "holds": "Los dispositivos desde los que la cuenta inició sesión, para las alertas de dispositivo nuevo: un hash con clave del navegador, el sistema y el rango de red de cada dispositivo (nunca la huella en sí), los nombres del navegador y del sistema, cuándo se vio por primera y última vez, si se alertó de su primer inicio de sesión, y los identificadores de las sesiones que abrió un dispositivo alertado.",
           "kept": "Un año después de la última vez que se vio el dispositivo; que la cuenta ya inició sesión antes, mientras exista la cuenta."
         },
+        "agents": {
+          "holds": "Los asistentes de IA y otras aplicaciones que conectó la cuenta: el nombre de cada aplicación y el sitio del que demostró venir, el espacio de trabajo en el que actúa, los permisos que la persona concedió y cuándo se conectó y se usó por última vez; las solicitudes que esperan en la página de consentimiento; y los hashes SHA-256 de los tokens de las conexiones.",
+          "kept": "Una conexión, hasta que la persona la desconecta, 30 días después de su último uso o un año después de permitirla; una solicitud, diez minutos."
+        },
         "access": {
           "holds": "Las invitaciones por dirección que un administrador creó para la dirección, qué pase dio acceso a la cuenta mientras la aplicación estaba cerrada (el registro de canjes, que nombra al miembro cuyo pase dio acceso a un amigo), los códigos y enlaces que creó como administrador, sus pases de miembro (un hash de cada enlace, sus usos y su fin), y su entrada en la lista de espera: la dirección, sus respuestas, su posición, su procedencia (el formulario, seguido del utm_source y el utm_campaign de la dirección de la página, que eligió quien creó el enlace y pueden llevar un identificador) y el estado de su contacto para noticias del lanzamiento (el consentimiento para esas noticias consta en el registro de consentimientos).",
           "kept": "Una invitación por dirección, hasta que se use o se revoque; el registro del pase, mientras exista la cuenta; un pase de miembro, hasta 30 días después de terminar; una entrada en la lista de espera, hasta que la persona salga o se suprima, y una inscripción cuyo código nunca se verificó, un día."
@@ -2619,6 +2689,7 @@
       "actorApp": "La app",
       "actorErased": "Un antiguo miembro",
       "actorKey": "Una clave de API",
+      "actorAgent": "Un asistente de IA",
       "workspaceUnnamed": "un espacio de trabajo",
       "fallbackTitle": "Nueva actividad",
       "emailOpen": "Abrir",
@@ -2647,6 +2718,16 @@
         "new_device": {
           "title": "Nuevo inicio de sesión en tu cuenta",
           "body": "Un dispositivo que no habías usado antes inició sesión. Si no fuiste tú, cierra su sesión en tu configuración de seguridad."
+        }
+      },
+      "agent": {
+        "connected": {
+          "title": "{app} ya puede actuar por ti",
+          "body": "Conectaste la aplicación a {workspace}. Si no fuiste tú, desconéctala en «Aplicaciones conectadas», en tu configuración de seguridad."
+        },
+        "token_reused": {
+          "title": "{app} se ha desconectado",
+          "body": "Puede que alguien más tenga una copia de su acceso, así que lo hemos cortado. Conecta la aplicación de nuevo si todavía la usas."
         }
       },
       "workspace": {
@@ -3071,6 +3152,7 @@
       "invalid_input_no_password": "En esta app se inicia sesión con códigos y llaves de acceso: no hay contraseña que restablecer.",
       "invalid_input_comment": "Ese comentario es demasiado largo. Usa como máximo 500 caracteres.",
       "invalid_input_reason": "Indica un motivo.",
+      "invalid_input_connect_expired": "Esta solicitud ha caducado. Vuelve a tu asistente y conéctalo de nuevo.",
       "invalid_input_digitalConsent": "Marca primero la casilla: tu compra empieza de inmediato y necesitamos tu acuerdo para ello.",
       "invalid_input_goodFaith": "Confirma que tu denuncia es exacta y que la haces de buena fe.",
       "invalid_input_cancel_scheduled": "Este plan ya está programado para cancelarse al final de su periodo.",
@@ -3113,6 +3195,7 @@
       "not_ready_sandbox": "Esta app es una demo, así que esto está desactivado aquí.",
       "not_ready_refund_pending": "Ya hay un reembolso de este pedido en camino, así que esta solicitud no reembolsó nada. Inténtalo de nuevo más tarde.",
       "not_ready_refund_pending_until": "Ya hay un reembolso de este pedido en camino, así que esta solicitud no reembolsó nada. Inténtalo de nuevo después del {date}.",
+      "not_ready_connected_apps_full": "Tienes tantas aplicaciones conectadas como puede tener una cuenta. Desconecta una que ya no uses y vuelve a intentarlo.",
       "not_ready_environment": "Esto está desactivado en este despliegue.",
       "unavailable": "Esto no está disponible ahora mismo. Inténtalo de nuevo en breve.",
       "unavailable_not_configured": "Esto aún no está configurado en esta app.",

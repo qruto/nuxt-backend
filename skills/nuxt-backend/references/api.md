@@ -41,6 +41,7 @@ ships inside the package, so it describes exactly the version in `node_modules`.
 | `useAuditLog()` | The activity trail, a page at a time, for an account, a workspace or the whole app. |
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
+| `useConnectedApps()` | The AI assistants the signed-in person connected to the app (Claude, ChatGPT, Cursor and other clients of the Model Context Protocol): list them, end one's access, and read the address that connects one more. |
 | `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of accounts or workspaces, one in full, and an administrator's actions on an account. |
 | `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan. |
 | `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`. |
@@ -100,6 +101,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
 | `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts. |
 | `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
+| `useConnectApp()` | `<ConnectApp>` without its markup: an AI assistant's request to use the app for the person, read from the link that opened the page, and the person's answer. |
 | `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the members, the plan and the credits. |
 | `useApiKeySettings()` | `<ApiKeySettings>` without its markup: the workspace's keys, the one form that is open, the secret made last, and turning a key off. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
@@ -144,6 +146,8 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<OnboardingFlow>` | The first run a new account sees once, at `/welcome`, as a few short steps. |
 | `<ActivationChecklist>` | A checklist of the first tasks that lead to value, for a page of your app. |
 | `<HowDidYouHear>` | Asks one optional question after sign-up, "How did you hear about us?", with a Skip button. |
+| `<ConnectApp>` | Where a person allows an AI assistant to use the app for them, or refuses it. |
+| `<ConnectedApps>` | The AI assistants a person connected to the app, each with the workspace it works in, what it may do, when it last did something, and a button that ends its access at once. |
 | `<AccountData>` | The account's data rights: download everything the app keeps about it, or delete it. |
 | `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
 | `<AcceptInvitation>` | Where an invited person accepts or declines a workspace invitation. |
@@ -194,6 +198,8 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 | `acceptInvitation` | `/accept-invitation` | Where an invited person accepts a workspace invitation (private). |
 | `accessibility` | `/legal/accessibility` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier. |
 | `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). |
+| `connect` | `/connect` | Where a person allows an AI assistant or refuses it: the assistant sends them here (private, and only in an app whose backend has `agents`). |
+| `connectedApps` | `/connected-apps` | The AI assistants a person connected, each with a button that ends its access, and the address to connect one more (private, and only in an app whose backend has `agents`). |
 | `gifts` | `/gifts` | The gifts a person sent and received, with resend, change, cancel and claim (private). |
 | `invite` | `/invite` | The page an access link opens (public, kept out of search indexes). |
 | `join` | `/join` | Where a workspace's invite link lands (public, kept out of search indexes): it says which workspace the link leads to, sends a signed-out person to sign in, and joins on a press. |
@@ -233,7 +239,7 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
 | `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
 | `reportError()` | Report an error to the monitoring service, from an action. |
-| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `reportAnonymousGlobal`, `write`, `upload`, `apiKey`, `apiWorkspace` and `apiKeyCreate` — guarding the flows the package itself drives. |
+| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `reportAnonymousGlobal`, `write`, `upload`, `apiKey`, `apiWorkspace`, `apiKeyCreate`, `agentRequest` and `agentCall` — guarding the flows the package itself drives. |
 | `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
 | `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
 | `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
@@ -241,7 +247,7 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `withCheckIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
 | `withReporting()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
 
-Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Permission`, `PermissionDefinitions`, `ProgramCaller`, `Policy`, `ApiKeysOptions`, `Api`, `EndpointCaller`, `EndpointMutationCtx`, `EndpointQueryCtx`, `KeyBuilder`, `MutationEndpointOptions`, `QueryEndpointOptions`, `JsonSchema`, `ApiEndpoints`, `ApiRouteDescription`, `Endpoint`, `EndpointDefinition`, `WriteMethod`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`.
+Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Permission`, `PermissionDefinitions`, `ProgramCaller`, `Policy`, `ApiKeysOptions`, `Api`, `EndpointCaller`, `EndpointMutationCtx`, `EndpointQueryCtx`, `KeyBuilder`, `MutationEndpointOptions`, `QueryEndpointOptions`, `JsonSchema`, `ApiEndpoints`, `ApiRouteDescription`, `Endpoint`, `EndpointDefinition`, `ToolHints`, `WriteMethod`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`.
 
 ### `nuxt-backend/api`
 
@@ -252,6 +258,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `admitEmails` | `backend:admitEmails`: a public mutation of access. |
 | `admitWaitlist` | `backend:admitWaitlist`: a public mutation of waitlist. |
 | `appealDecision` | `backend:appealDecision`: a public mutation of admin, with the `admin.reports` key. |
+| `approveConnection` | `backend:approveConnection`: a public mutation of agents, with the `agents` key. |
 | `authConfig` | `backend:authConfig`: a public query of auth. |
 | `cancelAccountDeletion` | `backend:cancelAccountDeletion`: a public mutation of account. |
 | `cancelAnnouncement` | `backend:cancelAnnouncement`: a public action of email. |
@@ -275,7 +282,9 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `createPortal` | `backend:createPortal`: a public action of billing, with the `billing` key. |
 | `decideAppeal` | `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. |
 | `decideReport` | `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. |
+| `declineConnection` | `backend:declineConnection`: a public mutation of agents, with the `agents` key. |
 | `declineWaitlist` | `backend:declineWaitlist`: a public mutation of waitlist. |
+| `disconnectApp` | `backend:disconnectApp`: a public mutation of agents, with the `agents` key. |
 | `dismissActivation` | `backend:dismissActivation`: a public mutation of events. |
 | `dismissAnnouncement` | `backend:dismissAnnouncement`: a public mutation of email. |
 | `emailInvitations` | `backend:emailInvitations`: an internal action of access. |
@@ -351,6 +360,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `listAdminWorkspaces` | `backend:listAdminWorkspaces`: a public query of admin. |
 | `listAnnouncements` | `backend:listAnnouncements`: a public query of email. |
 | `listApiKeys` | `backend:listApiKeys`: a public query of apiKeys, with the `apiKeys` key. |
+| `listConnectedApps` | `backend:listConnectedApps`: a public query of agents, with the `agents` key. |
 | `listGifts` | `backend:listGifts`: a public query of billing, with the `billing` key. |
 | `listNotifications` | `backend:listNotifications`: a public query of notifications. |
 | `listOrders` | `backend:listOrders`: a public action of billing, with the `billing` key. |
@@ -382,6 +392,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `resolveReferral` | `backend:resolveReferral`: a public mutation of referrals, with the `referrals` key. |
 | `resumeSubscription` | `backend:resumeSubscription`: a public action of billing, with the `billing` key. |
 | `resyncEntitlements` | `backend:resyncEntitlements`: an internal action of billing, with the `billing` key. |
+| `reviewConnection` | `backend:reviewConnection`: a public action of agents, with the `agents` key. |
 | `revokeApiKey` | `backend:revokeApiKey`: a public mutation of apiKeys, with the `apiKeys` key. |
 | `revokeInvite` | `backend:revokeInvite`: a public mutation of access. |
 | `revokeInviteLink` | `backend:revokeInviteLink`: a public mutation of auth. |
@@ -435,7 +446,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 |---|---|
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`, `AgentsOptions`.
 
 ### `nuxt-backend/billing`
 

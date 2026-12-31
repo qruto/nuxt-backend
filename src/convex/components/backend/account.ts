@@ -24,6 +24,7 @@ import { dropStream } from './ai.js'
 import { eraseNotifications } from './notifications.js'
 import { eraseOutgoing } from './outgoing.js'
 import { erasePushSubscriptions } from './push.js'
+import { forgetAgents } from './agents.js'
 import { forgetDevices } from './devices.js'
 import { forgetSuppression } from './suppressions.js'
 import { eraseAnnouncements } from './announcements.js'
@@ -567,6 +568,9 @@ export const ERASURE_PARTICIPANTS = {
 
   // The devices the account signed in from, for new-device alerts.
   knownDevices: async (ctx, { userId }) => userId ? await forgetDevices(ctx, userId, ERASURE_BATCH) : false,
+
+  // The apps it connected, and every connection to a workspace that goes.
+  agents: async (ctx, erasure) => await forgetAgents(ctx, erasure, ERASURE_BATCH),
 
   // The address's copy of the provider's suppression: the provider keeps its own.
   suppressions: async (ctx, { email }) => {

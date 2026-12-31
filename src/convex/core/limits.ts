@@ -49,7 +49,7 @@ function unreadable(name: string, names: ReadonlySet<string>): string | undefine
   if (!names.has(name)) return `there is no limit named ${JSON.stringify(name)}. Add it to \`limits\` in defineBackend.`
   if (!Object.hasOwn(DEFAULT_LIMITS, name)) return undefined
   if (name.endsWith('Global')) return `\`${name}\` is one ceiling for the whole app, and how close it is to closing is not for a page to tell.`
-  if (NOT_BY_ACCOUNT.has(name)) return `\`${name}\` counts per address, per API key or per workspace, not per account, so the caller has none of it to read.`
+  if (NOT_BY_ACCOUNT.has(name)) return `\`${name}\` counts per address, API key or workspace, not per account, so the caller has none of it to read.`
   return undefined
 }
 

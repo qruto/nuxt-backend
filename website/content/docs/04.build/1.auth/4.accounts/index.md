@@ -15,6 +15,8 @@ People can look after their own account without writing to you. A new app alread
 - **`/profile`**: their name, avatar, language, email address, and which emails they get.
 - **`/security`**: their passkeys and signed-in devices, recent activity, and the export and deletion of their data. [Manage passkeys and sessions](#manage-passkeys-and-sessions) covers it.
 
+A third one, `/connected-apps`, comes with the `agents` key: people [connect an AI assistant](/docs/build/auth/accounts/assistants) to your app there.
+
 Each page is one component, so you can put the same thing anywhere else:
 
 ```vue [app/pages/me.vue]
@@ -266,6 +268,7 @@ test('lists the caller\'s sessions, never their tokens', async () => {
 
 - [Export and delete an account](/docs/build/auth/accounts/data): what people can take with them, and what a deletion erases.
 - [Record consents](/docs/build/auth/accounts/consents): terms, opt-ins, cookies and a minimum age.
+- [Connect AI assistants](/docs/build/auth/accounts/assistants): let people use your app from Claude, ChatGPT or Cursor.
 - [App shell](/docs/build/ui/app-shell): the account menu in your header.
 - [Sign users in](/docs/build/auth/sign-in#passkeys): passkeys at sign-in.
 - [Record and review activity](/docs/build/auth/admin/audit-log): the trail behind the recent activity.

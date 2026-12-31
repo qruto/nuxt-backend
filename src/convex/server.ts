@@ -14,6 +14,7 @@ import {
 import type { ObjectType, PropertyValidators } from 'convex/values'
 import { type Access, type AccessComponents, setupAccess } from './access/index.js'
 import { setupWaitlist, type Waitlist } from './access/waitlist/index.js'
+import { type Agents, type AgentsOptions, setupAgents } from './agents/index.js'
 import * as packaged from './api.js'
 import type { Ai, AiComponents, SetupAiConfig } from './ai/config.js'
 import { defineJobQueue, type JobEnd, type JobQueue, type JobQueueOptions } from './ai/jobs/api.js'
@@ -319,6 +320,11 @@ export interface BackendOptions extends BackendConfig {
   /** Who is here. Optional, and needs `@convex-dev/presence` installed and mounted: without the key, the presence functions answer `unavailable`. */
   presence?: PresenceOptions
   /**
+   * AI assistants: with the key, people connect Claude, ChatGPT, Cursor and other MCP clients to the app, each to
+   * one workspace and with the `permissions` they allow. Without it, nothing answers an assistant.
+   */
+  agents?: AgentsOptions
+  /**
    * API keys, so other programs can call this app: a workspace's owners and
    * admins make them, and `backend.defineApi` lists what they may call.
    * Optional, and needs `permissions` beside it: without the key, the key
@@ -355,7 +361,7 @@ interface BackendFunctions {
   member: ReturnType<typeof createFunctions<RegisteredDataModel>>['workspace']
   /** A person with the `admin` role. */
   admin: ReturnType<typeof createFunctions<RegisteredDataModel>>['admin']
-  /** A program with an API key: `ctx.workspace` and `ctx.caller`. What it builds is an endpoint, for {@link Backend.defineApi}. */
+  /** A program with an API key, or a person's AI assistant: `ctx.workspace` and `ctx.caller`. What it builds is an endpoint, for {@link Backend.defineApi}. */
   key: KeyBuilder
 }
 
@@ -391,8 +397,9 @@ export interface Backend {
   functions: BackendFunctions
   /**
    * What other programs may call, by method and path. The file that holds the
-   * list is its version: `backend/v1.ts` is served at `/api/v1`. Needs the
-   * `apiKeys` key.
+   * list is its version: with the `apiKeys` key, `backend/v1.ts` is served at
+   * `/api/v1`. With the `agents` key, each endpoint with `tool` is a tool of
+   * people's AI assistants. Needs one of the two.
    *
    * @example
    * ```ts [backend/v1.ts]
@@ -468,7 +475,7 @@ function collectApis(into: Map<string, ForwardedFunction>, domains: Record<strin
 }
 
 /** The optional domains: each is built only once its key is in the options. */
-const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence', 'apiKeys', 'webhooks'] as const satisfies readonly OptionalDomain[]
+const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence', 'apiKeys', 'agents', 'webhooks'] as const satisfies readonly OptionalDomain[]
 
 /** `backend.webhooks`, once the app names its events. */
 const webhooksOf = (components: WebhooksComponents, options: WebhooksOptions | undefined): BackendWebhooks => options ? setupWebhooks(components, options) : dormant<BackendWebhooks>('webhooks')
@@ -513,19 +520,37 @@ function heard<Ctx, Event>(hook: ((ctx: Ctx, event: Event) => unknown) | undefin
   return hook && (async (ctx, event) => void await hook(ctx, event))
 }
 
-/**
- * A workspace hook that first takes who lost access out of the workspace's
- * own presence room, `workspace:<id>`, where the app turned presence on.
- * Presence is a courtesy: its failure is logged, never the request's.
- */
-function inWorkspaceRoom<Event extends { workspace: { id: string } }>(
-  presence: BackendPresence | undefined,
+/** What the package itself ends when a workspace is deleted (no `userId`) or someone left it: their place in its presence room, the AI assistants connected to it. */
+interface Ending {
+  end: (ctx: BackendHookCtx, workspaceId: string, userId?: string) => Promise<unknown>
+  /** Every one is a courtesy: the access is gone already, so its failure is logged, never the request's. */
+  failed: (error: unknown) => void
+}
+
+/** The endings of the optional domains the app turned on. */
+function endingsOf(presence: BackendPresence | undefined, agents: Agents | undefined): Ending[] {
+  return [
+    ...(presence
+      ? [{
+          end: (ctx: BackendHookCtx, workspaceId: string, userId?: string) => userId === undefined ? presence.removeRoom(ctx, `workspace:${workspaceId}`) : presence.removeRoomUser(ctx, `workspace:${workspaceId}`, userId),
+          failed: (error: unknown) => logBackend('warn', 'presence.leave_failed', 'Someone who lost access to a workspace may still be listed in its presence room.', error),
+        }]
+      : []),
+    ...(agents
+      ? [{ end: agents.endIn, failed: (error: unknown) => logBackend('warn', 'agents.unended', 'The rows of the AI assistants of a workspace someone lost access to were not removed.', error) }]
+      : []),
+  ]
+}
+
+/** A workspace hook that first ends what the package holds for whoever lost access. */
+function afterEndings<Event extends { workspace: { id: string }, userId: string }>(
+  endings: Ending[],
   hook: ((ctx: BackendHookCtx, event: Event) => unknown) | undefined,
-  leave: (ctx: BackendHookCtx, room: string, event: Event) => Promise<unknown>,
+  whose: (event: Event) => string | undefined,
 ): ((ctx: BackendHookCtx, event: Event) => Promise<void>) | undefined {
-  if (!presence) return heard(hook)
+  if (endings.length === 0) return heard(hook)
   return async (ctx, event) => {
-    await leave(ctx, `workspace:${event.workspace.id}`, event).catch(error => logBackend('warn', 'presence.leave_failed', 'Someone who lost access to a workspace may still be listed in its presence room.', error))
+    for (const { end, failed } of endings) await end(ctx, event.workspace.id, whose(event)).catch(failed)
     await hook?.(ctx, event)
   }
 }
@@ -544,13 +569,13 @@ function withKeysWarning(apiKeys: ApiKeys | undefined, hook: BackendHooks['membe
 }
 
 /** The hooks auth calls in its own requests; one left out leaves auth its default. */
-function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined, apiKeys: ApiKeys | undefined): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved'> {
+function authHooks(hooks: BackendHooks, endings: Ending[], apiKeys: ApiKeys | undefined): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved'> {
   const named: Record<string, unknown> = {
     onUserCreated: heard(hooks['user:created']),
     onWorkspaceCreated: heard(hooks['workspace:created']),
     onMemberAdded: heard(hooks['member:added']),
-    onWorkspaceDeleted: inWorkspaceRoom(presence, hooks['workspace:deleted'], (ctx, room) => presence!.removeRoom(ctx, room)),
-    onMemberRemoved: inWorkspaceRoom(presence, withKeysWarning(apiKeys, hooks['member:removed']), (ctx, room, { userId }) => presence!.removeRoomUser(ctx, room, userId)),
+    onWorkspaceDeleted: afterEndings(endings, hooks['workspace:deleted'], () => undefined),
+    onMemberRemoved: afterEndings(endings, withKeysWarning(apiKeys, hooks['member:removed']), ({ userId }) => userId),
   }
   return Object.fromEntries(Object.entries(named).filter(([, hook]) => hook))
 }
@@ -614,11 +639,11 @@ function apiRoute({ apiKeys, brand }: BackendOptions): Pick<RegisterBackendRoute
   return apiKeys ? { api: { title: brand?.name, openapi: apiKeys.openapi ?? 'public' } } : {}
 }
 
-/** `backend.defineApi`: with no `apiKeys` key it says what is missing, since nothing could call what it lists. */
-function apiDefiner(apiKeys: ApiKeys | undefined, deps: Omit<EndpointDeps, 'programs'>): Backend['defineApi'] {
+/** `backend.defineApi`: with neither API keys nor assistants it says what is missing, since nothing could call what it lists. */
+function apiDefiner(apiKeys: ApiKeys | undefined, agents: Agents | undefined, deps: Omit<EndpointDeps, 'programs'>): Backend['defineApi'] {
   return (endpoints) => {
-    if (!apiKeys) throw new TypeError('[nuxt-backend] defineApi needs the `apiKeys` key of defineBackend: without it nothing can call the API.')
-    return defineApi(endpoints, { ...deps, programs: { key: apiKeys.program } })
+    if (!apiKeys && !agents) throw new TypeError('[nuxt-backend] defineApi needs the `apiKeys` or the `agents` key of defineBackend: without one nothing can call what it lists.')
+    return defineApi(endpoints, { ...deps, programs: { ...(apiKeys ? { key: apiKeys.program } : {}), ...(agents ? { agent: agents.program } : {}) } })
   }
 }
 
@@ -710,10 +735,11 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   // An optional domain is built only once its key is here. Building billing
   // reads the deployment's env (`BILLING_PROVIDER`, the provider's keys), and
   // an app without billing must not fail its push over a variable it never uses.
-  const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, ...administrators, email, audit: events, paths, rateLimiter: limits, hooks: billingHooks(hooks) } as SetupBillingConfig) : undefined
+  const optional = <Domain>(name: OptionalDomain, build: () => Domain): Domain | undefined => configured.has(name) ? build() : undefined
+  const billing = optional('billing', () => setupBilling(components, { ...options.billing, ...administrators, email, audit: events, paths, rateLimiter: limits, hooks: billingHooks(hooks) } as SetupBillingConfig))
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
-  const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
+  const presence = optional('presence', () => setupPresence(components, options.presence))
   const permissions = checkPermissions(options.permissions)
   const apiKeys = apiKeysOf(components, options, { permissions, audit: events, rateLimiter: limiter, credits: configured.has('billing') })
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...accountHooks(hooks, presence) })
@@ -721,6 +747,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
   const access = setupAccess(components, { ...rule, ...administrators, workspaceLinks: options.auth?.workspaces?.inviteLink !== false, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
+  const agents = optional('agents', () => setupAgents(components as never, { ...options.agents, audit: events, paths, permissions, rateLimiter: limiter, name: brand?.name }))
   const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
     ...options.auth,
     // Ban, impersonation and the session hook know the same administrators.
@@ -732,7 +759,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     account,
     access,
     ownerChanged: billing?.ownerChanged,
-    ...authHooks(hooks, presence, apiKeys),
+    ...authHooks(hooks, endingsOf(presence, agents), apiKeys),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
   const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, forward: events.forward })
@@ -752,7 +779,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const forwarded = new Map<string, ForwardedFunction>()
   collect(forwarded, 'auth', { ...authApi, setUserRole })
   collect(forwarded, 'email', emailFunctions(email.api, options.email))
-  collectApis(forwarded, { account, admin, webhooks: webhookLog, notifications, events, access, waitlist, flags, limits: limitReads, permissions: setupPermissions(components, permissions), storage, billing, ai, referrals, presence, apiKeys })
+  collectApis(forwarded, { account, admin, webhooks: webhookLog, notifications, events, access, waitlist, flags, limits: limitReads, permissions: setupPermissions(components, permissions), storage, billing, ai, referrals, presence, apiKeys, agents })
 
   setBackend({
     forwarded,
@@ -764,6 +791,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
         email,
         ai: ai ?? DORMANT_ROUTES.ai,
         storage,
+        agents,
         ...apiRoute(options),
         administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds },
         facts: {
@@ -780,7 +808,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
 
   return {
     functions: { user: authed, member: workspace, admin: adminTier, key: keyBuilder },
-    defineApi: apiDefiner(apiKeys, {
+    defineApi: apiDefiner(apiKeys, agents, {
       permissions,
       replies: apiKeysRefs(components),
       ...ownBilling,
@@ -827,7 +855,7 @@ export type { Policy } from './core/policy.js'
 export type { ApiKeysOptions } from './keys/index.js'
 export type { Api, EndpointCaller, EndpointMutationCtx, EndpointQueryCtx, KeyBuilder, MutationEndpointOptions, QueryEndpointOptions } from './keys/endpoints.js'
 export type { JsonSchema } from './keys/json-schema.js'
-export type { ApiEndpoints, ApiRouteDescription, Endpoint, EndpointDefinition, WriteMethod } from './keys/routes.js'
+export type { ApiEndpoints, ApiRouteDescription, Endpoint, EndpointDefinition, ToolHints, WriteMethod } from './keys/routes.js'
 export type { BackendError, BackendErrorCode, BackendErrorData, FunctionDeclaration, User, Workspace, RetentionOptions } from './core/functions.js'
 export { withCheckIn, withReporting } from './core/monitoring/index.js'
 export type { CheckInOptions, CronSchedule, ReportErrorOptions } from './core/monitoring/index.js'

@@ -105,6 +105,8 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   part({ name: 'OnboardingPlan', parent: 'OnboardingFlow', folder: 'auth/components/account', capability: 'auth' }),
   component({ name: 'ActivationChecklist', folder: 'events/components', capability: 'auth', headless: 'useActivation' }),
   component({ name: 'HowDidYouHear', folder: 'events/components', capability: 'auth' }),
+  component({ name: 'ConnectApp', folder: 'auth/components/account', capability: 'auth' }),
+  component({ name: 'ConnectedApps', folder: 'auth/components/account', capability: 'auth', headless: 'useConnectedApps' }),
   component({ name: 'AccountData', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'AccountExport', parent: 'AccountData', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'AccountDeletion', parent: 'AccountData', folder: 'auth/components/account', capability: 'auth' }),

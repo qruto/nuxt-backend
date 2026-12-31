@@ -16,8 +16,8 @@ export interface RateLimiterComponents {
  * `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`,
  * `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`,
  * `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`,
- * `reportAnonymousGlobal`, `write`, `upload`, `apiKey`, `apiWorkspace` and
- * `apiKeyCreate` —
+ * `reportAnonymousGlobal`, `write`, `upload`, `apiKey`, `apiWorkspace`,
+ * `apiKeyCreate`, `agentRequest` and `agentCall` —
  * guarding the flows the package itself drives.
  * Keyed per email/entity/caller at the call site (e.g. `limit(ctx,
  * 'emailOtp', { key: hash })`); the `*Global` ones are unkeyed. Extend or
@@ -344,6 +344,19 @@ export const DEFAULT_LIMITS = {
   apiWorkspace: { kind: 'token bucket', rate: 600, period: MINUTE, capacity: 200 },
   /** API keys made and secrets replaced, per workspace. Turning a key off spends nothing. */
   apiKeyCreate: { kind: 'token bucket', rate: 10, period: HOUR, capacity: 10 },
+  /**
+   * Requests to connect an AI assistant, per account. Opening the consent
+   * page may fetch the metadata document of the app that asks, from an
+   * address a stranger wrote (`reviewConnection`), so one account can't
+   * have the backend call others in a loop.
+   */
+  agentRequest: { kind: 'token bucket', rate: 30, period: HOUR, capacity: 10 },
+  /**
+   * Tool calls of AI assistants, per person, all the ones they connected
+   * together. An assistant that loops is told to wait, in words its model
+   * reads, and nobody else's is held up.
+   */
+  agentCall: { kind: 'token bucket', rate: 120, period: MINUTE, capacity: 60 },
 } as const satisfies Record<string, RateLimitConfig>
 
 /**

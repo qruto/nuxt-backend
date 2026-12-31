@@ -81,6 +81,14 @@ export interface RegisterBackendRoutesOptions {
     /** @internal */
     fileRoute: unknown
   }
+  /**
+   * From the agents domain, when people may connect their AI assistants:
+   * mounts the MCP endpoint and the OAuth routes in front of it.
+   */
+  agents?: {
+    /** @internal */
+    registerRoutes: (http: HttpRouter) => void
+  }
   /** Set where other programs call this app: mounts the API at `/api/<version>/`, for the endpoints `defineApi` lists. Without it those addresses answer 404. */
   api?: ApiOptions
   /** Route for the billing events webhook. Default `/billing/events`. */
@@ -153,6 +161,8 @@ export function registerBackendRoutes(http: HttpRouter, options: RegisterBackend
     http.route({ pathPrefix: SIGNED_URL_PATH, method: 'GET', handler: options.storage.fileRoute as Parameters<HttpRouter['route']>[0]['handler'] })
   }
 
+  // Unmounted without the key: an assistant that asks learns there is nothing to connect to.
+  options.agents?.registerRoutes(http)
   if (options.api) mountApi(http, options.api)
 
   const aiPath = options.aiPath ?? '/ai/stream'

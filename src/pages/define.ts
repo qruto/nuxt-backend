@@ -16,7 +16,7 @@ export interface BackendPageDef<K extends string = string> {
    */
   auth: boolean
   /** The domain the page belongs to: an app without it mounts no such page. Left out, every app has the page. */
-  capability?: 'billing'
+  capability?: 'billing' | 'agents'
   /**
    * The page guard's rules beyond a sign-in (`definePageMeta({ auth })`):
    * the admin console asks for an administrator, and is `hidden`,
@@ -36,6 +36,12 @@ export interface BackendPageDef<K extends string = string> {
    * though anyone may open it.
    */
   uncached?: boolean
+  /**
+   * Never shown inside another site's frame, whatever the app's security
+   * headers say: a press on the page grants access, and a frame could hide
+   * what is being pressed.
+   */
+  unframed?: boolean
 }
 
 /** Declares a page. The identity keeps the key's literal type. */
