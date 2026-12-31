@@ -238,7 +238,7 @@ Set `CONVEX_SELF_HOSTED_URL` where the Convex CLI and your app can read it, and 
 
 - **Say which backend is for development.** Run `npx convex env set BACKEND_ENVIRONMENT development` on it. Without that, a command that writes needs `--prod --yes`, as on production.
 - **AI.** Convex's own gateway isn't there. Set `AI_GATEWAY_API_KEY` to a key of Vercel's ([AI gateway](/docs/build/ai/models/gateway)).
-- **Backups.** Use the Convex CLI's export and import ([Back up and restore](/docs/operate/runbooks#back-up-restore-and-roll-back)).
+- **Backups.** `npx nuxt-backend backup init` sets up a weekly one here too, with your admin key in place of a deploy key ([Back up every week](/docs/operate/runbooks#back-up-every-week)).
 - **Error reports.** Actions still report to `MONITORING_DSN`. Queries and mutations don't, because that is a setting of Convex's dashboard ([Monitoring](/docs/operate/monitoring#what-gets-reported)).
 - **A proxy in front.** It must add the address that connected to it to `x-forwarded-for`, or write that header anew. A proxy that passes the header on as it came lets a visitor claim any address, and so get around the [rate limits per address](/docs/ship/security/rate-limits#the-visitors-address).
 
