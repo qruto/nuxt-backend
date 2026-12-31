@@ -142,6 +142,21 @@ async function redirectSigned(search: string | URLSearchParams, apiKey: string):
   return constantTimeEqual(signature.toLowerCase(), await sha256Hex([...signedPairs, `salt=${apiKey}`].join('|')))
 }
 
+/**
+ * The code of a refusal of Creem's. It names one in few of its bodies
+ * (`subscription_has_active_discount`), and in the others says why in
+ * `message` alone, a list of texts: the first one's first sentence, in the
+ * shape of a code (`insufficient_balance`). One with an address in it is left out, as a code
+ * is logged.
+ */
+function creemRefusalCode(body: unknown): string | undefined {
+  const { code, message } = (body ?? {}) as { code?: unknown, message?: unknown }
+  if (typeof code === 'string') return code
+  const said = String(Array.isArray(message) ? message[0] ?? '' : message ?? '').split(/[.!?](?:\s|$)/)[0]!
+  if (said.length > 80 || said.includes('@')) return undefined
+  return said.toLowerCase().replace(/[^a-z\d]+/g, '_').replace(/^_|_$/g, '') || undefined
+}
+
 /** A call Creem's API does not offer. */
 function unsupported(operation: string, hint: string): never {
   throw new BillingUnsupportedError('creem', operation, hint)
@@ -149,7 +164,7 @@ function unsupported(operation: string, hint: string): never {
 
 /** The Creem adapter. */
 export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS, onRefusal }: BillingProviderOptions): BillingProvider {
-  const call = providerClient('creem', BASE_URLS[environment], { 'x-api-key': apiKey }, fetchImpl, { timeoutMs, onRefusal })
+  const call = providerClient('creem', BASE_URLS[environment], { 'x-api-key': apiKey }, fetchImpl, { timeoutMs, onRefusal, codeOf: creemRefusalCode })
   const get = (operation: string, path: string, query: Record<string, string>): Promise<Raw | undefined> => call<Raw | undefined>(operation, { method: 'GET', path, query })
   const subscriptionOf = (operation: string, subscriptionId: string): Promise<Raw | undefined> => get(operation, 'subscriptions', { subscription_id: queryId(subscriptionId) })
   const transactionOf = (operation: string, orderId: string): Promise<Raw | undefined> => get(operation, 'transactions', { transaction_id: queryId(orderId) })

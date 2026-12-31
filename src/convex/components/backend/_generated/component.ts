@@ -5620,7 +5620,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           keep?: Array<string>;
           meterId: string;
           orderId?: string;
-          paidBy?: { since: number; subscriptionId: string };
+          paidBy?: {
+            since: number;
+            subscriptionId: string;
+            trialOver?: boolean;
+          };
           pass?: string;
           provider?: "polar" | "stripe" | "dodo" | "creem";
           rollover: boolean;
