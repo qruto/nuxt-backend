@@ -89,8 +89,8 @@ has the steps for iOS and Android. A running proxy keeps its mode (LAN or not):
 `portless proxy stop` before switching between `pnpm dev` and `pnpm dev:lan`.
 
 **Try everything on the providers' sandboxes.** `pnpm try` runs the playground on a
-local Convex deployment with every provider in its test mode (Polar's sandbox,
-Resend's test addresses), loads its sample data, and serves at `https://panels.localhost`; the
+local Convex deployment with billing in Polar's sandbox, loads its sample data, and serves at
+`https://panels.localhost`. It sends no mail and calls no paid model unless you ask; the
 [Try Everything](#try-everything)
 section below is its checklist, one row per playground page.
 
@@ -98,6 +98,8 @@ section below is its checklist, one row per playground page.
 pnpm try                # https://panels.localhost
 pnpm try --lan          # https://panels.local, for a phone on this network
 pnpm try --tailscale    # this machine's tailnet name, trusted certificates (real iOS passkeys)
+pnpm try --email        # real mail through the root's Resend key: each one counts in its daily quota
+pnpm try --ai           # real models through the root's AI gateway key: each call costs money
 pnpm try:reset          # empty the local deployment and load the sample data again
 pnpm try:notes          # the review notes left with N, as Markdown by page
 pnpm try:starter        # the packed package in a fresh templates/starter, at https://starter.localhost
@@ -111,12 +113,17 @@ pnpm try:starter        # the packed package in a fresh templates/starter, at ht
   checkout's local deployment holding the same ports.
 - **What it sets.** `env push` on the local deployment, `SITE_URL` at the origin
   it serves, a `development` `BACKEND_ENVIRONMENT` (which trusts any `https://*.localhost`
-  origin), the sandbox keys of the root `.env.local` (a Polar sandbox token, a
-  Resend key) and the catalog synced to Polar's sandbox, email in test mode. When that file's
+  origin), the Polar sandbox token of the root `.env.local` and the catalog synced to
+  Polar's sandbox. When that file's
   `BILLING_PROVIDER` names another provider, its key stays out of Polar: the token is
   `POLAR_ACCESS_TOKEN` in the root `.env.sandbox`. It proxies the
   deployment's two URLs beside the app (`https://api.panels.localhost`,
   `https://site.panels.localhost`) and removes the proxies when it stops.
+- **What it leaves out.** The root's `EMAIL_API_KEY` and `AI_GATEWAY_API_KEY` belong to accounts
+  that real apps use too, and mail to a test address counts in the daily quota like any other. The
+  kit says that it leaves them out, takes them off a deployment that an earlier run gave them to, and
+  uses each only with its flag, `--email` or `--ai`. `pnpm try:starter` works the same way. Read
+  sign-in codes in the terminal.
 - **The people** are the template's own sample data, `templates/panels/backend/samplePeople.ts`, loaded by
   `backend/sample.ts` as `npm run sample` does for a reader. It is refused anywhere but on a local
   deployment. Anything that costs a payment (a paid plan, a pack, a gift) is bought once at Polar's
@@ -684,7 +691,7 @@ and no person runs a command. The next release drops the old shape.
 
 ## Try Everything
 
-`pnpm try` serves the playground (`templates/panels`) on this checkout and a local deployment, with every provider in its test mode, and loads the sample data. A reader gets the same app from [Run the playground](https://nuxt-backend.dev/docs/start/playground). This section is the review checklist: each row is a page, what to do there, who to sign in as, and what should happen. [Development Setup](#development-setup) says which env files and URLs the kit uses.
+`pnpm try` serves the playground (`templates/panels`) on this checkout and a local deployment, with billing in Polar's sandbox, and loads the sample data. A reader gets the same app from [Run the playground](https://nuxt-backend.dev/docs/start/playground). This section is the review checklist: each row is a page, what to do there, who to sign in as, and what should happen. [Development Setup](#development-setup) says which env files and URLs the kit uses.
 
 ### Start it
 
@@ -696,11 +703,22 @@ pnpm try
 
 1. It links this checkout into the template, and reuses its local deployment (the one `templates/panels/.env.local` names) or provisions one with no account. It never touches a cloud deployment: `pnpm dev` keeps using the one the root `.env.local` names.
 2. It pushes the deployment's env: `SITE_URL` set to the origin the app is served at, a generated `AUTH_SECRET`, and `BACKEND_ENVIRONMENT=development`, so any `https://*.localhost` origin of this machine signs in too and codes print in the terminal.
-3. It forwards the sandbox keys in the root `.env.local`, a Polar sandbox token (`BILLING_ACCESS_TOKEN`), a Resend key and an AI gateway key, and syncs the catalog to Polar's sandbox ([Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes)). Without them, billing, email and AI read `missing`, and the rows that need a checkout or an email show empty states. The free plan with its 30 credits starts without a billing key, and prepared models stand in for the real ones ([Draw without a key](#draw-without-a-key)). When `pnpm dev` sells through another provider (`BILLING_PROVIDER` in that file), the kit takes Polar's token from `POLAR_ACCESS_TOKEN` in the root `.env.sandbox`.
+3. It forwards the Polar sandbox token in the root `.env.local` (`BILLING_ACCESS_TOKEN`) and syncs the catalog to Polar's sandbox ([Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes)). Without it, billing reads `missing`, and the rows that need a checkout show empty states. The free plan with its 30 credits starts without a billing key, and prepared models stand in for the real ones ([Draw without a key](#draw-without-a-key)). When `pnpm dev` sells through another provider (`BILLING_PROVIDER` in that file), the kit takes Polar's token from `POLAR_ACCESS_TOKEN` in the root `.env.sandbox`.
 4. It serves the app at `https://panels.localhost` through [portless](https://portless.sh), and the deployment's own URLs beside it (`https://api.panels.localhost`, `https://site.panels.localhost`), so a phone can reach them and no browser sees mixed content.
 5. It runs `convex dev`, loads the sample data (`npm run sample` in the template), and starts the app. For the docs beside it, run `pnpm dev:website`.
 
 Ctrl-C stops everything it started. `pnpm try --name <name>` serves under another name, beside another checkout, and `PORTLESS=0 pnpm try` serves on `http://localhost:3000` with no proxy.
+
+#### Real mail and real models
+
+By default no mail goes out, and no paid model is called. Two flags change that, alone or together:
+
+```bash
+pnpm try --email  # with EMAIL_API_KEY of the root .env.local
+pnpm try --ai     # with its AI_GATEWAY_API_KEY
+```
+
+Each mail counts in the account's daily quota, also one to a `resend.dev` test address, and each model call costs money. So never check with the key of an account that real apps send through: for the rows below that say `--email`, put the key of a Resend account of your own in `.env.local`. The next start without the flag takes the key off the deployment again.
 
 #### On a phone
 
@@ -734,7 +752,7 @@ It empties every table of the local deployment but the session signing keys, and
 pnpm try:starter
 ```
 
-It packs the package, installs the tarball into a fresh copy of `templates/starter` in `~/.cache/nuxt-backend/try-starter`, and runs it at `https://starter.localhost` on a local deployment of its own. The copy's `.env.local` gets the sandbox keys `pnpm try` uses. Sign in with a test address (`delivered+you@resend.dev`) and read the code in the terminal, or with `npx nuxt-backend email inbox` in the copy. Then walk the [Quickstart](https://nuxt-backend.dev/docs/start/quickstart)'s second checkpoint in it: the catalog, the `billing` and `ai` keys, and the page that sells credits. `npx nuxt-backend upgrade --dry-run` in the copy finds nothing to rewrite or repair in a starter of the installed version.
+It packs the package, installs the tarball into a fresh copy of `templates/starter` in `~/.cache/nuxt-backend/try-starter`, and runs it at `https://starter.localhost` on a local deployment of its own. The copy's `.env.local` gets the keys `pnpm try` uses, and `--email` and `--ai` mean the same here. Sign in with a test address (`delivered+you@resend.dev`) and read the code in the terminal. Then walk the [Quickstart](https://nuxt-backend.dev/docs/start/quickstart)'s second checkpoint in it: the catalog, the `billing` and `ai` keys, and the page that sells credits. `npx nuxt-backend upgrade --dry-run` in the copy finds nothing to rewrite or repair in a starter of the installed version.
 
 A local deployment gets no webhooks from Polar or Resend, so the rows that wait on one (a renewal, a delivery status) need a cloud dev deployment or a tunnel.
 
@@ -759,7 +777,7 @@ The drawn strips' panels are three small prepared pictures (`backend/sampleModel
 
 #### Draw without a key
 
-With no `AI_GATEWAY_API_KEY` in the root `.env.local`, prepared models stand in for the real ones on a local deployment (`backend/sampleModels.ts`): three captions, three pictures, two seconds a call, nothing spent. The rest is the real thing: the line, the progress, the credits, the provenance record and the "Your strip is ready" notification. In the writers' room, the helper and the script answer word by word over the same two seconds, and the library finds a note by the words it shares with the question. A photo or a text is always found safe. Add a gateway key and start again for real drawings.
+Without `--ai`, prepared models stand in for the real ones on a local deployment (`backend/sampleModels.ts`): three captions, three pictures, two seconds a call, nothing spent. The rest is the real thing: the line, the progress, the credits, the provenance record and the "Your strip is ready" notification. In the writers' room, the helper and the script answer word by word over the same two seconds, and the library finds a note by the words it shares with the question. A photo or a text is always found safe. Start with `--ai` for real drawings.
 
 #### Buy the paid states once
 
@@ -783,7 +801,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Sign-in by code | `/login` | Anyone | Type the address and send the code: it prints in the `pnpm try` terminal, and entering it signs you in. The form offers to add a passkey (**Skip for now** goes on), then you land on the playground's first page, or on the page that asked you to sign in. On an account's first day it opens the first run (`/welcome`) instead, until that is finished or skipped. |
 | Strips by workspace | `/strips` | Olive, then Milo, then Fern | The owner and the member both see Acme's two strips as cards, "Two pigeons open a café" with its three panels and **Ready**, and "The office plant plots a takeover" with three empty frames and **Not ready yet**; the free user sees only "A snail enters a marathon". Opening an Acme strip's address as the free user, or an address with a mistake in it, says "No strip here". |
 | Workspaces | `/settings` | Olive, then Milo | The shell's switcher holds Acme and the owner's other workspaces, and switching changes every page. The owner sees Milo among Acme's members and can invite a sandbox address, which appears as pending; the member sees the members and manages none. |
-| Accept an invitation | `/accept-invitation` | Olive, then Lee | Invite `delivered+leaving@resend.dev` to Acme from the settings page, then open the invitation email's link (Resend's dashboard lists the sent email) signed in as the leaving user: the page names Acme, and accepting adds the account to it. |
+| Accept an invitation | `/accept-invitation` | Olive, then Lee | With `--email`: invite `delivered+leaving@resend.dev` to Acme from the settings page, then open the invitation email's link (Resend's dashboard lists the sent email) signed in as the leaving user: the page names Acme, and accepting adds the account to it. |
 | Join with a link | `/join` | Olive, then Anyone | Make an invite link on Acme's settings page and open it in a private window. Signed out, the page names Acme and offers one link to sign in; after that, one button joins. Opening it again as the same account offers to open Acme. A new link stops the old one at once, which then says that it no longer works. |
 | Hand a workspace over | `/settings` | Olive, then Milo | **Make owner** beside Milo's name asks first. Olive stays on as an admin, Milo gets an email, and Acme's plan and credits stay where they are. Milo can then hand it back. |
 | First run | `/welcome` | Olive, then Fern | Panels' own first run in place of the packaged page: name, workspace and team, then "How did you hear about us?". Fern answered it already, so that question is not asked again. |
@@ -798,7 +816,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Launch phases | `/admin` › **Access** | Ada, then Anyone | **Launch phase** reads "Now: Public". Move to Invite only: it asks to confirm that it is you when the last sign-in is over ten minutes old. Signed out, `/waitlist` then says that signing up takes an invite, and a new address is refused on the sign-in page. Move back to Public after. |
 | Access links | `/invite` | Anyone | Where an access link lands: it checks the link's token and sends the person on to sign in. Opened bare, it asks for an invite code. |
 | Waitlist | `/waitlist` | Anyone | Signed out, "Everyone can sign up now: there's no waitlist." |
-| Passkey-only admin | `/admin` | Ada | **View** on Pia Passkey reads "Signs in with passkeys only." with **Allow sign-in codes again**. Asking a code for her address on the sign-in page sends none: the terminal shows the "Sign in with your passkey" email instead. |
+| Passkey-only admin | `/admin` | Ada | **View** on Pia Passkey reads "Signs in with passkeys only." with **Allow sign-in codes again**. Asking a code for her address on the sign-in page sends none, and none prints in the terminal. With `--email`, she gets "Sign in with your passkey" instead. |
 
 #### Data
 
@@ -837,9 +855,9 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Strip ready email | `/strips` | Fern | Drawing a strip to the end sends "Your strip is ready" in Panels' brand, with a button back to the strip: Resend's dashboard lists it among the sent email. |
+| Strip ready email | `/strips` | Fern | With `--email`: drawing a strip to the end sends "Your strip is ready" in Panels' brand, with a button back to the strip: Resend's dashboard lists it among the sent email. |
 | Email beside the inbox | `/notifications` | Fern | The page sets where "Your strip is ready" reaches you in the app and as a push; the email of the same name goes out for every finished strip whatever they say. |
-| Email language | `/gifts` | Gus, then Rita | The gift email the purchase sends her is in German: her account reads German (`user.locale`). |
+| Email language | `/gifts` | Gus, then Rita | With `--email`: the gift email the purchase sends her is in German: her account reads German (`user.locale`). |
 | Email topics | `/settings` | Anyone | The email topics a person can leave; leaving one stops its mail. |
 | Unsubscribe | `/unsubscribe` | Anyone | Where a topic email's unsubscribe link lands: one press leaves the topic. Opened bare, it says the link is not valid. |
 | Contact form | `/contact` | Olive, then Ada | A message of 10 characters or more is thanked, and is in the admin console's **Inbox** tab with who wrote it. The tab also says there is no support inbox to answer from: Panels has no receiving domain. |

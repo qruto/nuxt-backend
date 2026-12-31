@@ -8,10 +8,14 @@
  * `convex env set`'s stdin, and syncs the billing catalog to Polar's sandbox.
  * Without a key, the capability reads `missing` and its pages show their
  * empty states.
+ *
+ * Polar's sandbox costs nothing. The mail and gateway keys spend the quota
+ * and the money of an account that real apps use too, test address or not, so
+ * each goes along only when its flag asks for it (SPENDING).
  */
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { readEnvFile, root, panelsDir } from './kit.mjs'
+import { readEnvFile, root, panelsDir, SPENDING } from './kit.mjs'
 
 /** The keys forwarded, and the capability each one turns on. */
 export const SANDBOX_KEYS = {
@@ -20,6 +24,9 @@ export const SANDBOX_KEYS = {
   EMAIL_FROM: 'email',
   AI_GATEWAY_API_KEY: 'ai',
 }
+
+/** Whether a key goes along: one that spends nothing always does. */
+const goesAlong = (name, spend) => !(SANDBOX_KEYS[name] in SPENDING) || spend.includes(SANDBOX_KEYS[name])
 
 /** What to add when there is no Polar token to forward. */
 export const POLAR_TOKEN_HINT = 'add a Polar sandbox token to the root .env.sandbox as POLAR_ACCESS_TOKEN, or to .env.local as BILLING_ACCESS_TOKEN when it names no other BILLING_PROVIDER'
@@ -51,19 +58,34 @@ async function rootEnv() {
 
 /**
  * The sandbox keys the root's env files hold, by the name the deployment
- * reads each under. The two files' contents can be given (tests).
+ * reads each under, without those that spend unless `spend` names their
+ * capability. The two files' contents can be given (tests).
  *
- * @param {{ local?: Record<string, string | undefined>, sandbox?: Record<string, string | undefined> }} [files]
+ * @param {{ spend?: readonly string[], local?: Record<string, string | undefined>, sandbox?: Record<string, string | undefined> }} [options]
  * @returns {Promise<Record<string, string>>} Each key that has a value.
  */
-export async function rootSandboxKeys({ local, sandbox } = {}) {
+export async function rootSandboxKeys({ spend = [], local, sandbox } = {}) {
   const env = local ?? await rootEnv()
   const files = { '.env.local': env, '.env.sandbox': sandbox ?? readEnvFile(join(root, '.env.sandbox')) }
-  return Object.fromEntries(Object.keys(SANDBOX_KEYS).flatMap((name) => {
+  return Object.fromEntries(Object.keys(SANDBOX_KEYS).filter(name => goesAlong(name, spend)).flatMap((name) => {
     const source = keySource(name, env)
     const value = files[source.file][source.name]
     return value ? [[name, value]] : []
   }))
+}
+
+/**
+ * What the kit says of each key the root holds and it leaves out: nobody
+ * finds out from an empty inbox.
+ *
+ * @param {readonly string[]} spend
+ * @param {Record<string, string | undefined>} [local] The root's env (tests).
+ */
+export async function leftOutLines(spend, local) {
+  const env = local ?? await rootEnv()
+  return Object.entries(SPENDING)
+    .filter(([capability, { key }]) => !spend.includes(capability) && env[key])
+    .map(([, { key, flag, without }]) => `Left ${key} out: ${without}. Start with ${flag} to use the root .env.local's.`)
 }
 
 /** The deployment's value of an env name (`convex env get`), or `null` when it cannot be read. */
@@ -99,6 +121,41 @@ export async function dropForeignBillingKey(held, { local, get = deploymentValue
   if (!foreign || !held.includes(name) || await get(name) !== foreign) return false
   await remove(name)
   return true
+}
+
+/**
+ * Take the spending keys nobody asked for off the deployment, where an
+ * earlier run or `--email` left them. Only the root's own key goes
+ * (`dropped`): another value was set by hand and may be the only copy, so it
+ * stays and the caller stops (`kept`).
+ *
+ * @param {readonly string[]} held
+ * @param {readonly string[]} spend
+ * @param {{ local?: Record<string, string | undefined>, get?: (name: string) => Promise<string | null>, remove?: (name: string) => Promise<void> }} [options]
+ * @returns {Promise<{ dropped: string[], kept: string[] }>} Names only.
+ */
+export async function dropUnaskedKeys(held, spend, { local, get = deploymentValue, remove = removeDeploymentValue } = {}) {
+  const env = local ?? await rootEnv()
+  const dropped = []
+  const kept = []
+  for (const [capability, { key }] of Object.entries(SPENDING)) {
+    if (spend.includes(capability) || !held.includes(key)) continue
+    const ours = env[key]?.trim()
+    if (ours && await get(key) === ours) {
+      await remove(key)
+      dropped.push(key)
+    }
+    else {
+      kept.push(key)
+    }
+  }
+  return { dropped, kept }
+}
+
+/** Why the kit stops on a spending key the deployment holds that is not the root's: it would be used without being asked for. */
+export function unaskedKeyRefusal(key) {
+  const { flag } = Object.values(SPENDING).find(entry => entry.key === key)
+  return `The local deployment holds an ${key} of its own, and would spend that account's quota. Start with ${flag} to use it, or take it out of templates/panels/.env.local and run \`npx convex env remove ${key}\` in templates/panels/.`
 }
 
 /**

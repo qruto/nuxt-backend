@@ -56,9 +56,10 @@ describe('the deployment guard', () => {
 
 describe('the kit\'s options and origins', () => {
   it('takes --lan, --tailscale and --name, and nothing else', () => {
-    expect(parseTryArgs([])).toEqual({ mode: 'localhost', name: 'panels' })
-    expect(parseTryArgs(['--lan'])).toEqual({ mode: 'lan', name: 'panels' })
-    expect(parseTryArgs(['--tailscale', '--name', 'd1'])).toEqual({ mode: 'tailscale', name: 'd1' })
+    expect(parseTryArgs([])).toEqual({ mode: 'localhost', name: 'panels', spend: [] })
+    expect(parseTryArgs(['--lan'])).toEqual({ mode: 'lan', name: 'panels', spend: [] })
+    expect(parseTryArgs(['--tailscale', '--name', 'd1'])).toEqual({ mode: 'tailscale', name: 'd1', spend: [] })
+    expect(parseTryArgs(['--ai', '--email'])).toMatchObject({ mode: 'localhost', spend: ['email', 'ai'] })
     expect(parseTryArgs(['--name=review'])).toMatchObject({ name: 'review' })
     expect(() => parseTryArgs(['--lan', '--tailscale'])).toThrow(/one of/)
     expect(() => parseTryArgs(['--prod'])).toThrow(/Unknown option/)

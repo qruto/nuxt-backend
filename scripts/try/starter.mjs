@@ -8,13 +8,15 @@
  *
  *   pnpm try:starter             pack, copy, install, run
  *   pnpm try:starter --no-pack   use the nuxt-backend-*.tgz already beside package.json
+ *   pnpm try:starter --email     real mail in test mode, through the root's Resend key: each one counts in its daily quota
+ *   pnpm try:starter --ai        real models, through the root's AI gateway key: each call costs money
  *
  * The starter runs `nuxt-backend dev`, the command the template's `dev`
  * script is: it provisions an account-less local deployment, pushes its env
  * (`SITE_URL` the starter's origin, the local origins trusted) and pushes the
- * sandbox keys the root holds (sandbox.mjs: a Polar sandbox token, a Resend
- * key), which the copy's `.env.local` is given. Without a key, billing and
- * email read `missing` and sign-in codes print in the terminal. Sign-in takes
+ * Polar sandbox token the root holds (sandbox.mjs), which the copy's
+ * `.env.local` is given. The mail and gateway keys stay out unless asked for
+ * by their flags: sign-in codes print in the terminal. Sign-in takes
  * a test address (`delivered+you@resend.dev`); the one-time catalog sync is
  * `npx nuxt-backend billing sync` in the copy.
  * Ctrl-C stops it; the copy stays until the next run replaces it.
@@ -23,8 +25,8 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { bin, childEnv, convex, createSession, deploymentRefusal, localPorts, portless, proxyDeployment, readEnvFile, root, scrubDeploymentEnv } from './kit.mjs'
-import { POLAR_TOKEN_HINT, rootSandboxKeys } from './sandbox.mjs'
+import { askedSpending, bin, childEnv, convex, createSession, deploymentRefusal, localPorts, portless, proxyDeployment, readEnvFile, root, scrubDeploymentEnv } from './kit.mjs'
+import { leftOutLines, POLAR_TOKEN_HINT, rootSandboxKeys } from './sandbox.mjs'
 
 const NAME = 'starter'
 /**
@@ -81,7 +83,9 @@ async function main() {
   const proxied = process.env.PORTLESS !== '0'
   const app = proxied ? got.stdout.split('\n').pop() : `http://localhost:${process.env.PORT || 3000}`
   if (proxied && !app?.startsWith('http')) throw new Error(`portless could not name the starter: ${got.stderr || got.stdout}`)
-  const keys = await rootSandboxKeys()
+  const spend = askedSpending(process.argv)
+  const keys = await rootSandboxKeys({ spend })
+  for (const line of await leftOutLines(spend)) log(line)
   writeFileSync(join(STARTER_DIR, '.env.local'), `SITE_URL=${app}\n${Object.entries(keys).map(([name, value]) => `${name}=${value}\n`).join('')}`)
 
   log('Provisioning the starter\'s own local deployment (no account needed)…')

@@ -5,7 +5,7 @@ description: "Sandbox matrix: check nuxt-backend's billing by hand in the playgr
 
 # Test nuxt-backend
 
-A **cell** is one flow on one provider. The run fills the 44 cells of the grid in [`references/providers.md`](references/providers.md). A cell passes on **evidence**: a row, a balance or a mail you read after the step, never a page that looks right.
+A **cell** is one flow on one provider. The run fills the 44 cells of the grid in [`references/providers.md`](references/providers.md). A cell passes on **evidence**: a row, a balance or a provider's record you read after the step, never a page that looks right.
 
 For one provider or one flow, do steps 1 to 3, then only its cells.
 
@@ -14,6 +14,7 @@ For one provider or one flow, do steps 1 to 3, then only its cells.
 - **Test data only.** Sandbox keys, the providers' published test cards, made-up names. Every address is `delivered+<label>@resend.dev`.
 - **A development deployment only**: a cloud one (`CONVEX_DEPLOYMENT=dev:…` in the root `.env.local`), or the one on this machine that `pnpm try` makes (`templates/panels/.env.local`). Never a production deployment, never `--prod`, and no `CONVEX_DEPLOY_KEY` in the shell.
 - **Keys stay unseen.** Go through `scripts/provider.mjs`, which reads them from `.env.sandbox` and prints names alone. Never `cat` an env file, and never run `convex env list` or `convex env get` on a key.
+- **Send no mail.** The Resend account is shared with real apps, and its daily quota is small: a mail to a test address counts too. Never start `pnpm try` with `--email`, and take the key off the cloud deployment before a run there (step 1). Sign-in codes print in the terminal.
 - **Refund only through the playground's `backend:refundOrder`** (flow 8), never in a provider's dashboard or API: the app's own path is what is tested.
 - **Type the test card into the card fields.** On Creem, never press Google Pay: it offers the person's real card.
 - **Ask the person first** for anything that deletes data (`pnpm db:reset`), makes an account or a store, or accepts terms. A CAPTCHA or a login is theirs to do.
@@ -23,13 +24,14 @@ For one provider or one flow, do steps 1 to 3, then only its cells.
 Choose where to run:
 
 - **On this machine**, when the cloud deployment is busy, close to its plan's limits, or older than the code. `PORTLESS=0 pnpm try` in a tab of its own, then browse the `http://localhost:<port>` it prints. It needs `.env.sandbox`, and nobody pushes to it but you. It starts only with Polar or no provider set: after a run on another one, `npx convex env remove BILLING_PROVIDER` in `templates/panels/` first, then `switch` again. Every `provider.mjs` command takes `--local`, and `npx convex` runs in `templates/panels/`. No provider can reach this machine, so `listen` brings the events (step 3).
-- **On the cloud dev deployment**, for the mails and the provider's own delivery and retries. It needs `.env.local` and `.env.sandbox` at the root of this checkout, and a deployment nobody else is pushing to.
+- **On the cloud dev deployment**, for the provider's own delivery and retries. It needs `.env.local` and `.env.sandbox` at the root of this checkout, and a deployment nobody else is pushing to.
 
 For the cloud deployment:
 
 1. `git status --short templates/panels/backend` prints nothing: step 5 restores these files.
-2. `pnpm dev`, in the background. It pushes `templates/panels/backend` and serves the app.
-3. `npx convex env get SITE_URL` prints the **origin**. Browse that exact origin, port included: on any other, a code request answers 403 `INVALID_ORIGIN`. Where the origin has a port, portless must run on it; on the maintainer's machine (`:8443`) replace `pnpm dev` with:
+2. `npx convex env remove EMAIL_API_KEY`: no mail goes out until step 5 puts it back.
+3. `pnpm dev`, in the background. It pushes `templates/panels/backend` and serves the app.
+4. `npx convex env get SITE_URL` prints the **origin**. Browse that exact origin, port included: on any other, a code request answers 403 `INVALID_ORIGIN`. Where the origin has a port, portless must run on it; on the maintainer's machine (`:8443`) replace `pnpm dev` with:
 
    ```sh
    pnpm dev:prepare
@@ -55,7 +57,7 @@ Make the first four anew for each provider. A trial is given once per person, an
 | admin, one for the whole run | refunds, the webhook log |
 
 1. Open `<origin>/login` and sign in with `delivered+<label>@resend.dev`. The label is 16 or more lowercase letters and digits, random: whoever knows it can read the codes.
-2. Read the code: `pnpm cli email inbox <address> --json`, field `data.code`. On this machine no mail goes out: the terminal of `pnpm try` prints the code.
+2. Read the code in the terminal of `pnpm try` or `pnpm dev`: a `development` deployment prints each one there (`Email OTP (sign-in) for <address>`).
 3. Give the admin the role, after the first sign-in: `npx convex run backend:setUserRole '{"email":"<address>","role":"admin"}'`. If your permissions refuse `convex run`, hand this line to the person.
 
 Keep each person in a browser session of their own (`agent-browser --session <person>`).
@@ -105,5 +107,6 @@ Write each cell down as you leave it: `pass`, `fail`, `cannot` (the provider has
 2. `git restore templates/panels/backend/billing.catalog.ts templates/panels/backend/billing.generated.ts`.
 3. `node $P polar switch`, then restore the generated file once more.
 4. Stop the dev server you started.
+5. On the cloud deployment, give the mail key back: `pnpm cli env push`, which sends the names it lacks from the root `.env.local`.
 
 **Done when** `git status --short templates/panels/backend` prints nothing. Report the grid with its evidence, each `fail` with what you expected and what you read, and each recipe in `references/providers.md` that the run proved or disproved. Correct that file in the same change.

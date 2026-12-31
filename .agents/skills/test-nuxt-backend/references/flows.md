@@ -22,7 +22,7 @@ Where the evidence is:
 | `webhookTallies` | `service`, `outcome`, `count`, `deliveryId` of the latest: one row for all duplicates, one for all bad signatures |
 | `auditEvents` | `type`, `actorId`, `targetId`: who did it |
 
-Every flow also leaves no `handler_error`, `unreadable` or `refused` delivery. A **notice** is a line at `/notifications`. The app mails nothing for a payment: receipts and payment mails are the provider's own, and `pnpm cli email inbox` does not show them. Look for one in the provider's dashboard, and only where `providers.md` says that a sandbox sends it.
+Every flow also leaves no `handler_error`, `unreadable` or `refused` delivery. A **notice** is a line at `/notifications`. The app mails nothing for a payment: receipts and payment mails are the provider's own. Look for one in the provider's dashboard, and only where `providers.md` says that a sandbox sends it.
 
 ## 1. Subscription checkout
 

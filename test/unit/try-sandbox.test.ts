@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resetPlan } from '../../scripts/db-reset.mjs'
 import { makeSigningKey } from '../../scripts/try/kit.mjs'
-import { differingKeyLine, dropForeignBillingKey, forwardSandboxKeys, keySource, rootSandboxKeys, syncSandboxCatalog } from '../../scripts/try/sandbox.mjs'
+import { differingKeyLine, dropForeignBillingKey, dropUnaskedKeys, forwardSandboxKeys, keySource, leftOutLines, rootSandboxKeys, syncSandboxCatalog, unaskedKeyRefusal } from '../../scripts/try/sandbox.mjs'
 
 // `pnpm try` forwards the root `.env.local`'s sandbox keys to the local
 // deployment, and never replaces one the deployment holds: a renewed token
@@ -34,6 +34,39 @@ describe('the sandbox keys', () => {
   })
 })
 
+// The mail and gateway keys belong to accounts real apps use too, and mail to
+// a test address counts in the daily quota like any other. Neither goes along
+// unless its flag asks.
+describe('the keys that spend', () => {
+  const local = { BILLING_ACCESS_TOKEN: 'polar_1', EMAIL_API_KEY: 're_1', EMAIL_FROM: 'Acme <a@acme.com>', AI_GATEWAY_API_KEY: 'vck_1' }
+
+  it('stay out unless asked for, each by its own flag', async () => {
+    expect(await rootSandboxKeys({ local, sandbox: {} })).toEqual({ BILLING_ACCESS_TOKEN: 'polar_1' })
+    expect(await rootSandboxKeys({ local, sandbox: {}, spend: ['email'] })).toEqual({ BILLING_ACCESS_TOKEN: 'polar_1', EMAIL_API_KEY: 're_1', EMAIL_FROM: 'Acme <a@acme.com>' })
+    expect(await rootSandboxKeys({ local, sandbox: {}, spend: ['email', 'ai'] })).toEqual(local)
+  })
+
+  it('are named when left out, with the flag and never the value', async () => {
+    const lines = await leftOutLines([], local)
+    expect(lines).toEqual([expect.stringMatching(/^Left EMAIL_API_KEY out: .*--email/), expect.stringMatching(/^Left AI_GATEWAY_API_KEY out: .*--ai/)])
+    expect(lines.join()).not.toMatch(/re_1|vck_1/)
+    expect(await leftOutLines(['email', 'ai'], local)).toEqual([])
+    expect(await leftOutLines([], {})).toEqual([])
+  })
+
+  it('leave the deployment an earlier run gave them to, and one set by hand stops the kit', async () => {
+    const values: Record<string, string | null> = { EMAIL_API_KEY: 're_1', AI_GATEWAY_API_KEY: 'vck_by_hand' }
+    const remove = vi.fn(async () => {})
+    const get = async (name: string) => values[name]!
+    expect(await dropUnaskedKeys(Object.keys(values), [], { local, get, remove })).toEqual({ dropped: ['EMAIL_API_KEY'], kept: ['AI_GATEWAY_API_KEY'] })
+    expect(remove).toHaveBeenCalledExactlyOnceWith('EMAIL_API_KEY')
+    expect(await dropUnaskedKeys(Object.keys(values), ['email', 'ai'], { local, get, remove })).toEqual({ dropped: [], kept: [] })
+    expect(await dropUnaskedKeys(['EMAIL_API_KEY'], [], { local, get: async () => null, remove })).toEqual({ dropped: [], kept: ['EMAIL_API_KEY'] })
+    expect(await dropUnaskedKeys([], [], { local, get, remove })).toEqual({ dropped: [], kept: [] })
+    expect(unaskedKeyRefusal('EMAIL_API_KEY')).toMatch(/--email.*npx convex env remove EMAIL_API_KEY/)
+  })
+})
+
 // The kit sells through Polar alone, whatever `pnpm dev` sells through:
 // another provider's key in `.env.local` must never reach Polar.
 describe('the billing key', () => {
@@ -42,7 +75,7 @@ describe('the billing key', () => {
   it('is .env.local\'s when that names Polar, or no provider', async () => {
     for (const BILLING_PROVIDER of [undefined, '', 'polar', ' Polar ']) {
       const local = { BILLING_PROVIDER, BILLING_ACCESS_TOKEN: 'polar_local', EMAIL_API_KEY: 're_1' }
-      expect(await rootSandboxKeys({ local, sandbox })).toEqual({ BILLING_ACCESS_TOKEN: 'polar_local', EMAIL_API_KEY: 're_1' })
+      expect(await rootSandboxKeys({ local, sandbox })).toEqual({ BILLING_ACCESS_TOKEN: 'polar_local' })
     }
   })
 

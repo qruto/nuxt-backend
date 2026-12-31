@@ -10,12 +10,12 @@
  * 3. its env: `env push` (a generated AUTH_SECRET, and `BACKEND_ENVIRONMENT`
  *    as `development`: mail in test mode, the local origins trusted, codes
  *    echoed) and `SITE_URL` set to the origin the playground is served at;
- * 4. the sandbox keys of the root `.env.local` (a Polar sandbox token, a
- *    Resend key) forwarded to the deployment, and the catalog synced to
- *    Polar's sandbox (scripts/try/sandbox.mjs, with Polar's token out of
- *    `.env.sandbox` when `pnpm dev` sells through another provider); email
- *    runs in test mode, to Resend's test addresses, which the dev inbox
- *    reads back;
+ * 4. the Polar sandbox token of the root `.env.local` forwarded to the
+ *    deployment, and the catalog synced to Polar's sandbox
+ *    (scripts/try/sandbox.mjs, with the token out of `.env.sandbox` when
+ *    `pnpm dev` sells through another provider). The mail and gateway keys
+ *    stay out: they spend a shared account's quota and money. Sign-in codes
+ *    print in the terminal, and prepared models stand in for the real ones;
  * 5. the deployment's two URLs proxied over HTTPS beside the app
  *    (`https://api.<name>.localhost`, `https://site.<name>.localhost`), so a
  *    phone can reach them and no browser sees mixed content;
@@ -26,6 +26,8 @@
  *   pnpm try --lan            https://panels.local, for devices on this network
  *   pnpm try --tailscale      the app on this machine's tailnet name, with trusted certificates
  *   pnpm try --name <name>    another name, to run beside another checkout
+ *   pnpm try --email          real mail in test mode, through the root's Resend key: each one counts in its daily quota
+ *   pnpm try --ai             real models, through the root's AI gateway key: each call costs money
  *
  * A portless proxy that is already running keeps the mode it started in (it
  * remembers LAN mode, too): the origin the kit prints is the one portless
@@ -38,8 +40,8 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, linkPackage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, signInEnv, waitFor, panelsDir, panelsEnv } from './kit.mjs'
-import { deploymentValue, differingKeyLines, dropForeignBillingKey, forwardSandboxKeys, POLAR_TOKEN_HINT, syncSandboxCatalog } from './sandbox.mjs'
+import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, linkPackage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, signInEnv, SPENDING, waitFor, panelsDir, panelsEnv } from './kit.mjs'
+import { deploymentValue, differingKeyLines, dropForeignBillingKey, dropUnaskedKeys, forwardSandboxKeys, leftOutLines, POLAR_TOKEN_HINT, rootSandboxKeys, syncSandboxCatalog, unaskedKeyRefusal } from './sandbox.mjs'
 
 /** The HTTPS ports `tailscale serve` shares the deployment's two URLs on: outside portless's own (443, 8443…). */
 const TAILNET_PORTS = { api: 9443, site: 9444 }
@@ -119,8 +121,8 @@ function serve(options, ports, session) {
   return { app, ...urls, env }
 }
 
-/** The deployment's env for the kit: pushed (a `development` BACKEND_ENVIRONMENT: local origins trusted, mail in test mode), SITE_URL at the app, the sandbox keys on it. Resolves with the capabilities whose key reached it: billing, email and the AI gateway. */
-async function provisionEnv(deployment, siteUrl) {
+/** The deployment's env for the kit: pushed (a `development` BACKEND_ENVIRONMENT: local origins trusted, mail in test mode), SITE_URL at the app, the sandbox keys on it, the spending ones only where `spend` asks. Resolves with the capabilities whose key reached it: billing, email and the AI gateway. */
+async function provisionEnv(deployment, siteUrl, spend) {
   const { markEnvProvisioned, runEnvPush } = await import(pathToFileURL(join(root, 'src/env-push.ts')).href)
   const run = await runEnvPush(panelsDir, { siteUrl })
   if (!run) fail('Could not read the deployment\'s env names (`convex env list` failed).')
@@ -136,9 +138,17 @@ async function provisionEnv(deployment, siteUrl) {
   }
   const dropped = await dropForeignBillingKey(run.deployedNames)
   if (dropped) log('Removed BILLING_ACCESS_TOKEN from the deployment: it was another provider\'s key, and the kit sells through Polar.')
-  const held = new Set(run.deployedNames)
+  // The push above may have set names too, out of the playground's own .env.local.
+  const held = new Set([...run.deployedNames, ...run.results.filter(({ outcome }) => outcome === 'set').map(({ action }) => action.name)])
   if (dropped) held.delete('BILLING_ACCESS_TOKEN')
-  const { forwarded, differing } = await forwardSandboxKeys([...held])
+  const unasked = await dropUnaskedKeys([...held], spend)
+  if (unasked.kept.length > 0) fail(unasked.kept.map(unaskedKeyRefusal).join('\n'))
+  for (const name of unasked.dropped) {
+    held.delete(name)
+    log(`Removed ${name} from the deployment: an earlier run left it there.`)
+  }
+  for (const line of await leftOutLines(spend)) log(line)
+  const { forwarded, differing } = await forwardSandboxKeys([...held], { keys: await rootSandboxKeys({ spend }) })
   if (forwarded.length > 0) log(`Forwarded to the deployment: ${forwarded.join(', ')}.`)
   for (const line of await differingKeyLines(differing)) log(line)
   // What the dev server's own env check reads: the required names are on the deployment.
@@ -147,15 +157,21 @@ async function provisionEnv(deployment, siteUrl) {
   return { billing: held.has('BILLING_ACCESS_TOKEN'), email: held.has('EMAIL_API_KEY'), ai: held.has('AI_GATEWAY_API_KEY') }
 }
 
+/** Why a capability that spends has no key here: nobody asked for it, or the root has none. */
+function withoutKey(capability, spend) {
+  const { key, flag } = SPENDING[capability]
+  return spend.includes(capability) ? `missing: add ${key} to the root .env.local` : `off without ${flag}`
+}
+
 /** What is up, and who to sign in as: `people` is what the sample data's `load` returned. */
-function banner(served, { billing, email, ai }, people) {
+function banner(served, { billing, email, ai }, people, spend) {
   const width = Math.max(...people.map(({ name }) => name.length))
   log('Ready. The playground runs on this machine, on the providers\' sandboxes:')
   log(`  playground   ${served.app}`)
   log('  what to try  CONTRIBUTING.md, "Try Everything"')
   log(`  billing      ${billing ? 'Polar\'s sandbox: pay with the test card 4242 4242 4242 4242' : `missing: ${POLAR_TOKEN_HINT}`}`)
-  log(`  email        ${email ? 'Resend test mode: sign-in codes show on the sign-in page, read back from Resend (an admin\'s print here)' : 'missing: add EMAIL_API_KEY (a Resend key) to the root .env.local; codes print in this terminal'}`)
-  log(`  ai           ${ai ? 'the AI gateway: real models draw the strips, within Panels\' daily spend limit' : 'prepared pictures stand in for the models: add AI_GATEWAY_API_KEY (a gateway key) to the root .env.local for real ones'}`)
+  log(`  email        ${email ? 'Resend test mode: sign-in codes show on the sign-in page, read back from Resend (an admin\'s print here)' : `${withoutKey('email', spend)}; sign-in codes print in this terminal`}`)
+  log(`  ai           ${ai ? 'the AI gateway: real models draw the strips, within Panels\' daily spend limit' : `${withoutKey('ai', spend)}; prepared pictures stand in for the models`}`)
   const oneClick = Object.keys(signInEnv(served.app)).length > 0
   log(`Sign in as${oneClick ? ' (the "Sign in as" key in the corner of any page does it in one click for the owner, the member and the admin)' : ''}:`)
   for (const { name, signInAs, see, buy } of people) {
@@ -193,7 +209,7 @@ async function run(options, session) {
   const { deployment, ports } = await ensureDeployment()
   const served = serve(options, ports, session)
   log(`Local deployment ${deployment}, served at ${served.app}`)
-  const keyed = await provisionEnv(deployment, served.app)
+  const keyed = await provisionEnv(deployment, served.app, options.spend)
 
   session.start(bin('convex'), ['dev', '--typecheck', 'disable'], { cwd: panelsDir, env: childEnv() })
   await waitFor(() => deploymentAnswers(`http://127.0.0.1:${ports.site}`), { timeoutMs: 300_000, what: 'the deployment to take the playground\'s functions' })
@@ -208,7 +224,7 @@ async function run(options, session) {
   else session.start(bin('portless'), [options.name, ...wrapper], { cwd: root, env: nuxtEnv })
 
   try {
-    banner(served, keyed, await convexRun('sample:load'))
+    banner(served, keyed, await convexRun('sample:load'), options.spend)
   }
   catch (error) {
     log(`Loading the sample data failed: ${error.message}`)

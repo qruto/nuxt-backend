@@ -148,19 +148,30 @@ export function proxyDeployment(app, name, ports, env, cleanup) {
   return { api: siblingOrigin(app, 'api'), site: siblingOrigin(app, 'site') }
 }
 
+/** The capabilities whose key spends a shared account's quota or money: the key each has, its flag, and what happens without it. */
+export const SPENDING = {
+  email: { key: 'EMAIL_API_KEY', flag: '--email', without: 'no mail goes out, and sign-in codes print in this terminal' },
+  ai: { key: 'AI_GATEWAY_API_KEY', flag: '--ai', without: 'no paid model is called' },
+}
+
+/** The spending capabilities a command line asks for by their flags. */
+export function askedSpending(argv) {
+  return Object.keys(SPENDING).filter(capability => argv.includes(SPENDING[capability].flag))
+}
+
 /** The flags `pnpm try` takes, each documented in CONTRIBUTING.md (Try Everything). */
-export const TRY_FLAGS = ['--lan', '--tailscale', '--name']
+export const TRY_FLAGS = ['--lan', '--tailscale', ...Object.values(SPENDING).map(({ flag }) => flag), '--name']
 
 /** The flags `pnpm try` takes. */
 export function parseTryArgs(argv) {
-  const options = { mode: 'localhost', name: DEFAULT_NAME }
+  const options = { mode: 'localhost', name: DEFAULT_NAME, spend: askedSpending(argv) }
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index]
     if (arg === '--lan') options.mode = 'lan'
     else if (arg === '--tailscale') options.mode = 'tailscale'
     else if (arg === '--name' && argv[index + 1]) options.name = argv[++index]
     else if (arg.startsWith('--name=')) options.name = arg.slice('--name='.length)
-    else throw new Error(`Unknown option ${arg}. Use ${TRY_FLAGS.slice(0, -1).join(', ')} or ${TRY_FLAGS.at(-1)} <name>.`)
+    else if (!Object.values(SPENDING).some(({ flag }) => flag === arg)) throw new Error(`Unknown option ${arg}. Use ${TRY_FLAGS.slice(0, -1).join(', ')} or ${TRY_FLAGS.at(-1)} <name>.`)
   }
   if (argv.includes('--lan') && argv.includes('--tailscale')) throw new Error('Pick one of --lan and --tailscale.')
   if (!/^[a-z\d](?:[a-z\d-]*[a-z\d])?$/.test(options.name)) throw new Error(`--name ${options.name} is no hostname label: lowercase letters, digits and hyphens.`)
