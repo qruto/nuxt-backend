@@ -1736,9 +1736,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "105 in all",
+          "name": "107 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "105 in all: composables"
+          "label": "107 in all: composables"
         }
       ]
     },
