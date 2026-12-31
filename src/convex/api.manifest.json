@@ -412,6 +412,17 @@
       }
     },
     {
+      "name": "finishUpload",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "23066d3c40af0dbb",
+      "returns": "00404e686415370f",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
       "name": "flagCrime",
       "domain": "admin",
       "kind": "mutation",
@@ -423,17 +434,6 @@
         "recentSignIn": true
       },
       "needs": "admin.reports"
-    },
-    {
-      "name": "generateUploadUrl",
-      "domain": "storage",
-      "kind": "mutation",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": "00404e686415370f",
-      "policy": {
-        "access": "user"
-      }
     },
     {
       "name": "getAccessPhase",
@@ -567,7 +567,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "acd10ca85596ffa3",
+      "returns": "7398aee6a607d2c8",
       "policy": {
         "access": "admin"
       },
@@ -1345,7 +1345,7 @@
       "domain": "admin",
       "kind": "mutation",
       "visibility": "internal",
-      "args": "c3732f0d1cfd41df",
+      "args": "6f02b5be1c20f207",
       "returns": "00404e686415370f",
       "policy": {
         "access": "internal"
@@ -1418,7 +1418,7 @@
       "domain": "admin",
       "kind": "mutation",
       "visibility": "public",
-      "args": "d4b7b66a199523f9",
+      "args": "8759392cd6269fc2",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "user",
@@ -1636,7 +1636,7 @@
       "domain": "admin",
       "kind": "action",
       "visibility": "public",
-      "args": "cd9da9f3217063a6",
+      "args": "5d0ea6f7df979408",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "public"
@@ -1737,6 +1737,17 @@
         "access": "internal"
       },
       "needs": "billing"
+    },
+    {
+      "name": "startUpload",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "e89c366a4218954c",
+      "returns": "c92e05449a3156ae",
+      "policy": {
+        "access": "user"
+      }
     },
     {
       "name": "submitContactMessage",

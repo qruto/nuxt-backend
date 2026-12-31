@@ -22,6 +22,8 @@ export const COMPOSABLE_AREAS = {
   useWorkspaceSettings: 'auth',
   useSearch: 'data',
   useShareLink: 'data',
+  useUpload: 'data',
+  useUploadQueue: 'data',
   useUploadField: 'data',
   preparePhoto: 'data',
   isPhotoFile: 'data',

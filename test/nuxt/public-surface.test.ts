@@ -570,7 +570,7 @@ const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
 const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
 
 /**
  * Experimental modules behind a stable import path, tagged on the module:

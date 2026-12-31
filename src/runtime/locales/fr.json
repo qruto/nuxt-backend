@@ -1292,6 +1292,7 @@
           "illegal": "Illégal",
           "intimate": "Image intime sans consentement",
           "child_abuse": "Abus sexuel sur mineur",
+          "copyright": "Droit d’auteur",
           "abuse": "Harcèlement",
           "sexual": "Contenu sexuel",
           "violence": "Violence",
@@ -1832,6 +1833,7 @@
         "illegal": "Il est illégal",
         "intimate": "C’est une image intime de moi partagée sans mon consentement",
         "child_abuse": "Il exploite sexuellement un enfant",
+        "copyright": "Il utilise mon œuvre sans autorisation",
         "abuse": "Harcèlement ou intimidation",
         "sexual": "Contenu sexuel",
         "violence": "Violence ou menaces",
@@ -1846,6 +1848,7 @@
       "signature": "Votre nom complet, en guise de signature",
       "signatureHint": "En signant, vous confirmez être la personne représentée ou pouvoir agir en son nom.",
       "intimateNote": "Nous statuons dans les 48 heures sur toute demande de retrait d’une image intime partagée sans consentement. Si nous l’acceptons, nous retirons aussi les copies identiques.",
+      "copyrightNote": "Indiquez l’œuvre, où se trouve l’original, et si vous en détenez les droits ou agissez au nom de leur titulaire.",
       "goodFaith": "Je déclare de bonne foi que ce signalement est exact et complet.",
       "send": "Envoyer le signalement",
       "sending": "Envoi…",
@@ -2241,6 +2244,10 @@
           "processes": "Chaque requête adressée à l’application, avec son adresse réseau et son navigateur. Sur un autre hébergeur, cet hébergeur à la place.",
           "location": "La région de fonctions dans laquelle l’application est déployée ; Vercel est une société américaine."
         },
+        "bucket": {
+          "processes": "Les fichiers volumineux que les personnes envoient, comme les vidéos, et ceux que l’application crée pour elles.",
+          "location": "Le lieu où le bucket de stockage a été créé ; son fournisseur est une entreprise américaine."
+        },
         "billing": {
           "processes": "Le client de chaque compte ou espace de travail payant : nom, adresse e-mail, adresse de facturation, moyen de paiement, commandes, abonnements et factures. En tant que vendeur officiel (merchant of record), il vend aux clients en son propre nom, selon ses propres conditions.",
           "location": "Les États-Unis, le Canada ou ailleurs en dehors de l’EEE et du Royaume-Uni."
@@ -2268,10 +2275,6 @@
         "secondOpinion": {
           "processes": "Les textes et les images sur lesquels la première vérification avait un doute, pour les vérifier à nouveau.",
           "location": "États-Unis, sauf si le projet OpenAI de l’application conserve ses données ailleurs."
-        },
-        "knownAbuse": {
-          "processes": "Les images qu’il compare à une liste de contenus pédocriminels connus.",
-          "location": "Canada."
         },
         "monitoring": {
           "processes": "Les rapports d’erreurs et les signaux de tâches cron, débarrassés des adresses, des noms et des identifiants de connexion, avec au plus l’identifiant d’un compte ; un replay de session masqué uniquement après autorisation de la personne.",

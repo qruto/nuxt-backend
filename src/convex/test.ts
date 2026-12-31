@@ -13,7 +13,7 @@
  */
 import { convexTest, type TestConvex } from 'convex-test'
 import { actionGeneric, componentsGeneric, type FunctionReference, type GenericSchema, mutationGeneric, queryGeneric, type SchemaDefinition } from 'convex/server'
-import { type GenericId, v } from 'convex/values'
+import { v } from 'convex/values'
 import actionCache from '@convex-dev/action-cache/test'
 import aggregate from '@convex-dev/aggregate/test'
 import batchWorker from '@convex-dev/batch-worker/test'
@@ -34,7 +34,7 @@ import { borderlineMarker, installTestModerationProviders, KNOWN_ABUSE_MARKER, u
 // which convex-test would read as a module of its own.
 const modules = import.meta.glob(['./components/backend/**/*.{ts,js}', '!./components/backend/**/*.d.ts'])
 
-/** The module the test kit adds to the `backend` component: an upload into its storage, as an upload URL leaves one. */
+/** The module the test kit adds to the `backend` component: an file put into its storage, where an upload URL puts one. */
 const TEST_KIT_MODULE = './components/backend/testKit.ts'
 
 /** The test kit's own functions inside the component. Never deployed: only the kit's `register` mounts them. */
@@ -150,9 +150,9 @@ function register<Schema extends AnySchema>(
  * test helper: `{ generation: workflow }`, `workflow` from
  * `@convex-dev/workflow/test`.
  *
- * Each instance also has `upload` ({@link BackendTest}): a file sent
- * into the `backend` component's storage, as an upload URL leaves it; and
- * `fileExists`: whether a file is still in that storage.
+ * Each instance also has `fileExists` ({@link BackendTest}): whether a file
+ * is still in the `backend` component's storage. {@link asUser} answers with
+ * `upload`, which sends one there.
  *
  * The aggregate's own batch worker is left out, as `@convex-dev/aggregate/test`
  * leaves it out: a test of async aggregate writes registers it from
@@ -206,7 +206,6 @@ export function backendTest<Schema extends AnySchema>(
     for (const kit of optionalKits) kit?.register(any)
     for (const [mount, kit] of mounts) kit.register(any, mount)
     return Object.assign(t, {
-      upload: (file?: TestFile, fileOptions?: TestUploadOptions) => upload(t, file, fileOptions),
       fileExists: (storageId: string) => fileExists(t, storageId),
     })
   }
@@ -227,13 +226,13 @@ export interface BackendTestOptions {
 }
 
 /**
- * A file {@link upload} sends: bytes (a Node `Buffer` included), a `Blob`
+ * A file {@link TestUser.upload} sends: bytes (a Node `Buffer` included), a `Blob`
  * (its type kept), or text.
  */
 type TestFile = Uint8Array | ArrayBuffer | Blob | string
 
 /**
- * How {@link upload} sends a file.
+ * How {@link TestUser.upload} sends a file.
  *
  * @experimental
  */
@@ -243,18 +242,11 @@ export interface TestUploadOptions {
 }
 
 /**
- * Your app under test, from {@link backendTest}: the convex-test instance, with `upload` and `fileExists`.
+ * Your app under test, from {@link backendTest}: the convex-test instance, with `fileExists`.
  *
  * @experimental
  */
 export type BackendTest<Schema extends AnySchema = AnySchema> = TestConvex<Schema> & {
-  /**
-   * Send a file into the `backend` component's storage, claimed by nobody,
-   * as an upload URL leaves it, and return its storage id: what your
-   * function then claims (`storage.claim`) or discards. With no file, a
-   * valid 64 × 64 PNG (`fixtures.png`).
-   */
-  upload: (file?: TestFile, options?: TestUploadOptions) => Promise<GenericId<'_storage'>>
   /**
    * Whether a file is in the `backend` component's storage, by its
    * storage id: `false` once it was deleted, or for an id it never held
@@ -273,7 +265,6 @@ const DEPLOYMENT_ENV = {
   CONTENT_SAFETY_ENDPOINT: 'https://content-safety.test',
   CONTENT_SAFETY_KEY: 'test-content-safety-key',
   SECOND_OPINION_KEY: 'test-second-opinion-key',
-  KNOWN_ABUSE_KEY: 'test:test-known-abuse-key',
 } as const
 
 /** Set each deployment variable the test file left unset, in `process.env` as the functions read it. */
@@ -286,42 +277,32 @@ function setDeploymentEnv(): void {
 /** `fixtures.png`: the picture the mock image model draws too. */
 const png: Uint8Array<ArrayBuffer> = TEST_IMAGE_PNG
 
-type UploadRef = FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, GenericId<'_storage'>>
-
-/** The test kit's upload, by mount name, through the generic component refs. */
-function uploadRef(name: string): UploadRef {
-  return (componentsGeneric() as unknown as Record<string, { testKit: { upload: UploadRef } }>)[name]!.testKit.upload
+/** An upload's three steps in the component: its start, the file the test kit puts where the URL would, and its end. */
+interface UploadRefs {
+  storage: {
+    startUpload: FunctionReference<'mutation', 'internal', { userId: string }, { uploadId: string }>
+    finishUpload: FunctionReference<'mutation', 'internal', { uploadId: string, userId: string, storageId: string }, string | null>
+  }
+  testKit: { upload: FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, string> }
 }
 
-/**
- * Send a file into the `backend` component's storage, claimed by nobody,
- * as the browser leaves it after posting to an upload URL, and return its
- * storage id. With no file, a valid 64 × 64 PNG (`fixtures.png`). An
- * instance from {@link backendTest} has it as `t.upload()`.
- *
- * @experimental
- *
- * @param t - A test instance the `backend` component is registered with.
- * @param file - The bytes, a `Blob` or text.
- * @param options - The type the browser would send.
- * @param name - The name the `backend` component is mounted under.
- */
-export async function upload<Schema extends AnySchema>(
-  t: TestConvex<Schema>,
-  file: TestFile = png,
-  options: TestUploadOptions = {},
-  name: string = 'backend',
-): Promise<GenericId<'_storage'>> {
+/** The bytes a test file stands for, as a function takes them. */
+async function bytesOf(file: TestFile): Promise<ArrayBuffer> {
+  if (file instanceof Blob) return file.arrayBuffer()
+  if (typeof file === 'string') return new TextEncoder().encode(file).buffer as ArrayBuffer
+  if (file instanceof ArrayBuffer) return file
+  // A view's own bytes only: a small Node `Buffer` is a window on a shared 8 KB pool.
+  return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer
+}
+
+/** Send a file as an account, the way `useUpload` does: started, sent to the upload URL, finished. */
+async function uploadAs<Schema extends AnySchema>(t: TestConvex<Schema>, userId: string, file: TestFile, options: TestUploadOptions, name: string): Promise<string> {
+  const { storage, testKit } = (componentsGeneric() as unknown as Record<string, UploadRefs>)[name]!
   const type = options.type ?? (file instanceof Blob && file.type ? file.type : undefined)
-  const bytes = file instanceof Blob
-    ? await file.arrayBuffer()
-    : typeof file === 'string'
-      ? new TextEncoder().encode(file).buffer as ArrayBuffer
-      : file instanceof ArrayBuffer
-        ? file
-        // A view's own bytes only: a small Node `Buffer` is a window on a shared 8 KB pool.
-        : file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer
-  return t.action(uploadRef(name), { bytes, ...(type ? { type } : {}) })
+  const { uploadId } = await t.mutation(storage.startUpload, { userId })
+  const storageId = await t.action(testKit.upload, { bytes: await bytesOf(file), ...(type ? { type } : {}) })
+  await t.mutation(storage.finishUpload, { uploadId, userId, storageId })
+  return storageId
 }
 
 /** The test kit's existence read, by mount name, through the generic component refs. */
@@ -343,7 +324,7 @@ function existsRef(name: string): FunctionReference<'query', 'internal', { stora
  *
  * @example
  * ```ts
- * const fileId = await t.upload()
+ * const fileId = await ada.upload()
  * await ada.mutation(api.photos.remove, { fileId })
  * expect(await t.fileExists(fileId)).toBe(false)
  * ```
@@ -451,7 +432,7 @@ export interface StubStorageOptions {
  * function that puts the original `fetch` back: call it after the test.
  *
  * It serves the files stored by the latest instance of
- * {@link backendTest}, uploads ({@link upload}) included: making
+ * {@link backendTest}, uploads ({@link TestUser.upload}) included: making
  * an instance forgets the files of the ones before. A storage URL of no
  * stored file answers 404.
  *
@@ -515,7 +496,7 @@ interface TestTimers {
  * @example
  * ```ts
  * vi.useFakeTimers()
- * await ada.action(api.photos.attach, { fileId: await t.upload() })
+ * await ada.action(api.photos.attach, { fileId: await ada.upload() })
  * await drain(t, vi)
  * ```
  *
@@ -739,6 +720,12 @@ export interface TestUser {
   workspaceId?: string
   /** The session the identity carries. */
   sessionId?: string
+  /**
+   * Send a file as this person, the way `useUpload` does, and return its id:
+   * what your function then claims (`storage.claim`) or discards. Nobody else
+   * can claim it. With no file, a valid 64 × 64 PNG (`fixtures.png`).
+   */
+  upload: (file?: TestFile, options?: TestUploadOptions) => Promise<string>
 }
 
 /**
@@ -810,7 +797,10 @@ export async function asUser<Schema extends AnySchema>(
   const sessionId = await openSession(insert, userId, workspaceId, options.impersonatedBy, signedInAt, signInMethod)
   const impersonation = options.impersonatedBy ? { [IMPERSONATED_BY_CLAIM]: options.impersonatedBy } : {}
   const method = signInMethod ? { [SIGN_IN_METHOD_CLAIM]: signInMethod } : {}
-  return Object.assign(signIn({ ...user, ...active, ...impersonation, sessionId, [AUTH_TIME_CLAIM]: signedInAt, ...method }), account, { sessionId })
+  return Object.assign(signIn({ ...user, ...active, ...impersonation, sessionId, [AUTH_TIME_CLAIM]: signedInAt, ...method }), account, {
+    sessionId,
+    upload: (file: TestFile = png, fileOptions: TestUploadOptions = {}) => uploadAs(t, userId, file, fileOptions, name),
+  })
 }
 
 /**

@@ -33,6 +33,8 @@ export const presence: readonly Composable[] = [
 /** Files: share links, uploads and photos. */
 export const storage: readonly Composable[] = [
   { name: 'useShareLink', from: './runtime/data/composables/use-share-link' },
+  { name: 'useUpload', from: './runtime/data/composables/use-upload' },
+  { name: 'useUploadQueue', from: './runtime/data/composables/use-upload-queue' },
   { name: 'preparePhoto', from: './runtime/data/composables/prepare-photo' },
   { name: 'isPhotoFile', from: './runtime/data/composables/prepare-photo' },
   { name: 'PhotoPrepError', from: './runtime/data/composables/prepare-photo' },

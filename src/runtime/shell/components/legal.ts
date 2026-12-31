@@ -2,7 +2,7 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type Ref } from 'vue'
 import { useFetch, useRuntimeConfig } from '#imports'
 import { HEALTH_ROUTE } from '../../../convex/core/constants'
-import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, type InUse, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, purposesInUse, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
+import { BROWSER_STORAGE, browserStorageInUse, BUCKETS, capabilityInUse, dataMap, type DataMapGroup, type InUse, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, purposesInUse, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
@@ -22,6 +22,8 @@ interface Health {
   capabilities?: Record<string, string>
   /** The merchant of record billing sells through, while billing is in use. */
   merchant?: string
+  /** Whose storage bucket large files go to, when the backend names one. */
+  bucket?: string
   /** The withdrawal button is on. */
   withdrawal?: boolean
   /** The services that check content for the app, by processor key. */
@@ -86,7 +88,7 @@ export function useLegalHealth() {
     },
     // Only what the pages print reaches the payload: an administrator's render also gets `detail`, and a
     // cached public page must not carry it.
-    pick: ['capabilities', 'merchant', 'withdrawal', 'moderation', 'uses'],
+    pick: ['capabilities', 'merchant', 'bucket', 'withdrawal', 'moderation', 'uses'],
     default: () => null,
   })
 }
@@ -138,16 +140,21 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
   })
   // A health that says nothing of AI (the backend could not be reached) names no checker either: all of them count.
   const checkers = computed(() => (health.value?.capabilities?.ai ? health.value.moderation ?? [] : undefined))
+  // Whose bucket large files are in, as the backend states it; a backend that could not say counts Cloudflare's.
+  const hasBucket = computed(() => !health.value || Boolean(health.value.bucket))
+  const bucketRow = computed((): { name: string, agreement?: string } => (health.value?.bucket === 's3' ? BUCKETS.s3 : BUCKETS.r2))
+  /** The row of a merchant of record that isn't Polar, or of one the backend could not name. */
+  function merchantRow(): Pick<LegalProcessor, 'name' | 'agreement' | 'location'> {
+    const merchant: { name: string, agreement?: string } | null = seller.value && MERCHANTS[seller.value]
+    const location = merchant ? labels.t('merchantLocation', { merchant: merchant.name }) : labels.t('processors.billing.location')
+    return { name: merchant?.name ?? labels.t('merchantUnnamed'), agreement: merchant?.agreement ?? null, location: config.legal?.locations?.billing?.trim() || location }
+  }
   const processors = computed<LegalProcessor[]>(() => [
-    ...subprocessorsInUse(inUse, checkers.value).map((key): LegalProcessor => {
+    ...subprocessorsInUse(inUse, checkers.value, hasBucket.value).map((key): LegalProcessor => {
       const processes = labels.t(`processors.${key}.processes`)
       if (key === 'host' && host.value) return { key, ...host.value, processes }
-      if (key === 'billing' && seller.value !== 'polar') {
-        const merchant: { name: string, agreement?: string } | null = seller.value && MERCHANTS[seller.value]
-        const location = merchant ? labels.t('merchantLocation', { merchant: merchant.name }) : labels.t('processors.billing.location')
-        return { key, name: merchant?.name ?? labels.t('merchantUnnamed'), agreement: merchant?.agreement ?? null, processes, location: config.legal?.locations?.billing?.trim() || location }
-      }
-      const processor: { name: string, agreement?: string } = SUBPROCESSORS[key]
+      if (key === 'billing' && seller.value !== 'polar') return { key, ...merchantRow(), processes }
+      const processor: { name: string, agreement?: string } = key === 'bucket' ? bucketRow.value : SUBPROCESSORS[key]
       return { key, name: processor.name, agreement: processor.agreement ?? null, processes, location: config.legal?.locations?.[key]?.trim() || labels.t(`processors.${key}.location`) }
     }),
     ...(config.legal?.processors ?? []).filter(row => row.name?.trim()).map((row, index): LegalProcessor => ({ key: `own:${index}`, name: row.name, agreement: row.agreement?.trim() || null, processes: row.processes, location: row.location })),

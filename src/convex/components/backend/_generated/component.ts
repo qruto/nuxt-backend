@@ -3323,6 +3323,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           entityId: string;
           expireAfter?: number;
           externalId: string;
+          keepFor?: number;
           meterId?: string;
           name: string;
           userId: string;
@@ -3370,6 +3371,18 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      generatedUpload: FunctionReference<
+        "mutation",
+        "internal",
+        { contentType: string; size: number },
+        {
+          headers: Record<string, string>;
+          method: "POST" | "PUT";
+          uploadId?: string;
+          url: string;
+        },
+        Name
+      >;
       getByStream: FunctionReference<
         "query",
         "internal",
@@ -3378,6 +3391,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           args: string;
           cost: number;
           createdAt: number;
+          deleteAt?: number;
           entityId: string;
           externalId: string;
           meterId?: string;
@@ -3443,6 +3457,27 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { jobId: string },
         Array<string>,
+        Name
+      >;
+      keepGeneratedUpload: FunctionReference<
+        "action",
+        "internal",
+        {
+          contentType?: string;
+          inputs: Array<string>;
+          jobId?: string;
+          manifest?: string;
+          models: Array<string>;
+          owner?: string;
+          sha256: string;
+          size: number;
+          sourceType:
+            "trainedAlgorithmicMedia" | "compositeWithTrainedAlgorithmicMedia";
+          storageId?: string;
+          uploadId?: string;
+          userId?: string;
+        },
+        string,
         Name
       >;
       keyAuthors: FunctionReference<
@@ -7579,6 +7614,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "spam"
             | "intimate"
             | "child_abuse"
+            | "copyright"
             | "illegal"
             | "other";
           signature?: string;
@@ -7600,6 +7636,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "spam"
             | "intimate"
             | "child_abuse"
+            | "copyright"
             | "illegal"
             | "other";
           reporterId: string;
@@ -7663,6 +7700,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               | "illegal"
               | "intimate"
               | "child_abuse"
+              | "copyright"
               | "abuse"
               | "sexual"
               | "violence"
@@ -7688,6 +7726,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 | "illegal"
                 | "intimate"
                 | "child_abuse"
+                | "copyright"
                 | "abuse"
                 | "sexual"
                 | "violence"
@@ -7736,7 +7775,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       bytes: FunctionReference<
         "action",
         "internal",
-        { storageId: string },
+        { storageId: string; userId?: string },
         ArrayBuffer | null,
         Name
       >;
@@ -7767,7 +7806,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       discard: FunctionReference<
         "mutation",
         "internal",
-        { storageId: string },
+        { storageId: string; userId?: string },
         boolean,
         Name
       >;
@@ -7785,11 +7824,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
-      generateUploadUrl: FunctionReference<
+      finishUpload: FunctionReference<
         "mutation",
         "internal",
-        {},
-        string,
+        { storageId?: string; uploadId: string; userId: string },
+        string | null,
         Name
       >;
       getShare: FunctionReference<
@@ -7797,13 +7836,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { rowId: string; table: string },
         { sharedAt: number; sharedBy: string } | null,
-        Name
-      >;
-      isReady: FunctionReference<
-        "query",
-        "internal",
-        { storageId: string },
-        boolean,
         Name
       >;
       release: FunctionReference<
@@ -7841,6 +7873,25 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { contentType: string; size: number; url: string } | null,
         Name
       >;
+      signable: FunctionReference<
+        "query",
+        "internal",
+        { expires: number; storageId: string },
+        { url?: string } | null,
+        Name
+      >;
+      startUpload: FunctionReference<
+        "mutation",
+        "internal",
+        { size?: number; type?: string; userId: string },
+        {
+          headers: Record<string, string>;
+          method: "POST" | "PUT";
+          uploadId: string;
+          url: string;
+        },
+        Name
+      >;
       store: FunctionReference<
         "mutation",
         "internal",
@@ -7867,7 +7918,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       unclaimable: FunctionReference<
         "query",
         "internal",
-        { storageId: string },
+        { storageId: string; userId?: string },
         null | "missing" | "claimed",
         Name
       >;

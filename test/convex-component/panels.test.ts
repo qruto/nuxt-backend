@@ -1,8 +1,7 @@
 /// <reference types="vite/client" />
 import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { actionGeneric, componentsGeneric, queryGeneric, type FunctionReference, type GenericDataModel, type GenericMutationCtx, makeFunctionReference } from 'convex/server'
-import { v } from 'convex/values'
+import { componentsGeneric, queryGeneric, type FunctionReference, type GenericDataModel, type GenericMutationCtx, makeFunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
 import presenceTest from '@convex-dev/presence/test'
 import { syncBillingCatalog } from '#hub/billing-sync'
@@ -225,7 +224,8 @@ const adapter = () => (componentsGeneric() as unknown as { backend: { adapter: {
 
 /** The package's component, as the suite reaches into it. */
 const backend = () => (componentsGeneric() as unknown as { backend: {
-  testing: { upload: FunctionReference<'action', 'internal'>, exists: FunctionReference<'query', 'internal'>, files: FunctionReference<'query', 'internal'>, events: FunctionReference<'query', 'internal'> }
+  testing: { files: FunctionReference<'query', 'internal'>, events: FunctionReference<'query', 'internal'> }
+  testKit: { exists: FunctionReference<'query', 'internal'> }
   costs: { record: FunctionReference<'mutation', 'internal'>, summary: FunctionReference<'query', 'internal'> }
   ai: { storeGeneratedImage: FunctionReference<'action', 'internal'> }
   storage: { url: FunctionReference<'query', 'internal'>, served: FunctionReference<'query', 'internal'> }
@@ -256,18 +256,10 @@ function registerTesting() {
   t.registerComponent('backend', componentKit.schema, {
     ...componentKit.modules,
     './components/backend/testing.ts': () => Promise.resolve({
-      upload: actionGeneric({ args: { bytes: v.bytes() }, handler: async (ctx, { bytes }) => ctx.storage.store(new Blob([bytes], { type: 'image/png' })) }),
-      exists: queryGeneric({ args: { id: v.string() }, handler: async (ctx, { id }) => (await ctx.db.system.get(id as never)) !== null }),
       files: queryGeneric({ args: {}, handler: async ctx => (await ctx.db.query('files').collect()).length }),
       events: queryGeneric({ args: {}, handler: async ctx => await ctx.db.query('auditEvents').collect() }),
     }),
   })
-}
-
-/** An upload straight into the package's storage, unclaimed: what an upload URL does. Call it before any other write. */
-async function upload(bytes: Uint8Array): Promise<string> {
-  registerTesting()
-  return await t.action(backend().testing.upload, { bytes: bytes.slice().buffer }) as string
 }
 
 describe('templates/panels/backend', () => {
@@ -683,8 +675,8 @@ describe('templates/panels/backend', () => {
   })
 
   test('an account\'s strips are in its export, and its erasure deletes them', async () => {
-    const photoId = await upload(TEST_IMAGE_PNG)
     const ada = await asUser(t, { email: 'delivered+erase@resend.dev' })
+    const photoId = await ada.upload(TEST_IMAGE_PNG)
     const grace = await asUser(t)
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     const kept = await grace.mutation(fn<'mutation'>('strips:create'), { idea: 'A dog learns to ski' }) as string
@@ -698,15 +690,15 @@ describe('templates/panels/backend', () => {
     await t.mutation(internalFn<'mutation'>('strips:forgetFor'), { userId: ada.userId, email: 'delivered+erase@resend.dev' })
     await drain()
     expect(await t.run(async ctx => ctx.db.get(id as never))).toBeNull()
-    expect(await t.query(backend().testing.exists, { id: photoId })).toBe(false)
+    expect(await t.query(backend().testKit.exists, { storageId: photoId })).toBe(false)
     // Another author's strip stays, and an address alone has none.
     expect(await strip(grace, kept)).toMatchObject({ idea: 'A dog learns to ski' })
     expect(await t.mutation(internalFn<'mutation'>('strips:forgetFor'), { email: 'nobody@example.com' })).toEqual({ done: true })
   })
 
   test('a deleted workspace takes its strips and their photos along, and no other\'s', async () => {
-    const photoId = await upload(TEST_IMAGE_PNG)
     const ada = await asUser(t)
+    const photoId = await ada.upload(TEST_IMAGE_PNG)
     const grace = await asUser(t)
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     const kept = await grace.mutation(fn<'mutation'>('strips:create'), { idea: 'A dog learns to ski' }) as string
@@ -716,7 +708,7 @@ describe('templates/panels/backend', () => {
     const { workspaceId } = await t.run(async ctx => ctx.db.get(id as never)) as unknown as { workspaceId: string }
     await t.mutation(internalFn<'mutation'>('strips:eraseFor'), { workspaceId })
     expect(await t.run(async ctx => ctx.db.get(id as never))).toBeNull()
-    expect(await t.query(backend().testing.exists, { id: photoId })).toBe(false)
+    expect(await t.query(backend().testKit.exists, { storageId: photoId })).toBe(false)
     expect(await strip(grace, kept)).toMatchObject({ idea: 'A dog learns to ski' })
   })
 
@@ -740,8 +732,8 @@ describe('templates/panels/backend', () => {
   })
 
   test('only a draft takes a photo: a strip keeps the one it was drawn from', async () => {
-    const photoId = await upload(TEST_IMAGE_PNG)
     const ada = await asUser(t)
+    const photoId = await ada.upload(TEST_IMAGE_PNG)
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     const calls = answers.calls
     for (const status of ['queued', 'ready']) {
@@ -756,8 +748,8 @@ describe('templates/panels/backend', () => {
   })
 
   test('a hidden strip is neither drawn nor given a photo', async () => {
-    const photoId = await upload(TEST_IMAGE_PNG)
     const ada = await withCredits('delivered+hidden@resend.dev')
+    const photoId = await ada.upload(TEST_IMAGE_PNG)
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     await t.run(async ctx => ctx.db.patch(id as never, { hidden: true } as never))
     expect(await refusal(ada.mutation(fn<'mutation'>('strips:generate'), { id }))).toMatchObject({ code: 'forbidden', data: { reason: 'hidden' } })
@@ -769,8 +761,8 @@ describe('templates/panels/backend', () => {
   })
 
   test('a full quota still lets a new photo take the old one\'s place', async () => {
-    const photoId = await upload(TEST_IMAGE_PNG)
     const ada = await asUser(t)
+    const photoId = await ada.upload(TEST_IMAGE_PNG)
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     // 200 files, the most a workspace may hold: the photo the strip has, and panels.
     const old = await storeImage(ada.workspaceId)
@@ -784,8 +776,8 @@ describe('templates/panels/backend', () => {
   })
 
   test('checks of a photo spend the AI limit, and past it the classifier reads nothing', async () => {
-    const photoId = await upload(TEST_IMAGE_PNG)
     const ada = await asUser(t)
+    const photoId = await ada.upload(TEST_IMAGE_PNG)
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready' } as never))
     // Refused as the strip is drawn already, each try takes a turn all the same: ten at once is the most.
@@ -798,9 +790,8 @@ describe('templates/panels/backend', () => {
   })
 
   test('a photo is kept once moderation passed, and its owner\'s workspace sees it', async () => {
-    // Registering the test-only module starts the component afresh: upload before anyone signs in.
-    const photoId = await upload(TEST_IMAGE_PNG)
     const ada = await asUser(t)
+    const photoId = await ada.upload(TEST_IMAGE_PNG)
     const grace = await asUser(t)
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     holdTheClock()
@@ -981,14 +972,14 @@ describe('templates/panels/backend', () => {
 
   test('a refused upload is deleted at once, not left for the sweep', async () => {
     // Over the 8 MB the template keeps: the claim refuses it on its size.
-    const photoId = await upload(new Uint8Array(8 * 1024 * 1024 + 1))
     const ada = await asUser(t, { signInMethod: 'passkey' })
+    const photoId = await ada.upload(new Uint8Array(8 * 1024 * 1024 + 1))
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
-    expect(await t.query(backend().testing.exists, { id: photoId })).toBe(true)
+    expect(await t.query(backend().testKit.exists, { storageId: photoId })).toBe(true)
     holdTheClock()
     expect(await refusal(ada.action(fn<'action'>('strips:attachPhoto'), { id, photoId }))).toMatchObject({ code: 'invalid_input' })
     await drain()
-    expect(await t.query(backend().testing.exists, { id: photoId })).toBe(false)
+    expect(await t.query(backend().testKit.exists, { storageId: photoId })).toBe(false)
     expect((await strip(ada, id))?.photoId).toBeUndefined()
   })
 

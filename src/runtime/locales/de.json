@@ -1292,6 +1292,7 @@
           "illegal": "Rechtswidrig",
           "intimate": "Intimes Bild ohne Einwilligung",
           "child_abuse": "Sexueller Missbrauch von Kindern",
+          "copyright": "Urheberrecht",
           "abuse": "Belästigung",
           "sexual": "Sexuelle Inhalte",
           "violence": "Gewalt",
@@ -1832,6 +1833,7 @@
         "illegal": "Er ist rechtswidrig",
         "intimate": "Es ist ein intimes Bild von mir, das ohne meine Einwilligung geteilt wurde",
         "child_abuse": "Er stellt sexuelle Ausbeutung eines Kindes dar",
+        "copyright": "Er verwendet mein Werk ohne Erlaubnis",
         "abuse": "Belästigung oder Mobbing",
         "sexual": "Sexuelle Inhalte",
         "violence": "Gewalt oder Drohungen",
@@ -1846,6 +1848,7 @@
       "signature": "Ihr vollständiger Name als Unterschrift",
       "signatureHint": "Mit Ihrer Unterschrift bestätigen Sie, dass Sie die abgebildete Person sind oder in ihrem Namen handeln dürfen.",
       "intimateNote": "Über einen Antrag auf Entfernung eines ohne Einwilligung geteilten intimen Bildes entscheiden wir innerhalb von 48 Stunden. Geben wir ihm statt, entfernen wir auch identische Kopien.",
+      "copyrightNote": "Nennen Sie das Werk, geben Sie an, wo das Original zu finden ist, und ob Ihnen die Rechte gehören oder Sie für die Rechteinhaber handeln.",
       "goodFaith": "Ich bin in gutem Glauben davon überzeugt, dass diese Meldung zutreffend und vollständig ist.",
       "send": "Meldung senden",
       "sending": "Wird gesendet…",
@@ -2241,6 +2244,10 @@
           "processes": "Jede Anfrage an die App, mit ihrer Netzwerkadresse und ihrem Browser. Bei einem anderen Host stattdessen dieser Host.",
           "location": "Die Funktionsregion, in die die App deployt ist; Vercel ist ein US-Unternehmen."
         },
+        "bucket": {
+          "processes": "Die großen Dateien, die Personen hochladen, etwa Videos, und die großen Dateien, die die App für sie erstellt.",
+          "location": "Der Ort, an dem der Speicher-Bucket angelegt wurde; sein Anbieter ist ein US-Unternehmen."
+        },
         "billing": {
           "processes": "Der Kunde jedes zahlenden Kontos oder Workspaces: Name, E-Mail-Adresse, Rechnungsadresse, Zahlungsmethode, Bestellungen, Abonnements und Rechnungen. Als Merchant of Record verkauft er an Kunden im eigenen Namen und nach eigenen Bedingungen.",
           "location": "Die USA, Kanada oder anderswo außerhalb des EWR und des Vereinigten Königreichs."
@@ -2268,10 +2275,6 @@
         "secondOpinion": {
           "processes": "Die Texte und Bilder, bei denen die erste Prüfung unsicher war, um sie erneut zu prüfen.",
           "location": "USA, sofern das OpenAI-Projekt der App seine Daten nicht anderswo speichert."
-        },
-        "knownAbuse": {
-          "processes": "Die Bilder, die der Dienst mit einer Liste bekannter Darstellungen sexuellen Kindesmissbrauchs abgleicht.",
-          "location": "Kanada."
         },
         "monitoring": {
           "processes": "Fehlerberichte und Cron-Check-ins, bereinigt um Adressen, Namen und Zugangsdaten, höchstens mit der ID eines Kontos; eine maskierte Sitzungsaufzeichnung nur, nachdem die Person sie erlaubt hat.",

@@ -1,5 +1,6 @@
 import type { MeteredModel } from './config.js'
 import { installTestDoubles } from './doubles.js'
+import type { SpeechModelObject, TranscriptionModelObject, VideoModelObject } from './media.js'
 
 // The model every `provider/model` id gets under `nuxt-backend/test`: a mock
 // from the AI SDK's own test entry (`ai/test`) that repeats the prompt and
@@ -10,6 +11,8 @@ import { installTestDoubles } from './doubles.js'
 // from a marker in the text or in an image's bytes, and
 // an image model's id (`google/gemini-2.5-flash-image`, `openai/gpt-image-1`)
 // answers with a PNG beside the text, so a step that stores the image runs.
+// `ctx.video()`, `ctx.speech()` and `ctx.transcription()` answer with a tiny
+// MP4, a short silence and a sentence.
 // Development and production never load it: it is installed by
 // `backendTest` and by nothing else.
 
@@ -17,7 +20,7 @@ import { installTestDoubles } from './doubles.js'
 export const TEST_MODEL_USD = 0.001
 
 /** The AI SDK and its test entry, when they are installed: an app that never names a model has neither. */
-const sdk = await Promise.all([import('ai'), import('ai/test')]).then(([ai, test]) => ({ simulateReadableStream: ai.simulateReadableStream, MockLanguageModelV4: test.MockLanguageModelV4, MockEmbeddingModelV4: test.MockEmbeddingModelV4, MockImageModelV4: test.MockImageModelV4 }), () => null)
+const sdk = await Promise.all([import('ai'), import('ai/test')]).then(([ai, test]) => ({ simulateReadableStream: ai.simulateReadableStream, MockLanguageModelV4: test.MockLanguageModelV4, MockEmbeddingModelV4: test.MockEmbeddingModelV4, MockImageModelV4: test.MockImageModelV4, MockVideoModelV4: test.MockVideoModelV4, MockSpeechModelV4: test.MockSpeechModelV4, MockTranscriptionModelV4: test.MockTranscriptionModelV4 }), () => null)
 
 /** The text of the last user message of a prompt: what the mock repeats. */
 function lastUserText(prompt: Parameters<MeteredModel['doGenerate']>[0]['prompt']): string {
@@ -186,11 +189,56 @@ function testImageModel(modelId: string) {
   })
 }
 
+/** What a call through the mock video model costs, in US dollars. */
+const TEST_VIDEO_USD = 0.5
+
+/** What a call through the mock speech and transcription models costs, in US dollars. */
+const TEST_AUDIO_USD = 0.002
+
+/** The video the mock answers with: an MP4's header and an empty body, the same bytes every time, so a test can store it and have its type read. */
+export const TEST_VIDEO_MP4 = Uint8Array.from(atob('AAAAGGZ0eXBpc29tAAACAGlzb21tcDQyAAAACG1kYXQ='), char => char.charCodeAt(0))
+
+/** The speech the mock answers with: 0.01 s of silence as a valid WAV, 8 bits at 8 kHz. */
+export const TEST_SPEECH_WAV = Uint8Array.from([...atob('UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAAA=')].map(char => char.charCodeAt(0)).concat(Array.from({ length: 80 }, () => 128)))
+
+/** What the mock transcription model hears in any recording. */
+export const TEST_TRANSCRIPT = 'Test transcript'
+
+/** What each of these mocks answers beside what it made. */
+const mockAnswer = (modelId: string, usd: number) => ({
+  warnings: [],
+  providerMetadata: { gateway: { cost: String(usd) } },
+  response: { timestamp: new Date(0), modelId, headers: undefined },
+})
+
+/** The mock video model for an id (`ctx.video()`): {@link TEST_VIDEO_MP4} for each video asked for, at a fixed cost. */
+function testVideoModel(modelId: string): VideoModelObject {
+  return new sdk!.MockVideoModelV4({
+    provider: 'test',
+    modelId,
+    doGenerate: async ({ n }) => ({ videos: Array.from({ length: n }, () => ({ type: 'binary' as const, data: TEST_VIDEO_MP4, mediaType: 'video/mp4' })), ...mockAnswer(modelId, TEST_VIDEO_USD * n) }),
+  })
+}
+
+/** The mock text-to-speech model for an id (`ctx.speech()`): {@link TEST_SPEECH_WAV}, whatever the text. */
+function testSpeechModel(modelId: string): SpeechModelObject {
+  return new sdk!.MockSpeechModelV4({ provider: 'test', modelId, doGenerate: async () => ({ audio: TEST_SPEECH_WAV, ...mockAnswer(modelId, TEST_AUDIO_USD) }) })
+}
+
+/** The mock speech-to-text model for an id (`ctx.transcription()`): {@link TEST_TRANSCRIPT}, whatever the recording. */
+function testTranscriptionModel(modelId: string): TranscriptionModelObject {
+  return new sdk!.MockTranscriptionModelV4({
+    provider: 'test',
+    modelId,
+    doGenerate: async () => ({ text: TEST_TRANSCRIPT, segments: [], language: 'en', durationInSeconds: 1, ...mockAnswer(modelId, TEST_AUDIO_USD) }),
+  })
+}
+
 /**
  * Answer every `provider/model` id with {@link testModel} where no key or
  * gateway does, in this process (`./doubles.ts`).
  */
 export function installTestModels(): void {
   if (!sdk) return
-  installTestDoubles({ model: testModel, embedding: testEmbeddingModel, image: testImageModel })
+  installTestDoubles({ model: testModel, embedding: testEmbeddingModel, image: testImageModel, video: testVideoModel, speech: testSpeechModel, transcription: testTranscriptionModel })
 }

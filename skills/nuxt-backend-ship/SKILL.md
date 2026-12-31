@@ -13,7 +13,7 @@ the rules every change follows. Commands that write production run only when the
 
 - `backendTest(schema, modules)` from `nuxt-backend/test` builds the app in
   `convex-test`; `asUser(t, { role, workspace, agent })` signs a caller in with real claims and a
-  personal workspace; `t.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
+  personal workspace; `ada.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
 - `plugins: [backendVitest()]` from `nuxt-backend/test-utils` in each Vitest project: it lets
   `nuxt-backend/test` run from the installed package. Page tests: `mockBackend()` beside it.
 - `backendEslint()` from `nuxt-backend/eslint` applies Convex's lint rules to `backend/`:

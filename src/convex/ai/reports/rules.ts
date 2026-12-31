@@ -3,10 +3,10 @@
 // checks, the notice form lists and the Reports tab names.
 
 /** Why someone reports content: the one-click reasons, and the notice form's legal ones. */
-export type ReportReason = 'abuse' | 'sexual' | 'violence' | 'spam' | 'intimate' | 'child_abuse' | 'illegal' | 'other'
+export type ReportReason = 'abuse' | 'sexual' | 'violence' | 'spam' | 'intimate' | 'child_abuse' | 'copyright' | 'illegal' | 'other'
 
 /** Every reason, in the order the notice form lists them. */
-export const REPORT_REASONS: readonly ReportReason[] = ['illegal', 'intimate', 'child_abuse', 'abuse', 'sexual', 'violence', 'spam', 'other']
+export const REPORT_REASONS: readonly ReportReason[] = ['illegal', 'intimate', 'child_abuse', 'copyright', 'abuse', 'sexual', 'violence', 'spam', 'other']
 
 /** The reasons an administrator must look at now: their email says so, and the log calls it an error. */
 export const URGENT_REASONS: readonly ReportReason[] = ['child_abuse', 'intimate']

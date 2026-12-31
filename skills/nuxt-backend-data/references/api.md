@@ -18,6 +18,8 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useWorkflowStatus()` | Tracks the status of a durable Workflow, live. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
 | `useShareLink()` | One row's share link: whether it is on, since when, and the actions that turn it on and off. |
+| `useUpload()` | Send a file to storage from a page, with its progress and a way to stop it: a file of any size, straight from the browser. |
+| `useUploadQueue()` | Send many files to storage, a few at a time, each with its own progress, outcome and retry. |
 | `preparePhoto()` | Makes one photo ready to send, in the browser: upright, scaled down, re-encoded and without metadata. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |

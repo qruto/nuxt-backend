@@ -47,7 +47,7 @@ export type { AiEmbeddingModel } from './embeddings.js'
 export type { Knowledge, KnowledgeOptions, KnowledgeDocument, KnowledgePassage } from './knowledge.js'
 export { setupAi } from './setup.js'
 export type { ModerationOptions, ModerationFlag, ModerationInput, ModerationStatement, Moderation } from './moderation.js'
-export type { ModerationProvider } from './moderation-providers.js'
+export type { KnownAbuseProvider, ModerationProvider } from './moderation-providers.js'
 export { DEFAULT_THRESHOLDS, MODERATION_CATEGORIES } from './moderation-taxonomy.js'
 export type { ModerationCategory } from './moderation-taxonomy.js'
 export type {
@@ -68,3 +68,4 @@ export type {
 export { defineJobQueue, vJobEnd } from './jobs/api.js'
 export { retryable } from './job-errors.js'
 export type { AiImageModel } from './images.js'
+export type { AiSpeechModel, AiTranscriptionModel, AiVideoModel } from './media.js'
