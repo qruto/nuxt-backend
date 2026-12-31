@@ -77,7 +77,7 @@ commerceSuite({
       // A test holds `objects.refundAnswer`: `{ code }` for a refusal, `{ status: 'failed' }` for a refund that fails at once, `{ lost }` for a 503.
       if (call.path === 'refunds') {
         const answer = state.objects.refundAnswer as { code?: string, status?: string, lost?: string } | undefined
-        if (answer?.code) return new Response(JSON.stringify({ status: 400, error: 'Bad Request', message: ['refused'] }), { status: 400, headers: { 'content-type': 'application/json' } })
+        if (answer?.code) return new Response(JSON.stringify({ status: 400, error: 'Bad Request', message: ['Insufficient balance. Please wait for incoming payments before requesting this refund.'] }), { status: 400, headers: { 'content-type': 'application/json' } })
         if (answer?.lost) return new Response('{}', { status: 503 })
         return json({ id: 'ref_1', object: 'refund', status: answer?.status ?? 'pending', refund_amount: 1440, refund_currency: 'USD', transaction: { id: call.body.transaction_id }, created_at: Date.now() })
       }
