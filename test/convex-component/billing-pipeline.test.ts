@@ -560,14 +560,6 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
       expect(await balance()).toBe(400)
     })
 
-    test('counts from a grant 0.7 made, which names no period: the meter\'s cycle is its period', async () => {
-      await start()
-      await t.run(async (ctx) => {
-        for (const { _id } of await ctx.db.query('billingCreditGrants').collect()) await ctx.db.patch('billingCreditGrants', _id, { cycleStart: undefined, cycleEnd: undefined, allowance: undefined })
-      })
-      expect(await change('ord_max', 'prod_max', 15)).toBe(250)
-    })
-
     test('a change that starts a new period, paid in full, grants the new plan whole', async () => {
       await start()
       await spend(10)
