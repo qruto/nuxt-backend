@@ -79,6 +79,8 @@ Each build pushes the backend first, then builds the app against it, then runs t
 | Netlify | **Site configuration**, **Build and deploy** | **Site configuration**, **Environment variables** |
 | Cloudflare | The project's build settings | **Variables and Secrets** |
 
+Commit `backend/_generated/` with the rest of your code: the app imports its API from that folder, and a host builds from what you commit.
+
 On a first build, the command fills in `AUTH_SECRET` and `SITE_URL` if production has none. Off Vercel, put `SITE_URL` in the host's values, because only Vercel tells the build its address. The command leaves `BACKEND_ENVIRONMENT` alone: until you set it, every provider stays in its test mode.
 
 ::note

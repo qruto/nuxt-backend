@@ -22,6 +22,8 @@ export interface BuildDeps {
   /** `convex deploy` with these arguments, its output the build's; resolves with its exit code. */
   convexDeploy: (args: string[]) => Promise<number>
   env: Readonly<Record<string, string | undefined>>
+  /** The functions folder's `_generated/` when the build has none, or null: `convex deploy` builds the app before it writes the folder. */
+  missingCodegen: string | null
   /** The project's package manager: what runs the app's build and the package's CLI. */
   packageManager: PackageManager
   /** Production's data migrations, once the push is up. Absent: not run. */
@@ -90,6 +92,12 @@ function shipsPreview(env: Readonly<Record<string, string | undefined>>): boolea
 /** Run as the host's build command. Resolves with the exit code the build ended with; a build that can't start throws. */
 export async function runBuild(deps: BuildDeps): Promise<number> {
   const preview = shipsPreview(deps.env)
+  if (deps.missingCodegen) {
+    throw new CommandFailure({
+      code: 'missing-codegen',
+      message: `${deps.missingCodegen}/ is not in this build, and the app imports its API from it. Commit the folder: npx nuxt-backend dev writes it, and .gitignore must not name it.`,
+    })
+  }
   if (!preview) {
     const lacking = await firstPushEnv(deps)
     if (lacking) throw new CommandFailure({ code: 'first-push-env', message: lacking })

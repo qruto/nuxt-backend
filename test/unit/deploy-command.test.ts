@@ -90,7 +90,7 @@ let stderr: string[]
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), 'deploy-command-')))
   rootDir = join(dir, 'app')
-  mkdirSync(rootDir)
+  mkdirSync(join(rootDir, 'backend/_generated'), { recursive: true })
   for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_DEPLOYMENT', 'SITE_URL', 'NUXT_SITE_URL', 'BILLING_ACCESS_TOKEN', 'EMAIL_API_KEY', 'VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_BRANCH_URL', 'BACKEND_ENVIRONMENT']) vi.stubEnv(name, undefined)
   production.env.clear()
   production.exists = true
@@ -170,6 +170,17 @@ describe('nuxt-backend deploy, the command', () => {
     expect(stderr.join('\n')).toContain('deploy refused: CONVEX_DEPLOY_KEY is a dev deploy key')
     expect(stderr.join('\n')).not.toContain('dev-key-secret')
     expect(production.calls).toEqual([])
+  })
+
+  it('refuses to build an app whose codegen was left out of git, and changes nothing', async () => {
+    rmSync(join(rootDir, 'backend/_generated'), { recursive: true })
+    vi.stubEnv('CONVEX_DEPLOY_KEY', DEPLOY_KEY)
+    vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'panels.vercel.app')
+    await run('--build')
+    expect(process.exitCode).toBe(1)
+    expect(stderr.join('\n')).toContain('backend/_generated/ is not in this build')
+    expect(production.calls).toEqual([])
+    expect(production.spawned).toEqual([])
   })
 
   it('as the host\'s build command, puts the first push\'s env on production by stdin, then ships both halves', async () => {
@@ -318,7 +329,6 @@ describe('nuxt-backend deploy, the command', () => {
   })
 
   it('syncs the catalog to production\'s billing with the shell\'s token, stores the webhook\'s secret on production, and pushes again for the new ids', async () => {
-    mkdirSync(join(rootDir, 'backend'))
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 900 } } } }\n')
     for (const name of ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN']) production.env.set(name, 'kept')
     production.env.set('BACKEND_ENVIRONMENT', 'production')
@@ -353,7 +363,6 @@ describe('nuxt-backend deploy, the command', () => {
     // A provider that quotes the refused token back in its answer, which the provider client puts in its error.
     { provider: 'refuses the token', says: 'HTTP 401', answer: (token: string): Response => Response.json({ error: 'invalid_token', detail: `The access token ${token} is invalid.` }, { status: 401 }) },
   ])('fails the billing catalog step when the provider $provider, runs every step after it, and prints one JSON report, the token never printed', async ({ says, answer }) => {
-    mkdirSync(join(rootDir, 'backend'))
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 900 } } } }\n')
     for (const name of ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN', 'EMAIL_API_KEY']) production.env.set(name, 'kept')
     production.env.set('BACKEND_ENVIRONMENT', 'production')
