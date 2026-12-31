@@ -7,7 +7,7 @@ import { callerId, type PackagedBuilders } from '../core/packaged.js'
 import type { AdapterFindOne } from '../core/policy.js'
 import { authSecrets, liveSecrets } from '../core/secrets.js'
 import type { AuthRuntime } from './runtime.js'
-import type { AuthMutationCtx, AuthSetupComponents, InviteLink, InviteLinkOptions, InviteLinkPreview, WorkspaceOptions } from './types.js'
+import type { AuthSetupComponents, InviteLink, InviteLinkOptions, InviteLinkPreview, OwnerChanged, WorkspaceOptions } from './types.js'
 import { vInviteLink, vInviteLinkPreview } from './validators.js'
 import { guardRefusal } from './workspaces.js'
 
@@ -73,8 +73,7 @@ interface WorkspaceFunctionDeps<DM extends GenericDataModel> {
   fn: PackagedBuilders
   options: WorkspaceOptions<DM> | undefined
   runtime: Omit<AuthRuntime<DM>, 'ctx'>
-  /** Billing's part of a transfer: the provider's customer follows the owner. */
-  ownerChanged?: (ctx: AuthMutationCtx, change: { entityId: string, from: string }) => Promise<void>
+  ownerChanged?: OwnerChanged
 }
 
 /** The caller's active workspace, which the `member` policy let them into. */

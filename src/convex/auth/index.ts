@@ -5,7 +5,7 @@ import { v } from 'convex/values'
 import { backendError } from '../core/errors.js'
 import { vAuthUser, vSignInAlert } from './validators.js'
 import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
-import type { AuthBuildOptions, AuthIntegrations, AuthSetupComponents, Session, SetupAuthOptions, SignInAlert } from './types.js'
+import type { AuthBuildOptions, AuthIntegrations, AuthSetupComponents, OwnerChanged, Session, SetupAuthOptions, SignInAlert } from './types.js'
 import { buildAuthOptions } from './better-auth-options.js'
 import { type BackendPaths, resolveBackendPaths } from '../core/paths.js'
 import { componentAdapterRefs, createAuthComponent, resolveIntegrations } from './component.js'
@@ -72,7 +72,9 @@ function authApi<DM extends GenericDataModel>(
   options: AuthBuildOptions<DM>,
   createAuth: AuthFactory<DM>,
   runtime: Omit<AuthRuntime<DM>, 'ctx'>,
-  { account, rateLimiter, ownerChanged }: Pick<SetupAuthOptions<DM>, 'account' | 'rateLimiter' | 'ownerChanged'>,
+  keepPath?: string,
+  rateLimiter?: PackagedRateLimiter,
+  ownerChanged?: OwnerChanged,
 ) {
   const authComponent = createAuthComponent<DM>(components.backend)
   const adapter = componentAdapterRefs(components)
@@ -80,7 +82,7 @@ function authApi<DM extends GenericDataModel>(
   // reads the account and the session fresh, so one deleted, banned or signed
   // out since its token was minted is refused at once; a read trusts the
   // token's claims.
-  const fn = packagedBuilders({ components: components as never, rateLimiter: rateLimiter as PackagedRateLimiter | undefined })
+  const fn = packagedBuilders({ components: components as never, rateLimiter })
 
   // The signed-in account, without the hash of a passkey-only account's
   // recovery code: it is the server's alone, as Better Auth's own reads
@@ -101,7 +103,7 @@ function authApi<DM extends GenericDataModel>(
   // deployed code carries the generated paths file.
   // The keep link is built by the account domain from its own `paths`: the path it
   // really uses is reported, not the one auth domain was given.
-  const paths: BackendPaths = { ...resolveBackendPaths(options.paths), ...(account?.keepPath ? { keepAccount: account.keepPath } : {}) }
+  const paths: BackendPaths = { ...resolveBackendPaths(options.paths), ...(keepPath ? { keepAccount: keepPath } : {}) }
   const authConfig = fn.query('authConfig', {
     policy: { access: 'public' },
     args: {},
@@ -308,6 +310,6 @@ export function setupAuth<
   return {
     authComponent,
     createAuth,
-    ...authApi(components, buildOptions, createAuth, runtime, options),
+    ...authApi(components, buildOptions, createAuth, runtime, options.account?.keepPath, options.rateLimiter as PackagedRateLimiter | undefined, options.ownerChanged),
   }
 }

@@ -212,9 +212,12 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
    * providers' records and the app's tables are left.
    */
   account?: AuthAccount
-  /** Billing's part of a workspace's transfer: the provider's customer follows its new owner. @internal */
-  ownerChanged?: (ctx: AuthMutationCtx, change: { entityId: string, from: string }) => Promise<void>
+  /** Billing's part of a workspace's transfer. @internal */
+  ownerChanged?: OwnerChanged
 }
+
+/** Billing's part of a workspace's transfer: the provider's customer follows its new owner. */
+export type OwnerChanged = (ctx: AuthMutationCtx, change: { entityId: string, from: string }) => Promise<void>
 
 /** What the auth domain reads of the access domain. */
 export interface AuthAccess {
