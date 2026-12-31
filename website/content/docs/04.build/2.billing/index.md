@@ -38,7 +38,7 @@ The provider is the merchant of record: it sells to your customer in its own nam
 
 Four steps take you to a first test payment:
 
-1. Run `npx nuxt-backend add billing --catalog` with what you sell: `subscription`, `ai-credits`, `lifetime` or `team`. It writes plans that fit and turns billing on in `backend/backend.ts` ([Set up billing](/docs/build/billing/setup#pick-a-first-catalog)).
+1. Run `npx nuxt-backend add billing --catalog` with what you sell: `subscription`, `ai-credits`, `lifetime`, `team` or `api`. It writes plans that fit and turns billing on in `backend/backend.ts` ([Set up billing](/docs/build/billing/setup#pick-a-first-catalog)).
 2. Put your provider's test token in `.env.local` as `BILLING_ACCESS_TOKEN` ([Polar](/docs/build/billing/providers/polar#link-it)).
 3. Run `npx nuxt-backend env push`, then `npx nuxt-backend billing sync`.
 4. Open `/pricing` and pay with the test card `4242 4242 4242 4242`. On Creem it is `4111 1111 1111 1111`.

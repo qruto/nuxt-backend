@@ -112,9 +112,9 @@ const features = computed(() => props.pack.features.filter(feature => feature !=
     >
       {{ t('owned') }}
     </p>
-    <template v-else-if="lifetime && view.manages()">
+    <template v-else-if="view.manages()">
       <p
-        v-if="pack.endsSubscription"
+        v-if="lifetime && pack.endsSubscription"
         data-pricing="pack-ends-subscription"
       >
         {{ t('endsSubscription') }}
@@ -134,21 +134,9 @@ const features = computed(() => props.pack.features.filter(feature => feature !=
         v-bind="busyAttributes(busy)"
         @click="view.context.value.buyPack(pack.key)"
       >
-        {{ busy ? t('checkingOut') : t('buy') }}
+        {{ busy ? t('checkingOut') : t(lifetime ? 'buy' : 'topUp') }}
       </button>
     </template>
-    <!-- Unavailable without a session; busy while its checkout opens. -->
-    <button
-      v-else-if="view.manages()"
-      data-pricing="pack-action"
-      type="button"
-      :disabled="!view.context.value.isAuthenticated"
-      :aria-describedby="nameId"
-      v-bind="busyAttributes(busy)"
-      @click="view.context.value.buyPack(pack.key)"
-    >
-      {{ busy ? t('checkingOut') : t('topUp') }}
-    </button>
   </article>
 </template>
 

@@ -999,6 +999,17 @@ function pluralCategory(locale: string, count: number): string {
   }
 }
 
+/** A number in a message, as the locale writes it ("10,000"); in English for a locale `Intl` refuses. */
+function writtenNumber(locale: string, value: number): string {
+  const options = { maximumFractionDigits: 20 }
+  try {
+    return new Intl.NumberFormat(locale, options).format(value)
+  }
+  catch {
+    return new Intl.NumberFormat('en', options).format(value)
+  }
+}
+
 /**
  * A {@link Translate} for one language: a package key reads the app's own
  * label first (`labels`: app config's `backend.labels`, as
@@ -1047,9 +1058,10 @@ export function emailTranslate(messages: EmailMessages | undefined, locale: stri
   const translate: Translate = (key, params) => {
     const found = message(key)
     if (found === undefined) return key
-    if (!found.includes('{unit}') || (params !== undefined && Object.hasOwn(params, 'unit'))) return formatLabel(found, params)
+    const write = (value: number) => writtenNumber(locale, value)
+    if (!found.includes('{unit}') || (params !== undefined && Object.hasOwn(params, 'unit'))) return formatLabel(found, params, write)
     const unit = message(`credits.unit.${pluralCategory(locale, unitCount(found, params))}`) ?? message('credits.unit.other') ?? ''
-    return formatLabel(found, { ...params, unit })
+    return formatLabel(found, { ...params, unit }, write)
   }
   return translate
 }

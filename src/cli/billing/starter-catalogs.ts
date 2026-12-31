@@ -163,8 +163,39 @@ ${limitsAndGates}  features: {
 `,
 }
 
+const api: StarterCatalog = {
+  sells: 'A service with an API, paid for up front',
+  hint: 'free credits to start, then packs of credits, and no subscription',
+  text: `${opening('a service with an API, paid for up front')}export default defineCatalog({
+  // What a call that does work spends: in its endpoint,
+  // \`await backend.billing.spendCredits(ctx, { meter: 'credits', value: 1 })\`.
+  // A \`GET\` only reads, so it costs nothing. The customer's programs call you
+  // with an API key: https://nuxt-backend.dev/docs/build/data/api
+  meters: { credits: {} },
+  plans: {
+    // Everyone starts here, with no card. \`once\` gives each person the credits
+    // one time, so nobody collects them again with a second workspace.
+    free: {
+      name: 'Free',
+      description: 'For building and testing.',
+      prices: { month: 0 },
+      credits: { meter: 'credits', units: 1000, once: true },
+    },
+  },
+  // Paid before they are used, so nobody runs up a bill they can't pay, and kept
+  // until they are spent. A bigger pack makes a credit cheaper. Without
+  // credits, a call that spends some is refused with the status 402.
+  packs: {
+    credits10k: { name: '10,000 credits', price: 1000, credits: { meter: 'credits', units: 10_000 } },
+    credits50k: { name: '50,000 credits', price: 4500, credits: { meter: 'credits', units: 50_000 } },
+    credits250k: { name: '250,000 credits', price: 20000, credits: { meter: 'credits', units: 250_000 } },
+  },
+})
+`,
+}
+
 /** The first catalogs, by the name \`--catalog\` takes. */
-export const STARTER_CATALOGS = { subscription, 'ai-credits': aiCredits, lifetime, team } as const satisfies Record<string, StarterCatalog>
+export const STARTER_CATALOGS = { subscription, 'ai-credits': aiCredits, lifetime, team, api } as const satisfies Record<string, StarterCatalog>
 
 export type StarterCatalogName = keyof typeof STARTER_CATALOGS
 

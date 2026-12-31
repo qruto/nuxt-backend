@@ -33,11 +33,12 @@ function pluralIndex(forms: number, count: number): number {
  * message has several (`one code | {count} codes`: the spaces around a `|`
  * are no part of a form, those at the message's edges are), then replace each
  * `{name}` with its value. A placeholder without a value stays as written,
- * so a missing parameter shows up instead of vanishing. The syntax is the
+ * so a missing parameter shows up instead of vanishing. `write` writes a
+ * parameter that is a number, as the reader's language groups it. The syntax is the
  * part of vue-i18n's the labels use: `{name}` written without spaces, and
  * `|` between forms; linked messages and literals are not read.
  */
-export function formatLabel(message: string, params: LabelParams = {}): string {
+export function formatLabel(message: string, params: LabelParams = {}, write: (value: number) => string = String): string {
   const forms = message.split('|').map((form, index, all) => {
     const start = index > 0 ? form.trimStart() : form
     return index < all.length - 1 ? start.trimEnd() : start
@@ -46,7 +47,11 @@ export function formatLabel(message: string, params: LabelParams = {}): string {
   const chosen = forms.length > 1 && Number.isFinite(count) ? forms[pluralIndex(forms.length, count)]! : forms[0]!
   // Own parameters only: `{constructor}` without a `constructor` parameter
   // stays as written instead of reading what every object inherits.
-  return chosen.replace(/\{(\w+)\}/g, (placeholder, name: string) => Object.hasOwn(params, name) ? String(params[name]) : placeholder)
+  return chosen.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
+    if (!Object.hasOwn(params, name)) return placeholder
+    const value = params[name]!
+    return typeof value === 'number' ? write(value) : String(value)
+  })
 }
 
 /** The message at a dotted key, or `undefined` when the tree has none. */

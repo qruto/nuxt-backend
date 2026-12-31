@@ -184,7 +184,7 @@ describe('what add refuses, before it writes anything', () => {
     [['email', '--provider', 'stripe'], '--provider names the billing provider'],
     [['billing', '--from', 'hello@example.com'], '--from is the address email comes from'],
     [['email', '--from', 'hello'], '--from takes an address'],
-    [['billing', '--catalog', 'saas'], '--catalog takes subscription, ai-credits, lifetime, team, not "saas".'],
+    [['billing', '--catalog', 'saas'], '--catalog takes subscription, ai-credits, lifetime, team, api, not "saas".'],
     [['email', '--catalog', 'team'], '--catalog names what the app sells: email has no catalog.'],
     [['billing', '--token', TOKEN], 'unknown flag --token'],
   ])('%j', async (args, message) => {

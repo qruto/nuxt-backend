@@ -170,13 +170,13 @@ describe('<PricingTable> with packs sold for good', () => {
     expect(await note('pro', { cancelAtPeriodEnd: true })).toBe(false)
   })
 
-  it('sends a visitor to sign in and back to the pack', async () => {
+  it.each([['Export in 4K', 'export4k'], ['100 credits', 'credits']])('sends a visitor to sign in and back to the pack: %s', async (name, key) => {
     backendWith(billingRead(), null)
     const wrapper = await table({ route: '/pricing?ref=blog&plan=team' })
-    const link = card(wrapper, 'Export in 4K').find('a[data-intent="sign-in"]')
+    const link = card(wrapper, name).find('a[data-intent="sign-in"]')
     expect(link.text()).toBe('Sign in to buy')
     const back = new URL(link.attributes('href')!, 'https://app.example.com').searchParams.get('redirect')
-    expect(back).toBe('/pricing?ref=blog&pack=export4k')
+    expect(back).toBe(`/pricing?ref=blog&pack=${key}`)
   })
 
   it('brings the card a ?pack= link asks for into view, marked', async () => {

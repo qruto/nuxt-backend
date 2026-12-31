@@ -902,11 +902,11 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
 
   it.each([
     // The unit's own word comes from the app's language, English here.
-    ['en', '2400 credits / year', '500 credits / month'],
-    ['de', '2400 credits / Jahr', '500 credits / Monat'],
-    ['es', '2400 credits al año', '500 credits al mes'],
-    ['fr', '2400 credits / an', '500 credits / mois'],
-    ['ru', '2400 credits в год', '500 credits в месяц'],
+    ['en', '2,400 credits / year', '500 credits / month'],
+    ['de', '2,400 credits / Jahr', '500 credits / Monat'],
+    ['es', '2,400 credits al año', '500 credits al mes'],
+    ['fr', '2,400 credits / an', '500 credits / mois'],
+    ['ru', '2,400 credits в год', '500 credits в месяц'],
   ])('says how often a yearly plan grants its credits, the year\'s at once or each month\'s (%s)', async (locale, atOnce, eachMonth) => {
     const { backend } = (await import(`../../src/runtime/locales/${locale}.json`) as { default: { backend: { pricing: Record<string, unknown> } } }).default
     // Pro grants the year's credits at once, Ultra a month's at a time (`meterCycle: 'month'`).
@@ -941,7 +941,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(pro().attributes('data-interval')).toBe('year')
     expect(pro().find('[data-pricing="plan-price"]').text()).toBe('€90/yr')
     expect(pro().find('[data-pricing="plan-savings"]').text()).toBe('Save 16%')
-    expect(pro().find('[data-feature="credits"]').text()).toBe('2400 credits / year')
+    expect(pro().find('[data-feature="credits"]').text()).toBe('2,400 credits / year')
     // A plan with no yearly price keeps showing its monthly one.
     expect(wrapper.findAll('[data-pricing="plan"]')[0]!.find('[data-pricing="plan-price"]').text()).toBe('€5/mo')
     await flushPromises()
@@ -1185,6 +1185,16 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(big!.attributes('data-best-value')).toBeDefined()
     expect(big!.find('[data-pricing="best-value"]').text()).toBe('Best value')
     expect(big!.find('[data-pricing="pack-saving"]').text()).toBe('20% less per credit')
+    backendConfig.billing.packs = [{ key: 'credits100' }]
+  })
+
+  it('writes thousands as the language does, so a pack named after them says so once', () => {
+    const pack = (key: string, name: string) => ({ key, productId: `prod_${key}`, name, description: null, amount: 1000, currency: 'eur', credits: { meter: 'credits', units: 10_000, rollover: true }, features: [], featureKeys: [], isBestValue: false })
+    pricingPacks.value = [pack('credits10k', '10,000 credits'), pack('large', 'Large')]
+    backendConfig.billing.packs = []
+    const [named, large] = mount(PricingTable).findAll('[data-pricing="pack"]')
+    expect(named!.find('[data-pricing="pack-credits"]').exists()).toBe(false)
+    expect(large!.find('[data-pricing="pack-credits"]').text()).toBe('10,000 credits')
     backendConfig.billing.packs = [{ key: 'credits100' }]
   })
 

@@ -208,7 +208,7 @@ describe('the next steps', () => {
   it('name how to start selling, or what a first payment waits on, through the project\'s package manager', () => {
     const setup = { convexDependency: null, packageManager: 'pnpm' as const, start: 'pnpm run dev' }
     expect(formatNextSteps(setup, { billing: 'none' }).split('\n').slice(-2)).toEqual([
-      '  Selling something? Start with a ready catalog (subscription, ai-credits, lifetime, team):',
+      '  Selling something? Start with a ready catalog (subscription, ai-credits, lifetime, team, api):',
       '  pnpm exec nuxt-backend add billing --catalog subscription',
     ])
     expect(formatNextSteps(setup, { billing: 'started' }).split('\n').slice(-2)).toEqual([

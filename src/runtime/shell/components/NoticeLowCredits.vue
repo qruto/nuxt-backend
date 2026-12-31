@@ -11,6 +11,7 @@ import { usePricing } from '../../billing/composables/use-pricing'
 import { holdsFocus, returnFocus } from '../../core/utils/focus-return'
 import { useDigitalConsent } from '../../billing/utils/digital-consent'
 import { useMeterUnit } from '../../billing/utils/meter-unit'
+import { formatNumber } from '../../core/utils/format'
 import { VNodes } from '../../core/utils/vnodes'
 import { type LowCreditsNoticeContext, turnedOff } from './notices'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
@@ -145,7 +146,7 @@ const context = computed<LowCreditsNoticeContext | null>(() => {
   return { credits, balance, threshold: threshold.value, pricingPath: pricingPath.value ?? '', preselected: preselected.value, pending: pending.value, topUp, dismiss }
 })
 // `{balance}` becomes its own element so the number can be styled apart from the sentence.
-const message = computed(() => context.value ? rich('low', { balance: h('span', { 'data-credits': 'balance' }, String(context.value.balance)), count: context.value.balance, unit: unit.word(credits.unit.value, context.value.balance) }) : [])
+const message = computed(() => context.value ? rich('low', { balance: h('span', { 'data-credits': 'balance' }, formatNumber(context.value.balance, undefined, labels.locale.value)), count: context.value.balance, unit: unit.word(credits.unit.value, context.value.balance) }) : [])
 </script>
 
 <template>

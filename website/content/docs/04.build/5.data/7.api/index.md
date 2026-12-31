@@ -117,6 +117,8 @@ Each key can make 120 calls a minute, and all keys of a workspace together 600. 
 
 A call that costs [credits](/docs/build/billing/credits) takes them from the workspace. So that one program can't use them all, a key can have a monthly cap. Once it has spent that much, its next call that costs credits is refused until the month is over (UTC).
 
+If calls are what you sell, start billing from a catalog made for it: `npx nuxt-backend add billing --catalog api` ([Pick a first catalog](/docs/build/billing/setup#pick-a-first-catalog)).
+
 ## The options
 
 | Option | Default | What it does |

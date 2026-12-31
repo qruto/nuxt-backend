@@ -209,11 +209,11 @@ describe('the override order', () => {
     const Units = defineComponent({
       setup() {
         const { t } = useLabels('usage')
-        return () => h('span', [0, 1, 0.5, 1.5, -1.5].map(count => t('units', { count })).join(' / '))
+        return () => h('span', [0, 1, 0.5, 1.5, -1.5, 10_000].map(count => t('units', { count })).join(' / '))
       },
     })
     try {
-      expect(mount(Units).text()).toBe('aucun crédit / 1 crédit / 0.5 crédits / 1.5 crédits / -1.5 crédits')
+      expect(mount(Units).text()).toBe('aucun crédit / 1 crédit / 0,5 crédits / 1,5 crédits / -1,5 crédits / 10\u202F000 crédits')
     }
     finally {
       i18n.global.setLocaleMessage('fr', french)

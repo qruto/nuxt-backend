@@ -58,6 +58,8 @@ describe('the label registry', () => {
   it('picks the last form for a count that is not a whole number', () => {
     expect(formatLabel('one credit | {count} credits', { count: 1.5 })).toBe('1.5 credits')
     expect(formatLabel('no credits | one credit | {count} credits', { count: 1.5 })).toBe('1.5 credits')
+    // The writer the reader's language comes with writes the numbers, and leaves text alone; the count still picks the form.
+    expect(formatLabel('one credit | {count} credits of {limit} in {code}', { count: 10_000, limit: 25_000, code: '10000' }, value => value.toLocaleString('en'))).toBe('10,000 credits of 25,000 in 10000')
     expect(formatLabel('no credits | one credit | {count} credits', { count: 0.5 })).toBe('0.5 credits')
   })
 
