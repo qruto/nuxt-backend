@@ -78,4 +78,16 @@ describe('code', () => {
     expect(read('website/app.config.ts')).toMatch(/\bpre: \{ slots: \{ base: 'lcd lcd-page whitespace-pre /)
     expect(/@utility lcd-page \{[^&]*\n {2}overflow-x: auto;/.exec(read('website/assets/css/console.css'))).not.toBeNull()
   })
+
+  // Sentences, not code: the block before the links that hand it to an agent.
+  it('breaks the lines of an agent prompt', () => {
+    expect(read('website/app.css')).toMatch(/div:has\(\+ \.agent-prompt-links\) > pre\.lcd-page \{\n {2}white-space: pre-wrap;/)
+    expect(read('website/components/AgentPromptLinks.vue')).toContain('<div class="agent-prompt-links ')
+  })
+
+  it('ends the fade before the copy button where the lane does', () => {
+    const css = read('website/app.css')
+    expect(css).toMatch(/> pre\.lcd-page \{ padding-right: var\(--copy-lane\); \}/)
+    expect(css).toMatch(/mask: linear-gradient\(270deg, #000 [\d.]+rem, transparent var\(--copy-lane\)\);/)
+  })
 })

@@ -325,7 +325,8 @@ missing.
   block scrolls sideways, and the page doesn't. An edge with more code behind it
   has a short shade, and a block that scrolls takes the focus, for the arrow keys
   (`plugins/code-scroll.client.ts`: Safari doesn't give it by itself). Where the
-  copy button lies on the code, the line fades out before it.
+  copy button lies on the code, the line fades out before it. A prompt for an
+  agent is sentences, so it does break (app.css).
 
 ---
 

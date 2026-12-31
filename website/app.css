@@ -210,9 +210,10 @@
 
 /* Bridge: the `light-dark()` tokens follow the scheme Docus's color mode
    sets on <html> (`.dark` / `.light`): the operating system's here, and
-   the one a browser test forces. */
+   the one a browser test forces. `only`, because Safari's Adaptive Dark Mode
+   would darken a page that is light while the system is dark. */
 html.dark { color-scheme: dark; }
-html.light { color-scheme: light; }
+html.light { color-scheme: only light; }
 
 :root {
   accent-color: var(--ok);
@@ -358,17 +359,27 @@ a, button, summary, [role="button"], label { touch-action: manipulation; }
    `--prod` in `npx nuxt-backend doctor --prod`, for one. So that block keeps a
    lane for it: the last letters scroll clear of it, and the glass lies over the
    text there once more, so a longer line runs out before the button and not
-   under it. */
-div.code-plate { padding-right: 3.25rem; }
-div:not(:has(> .code-plate), .code-plate ~ *) > pre.lcd-page { padding-right: 3.25rem; }
+   under it. The fade ends where the lane does, or the last letter stays pale. */
+:root { --copy-lane: 3.25rem; }
+div.code-plate { padding-right: var(--copy-lane); }
+div:not(:has(> .code-plate), .code-plate ~ *) > pre.lcd-page { padding-right: var(--copy-lane); }
 div:has(> pre.lcd-page):not(:has(> .code-plate), .code-plate ~ *)::after {
   content: "";
   position: absolute;
   inset: 1px;
   border-radius: calc(var(--r) - 1px);
   background: var(--lcd-page);
-  mask: linear-gradient(270deg, #000 2.75rem, transparent 4rem);
+  mask: linear-gradient(270deg, #000 2.5rem, transparent var(--copy-lane));
   pointer-events: none;
+}
+
+/* A prompt for an agent is sentences, not code: its lines may break, so it is
+   read whole. It is the block that stands before `:agent-prompt-links`. */
+div:has(+ .agent-prompt-links) > pre.lcd-page {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  & > code { width: auto; }
 }
 
 /* The docs assistant's field over a page. Docus's AssistantFloatingInput
