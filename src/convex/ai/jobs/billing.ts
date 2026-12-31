@@ -9,6 +9,7 @@ import { catalogPayload } from '../job-errors.js'
 import type { ModerationInput } from '../moderation.js'
 import { createBalance, type BalanceChange } from '../balance.js'
 import { settledAmount } from '../metering.js'
+import { callerKey } from '../../core/caller.js'
 import { BILL_JOB, HOLD_MS, REFUND_ATTEMPTS, billBackoff, BILL_WAITS, billWait, CATALOG_MARK, type ActionCtx, type Ctx, type JobRow, payloadOf, failure, defined, errorText, released, holdData, reservationOf, type QueueCore } from './queue.js'
 
 /** The queue's billing: each job's hold, charge, refund and safety check, as its workflow's steps and `billJob`. */
@@ -63,14 +64,17 @@ export function createBilling(core: QueueCore) {
    */
   type BillOutcome = { blocked: Record<string, unknown> } | { wait: number }
 
-  /** A refusal no retry changes: the balance is short of the credits. */
-  const isShortfall = (error: unknown): boolean => getBackendError(error)?.code === 'insufficient_credits'
+  /** A refusal no retry changes: the balance is short of the credits, or the API key that started the job is over its monthly cap. */
+  const isShortfall = (error: unknown): boolean => ['insufficient_credits', 'quota_exceeded'].includes(getBackendError(error)?.code ?? '')
 
   /** A refusal that waits: billing has not synced the balance yet (`not_synced`). */
   const isUnsynced = (error: unknown): boolean => getBackendError(error)?.code === 'not_ready'
 
   /** Whether a hold's or a charge's refusal is waited out ({@link billingRefused}): billing not synced yet, with waits left. */
   const waitsForBilling = (error: unknown, attempt: number): boolean => isUnsynced(error) && attempt < BILL_WAITS
+
+  /** What takes a job's hold again, under its own id: for the same balance, meter and API key. */
+  const retaken = ({ entityId, meter, meterId, externalId, apiKey }: Reservation) => defined({ userId: entityId, meter, meterId, externalId, apiKey, hold: HOLD_MS })
 
   /** The usage event's metadata for a job's charge: the app's own, then the queue's, which win. */
   const chargeTags = (job: JobRow, metadata: Record<string, string> | undefined): Record<string, string> =>
@@ -98,14 +102,15 @@ export function createBilling(core: QueueCore) {
 
   /**
    * Tell of a balance a job's charge took across its low mark or zero, as of
-   * any metered call: on the activity, by the member who started the job,
-   * and to the app's hooks. The charge stands whatever happens here.
+   * any metered call: on the activity, by the member or the API key that
+   * started the job, and to the app's hooks. The charge stands whatever happens here.
    */
   const tellBalance = async (ctx: ActionCtx, job: JobRow, change: BalanceChange): Promise<void> => {
-    const { userId, hold } = job
-    if (!hold || !userId) return
+    const { userId, apiKey, hold } = job
+    const actor = userId ?? (apiKey === undefined ? undefined : callerKey({ kind: 'key', id: apiKey }))
+    if (!hold || !actor) return
     try {
-      await balance.tell(ctx as never, { entityId: job.owner, userId, meter: hold.meter, meterId: hold.meterId }, change, { userId })
+      await balance.tell(ctx as never, defined({ entityId: job.owner, userId, apiKey, meter: hold.meter, meterId: hold.meterId }), change, { userId: actor })
     }
     catch (error) {
       logBackend('error', 'ai.balance_hook_failed', `Job ${job._id} was charged, but its low-balance events could not be recorded.`, error)
@@ -155,7 +160,7 @@ export function createBilling(core: QueueCore) {
     let outcome: SettleOutcome | undefined
     try {
       // A hold that lapsed is taken again for what the job charges, not its whole cost.
-      held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price ?? job.cost, externalId: hold.externalId, hold: HOLD_MS })
+      held = await billing.reserveCredits(ctx as never, { ...retaken(hold), value: price ?? job.cost })
       // The job's hold id is the event's idempotency key: a charge run again never bills twice.
       outcome = await balance.settle(ctx as never, held, defined({ finalAmount: price, metadata: chargeTags(job, metadata) }))
     }
@@ -177,7 +182,7 @@ export function createBilling(core: QueueCore) {
   const chargeMade = async (ctx: Ctx, job: JobRow, hold: Reservation, price: number): Promise<number> => {
     try {
       if (price > 0) {
-        const held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price, externalId: hold.externalId, hold: HOLD_MS, allowRefresh: false })
+        const held = await billing.reserveCredits(ctx as never, { ...retaken(hold), value: price, allowRefresh: false })
         const outcome = await balance.settle(ctx as never, held, { finalAmount: price, metadata: chargeTags(job, undefined) })
         if (outcome?.settled && balance.crosses(outcome)) await tellLater(ctx, job, outcome)
         return price
@@ -218,7 +223,7 @@ export function createBilling(core: QueueCore) {
     }
     let held: Reservation
     try {
-      held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: job.cost, externalId: hold.externalId, hold: HOLD_MS })
+      held = await billing.reserveCredits(ctx as never, { ...retaken(hold), value: job.cost })
     }
     catch (error) {
       return await billingRefused(ctx, job, error, attempt)

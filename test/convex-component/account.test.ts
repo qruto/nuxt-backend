@@ -652,6 +652,8 @@ describe('the erasure sweep', () => {
       const storageId = await ctx.storage.store(new Blob(['image']))
       await ctx.db.insert('files', { storageId, userId: gone, holder: gone, size: 5, status: 'ready', createdAt: now })
       await ctx.db.insert('shareLinks', { table: 'strips', rowId: 'strip-1', tokenHash: 'hash-of-a-share', sharedBy: gone, sharedAt: now })
+      const keyId = await ctx.db.insert('apiKeys', { workspaceId: personal, name: 'Zapier', permissions: ['strips:read'], createdBy: gone, createdAt: now })
+      await ctx.db.insert('apiKeySecrets', { keyId, hash: 'hash-of-an-api-key', start: 'app_live_ab', end: 'wxyz', createdAt: now })
       await ctx.db.insert('pushSubscriptions', { userId: gone, endpoint: 'https://push.example.com/secret-address', p256dh: 'push-key', auth: 'push-auth', at: now })
       await ctx.db.insert('notificationChoices', { userId: gone, type: 'billing.credits_low', channel: 'email', enabled: false, at: now })
       const contactId = await ctx.db.insert('emailContacts', { email: GONE, userId: gone, engagedAt: now })
@@ -679,7 +681,7 @@ describe('the erasure sweep', () => {
     expect(data.jobs).toEqual([expect.objectContaining({ kind: 'strip', input: { prompt: 'A cat on the moon' }, output: { url: 'https://app.example.com/cat.png' } })])
     expect(data.pushDevices).toEqual([{ service: 'push.example.com', at: expect.any(Number) }])
     const text = JSON.stringify(data)
-    for (const secret of ['secret-address', 'push-key', 'push-auth', 'hash-of-a-ticket', 'hash-of-a-share', 'handle-remove', 'Looks like a bot.', `fp-${seeded.gone}`]) expect(text).not.toContain(secret)
+    for (const secret of ['secret-address', 'push-key', 'push-auth', 'hash-of-a-ticket', 'hash-of-a-share', 'hash-of-an-api-key', 'wxyz', 'handle-remove', 'Looks like a bot.', `fp-${seeded.gone}`]) expect(text).not.toContain(secret)
   })
 
   test('exports every entry of a long list, and says how many it left out when the file is full', async () => {

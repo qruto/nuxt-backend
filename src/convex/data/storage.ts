@@ -38,6 +38,7 @@ import type { RunQueryCtx } from '../billing/types/base.js'
 import type { BillingDomain } from '../billing/types/surface.js'
 import type { ModerationCtx, ModerationInput, ModerationSubject } from '../ai/moderation.js'
 import type { AdapterFindOne } from '../core/policy.js'
+import { callerIdOf } from '../core/caller.js'
 import { callerId, packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { randomToken, sha256Hex } from '../core/tokens.js'
 
@@ -439,10 +440,10 @@ function urlSecret(): string {
   return urlSecrets()[0]!
 }
 
-/** Who asks about an upload, for the component to check it is theirs: the signed-in caller; nobody named in a scheduled function, whose app decided already. */
+/** Who asks about an upload, for the component to check it is theirs: the signed-in caller; an API key, which sent none; nobody named in a scheduled function, whose app decided already. */
 async function askedBy(ctx: { auth?: Auth }): Promise<{ userId?: string }> {
-  const identity = await ctx.auth?.getUserIdentity()
-  return identity ? { userId: identity.subject } : {}
+  const userId = await callerIdOf(ctx)
+  return userId ? { userId } : {}
 }
 
 /** The deployment's HTTP origin, which serves a signed URL. */

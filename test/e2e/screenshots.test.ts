@@ -11,8 +11,8 @@ import { billingRead } from '../helpers/billing-reads'
 import { prepareStarterVariant } from './helpers/example-app'
 
 // Every page the module mounts, photographed: the production build of
-// `templates/starter`, with `billing` turned on in `backend.ts` so the
-// pricing page has plans to show, against a stub deployment, signed in for the pages
+// `templates/starter`, with `billing` and `apiKeys` turned on in `backend.ts` so
+// the pricing page has plans to show and the settings page keys, against a stub deployment, signed in for the pages
 // behind the auth middleware, at a phone and a desktop width, in the light
 // and the dark scheme. The screenshots land in `.qa/module-pages/<engine>/` (CI uploads them
 // as the `module-page-screenshots-<engine>` artifacts), so a pull request that changes
@@ -41,6 +41,9 @@ function convexToken(): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
   return `${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub: USER.id, iss: 'stub', aud: 'convex', role: USER.role, ...(USER.administrator ? { administrator: true } : {}), iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 })}.`
 }
+
+/** What the settings page's API keys have in common. */
+const API_KEY = { status: 'active', creator: 'Ada Lovelace', createdAt: Date.parse('2026-06-01'), expiresAt: Date.parse('2099-01-01'), revokedAt: null, lastUsedAt: null, monthlyCredits: null, spent: 0, replaced: null }
 
 const CATALOG: BackendAppConfigInput = {
   billing: {
@@ -103,6 +106,18 @@ const stub = await startConvexStub({
       isDone: true,
       continueCursor: '',
     }),
+    // The workspace's API keys: one at work, one whose secret was replaced, one that ended.
+    'backend:listPermissions': () => [{ name: 'invoices:read', label: 'Read invoices' }, { name: 'invoices:write', label: 'Create and change invoices' }],
+    'backend:listApiKeys': () => ({
+      keys: [
+        { ...API_KEY, id: 'key_1', name: 'Website', permissions: ['invoices:read'], start: 'acme_live_9fK2xQ', end: 'Zb41', lastUsedAt: Date.parse('2026-06-30') },
+        { ...API_KEY, id: 'key_2', name: 'Bookkeeping', permissions: ['invoices:read', 'invoices:write'], start: 'acme_live_Tc7mRa', end: 'p0Ws', monthlyCredits: 500, spent: 120, replaced: { end: 'Hq8d', expiresAt: Date.parse('2099-01-02'), lastUsedAt: Date.parse('2026-06-29') } },
+        { ...API_KEY, id: 'key_3', name: 'Import of the old invoices', permissions: ['invoices:write'], start: 'acme_live_Lw3nVe', end: 'x7Gy', status: 'revoked', revokedAt: Date.parse('2026-06-15') },
+      ],
+      max: 50,
+      maxDays: 365,
+      credits: true,
+    }),
     // Anything else a page subscribes to answers empty rather than failing.
     '*': () => null,
   },
@@ -121,7 +136,7 @@ stub
   .route('GET /api/auth/list-sessions', () => ({ body: [SESSION] }))
   .route('GET /api/auth/organization/get-invitation', () => ({ body: { id: 'inv_1', organizationName: 'Acme', inviterEmail: 'grace@example.com', role: 'member', status: 'pending' } }))
 
-const app = prepareStarterVariant('screenshots', 'billing: { catalog: {} }')
+const app = prepareStarterVariant('screenshots', `billing: { catalog: {} }, permissions: { 'invoices:read': 'Read invoices', 'invoices:write': 'Create and change invoices' }, apiKeys: {}`)
 const rootDir = app.rootDir
 
 afterAll(async () => {

@@ -8,6 +8,8 @@ import type { PackagedApi } from './core/packaged-api.js'
 
 /** `backend:acceptSaveOffer`: a public action of billing, with the `billing` key. */
 export const acceptSaveOffer: PackagedApi['acceptSaveOffer'] = /* @__PURE__ */ forward('billing', 'acceptSaveOffer', 'action', 'public', 'billing')
+/** `backend:admitApiKey`: an internal mutation of apiKeys, with the `apiKeys` key. */
+export const admitApiKey: PackagedApi['admitApiKey'] = /* @__PURE__ */ forward('apiKeys', 'admitApiKey', 'mutation', 'internal', 'apiKeys')
 /** `backend:admitEmails`: a public mutation of access. */
 export const admitEmails: PackagedApi['admitEmails'] = /* @__PURE__ */ forward('access', 'admitEmails', 'mutation', 'public')
 /** `backend:admitWaitlist`: a public mutation of waitlist. */
@@ -44,6 +46,8 @@ export const closeReports: PackagedApi['closeReports'] = /* @__PURE__ */ forward
 export const completeOnboarding: PackagedApi['completeOnboarding'] = /* @__PURE__ */ forward('account', 'completeOnboarding', 'mutation', 'public')
 /** `backend:confirmEmailTopic`: a public mutation of email. */
 export const confirmEmailTopic: PackagedApi['confirmEmailTopic'] = /* @__PURE__ */ forward('email', 'confirmEmailTopic', 'mutation', 'public')
+/** `backend:createApiKey`: a public action of apiKeys, with the `apiKeys` key. */
+export const createApiKey: PackagedApi['createApiKey'] = /* @__PURE__ */ forward('apiKeys', 'createApiKey', 'action', 'public', 'apiKeys')
 /** `backend:createCheckout`: a public action of billing, with the `billing` key. */
 export const createCheckout: PackagedApi['createCheckout'] = /* @__PURE__ */ forward('billing', 'createCheckout', 'action', 'public', 'billing')
 /** `backend:createGiftCheckout`: a public action of billing, with the `billing` key. */
@@ -208,12 +212,16 @@ export const listAdminWebhooks: PackagedApi['listAdminWebhooks'] = /* @__PURE__ 
 export const listAdminWorkspaces: PackagedApi['listAdminWorkspaces'] = /* @__PURE__ */ forward('admin', 'listAdminWorkspaces', 'query', 'public')
 /** `backend:listAnnouncements`: a public query of email. */
 export const listAnnouncements: PackagedApi['listAnnouncements'] = /* @__PURE__ */ forward('email', 'listAnnouncements', 'query', 'public')
+/** `backend:listApiKeys`: a public query of apiKeys, with the `apiKeys` key. */
+export const listApiKeys: PackagedApi['listApiKeys'] = /* @__PURE__ */ forward('apiKeys', 'listApiKeys', 'query', 'public', 'apiKeys')
 /** `backend:listGifts`: a public query of billing, with the `billing` key. */
 export const listGifts: PackagedApi['listGifts'] = /* @__PURE__ */ forward('billing', 'listGifts', 'query', 'public', 'billing')
 /** `backend:listNotifications`: a public query of notifications. */
 export const listNotifications: PackagedApi['listNotifications'] = /* @__PURE__ */ forward('notifications', 'listNotifications', 'query', 'public')
 /** `backend:listOrders`: a public action of billing, with the `billing` key. */
 export const listOrders: PackagedApi['listOrders'] = /* @__PURE__ */ forward('billing', 'listOrders', 'action', 'public', 'billing')
+/** `backend:listPermissions`: a public query of permissions. */
+export const listPermissions: PackagedApi['listPermissions'] = /* @__PURE__ */ forward('permissions', 'listPermissions', 'query', 'public')
 /** `backend:listRoomMembers`: a public query of presence, with the `presence` key. */
 export const listRoomMembers: PackagedApi['listRoomMembers'] = /* @__PURE__ */ forward('presence', 'listRoomMembers', 'query', 'public', 'presence')
 /** `backend:listSessions`: a public query of auth. */
@@ -248,6 +256,10 @@ export const recordSource: PackagedApi['recordSource'] = /* @__PURE__ */ forward
 export const recordTimeZone: PackagedApi['recordTimeZone'] = /* @__PURE__ */ forward('email', 'recordTimeZone', 'mutation', 'public')
 /** `backend:refundOrder`: a public action of billing, with the `billing` key. */
 export const refundOrder: PackagedApi['refundOrder'] = /* @__PURE__ */ forward('billing', 'refundOrder', 'action', 'public', 'billing')
+/** `backend:remindOfApiKey`: an internal mutation of apiKeys, with the `apiKeys` key. */
+export const remindOfApiKey: PackagedApi['remindOfApiKey'] = /* @__PURE__ */ forward('apiKeys', 'remindOfApiKey', 'mutation', 'internal', 'apiKeys')
+/** `backend:replaceApiKey`: a public action of apiKeys, with the `apiKeys` key. */
+export const replaceApiKey: PackagedApi['replaceApiKey'] = /* @__PURE__ */ forward('apiKeys', 'replaceApiKey', 'action', 'public', 'apiKeys')
 /** `backend:replayWebhook`: a public action of webhooks. */
 export const replayWebhook: PackagedApi['replayWebhook'] = /* @__PURE__ */ forward('webhooks', 'replayWebhook', 'action', 'public')
 /** `backend:replyToInbox`: a public action of email. */
@@ -264,6 +276,8 @@ export const resolveReferral: PackagedApi['resolveReferral'] = /* @__PURE__ */ f
 export const resumeSubscription: PackagedApi['resumeSubscription'] = /* @__PURE__ */ forward('billing', 'resumeSubscription', 'action', 'public', 'billing')
 /** `backend:resyncEntitlements`: an internal action of billing, with the `billing` key. */
 export const resyncEntitlements: PackagedApi['resyncEntitlements'] = /* @__PURE__ */ forward('billing', 'resyncEntitlements', 'action', 'internal', 'billing')
+/** `backend:revokeApiKey`: a public mutation of apiKeys, with the `apiKeys` key. */
+export const revokeApiKey: PackagedApi['revokeApiKey'] = /* @__PURE__ */ forward('apiKeys', 'revokeApiKey', 'mutation', 'public', 'apiKeys')
 /** `backend:revokeInvite`: a public mutation of access. */
 export const revokeInvite: PackagedApi['revokeInvite'] = /* @__PURE__ */ forward('access', 'revokeInvite', 'mutation', 'public')
 /** `backend:revokeInviteLink`: a public mutation of auth. */
@@ -310,6 +324,8 @@ export const setUserRole: PackagedApi['setUserRole'] = /* @__PURE__ */ forward('
 export const startFreePlan: PackagedApi['startFreePlan'] = /* @__PURE__ */ forward('billing', 'startFreePlan', 'action', 'internal', 'billing')
 /** `backend:startUpload`: a public mutation of storage. */
 export const startUpload: PackagedApi['startUpload'] = /* @__PURE__ */ forward('storage', 'startUpload', 'mutation', 'public')
+/** `backend:storeApiKey`: an internal mutation of apiKeys, with the `apiKeys` key. */
+export const storeApiKey: PackagedApi['storeApiKey'] = /* @__PURE__ */ forward('apiKeys', 'storeApiKey', 'mutation', 'internal', 'apiKeys')
 /** `backend:submitContactMessage`: a public action of email, with the `email.contact` key. */
 export const submitContactMessage: PackagedApi['submitContactMessage'] = /* @__PURE__ */ forward('email', 'submitContactMessage', 'action', 'public', 'email.contact')
 /** `backend:subscribePush`: a public mutation of notifications. */
@@ -332,6 +348,8 @@ export const unsubscribeAllTopics: PackagedApi['unsubscribeAllTopics'] = /* @__P
 export const unsubscribeByLink: PackagedApi['unsubscribeByLink'] = /* @__PURE__ */ forward('email', 'unsubscribeByLink', 'mutation', 'public')
 /** `backend:unsubscribePush`: a public mutation of notifications. */
 export const unsubscribePush: PackagedApi['unsubscribePush'] = /* @__PURE__ */ forward('notifications', 'unsubscribePush', 'mutation', 'public')
+/** `backend:updateApiKey`: a public mutation of apiKeys, with the `apiKeys` key. */
+export const updateApiKey: PackagedApi['updateApiKey'] = /* @__PURE__ */ forward('apiKeys', 'updateApiKey', 'mutation', 'public', 'apiKeys')
 /** `backend:updateProfile`: a public mutation of auth. */
 export const updateProfile: PackagedApi['updateProfile'] = /* @__PURE__ */ forward('auth', 'updateProfile', 'mutation', 'public')
 /** `backend:withdraw`: a public action of billing, with the `billing` key. */

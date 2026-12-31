@@ -1,5 +1,6 @@
 import { type Auth, createFunctionHandle, type GenericActionCtx, type GenericDataModel, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import { type CatalogPack, isOwnedPack, planPricesByCurrency, providerTrialOf, trialDaysOf } from './catalog.js'
 import { adapterCall, adapterFailure, type CatalogProduct, catalogProductOf, pricesManyCurrencies } from './adapter.js'
 import type { CheckoutInput } from './providers/provider.js'
@@ -204,7 +205,7 @@ export function createCheckoutFunctions(
     const pick = config.checkoutDiscount
     const plan = planOfProduct.get(productId)
     if (!pick || !plan) return undefined
-    const identity = await ctx.auth?.getUserIdentity()
+    const identity = await identityOf(ctx)
     const key = await pick(ctx as unknown as GenericActionCtx<GenericDataModel>, { userId: identity?.subject ?? entity.id, entityId: entity.id, productId, ...plan })
     if (key == null) return undefined
     const found = discounts.discountOf(key)
@@ -301,7 +302,7 @@ export function createCheckoutFunctions(
     await requireNotHeld(ctx, userId, options)
     const profile = await profileOf(ctx, userId)
     const trialDays = await trialFor(ctx, userId, profile, product, options.trial)
-    const openedBy = (await ctx.auth?.getUserIdentity())?.subject
+    const openedBy = (await identityOf(ctx))?.subject
     const input = checkoutInputOf(entity, options, { productId, product, profile, buyer: await buyerOf(ctx, entity, options.prefill?.email), discountCode, trialDays, openedBy })
     const returnId = crypto.randomUUID()
     const consent = consentGiven(product.kind, options.digitalConsent)
@@ -405,7 +406,7 @@ export function createCheckoutFunctions(
    * that sells no plan, are left for another checkout.
    */
   const referralOffer = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: Asked): Promise<{ discount?: KeyedDiscount, trial?: CheckoutTrial } | undefined> => {
-    const userId = (await ctx.auth?.getUserIdentity())?.subject
+    const userId = (await identityOf(ctx))?.subject
     if (!userId) return undefined
     const profile = await profileOf(ctx, entity.id)
     if (!(profile ? profile.owner?.userId === userId : entity.id === userId)) return undefined

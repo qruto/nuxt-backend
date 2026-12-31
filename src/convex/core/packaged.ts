@@ -14,6 +14,7 @@ import {
   type RegisteredQuery,
 } from 'convex/server'
 import type { GenericValidator, Infer, ObjectType, PropertyValidators, VObject } from 'convex/values'
+import { type CallerCtx, identityOf } from './caller.js'
 import { type AuthorizationComponents, type AuthorizationCtx, createAuthorization } from './authorization.js'
 import { RECENT_SIGN_IN_TTL } from './constants.js'
 import { backendError, getBackendError } from './errors.js'
@@ -112,8 +113,8 @@ const SPENDS = Symbol.for('nuxt-backend.spends')
  *
  * @internal
  */
-export async function callerId(ctx: { auth: { getUserIdentity: () => Promise<{ subject: string } | null> } }): Promise<string> {
-  const identity = await ctx.auth.getUserIdentity()
+export async function callerId(ctx: CallerCtx): Promise<string> {
+  const identity = await identityOf(ctx)
   if (!identity) throw backendError('unauthenticated', {}, '[nuxt-backend] sign in first.')
   return identity.subject
 }
@@ -180,7 +181,7 @@ async function enforce(ctx: AuthorizationCtx, policy: Policy<Kind>, kind: Kind, 
 
 /** The token's claims, as the caller's session holds them. */
 async function identityClaims(ctx: AuthorizationCtx): Promise<Record<string, unknown>> {
-  return ((await ctx.auth.getUserIdentity()) ?? {}) as Record<string, unknown>
+  return ((await identityOf(ctx)) ?? {}) as Record<string, unknown>
 }
 
 /** The claims of the caller a `user` or `member` policy admits, or the refusal: a workspace's member, the billing entity's, or a signed-in account. */

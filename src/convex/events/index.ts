@@ -1,5 +1,6 @@
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericQueryCtx, makeFunctionReference, paginationOptsValidator, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
+import { callerKey, identityOf, isCallerKey, programOf } from '../core/caller.js'
 import { vCampaignTouch, vRecordedEvent, vSourceView } from '../components/backend/schema.js'
 import type { Activation, ActivationLookup, ActivationTask } from './activation.js'
 import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM, RUN_HOOKS_FUNCTION } from '../core/constants.js'
@@ -41,7 +42,7 @@ export type BackendEvent = typeof vBackendEvent.type
 
 /** Who acted, when the event says it rather than the caller's identity. */
 export interface BackendEventActor {
-  /** The account that acted. */
+  /** The account that acted, or `key:<id>` for an API key. */
   userId: string
   /** The administrator behind an impersonated session, when one acted as `userId`. */
   impersonatorId?: string
@@ -83,12 +84,13 @@ export interface RecordedEventResult {
 export interface AuditParty {
   /**
    * `you`: the reader. `user`: another account, by its name.
+   * `key`: one of the workspace's API keys, by its name.
    * `administrator`: an administrator, unnamed to the account they acted on.
    * `app`: nobody signed in (a webhook, a job). `erased`: an account since
    * erased.
    */
-  kind: 'you' | 'user' | 'administrator' | 'app' | 'erased'
-  /** The account's id. An erased account's is a random mark that says nothing about it and tells it from another; `null` for `administrator` and `app`. */
+  kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased'
+  /** The account's id, or `key:` and the key's. An erased account's is a random mark that says nothing about it and tells it from another; `null` for `administrator` and `app`. */
   id: string | null
   name: string | null
 }
@@ -262,9 +264,11 @@ interface AuditRefs {
 /** The default `workspaceRoles`: who manages a workspace. */
 const WORKSPACE_ROLES = ['owner', 'admin']
 
-/** Who acted, from the caller's token: the account, the administrator impersonating it. */
+/** Who acted: the program a call is made by, or, from the caller's token, the account and the administrator impersonating it. */
 async function actorOf(ctx: AuditCtx): Promise<BackendEventActor | null> {
-  const identity = await ctx.auth.getUserIdentity()
+  const program = programOf(ctx)
+  if (program) return { userId: callerKey(program) }
+  const identity = await identityOf(ctx)
   if (!identity) return null
   const claims = identity as unknown as Record<string, unknown>
   const impersonatorId = claims[IMPERSONATED_BY_CLAIM]
@@ -276,7 +280,8 @@ async function actorOf(ctx: AuditCtx): Promise<BackendEventActor | null> {
 
 /** The row an input becomes: every id resolved, and nothing left `undefined`. */
 function rowOf(event: BackendEventInput<BackendEventType | AppEventType>, actor: BackendEventActor | null): EventRow {
-  const subjectId = event.subjectId === undefined ? actor?.userId : event.subjectId ?? undefined
+  // What a program does is about no account, unless the event names one.
+  const subjectId = event.subjectId === undefined && actor && !isCallerKey(actor.userId) ? actor.userId : event.subjectId ?? undefined
   const fields: EventRow = {
     type: event.type,
     actorId: actor?.userId,
@@ -352,7 +357,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
 
   /** The caller's token claims: the policy let a signed-in caller through. */
   async function claimsOf(ctx: GenericQueryCtx<GenericDataModel>): Promise<Record<string, unknown>> {
-    return ((await ctx.auth.getUserIdentity()) ?? {}) as Record<string, unknown>
+    return ((await identityOf(ctx)) ?? {}) as Record<string, unknown>
   }
 
   const page = (ctx: GenericQueryCtx<GenericDataModel>, view: unknown, paginationOpts: PaginationArgs) =>

@@ -1,6 +1,7 @@
 import type { Auth, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { GenericId } from 'convex/values'
 import { validate } from 'convex-helpers/validators'
+import { identityOf } from '../core/caller.js'
 import type { Reservation, SettleOutcome } from '../billing/types/records.js'
 import { BILLING_ACCESS } from '../billing/context.js'
 import { requireCreditAmount } from '../billing/credits.js'
@@ -174,7 +175,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     options: { meter: string | false, limit?: string | false, cost: number, allowOverage?: boolean, model?: AiModel, /** `false` in a mutation: a cold credit cache cannot be refreshed there. */ allowRefresh?: false, /** What the safety classifier checks before the budget and the reservation count anything, and what its flag names; in an action. */ moderate?: ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'> },
   ): Promise<{ usage: MeteredUsage, reservation: Reservation }> => {
     requireMeteredCost(options)
-    const identity = await (ctx.auth?.getUserIdentity() ?? Promise.resolve(null))
+    const identity = await identityOf(ctx)
     if (!identity) {
       throw backendError('unauthenticated', {}, '[nuxt-backend] Sign in to use this feature.')
     }

@@ -392,6 +392,34 @@
   },
   {
     "addComponent": {
+      "name": "ApiKeySettings",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/ApiKeySettings.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ApiKeyRow",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/ApiKeyRow.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ApiKeyForm",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/ApiKeyForm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ApiKeySecret",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/ApiKeySecret.vue"
+    }
+  },
+  {
+    "addComponent": {
       "name": "AuditLog",
       "export": "default",
       "filePath": "<src>/runtime/events/components/AuditLog.vue"
@@ -806,6 +834,12 @@
     "addImports": {
       "name": "useWorkspaceInviteLink",
       "from": "<src>/runtime/auth/composables/use-workspace-invite-link"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useApiKeys",
+      "from": "<src>/runtime/auth/composables/use-api-keys"
     }
   },
   {

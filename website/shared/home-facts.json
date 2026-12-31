@@ -10,6 +10,7 @@
     "account": 11,
     "email": 22,
     "referrals": 7,
+    "apiKeys": 5,
     "events": 7,
     "storage": 6,
     "ai": 3,
@@ -17,7 +18,8 @@
     "notifications": 8,
     "limits": 1,
     "presence": 3,
-    "webhooks": 2
+    "webhooks": 2,
+    "permissions": 1
   },
   "findings": {
     "all": 119,

@@ -53,6 +53,7 @@ Yarn and Bun ignore it.
 | `app/pages/s/[token].vue` | A shared strip, for anyone with the link | 5 |
 | `strips.remove` in `backend/strips.ts`, `app/components/DeleteStrip.vue` | Deleting a strip with its files, for its author and the workspace's owners and administrators | 5 |
 | `strips.find` in `backend/strips.ts` | Finding a strip by the words of its idea | |
+| `backend/v1.ts`, `permissions` in `backend/backend.ts` | What a workspace's own programs can do with an API key, at `/api/v1`: read its strips, and have one drawn | |
 | `backend/activation.ts` | The first steps of a new account, above the list of strips | |
 | `flags` in `backend/backend.ts` | Three more ideas to start a strip from, behind a flag the admin console turns on | |
 | `app/pages/contact.vue` | The contact form; its messages are in the admin console's Inbox tab. In production it needs `PROTECTION_PROOF_SECRET`, and refuses every message without it | |

@@ -39,6 +39,7 @@ A packaged function has one path, whatever it is about:
 | `auth`, `account`, `admin`, `access` | Sign-in, account data, the console, launch phases ([Auth](/docs/build/auth), [Growth](/docs/build/growth/launch)) |
 | `email`, `notifications` | Templates, topics, the theme, and which events notify ([Email](/docs/build/email)) |
 | `events`, `flags`, `storage` | The activity trail, your flags, and what an upload may be ([Files](/docs/build/data/files)) |
+| `permissions`, `apiKeys` | What programs may be allowed to do, and the keys that let them in. `apiKeys` needs `permissions` beside it ([API keys](/docs/build/data/api)). |
 | `billing` | Plans and credits. Without it there is no billing ([Billing](/docs/build/billing)). |
 | `ai`, `referrals` | Need `billing` beside them ([AI](/docs/build/ai), [Referrals](/docs/build/growth/offers/referrals)) |
 | `routes` | Where the webhooks and the AI stream mount ([HTTP routes](/docs/reference/backend/http-routes)) |
@@ -59,6 +60,8 @@ Every function has exactly one access level. The package, your builders and the 
 | `'member'` | A member of the active workspace | `member` |
 | `'admin'` | An administrator of the app | `admin` |
 | `'internal'` | The package, your backend code and `npx convex run` | Convex's own `internalQuery`, `internalMutation`, `internalAction` |
+
+A fifth builder, `key`, is for programs instead of people. What it makes is no function but an [endpoint of your API](/docs/build/data/api/endpoints), which no browser session can call.
 
 A function may ask for more than its level:
 

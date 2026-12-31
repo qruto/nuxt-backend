@@ -118,6 +118,10 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   component({ name: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'AcceptInvitationActions', parent: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth' }),
   component({ name: 'JoinWorkspace', folder: 'auth/components/workspaces', capability: 'auth' }),
+  component({ name: 'ApiKeySettings', folder: 'auth/components/workspaces', capability: 'auth' }),
+  part({ name: 'ApiKeyRow', parent: 'ApiKeySettings', folder: 'auth/components/workspaces', capability: 'auth' }),
+  part({ name: 'ApiKeyForm', parent: 'ApiKeySettings', folder: 'auth/components/workspaces', capability: 'auth' }),
+  part({ name: 'ApiKeySecret', parent: 'ApiKeySettings', folder: 'auth/components/workspaces', capability: 'auth' }),
   component({ name: 'AuditLog', folder: 'events/components', capability: 'auth', headless: 'useAuditLog' }),
   part({ name: 'AuditLogEvent', parent: 'AuditLog', folder: 'events/components', capability: 'auth' }),
 

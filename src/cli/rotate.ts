@@ -7,7 +7,7 @@
  *
  * - `AUTH_SECRET` is versioned (src/convex/core/secrets.ts): the new value
  *   signs from now on, the old one verifies for 30 days, and the session
- *   signing keys rotate with it (`keys:rotate`). Convex reads the key set
+ *   signing keys rotate with it (`signingKeys:rotate`). Convex reads the key set
  *   afresh at each write of the secret, whose versions its URL names
  *   (src/convex/auth.config.ts), so it knows a new key before it meets it.
  *   A later run retires the old one once the window passed. `--retire`, for
@@ -79,7 +79,7 @@ export interface RotateDeps {
   runKeys?: (rootDir: string, fn: 'rotate' | 'retire', keyVersion: number, prod: boolean) => Promise<{ expired?: number, removed?: number }>
   /** The open invite codes and links still hashed under an `AUTH_SECRET` older than `keyVersion` (`access:staleInvites`). */
   staleInvites?: (rootDir: string, keyVersion: number, now: number, prod: boolean) => Promise<{ count: number, more: boolean }>
-  /** Where people's authenticator keys and backup codes are kept, encrypted (`keys:sealed`, `keys:reseal`). */
+  /** Where people's authenticator keys and backup codes are kept, encrypted (`signingKeys:sealed`, `signingKeys:reseal`). */
   authenticators?: (rootDir: string, prod: boolean) => AuthenticatorStore
   emailSync?: typeof runEmailSync
   /** The provider the deployment sells through: `BILLING_PROVIDER` in the local env for dev and the process env under `--prod`, else the deployment's own. */
@@ -101,7 +101,7 @@ async function deploymentValue(rootDir: string, name: string, prod: boolean): Pr
 }
 
 async function runKeys(rootDir: string, fn: 'rotate' | 'retire', keyVersion: number, prod: boolean): Promise<{ expired?: number, removed?: number }> {
-  const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `keys:${fn}`, JSON.stringify({ keyVersion })])
+  const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', `signingKeys:${fn}`, JSON.stringify({ keyVersion })])
   return JSON.parse(stdout) as { expired?: number, removed?: number }
 }
 
@@ -195,7 +195,7 @@ function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, d
      * warns instead, since that secret must not wait.
      */
     moveAuthenticators: async (entries: readonly AuthSecretEntry[], leaked: boolean) => {
-      const description = 'encrypt authenticator apps and backup codes with the current AUTH_SECRET (keys:reseal)'
+      const description = 'encrypt authenticator apps and backup codes with the current AUTH_SECRET (signingKeys:reseal)'
       if (dryRun) return step({ step: description, outcome: 'planned' })
       try {
         const { moved, unreadable } = await resealAuthenticators(deps.authenticators(rootDir, prod), entries)
@@ -208,8 +208,8 @@ function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, d
         print('  Warning: people who set up an authenticator app before this rotation can\'t sign in with it any more. A passkey still works.')
       }
     },
-    rotateKeys: (keyVersion: number) => keys('rotate', keyVersion, 'expire the session signing keys (keys:rotate): the next token is signed with a new key, the old keys stay published'),
-    retireKeys: (keyVersion: number) => keys('retire', keyVersion, 'remove the session signing keys the rotation expired (keys:retire)'),
+    rotateKeys: (keyVersion: number) => keys('rotate', keyVersion, 'expire the session signing keys (signingKeys:rotate): the next token is signed with a new key, the old keys stay published'),
+    retireKeys: (keyVersion: number) => keys('retire', keyVersion, 'remove the session signing keys the rotation expired (signingKeys:retire)'),
   }
 }
 

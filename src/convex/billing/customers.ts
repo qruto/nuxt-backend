@@ -1,4 +1,5 @@
 import type { Auth } from 'convex/server'
+import { identityOf } from '../core/caller.js'
 import { adapterCall } from './adapter.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import { createPayers } from './payer.js'
@@ -34,7 +35,7 @@ const SHARED_CUSTOMER = 'The payment provider\'s portal also shows the billing o
 const OTHER_ADDRESS = 'The payment provider\'s portal shows everything bought with one email address, and this workspace\'s purchases were made with an address you have not confirmed here. Sign in with that address, or change your plan here instead.'
 
 /** The signed-in caller behind a provider operation, as a member of the entity's customer. */
-export interface Caller {
+export interface SignedIn {
   userId: string
   email: string
   /** Proven by a sign-in code: only then may the email stand for the caller. */
@@ -43,8 +44,8 @@ export interface Caller {
 }
 
 /** The caller's own identity, read from the auth claims; `null` for a context with nobody signed in. */
-async function callerOf(ctx: { auth?: Auth }): Promise<Caller | null> {
-  const identity = await ctx.auth?.getUserIdentity()
+async function signedInOf(ctx: { auth?: Auth }): Promise<SignedIn | null> {
+  const identity = await identityOf(ctx)
   if (!identity) return null
   const claims = identity as unknown as Record<string, unknown>
   return {
@@ -73,7 +74,7 @@ export function createCustomers(
 
   /** The person whose one trial an entity's checkout spends: the workspace's owner, the user, or the caller who pays. */
   const trialOwner = async (ctx: { auth?: Auth }, entityId: string, profile: EntityProfile | null): Promise<string | null> =>
-    profile?.owner?.userId ?? (billTo === 'user' ? entityId : (await callerOf(ctx))?.userId ?? null)
+    profile?.owner?.userId ?? (billTo === 'user' ? entityId : (await signedInOf(ctx))?.userId ?? null)
 
   /** Whether a trial ran on a subscription of any workspace the entity's owner owns: one that never started names none (http.ts `trialEndOf`). */
   const trialRan = async (ctx: RunQueryCtx, entityId: string, profile: EntityProfile | null): Promise<boolean> => {
@@ -118,7 +119,7 @@ export function createCustomers(
 
   /** The address the caller's checkout may go out with, where the provider finds a customer by it: their account's, once confirmed, or the one the app's own `resolveEntity` names. `null` for neither. */
   const confirmedAddress = async (ctx: { auth?: Auth }, entity: BillingEntity): Promise<string | null> => {
-    const caller = await callerOf(ctx)
+    const caller = await signedInOf(ctx)
     const address = entity.email.toLowerCase()
     if (!address || address === caller?.email) return caller?.emailVerified && caller.email ? caller.email : null
     return config.resolveEntity ? address : null
@@ -136,7 +137,7 @@ export function createCustomers(
     const linked = await reads.customerId(ctx, entity.id)
     if (!linked) return null
     if (!payers.byAddress) return { customerId: linked, own: false, address: null }
-    const caller = await callerOf(ctx)
+    const caller = await signedInOf(ctx)
     const vouched = await confirmedAddress(ctx, entity)
     let brought: { customerId: string, own: boolean, address: string } | null = null
     for (const { provider, customerId } of await ctx.runQuery(components.backend.records.customersOf, { entityId: entity.id })) {
@@ -171,7 +172,7 @@ export function createCustomers(
    */
   const requireWholeCustomer = async (ctx: RunQueryCtx & { auth?: Auth }, entityId: string, customerId: string, address: string | null): Promise<void> => {
     const others = (await ctx.runQuery(components.backend.records.customerEntities, { provider: adapter.name, customerId })).filter(link => link.entityId !== entityId)
-    const callerId = others.length > 0 ? (await callerOf(ctx))?.userId : undefined
+    const callerId = others.length > 0 ? (await signedInOf(ctx))?.userId : undefined
     for (const other of others) {
       const manages = other.entityId === callerId || (other.kind === 'workspace' && callerId !== undefined && hasAnyRole(await memberRole(ctx, callerId, other.entityId) ?? '', BILLING_MANAGER_ROLES))
       const shares = !address || config.resolveEntity || await payers.payerAt(ctx, other.entityId, customerId, address)

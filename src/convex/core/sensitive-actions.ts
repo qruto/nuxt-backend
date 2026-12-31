@@ -36,7 +36,7 @@ export interface SensitiveLimit {
   address?: LimitName
   /** Per client network address, by an HMAC of it under the auth secret. */
   client?: LimitName
-  /** Per billing entity (the workspace, or the account with `billTo: 'user'`). */
+  /** Per billing entity (the workspace, or the account with `billTo: 'user'`); an API key's writes, always per workspace. */
   entity?: string
   /** One ceiling for the whole deployment, spent after every keyed bucket allowed the request. */
   global?: LimitName
@@ -357,6 +357,13 @@ const ROWS = {
   'backend:sendHeartbeat': OWN,
   // The session token a heartbeat answered is the authorization: it takes its own tab out.
   'backend:leaveRoom': VISIT,
+
+  // A key opens the workspace to a program: whoever manages it makes one, and widens one, in person.
+  'backend:createApiKey': { ...STEP_UP, limit: { caller: 'write', entity: 'apiKeyCreate' } },
+  'backend:replaceApiKey': { ...STEP_UP, limit: { caller: 'write', entity: 'apiKeyCreate' } },
+  'backend:updateApiKey': { ...STEP_UP, limit: WRITE },
+  // Turning a key off is how a leak is stopped: it waits for no sign-in and spends no `write`.
+  'backend:revokeApiKey': OWN,
 
   // A person's referrals are theirs. `ensureReferralCode` writes the code the first time it is asked for.
   'backend:ensureReferralCode': { ...OWN, limit: WRITE },

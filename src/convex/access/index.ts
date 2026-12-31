@@ -1,5 +1,6 @@
 import { type Auth, type FunctionReference, type GenericActionCtx, type GenericDataModel, makeFunctionReference, type MutationMeta, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import {
   ACCESS_PHASES,
   type AccessGate,
@@ -755,7 +756,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       if (limiter) {
         // Per account, else per client address, then the ceiling: without a bucket of its own, one
         // signed-out script could spend the ceiling and refuse everyone else's code.
-        const key = (await ctx.auth.getUserIdentity())?.subject ?? await clientKey(ctx)
+        const key = (await identityOf(ctx))?.subject ?? await clientKey(ctx)
         if (key) await limiter.limit(ctx, 'inviteCheck', { key, throws: true })
         await limiter.limit(ctx, 'inviteCheckGlobal', { throws: true })
       }
@@ -865,7 +866,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       args: {},
       returns: v.union(vMemberTicket, v.null()),
       handler: async (ctx): Promise<MemberTicket | null> => {
-        const identity = (await ctx.auth.getUserIdentity())!
+        const identity = (await identityOf(ctx))!
         // A banned account holds none: its link admits nobody, and asking is refused.
         const account = await reads.account(ctx, identity.subject)
         if (!account || account.banned) return null
@@ -907,9 +908,9 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     phases,
     phase,
     invites: {
-      create: async (ctx, input) => (await createInviteRow(ctx, { ...input, kind: input.kind ?? 'code' }, (await ctx.auth.getUserIdentity())?.subject, 'access.invites.create')).code,
+      create: async (ctx, input) => (await createInviteRow(ctx, { ...input, kind: input.kind ?? 'code' }, (await identityOf(ctx))?.subject, 'access.invites.create')).code,
     },
-    admit: async (ctx, input) => admitRows(ctx, input, (await ctx.auth.getUserIdentity())?.subject),
+    admit: async (ctx, input) => admitRows(ctx, input, (await identityOf(ctx))?.subject),
     api: { getAccessPhase, checkInvite, getAdminAccess, setAccessPhase, createInvite, revokeInvite, admitEmails, emailInvitations, ...(program ? memberTicketsApi(program) : {}) } as unknown as Access['api'],
     gate,
     internals: {

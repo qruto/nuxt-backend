@@ -1,10 +1,11 @@
 import type { BetterAuthOptions } from 'better-auth/minimal'
 import { createApi } from '@convex-dev/better-auth'
 import { mutationGeneric, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import type { MutationCtx } from './_generated/server.js'
 import { noteAddress } from './addresses.js'
-import { signingKey } from './keys.js'
+import { signingKey } from './signingKeys.js'
 import { dropSessionDevices } from './push.js'
 import { authSchema as schema } from './schema.js'
 import { assertSlugFree, reserveSlug } from './slugs.js'
@@ -39,7 +40,7 @@ type Workspace = Pick<Doc<'organization'>, '_id' | 'slug'>
 /**
  * The library's `create`, with its own argument validator, except for a
  * session signing key made while another one signs already: that one is
- * returned and nothing is stored (keys.ts says why). In one transaction, so
+ * returned and nothing is stored (signingKeys.ts says why). In one transaction, so
  * of several keys made at once a single one is ever stored. A workspace
  * under another's slug is refused (slugs.ts).
  */
@@ -84,12 +85,17 @@ export const updateOne = Object.assign(mutationGeneric(async (ctx, args: { input
 /**
  * The library's `deleteOne`, with its own argument validator. A session
  * takes the push devices subscribed in it with it, whichever route ended it,
- * and a deleted workspace's slug goes to nobody else (slugs.ts).
+ * and a deleted workspace's slug goes to nobody else (slugs.ts), and its API
+ * keys go (apiKeys.ts).
  */
 export const deleteOne = Object.assign(mutationGeneric(async (ctx, args: { input: { model: string, where?: unknown[] } }) => {
   const { model, where } = args.input
   const workspace = model === 'organization' ? await find._handler(ctx, { model, where }) as Workspace | null : null
-  if (workspace) await reserveSlug(ctx as unknown as MutationCtx, workspace.slug)
+  if (workspace) {
+    await reserveSlug(ctx as unknown as MutationCtx, workspace.slug)
+    // Its API keys stopped with it: a call reads the workspace too. Their rows go in batches of their own.
+    await ctx.scheduler.runAfter(0, internal.apiKeys.dropWorkspace, { workspaceId: workspace._id })
+  }
   const row = await remove._handler(ctx, args) as { _id: string } | undefined
   if (row && model === 'session') await dropSessionDevices(ctx as unknown as MutationCtx, row._id)
   return row

@@ -1,0 +1,87 @@
+/*
+ * ApiKeyRow's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-api-keys='key'] {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.8rem 0.9rem;
+    border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
+    box-shadow: var(--bk-shadow);
+    border-radius: var(--bk-radius);
+    font-size: 0.85rem;
+  }
+
+  [data-api-keys='key-head'],
+  [data-api-keys='key-permissions'],
+  [data-api-keys='key-facts'],
+  [data-api-keys='key-stopped'],
+  [data-api-keys='key-old-secret'] {
+    margin: 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  [data-api-keys='key-head'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.6rem;
+  }
+
+  [data-api-keys='key-name'] {
+    font-weight: 600;
+  }
+
+  /* Takes the line's free room: the secret stands at its end, and at the start of its own line on a phone. */
+  [data-api-keys='key-status'] {
+    flex: 1 0 auto;
+    color: var(--bk-muted);
+    font-size: 0.78rem;
+  }
+
+  [data-api-keys='key'][data-status='active'] [data-api-keys='key-status'] {
+    color: var(--bk-ok);
+  }
+
+  [data-api-keys='key'][data-status='stopped'] [data-api-keys='key-status'] {
+    color: var(--bk-error);
+  }
+
+  [data-api-keys='key-secret'] {
+    color: var(--bk-muted);
+    font-size: 0.78rem;
+  }
+
+  [data-api-keys='key-facts'],
+  [data-api-keys='key-old-secret'] {
+    color: var(--bk-muted);
+    font-size: 0.8rem;
+  }
+
+  /* The facts are joined from phrases that start small: "made …", "works until …". */
+  [data-api-keys='key-facts']::first-letter {
+    text-transform: capitalize;
+  }
+
+  [data-api-keys='key-actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.3rem;
+  }
+
+  [data-api-keys='edit'],
+  [data-api-keys='replace'],
+  [data-api-keys='revoke'] {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.78rem;
+  }
+
+  [data-api-keys='revoke'] {
+    border-color: color-mix(in srgb, var(--bk-error) 50%, transparent);
+    color: var(--bk-error);
+  }
+}

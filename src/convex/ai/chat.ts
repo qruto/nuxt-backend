@@ -15,6 +15,7 @@ import {
 } from 'convex/server'
 import { v } from 'convex/values'
 import type { ModelMessage } from 'ai'
+import { identityOf } from '../core/caller.js'
 import type { Reservation } from '../billing/types/records.js'
 import { BILLING_ACCESS } from '../billing/context.js'
 import { refuseCaller } from '../core/policy.js'
@@ -368,7 +369,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
      * `app`. `null` for a signed-out read.
      */
     const ownerFor = async (ctx: QueryCtx | MutationCtx, access: 'read' | 'write'): Promise<{ userId: string, owner: string } | null> => {
-      const identity = await ctx.auth.getUserIdentity()
+      const identity = await identityOf(ctx)
       if (!identity) {
         if (access === 'read') return null
         throw backendError('unauthenticated', {}, '[nuxt-backend] Sign in to chat.')

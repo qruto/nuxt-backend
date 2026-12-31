@@ -538,6 +538,78 @@
       "refresh": "Aktualisieren",
       "refreshing": "Wird aktualisiert…"
     },
+    "apiKeys": {
+      "title": "API-Schlüssel",
+      "hint": "Mit einem Schlüssel arbeitet ein anderes Programm mit diesem Workspace und tut nur, was Sie erlauben. Er funktioniert weiter, wenn die Person geht, die ihn erstellt hat.",
+      "loading": "Schlüssel werden geladen…",
+      "empty": "Noch keine Schlüssel.",
+      "create": "Neuer Schlüssel",
+      "full": "Dieser Workspace hat so viele aktive Schlüssel wie möglich ({max}). Schalten Sie einen ab, um einen weiteren zu erstellen.",
+      "createTitle": "Neuer Schlüssel",
+      "editTitle": "„{name}“ ändern",
+      "name": "Name",
+      "nameHint": "Was den Schlüssel verwendet, etwa „Website“ oder „Buchhaltung“.",
+      "permissions": "Was er darf",
+      "ends": "Gültig für",
+      "endDays": "{count} Tag | {count} Tage",
+      "endYears": "{count} Jahr | {count} Jahre",
+      "endNever": "Bis er abgeschaltet wird",
+      "cap": "Höchstens so viele {unit} im Monat",
+      "capHint": "Lassen Sie das Feld leer, wenn es keine Grenze geben soll. Hat der Schlüssel so viel ausgegeben, kann er bis zum nächsten Monat nichts mehr ausgeben.",
+      "make": "Schlüssel erstellen",
+      "making": "Schlüssel wird erstellt…",
+      "save": "Speichern",
+      "saving": "Wird gespeichert…",
+      "saved": "„{name}“ ist gespeichert.",
+      "cancel": "Abbrechen",
+      "replaceTitle": "Neues Geheimnis für „{name}“",
+      "replaceHint": "Der Schlüssel behält seinen Namen und was er darf. Tragen Sie das neue Geheimnis überall ein, wo das alte verwendet wird.",
+      "oldSecret": "Das alte Geheimnis",
+      "overlaps": {
+        "none": "Gilt sofort nicht mehr, weil es jemand anderes haben könnte",
+        "day": "Gilt noch einen Tag",
+        "week": "Gilt noch eine Woche"
+      },
+      "replaceSubmit": "Neues Geheimnis erstellen",
+      "replacing": "Geheimnis wird erstellt…",
+      "secretTitle": "Das Geheimnis von „{name}“",
+      "secretHint": "Kopieren Sie es jetzt und bewahren Sie es sicher auf. Es wird nur einmal angezeigt.",
+      "secret": "Geheimnis",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "copyFailed": "Ihr Browser hat das Kopieren nicht erlaubt. Markieren Sie das Geheimnis und kopieren Sie es selbst.",
+      "done": "Fertig",
+      "statuses": {
+        "active": "Aktiv",
+        "stopped": "Angehalten",
+        "expired": "Abgelaufen",
+        "revoked": "Abgeschaltet"
+      },
+      "stoppedHint": "Er wurde angehalten, weil das Konto, das ihn erstellt hat, gesperrt wurde oder den Workspace verlassen hat. Ein neues Geheimnis setzt ihn wieder in Gang.",
+      "created": "erstellt am {date}",
+      "createdBy": "erstellt am {date} von {name}",
+      "expires": "gültig bis {date}",
+      "expired": "abgelaufen am {date}",
+      "endless": "ohne Enddatum",
+      "revokedOn": "abgeschaltet am {date}",
+      "lastUsed": "zuletzt verwendet am {date}",
+      "neverUsed": "noch nicht verwendet",
+      "spent": "{count} {unit} in diesem Monat",
+      "spentOf": "{count} von {cap} {unit} in diesem Monat",
+      "replacedUnused": "Das alte Geheimnis, das auf {end} endet, gilt bis {date}. Niemand hat es verwendet.",
+      "replacedUsed": "Das alte Geheimnis, das auf {end} endet, gilt bis {date}. Zuletzt verwendet am {used}.",
+      "edit": "Ändern",
+      "editNamed": "Ändern: Schlüssel {name}",
+      "replace": "Neues Geheimnis",
+      "replaceNamed": "Neues Geheimnis für Schlüssel {name}",
+      "revoke": "Abschalten",
+      "revokeNamed": "Abschalten: Schlüssel {name}",
+      "revoking": "Wird abgeschaltet…",
+      "revokeConfirm": "„{name}“ abschalten? Alles, was ihn verwendet, funktioniert sofort nicht mehr, und er lässt sich nicht wieder einschalten.",
+      "revoked": "„{name}“ ist abgeschaltet.",
+      "confirmAccept": "Abschalten",
+      "confirmCancel": "Abbrechen"
+    },
     "history": {
       "title": "Zahlungen",
       "invoice": "Rechnung",
@@ -578,6 +650,8 @@
         "you": "Sie",
         "administrator": "Ein Administrator",
         "app": "Die App",
+        "key": "Der API-Schlüssel {name}",
+        "keyUnnamed": "Ein gelöschter API-Schlüssel",
         "erased": "Ein gelöschtes Konto",
         "unknown": "Jemand"
       },
@@ -585,6 +659,8 @@
         "you": "Sie",
         "administrator": "einen Administrator",
         "app": "die App",
+        "key": "den API-Schlüssel {name}",
+        "keyUnnamed": "einen gelöschten API-Schlüssel",
         "erased": "ein gelöschtes Konto",
         "unknown": "jemanden"
       },
@@ -626,6 +702,14 @@
           "invite_link_created": "{actor}: Einladungslink für {workspace} erstellt",
           "invite_link_revoked": "{actor}: Einladungslink für {workspace} geschlossen",
           "transferred": "{actor}: {workspace} an {subject} übergeben"
+        },
+        "api_key": {
+          "created": "{actor}: den API-Schlüssel {label} erstellt",
+          "replaced": "{actor}: das Geheimnis des API-Schlüssels {label} ersetzt",
+          "updated": "{actor}: den API-Schlüssel {label} geändert",
+          "revoked": "{actor}: den API-Schlüssel {label} abgeschaltet",
+          "ending": "{actor}: Hinweis, dass der API-Schlüssel {label} bald abläuft",
+          "maker_left": "{actor}: Hinweis, dass Schlüssel eines ausgeschiedenen Mitglieds noch gelten"
         },
         "admin": {
           "impersonation_started": "{actor}: Handeln für {subject} begonnen",
@@ -2259,6 +2343,14 @@
           "holds": "Jedes Gerät, auf dem das Konto Web-Push erlaubt hat: die Adresse des Push-Dienstes dafür und die Schlüssel, mit denen Nachrichten an das Gerät verschlüsselt werden.",
           "kept": "Bis die Sitzung endet, in der es eingeschaltet wurde, der Push-Dienst meldet, dass das Gerät nicht mehr existiert, das Konto über zwanzig hinaus ein neueres abonniert oder das Gerät von einem anderen Konto abonniert wird."
         },
+        "apiKeys": {
+          "holds": "Die API-Schlüssel, die ein Konto für seine Workspaces erstellt hat, und die, die es abgeschaltet hat: Name, Berechtigungen, Daten und letzte Verwendung jedes Schlüssels sowie ein Hash seines Geheimnisses.",
+          "kept": "Solange der Schlüssel gilt, und 90 Tage nach seinem Ende. Ein ersetztes Geheimnis, bis es nicht mehr gilt."
+        },
+        "apiReplies": {
+          "holds": "Was die API der App auf einen Schreibzugriff mit einem Idempotency-Key geantwortet hat, damit eine Wiederholung dieselbe Antwort erhält.",
+          "kept": "24 Stunden."
+        },
         "announcements": {
           "holds": "Welche Ankündigungen das Konto ausgeblendet hat und, bei einem Administrator, die Ankündigungen, die er veröffentlicht oder gesendet hat, nach Konto-ID.",
           "kept": "Eine Ankündigung und ihre Ausblendungen 90 Tage nach ihrem Ablauf."
@@ -2522,6 +2614,7 @@
       "actorAdministrator": "Ein Administrator",
       "actorApp": "Die App",
       "actorErased": "Ein ehemaliges Mitglied",
+      "actorKey": "Ein API-Schlüssel",
       "workspaceUnnamed": "einem Workspace",
       "fallbackTitle": "Neue Aktivität",
       "emailOpen": "Öffnen",
@@ -2568,6 +2661,28 @@
         "transferred": {
           "title": "{workspace} gehört jetzt Ihnen",
           "body": "Übergeben von {actor}, mit Tarif und Guthaben."
+        }
+      },
+      "api_key": {
+        "created": {
+          "title": "Ein neuer API-Schlüssel in {workspace}",
+          "body": "{actor} hat den Schlüssel {label} erstellt. War das nicht beabsichtigt, schalten Sie ihn in den Einstellungen ab."
+        },
+        "replaced": {
+          "title": "Ein API-Schlüssel in {workspace} hat ein neues Geheimnis",
+          "body": "{actor} hat das Geheimnis von {label} ersetzt. War das nicht beabsichtigt, schalten Sie den Schlüssel in den Einstellungen ab."
+        },
+        "revoked": {
+          "title": "Ein API-Schlüssel in {workspace} wurde abgeschaltet",
+          "body": "{actor} hat {label} abgeschaltet. Was ihn verwendet hat, kann die App nicht mehr aufrufen."
+        },
+        "ending": {
+          "title": "Ein API-Schlüssel in {workspace} läuft bald ab",
+          "body": "{label} funktioniert in {days} Tagen nicht mehr. Ersetzen Sie das Geheimnis, damit er weiter gilt."
+        },
+        "maker_left": {
+          "title": "Jemand, der API-Schlüssel erstellt hat, hat {workspace} verlassen",
+          "body": "Diese Schlüssel gelten noch, und die Person kennt ihre Geheimnisse: {labels}. Ersetzen Sie die Geheimnisse, um sicherzugehen."
         }
       },
       "admin": {
@@ -2911,8 +3026,10 @@
       "forbidden_already_owned": "Das gehört Ihnen bereits. Sie haben einmal dafür bezahlt, und es endet nicht.",
       "forbidden_paid_subscription": "Dieser Workspace hat einen kostenpflichtigen Tarif. Kündigen Sie ihn, bevor Sie den Workspace löschen.",
       "forbidden_cannot_share": "Sie können das nicht teilen.",
+      "forbidden_api_key_limit": "Dieser Workspace hat so viele API-Schlüssel wie möglich. Schalten Sie zuerst einen ab.",
       "reauthentication_required": "Bestätigen Sie Ihre Identität, um fortzufahren: Dafür ist eine aktuelle Anmeldung nötig.",
       "no_workspace": "Erstellen oder wählen Sie zuerst einen Workspace.",
+      "not_found": "Das gibt es hier nicht mehr. Laden Sie die Seite neu.",
       "rate_limited": "Zu viele Anfragen. Versuchen Sie es gleich noch einmal.",
       "rate_limited_for": "Zu viele Anfragen. Versuchen Sie es in {count} Sekunde erneut. | Zu viele Anfragen. Versuchen Sie es in {count} Sekunden erneut.",
       "rate_limited_job_budget": "Sie haben das heutige Limit erreicht. Es wird in {count} Minute zurückgesetzt. | Sie haben das heutige Limit erreicht. Es wird in {count} Minuten zurückgesetzt.",
@@ -2966,6 +3083,10 @@
       "invalid_input_no_change_scheduled": "Es ist kein Tarifwechsel geplant, es gibt also nichts rückgängig zu machen.",
       "invalid_input_confirmation": "Geben Sie zur Bestätigung Ihre E-Mail-Adresse genau so ein, wie sie angezeigt wird.",
       "invalid_input_has_account": "Zu dieser Adresse gehört ein Konto. Löschen Sie stattdessen das Konto.",
+      "invalid_input_api_key_name": "Geben Sie dem Schlüssel einen Namen mit höchstens 60 Zeichen.",
+      "invalid_input_api_key_permissions": "Wählen Sie mindestens eine Sache, die der Schlüssel darf.",
+      "invalid_input_api_key_days": "Wählen Sie, wie lange der Schlüssel gilt.",
+      "invalid_input_api_key_credits": "Geben Sie eine Anzahl Credits über null ein, oder lassen Sie das Feld leer, wenn es keine Grenze geben soll.",
       "invalid_input_file": "Diese Datei kann nicht gespeichert werden. Versuchen Sie eine andere.",
       "invalid_input_over_budget": "Das ist mehr, als irgendein Tarif an einem Tag erlaubt. Verkleinern Sie es.",
       "invalid_input_oversized": "Das ist zu viel auf einmal. Kürzen Sie es und versuchen Sie es noch einmal.",

@@ -425,6 +425,8 @@ export const jobTables = {
     owner: v.string(),
     /** The member who started it; for a guest job, the account that claimed it at sign-up. */
     userId: v.optional(v.string()),
+    /** The API key that started it, by id, whose monthly cap its credits count against. */
+    apiKey: v.optional(v.string()),
     /**
      * A guest job's visitor: the browser that started it signed out. It
      * keeps the guest rank and its visitor's count after its claim moves
