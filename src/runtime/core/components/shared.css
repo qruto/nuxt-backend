@@ -106,6 +106,8 @@
   }
 
   :where([data-backend]) :where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']), select, textarea) {
+    box-sizing: border-box;
+    max-width: 100%;
     padding: 0.55rem 0.7rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);
     border-radius: var(--bk-radius-control);
