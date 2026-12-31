@@ -12,7 +12,7 @@ import { text } from 'node:stream/consumers'
 
 const LEAVING = 'delivered+leaving@resend.dev'
 const MEMBER = 'delivered+member@resend.dev'
-/** The queue every app has: the rate limiter's. */
+/** The queue every app has, the rate limiter's: it runs once a limit counts in the background. */
 const QUEUE = 'backend/rateLimiter/batchWorker'
 const HOUR = 3_600_000
 
@@ -62,6 +62,8 @@ export async function backupTrip({ app, env, owner, strip, expect, until, auth, 
   const before = await drawn()
   expect('the strip\'s picture loads', before.picture, before)
 
+  // None of the package's own limits counts in the background, so a first update is put in by hand.
+  await convex('run', '--component', 'backend/rateLimiter', 'lib:enqueueUpdates', JSON.stringify({ updates: [{ kind: 'reset', name: 'backupTrip' }] }))
   // A queue that says it runs, while its run is only due in an hour: what a copy made during a job holds.
   const { name, workQuery, workerMutation } = await until('the queue to rest', async () => {
     const row = await queue()
