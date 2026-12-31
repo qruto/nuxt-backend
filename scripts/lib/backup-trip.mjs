@@ -80,6 +80,7 @@ export async function backupTrip({ app, env, owner, strip, expect, until, auth, 
 
   const restored = await backup('restore', 'whole.zip.age')
   expect('`backup restore` puts the copy back, and names the account that had been deleted', restored.ok && restored.data.returned?.length === 1, restored)
+  expect('in the deployment the copy is from, no workflow has to be started again', restored.data.stoppedWorkflows?.length === 0, restored)
   expect('what was there before is in an encrypted copy of its own', existsSync(join(app, restored.data.safetyCopy ?? '-')), restored)
   // It stays running for the hour the copy says, so what shows is that it takes turns.
   const taken = await turns()

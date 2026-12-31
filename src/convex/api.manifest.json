@@ -1680,6 +1680,17 @@
       "needs": "referrals"
     },
     {
+      "name": "resumeAfterRestore",
+      "domain": "restored",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "2f639bf006bdfcb7",
+      "returns": "6b308d8b60b6be16",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
       "name": "resumeSubscription",
       "domain": "billing",
       "kind": "action",

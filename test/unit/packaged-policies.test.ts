@@ -15,7 +15,7 @@ interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'acti
 const rows = manifest.functions as Row[]
 
 /** The domains, every one of whose functions is on the package's builder. */
-const ON_THE_BUILDER = ['access', 'account', 'admin', 'agents', 'ai', 'apiKeys', 'auth', 'billing', 'email', 'events', 'flags', 'limits', 'notifications', 'permissions', 'presence', 'referrals', 'storage', 'waitlist', 'webhooks']
+const ON_THE_BUILDER = ['access', 'account', 'admin', 'agents', 'ai', 'apiKeys', 'auth', 'billing', 'email', 'events', 'flags', 'limits', 'notifications', 'permissions', 'presence', 'referrals', 'restored', 'storage', 'waitlist', 'webhooks']
 
 describe('the package\'s functions on its builder', () => {
   it('lists every domain', () => {
@@ -225,6 +225,7 @@ const EXPECTED: Record<string, string> = {
   rescheduleGift: 'user+sensitive',
   resendGift: 'user+sensitive',
   resolveReferral: 'admin+recentSignIn',
+  resumeAfterRestore: 'internal',
   resumeSubscription: 'user+entity=manage+sensitive',
   resyncEntitlements: 'internal',
   revokeInvite: 'admin+recentSignIn',

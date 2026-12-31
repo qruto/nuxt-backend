@@ -141,6 +141,7 @@
     "rescheduleGift",
     "resendGift",
     "resolveReferral",
+    "resumeAfterRestore",
     "resumeSubscription",
     "resyncEntitlements",
     "revokeApiKey",

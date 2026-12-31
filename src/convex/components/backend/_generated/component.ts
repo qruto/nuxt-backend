@@ -8400,6 +8400,28 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    restored: {
+      renew: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          documents?: {
+            namespaces: string;
+            read: string;
+            remove: string;
+            removeNamespace: string;
+          };
+          effects: string;
+          gifts: string;
+          hooks: string;
+          jobs?: string;
+          referrals: string;
+          threads?: { read: string; remove: string };
+        },
+        null,
+        Name
+      >;
+    };
     slugs: {
       accept: FunctionReference<
         "query",

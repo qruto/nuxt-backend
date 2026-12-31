@@ -33,8 +33,8 @@ const piet = { _id: 'u2', email: 'piet@example.test' }
 
 let rootDir: string
 let temporary: string
-/** Uploads by their path in a copy: the app's own, and those the package's component keeps. */
-let deployment: { data: Data, uploads: Record<string, string> }
+/** Uploads by their path in a copy: the app's own, and those the package's component keeps. And the handle of each function it has, by name; none when the app was never deployed there. */
+let deployment: { data: Data, uploads: Record<string, string>, functions?: Record<string, string> }
 const UPLOADS = { '_storage/f1.txt': 'a drawing', '_components/backend/_storage/f2.txt': 'an avatar' }
 /** Every ZIP the stand-in saw, to look for one left behind. */
 let zips: string[]
@@ -72,6 +72,13 @@ async function convex(_rootDir: string, args: string[]): Promise<{ stdout: strin
   else if (args.includes('signingKeys:retire')) deployment.data[KEYS] = []
   else if (args.includes('lib:kick')) {
     if (args.at(-1)!.includes('gone')) throw new Error('convex run exited with code 1')
+  }
+  else if (args.includes('worker:pingWorker')) throw new Error('Could not find function for \'worker:pingWorker\'')
+  else if (args.includes('loop:main')) return { stdout: 'null', stderr: '' }
+  else if (args.includes('backend:resumeAfterRestore')) {
+    if (!deployment.functions) throw new Error('Could not find function for \'backend:resumeAfterRestore\'')
+    const { workflows } = JSON.parse(args.at(-1)!) as { workflows: string[] }
+    return { stdout: JSON.stringify({ workflows: workflows.map(name => deployment.functions![name] ?? null) }), stderr: '' }
   }
   else throw new Error(`the stand-in has no answer for ${args.join(' ')}`)
   return { stdout: '', stderr: '' }
@@ -148,7 +155,7 @@ beforeEach(() => {
   write('package-lock.json', '{}\n')
   write('.gitignore', 'node_modules\n.env.*\n')
   write('.env.local', 'CONVEX_DEPLOYMENT=dev:made-up-1\n')
-  deployment = { data: { strips: [{ _id: 's1', idea: 'Two pigeons open a café' }, { _id: 's2', idea: 'A cat runs for mayor' }], [USERS]: [olive, piet], [KEYS]: [{ _id: 'k1' }], empty: [] }, uploads: { ...UPLOADS } }
+  deployment = { data: { strips: [{ _id: 's1', idea: 'Two pigeons open a café' }, { _id: 's2', idea: 'A cat runs for mayor' }], [USERS]: [olive, piet], [KEYS]: [{ _id: 'k1' }], empty: [] }, uploads: { ...UPLOADS }, functions: { 'exports:ready': 'function://exports:ready', 'mails:drip': 'function://mails:drip' } }
   zips = []
   stderr = []
   vi.mocked(runConvex).mockReset().mockImplementation(convex)
@@ -363,7 +370,7 @@ describe('backup restore', () => {
 
   it('opens and checks a copy under --dry-run, and changes nothing', async () => {
     const { data } = await backup<BackupRestoreReport>('restore', copy, '--dry-run')
-    expect(data).toEqual({ tables: [{ name: 'backend/jwks', rows: 1 }, { name: 'backend/user', rows: 2 }, { name: 'strips', rows: 2 }], files: null, safetyCopy: null, returned: null })
+    expect(data).toEqual({ tables: [{ name: 'backend/jwks', rows: 1 }, { name: 'backend/user', rows: 2 }, { name: 'strips', rows: 2 }], files: null, safetyCopy: null, returned: null, stoppedWorkflows: null })
     expect(ran()).toEqual([])
   })
 
@@ -373,7 +380,7 @@ describe('backup restore', () => {
     const since = structuredClone(deployment.data)
 
     const { data, next } = await backup<BackupRestoreReport>('restore', copy)
-    expect(ran()).toEqual(['export --path', 'import --replace-all -y'])
+    expect(ran()).toEqual(['export --path', 'import --replace-all -y', 'run backend:resumeAfterRestore {"workflows":[]}'])
     expect(deployment.data).toEqual(before)
     // Piet had deleted their account since the copy was made.
     expect(data.returned).toEqual(['u2'])
@@ -422,15 +429,49 @@ describe('backup restore', () => {
   it('starts the job queues again, which would wait for a run that did not come with the copy', async () => {
     const queue = (name: string, kind: string) => ({ _id: name, name, status: { kind } })
     deployment.data[QUEUES] = [queue('main', 'running'), queue('gone', 'running'), queue('mail', 'idle'), queue('paused', 'stopped')]
+    deployment.data['_components/counts/_components/batchWorker/workers'] = [queue('ops', 'running')]
     await backup('create', '--out', 'queues.zip.age')
     vi.mocked(runConvex).mockClear()
     const { ok, next } = await backup<BackupRestoreReport>('restore', 'queues.zip.age', '--no-safety-copy')
-    // The app had stopped one itself.
-    expect(ran()).toEqual(['import --replace-all -y', ...['main', 'gone', 'mail'].map(name => `run --component workflow/workpool/batchWorker lib:kick {"name":"${name}"}`)])
+    const kick = (name: string, component = 'workflow/workpool') => `run --component ${component}/batchWorker lib:kick {"name":"${name}"}`
+    // The app had stopped one itself. The workpool first puts its own functions in its queue's row again.
+    expect(ran()).toEqual(['import --replace-all -y', 'run --component counts worker:pingWorker {}', kick('ops', 'counts'), 'run --component workflow/workpool loop:main {}', kick('main'), kick('gone'), kick('mail'), 'run backend:resumeAfterRestore {"workflows":[]}'])
     // One that does not start fails nothing: the data is back.
     expect(ok).toBe(true)
-    expect(stderr.join('\n')).toContain('started 2 job queues again')
+    expect(stderr.join('\n')).toContain('started 3 job queues again. In another deployment than the copy\'s, 2 of them run only once the next job is added')
     expect(next).toEqual(['npx convex run --component workflow/workpool/batchWorker lib:kick \'{"name":"gone"}\'', 'npx nuxt-backend doctor --fix'])
+  })
+
+  it('names the workflows that were under way and can\'t go on here, but for the ones a job runs on', async () => {
+    const flow = (id: string, name: string, more: Record<string, unknown> = {}) => ({ _id: id, name, workflowHandle: `function://${name}`, ...more })
+    deployment.data['_components/backend/jobQueue'] = [{ _id: 'q', wake: 'function://jobs:runQueue' }]
+    deployment.data['_components/backend/_components/workflow/workflows'] = [
+      flow('w1', 'exports:ready'),
+      flow('w2', 'exports:ready'),
+      flow('w3', 'mails:drip', { onComplete: { fnHandle: 'function://mails:done' } }),
+      flow('w4', 'exports:ready', { runResult: { kind: 'success' } }),
+      flow('w5', 'strips:draw', { onComplete: { fnHandle: 'function://jobs:runQueue' } }),
+    ]
+    // The app's own table, which only shares the name.
+    deployment.data.workflows = [{ _id: 'a1', name: 'Onboarding' }]
+    await backup('create', '--out', 'flows.zip.age')
+    const here = await backup<BackupRestoreReport>('restore', 'flows.zip.age', '--no-safety-copy')
+    expect(here.data.stoppedWorkflows).toEqual([])
+    expect(stderr.join('\n')).not.toContain('Start again the ones')
+
+    // Another deployment: the same functions, each by a handle of its own, and one that no deploy brought.
+    deployment.functions = { 'exports:ready': 'function://elsewhere' }
+    const elsewhere = await backup<BackupRestoreReport>('restore', 'flows.zip.age', '--no-safety-copy')
+    expect(elsewhere.data.stoppedWorkflows).toEqual([{ name: 'exports:ready', runs: 2 }, { name: 'mails:drip', runs: 1 }])
+    expect(stderr.join('\n')).toContain('exports:ready (2), mails:drip (1). Start again the ones you still need.')
+  })
+
+  it('leaves the command to run when the app does not answer after the import', async () => {
+    delete deployment.functions
+    const { ok, data, next } = await backup<BackupRestoreReport>('restore', copy, '--no-safety-copy')
+    expect(ok).toBe(true)
+    expect(data.stoppedWorkflows).toBeNull()
+    expect(next).toEqual(['npx convex run backend:resumeAfterRestore', 'npx nuxt-backend doctor --fix'])
   })
 
   it('reads a copy with many tables without a warning', async () => {
@@ -478,7 +519,7 @@ describe('backup restore', () => {
     write('convex.json', '{ "functions": "backend/" }')
     write('backend/backend.ts', 'import { defineBackend } from \'nuxt-backend\'\nexport const backend = defineBackend({ billing: { catalog, products } })\n')
     const { next } = await backup('restore', copy, '--prod', '--yes')
-    expect(ran()).toEqual(['export --prod --path', 'import --prod --replace-all -y'])
+    expect(ran()).toEqual(['export --prod --path', 'import --prod --replace-all -y', 'run --prod backend:resumeAfterRestore {"workflows":[]}'])
     expect(next).toEqual(['npx nuxt-backend billing resync --prod --yes', 'npx nuxt-backend doctor --fix --prod'])
   })
 

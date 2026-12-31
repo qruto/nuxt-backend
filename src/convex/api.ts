@@ -282,6 +282,8 @@ export const rescheduleGift: PackagedApi['rescheduleGift'] = /* @__PURE__ */ for
 export const resendGift: PackagedApi['resendGift'] = /* @__PURE__ */ forward('billing', 'resendGift', 'action', 'public', 'billing')
 /** `backend:resolveReferral`: a public mutation of referrals, with the `referrals` key. */
 export const resolveReferral: PackagedApi['resolveReferral'] = /* @__PURE__ */ forward('referrals', 'resolveReferral', 'mutation', 'public', 'referrals')
+/** `backend:resumeAfterRestore`: an internal mutation of restored. */
+export const resumeAfterRestore: PackagedApi['resumeAfterRestore'] = /* @__PURE__ */ forward('restored', 'resumeAfterRestore', 'mutation', 'internal')
 /** `backend:resumeSubscription`: a public action of billing, with the `billing` key. */
 export const resumeSubscription: PackagedApi['resumeSubscription'] = /* @__PURE__ */ forward('billing', 'resumeSubscription', 'action', 'public', 'billing')
 /** `backend:resyncEntitlements`: an internal action of billing, with the `billing` key. */

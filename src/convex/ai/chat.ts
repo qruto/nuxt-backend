@@ -1,5 +1,4 @@
 import {
-  createFunctionHandle,
   type FunctionReference,
   type GenericActionCtx,
   type GenericDataModel,
@@ -21,6 +20,7 @@ import { BILLING_ACCESS } from '../billing/context.js'
 import { refuseCaller } from '../core/policy.js'
 import type { AiModel, MeteredCost, MeteredUsage, RunCtx } from './config.js'
 import type { AiContext } from './context.js'
+import { threadHandles } from './handles.js'
 import type { AiMetering } from './metering.js'
 import { failedRun, type ModelCall, modelRefusal, refusalRouting, requireModelId, routeModel } from './models.js'
 import { creditsInUsd, estimateCost, finalizeCost, isReportedCost, requireReportedCost } from './pricing.js'
@@ -467,8 +467,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
             owner: caller.owner,
             userId: caller.userId,
             title: titleOf(text),
-            remove: await createFunctionHandle(agentRefs.threads.deleteAllForThreadIdAsync),
-            read: await createFunctionHandle(agentRefs.messages.listMessagesByThreadId),
+            ...await threadHandles(agentRefs),
           })
         }
         else {

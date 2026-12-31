@@ -52,7 +52,7 @@ export const REQUIRED_FUNCTION_EXPORTS = {
     'refundOrder',
   ],
   email: ['getEmailStatus', 'previewEmails', 'sendEmailPreview', 'sendSequenceEmail', 'sweepSequence', 'getEmailPreferences', 'setEmailTopic', 'unsubscribeAllTopics', 'getEmailLink', 'unsubscribeByLink', 'confirmEmailTopic', 'recordTimeZone', 'syncEmail', 'listAnnouncements', 'dismissAnnouncement', 'getAdminAnnouncements', 'publishAnnouncement', 'endAnnouncement', 'previewAnnouncement', 'sendAnnouncement', 'cancelAnnouncement', 'listAdminSuppressions', 'liftSuppression'],
-  audit: ['listActivity', 'listWorkspaceActivity', 'listAdminActivity', 'getActivation', 'dismissActivation', 'runHooks'],
+  audit: ['listActivity', 'listWorkspaceActivity', 'listAdminActivity', 'getActivation', 'dismissActivation', 'runHooks', 'resumeAfterRestore'],
   notifications: ['listNotifications', 'getUnreadCount', 'markNotificationsRead', 'getNotificationChannels', 'setNotificationChannel', 'getPushConfig', 'subscribePush', 'unsubscribePush', 'runDelivery'],
   account: ['exportAccountData', 'getAccountExport', 'runErasure', 'getConsents', 'getConsentTerms', 'grantConsent', 'withdrawConsent', 'chooseStorage', 'getAccountDeletion', 'cancelAccountDeletion', 'getOnboarding', 'completeOnboarding'],
 

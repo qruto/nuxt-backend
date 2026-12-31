@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/api"
-description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitApiKey, admitEmails and 178 more."
+description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitApiKey, admitEmails and 179 more."
 kind: reference
 navigation:
   title: "nuxt-backend/api"
@@ -150,6 +150,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `rescheduleGift`: a public action of billing, with the `billing` key.
 - `resendGift`: a public action of billing, with the `billing` key.
 - `resolveReferral`: a public mutation of referrals, with the `referrals` key.
+- `resumeAfterRestore`: an internal mutation of restored.
 - `resumeSubscription`: a public action of billing, with the `billing` key.
 - `resyncEntitlements`: an internal action of billing, with the `billing` key.
 - `reviewConnection`: a public action of agents, with the `agents` key.

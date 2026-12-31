@@ -561,7 +561,7 @@ Put a copy back in place of everything a deployment holds ([Restore production](
 
 The private key is `BACKUP_PRIVATE_KEY`, from the environment or `.env.local`. Without it, the command asks at a terminal. A copy made under another `AUTH_SECRET` has session signing keys this deployment can't read. The restore drops them, and the next sign-in makes a new one.
 
-After the import it starts each job queue again, because the run a queue had scheduled is not part of a copy. For a queue that doesn't start, `next` has the command.
+After the import it starts each job queue again, because the run a queue had scheduled is not part of a copy. Then it runs `backend:resumeAfterRestore`, which lets the data call this deployment's functions, and names the workflows that [can't go on here](/docs/operate/runbooks#restore-to-another-deployment). For what doesn't start, `next` has the command.
 
 | Flag | Effect |
 |---|---|
@@ -571,7 +571,7 @@ After the import it starts each job queue again, because the run a queue had sch
 
 **Side effects:** writes the dev deployment; writes project files; --prod --yes: writes production, writes project files.
 
-**`--json`:** `data` is `{ tables: [{ name, rows }], files, safetyCopy, returned }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back.
+**`--json`:** `data` is `{ tables: [{ name, rows }], files, safetyCopy, returned, stoppedWorkflows }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back. `stoppedWorkflows` lists the workflows that were under way and can't go on here, as `{ name, runs }`, and is `null` when the app was not asked.
 
 **Exit codes:**
 
