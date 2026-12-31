@@ -229,6 +229,7 @@ export function formatNextSteps(setup: NextStepsSetup, { installed = false } = {
     ...install,
     comment(setup.start, 'the first run sets up your Convex dev deployment (log in'),
     comment('', 'when asked) and provisions its env, then runs Convex and Nuxt'),
+    `  No Convex account? ${execBinary(setup.packageManager, 'nuxt-backend dev --anonymous')} runs a local one.`,
     '  Sign in at /login: in development, the sign-in code prints in the same terminal.',
   ].join('\n')
 }

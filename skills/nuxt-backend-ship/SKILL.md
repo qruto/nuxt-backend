@@ -12,8 +12,10 @@ the rules every change follows. Commands that write production run only when the
 ## Test and lint
 
 - `backendTest(schema, modules)` from `nuxt-backend/test` builds the app in
-  `convex-test`; `asUser(t, { role, workspace, agent })` signs a caller in with real claims and a
-  personal workspace; `t.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
+  `convex-test`; `asUser(t, { email, role, workspace, workspaceRole })` signs a caller in with real
+  claims and a personal workspace; `t.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
+- Install first: `npm install -D vitest convex-test @edge-runtime/vm` for functions (environment
+  `edge-runtime`), `@nuxt/test-utils @vue/test-utils happy-dom` for pages (environment `nuxt`).
 - `plugins: [backendVitest()]` from `nuxt-backend/test-utils` in each Vitest project: it lets
   `nuxt-backend/test` run from the installed package. Page tests: `mockBackend()` beside it.
 - `backendEslint()` from `nuxt-backend/eslint` applies Convex's lint rules to `backend/`:
@@ -32,6 +34,7 @@ the Convex dashboard). Each build pushes `backend/`, builds the app against it a
 data migrations. Plain `npx convex deploy --cmd …` works too, but runs no migrations: follow it with
 `npx nuxt-backend upgrade --prod --yes` after a package update.
 
+- **In git:** `backend/_generated/`. The app imports its API from it, so a build without it fails.
 - **On the host:** `CONVEX_DEPLOY_KEY`. The build sets `NUXT_PUBLIC_BACKEND_URL`;
   `NUXT_PUBLIC_BACKEND_SITE_URL` is for a custom domain or a self-hosted deployment.
 - **On the deployment:** `AUTH_SECRET` and `SITE_URL` (required: the push fails without them),

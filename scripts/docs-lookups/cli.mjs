@@ -601,9 +601,9 @@ export const FINDING_DOCS = {
     fix: 'Check the `llms` options in nuxt.config, and that the build ran its module.',
   },
   'convex-codegen': {
-    checks: '`<functions dir>/_generated` exists.',
-    why: 'Without codegen, the app has no typed API and the platform features no-op.',
-    fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`).',
+    checks: '`<functions dir>/_generated` exists, and git doesn\'t ignore it.',
+    why: 'Without codegen, the app has no typed API and the platform features no-op. A host builds from what you commit, so a folder left out of git stops the app\'s build there.',
+    fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`), take the folder out of `.gitignore` and commit it.',
   },
   'backend-file': {
     checks: '`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions (`export * from \'nuxt-backend/api\'`, or a list of them), read from the source without running it. No finding before there is a functions directory, or in Convex Auth mode.',

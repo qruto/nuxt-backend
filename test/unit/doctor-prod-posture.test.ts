@@ -38,8 +38,8 @@ vi.mock('#hub/convex-cli', () => ({
   }),
 }))
 
-/** Production's site, healthy, unless `open` makes its health endpoint show its detail to anyone, or `health` is off (404). */
-const site = vi.hoisted(() => ({ open: false, health: true, asked: [] as string[] }))
+/** Production's site, healthy, unless `open` makes its health endpoint show its detail to anyone, or `health` is off (404). `proxy` answers its sign-in proxy. */
+const site = vi.hoisted(() => ({ open: false, health: true, proxy: false, asked: [] as string[] }))
 
 function siteAnswer(url: URL, init: RequestInit | undefined): Response {
   site.asked.push(`${init?.method ?? 'GET'} ${url.pathname}`)
@@ -51,6 +51,8 @@ function siteAnswer(url: URL, init: RequestInit | undefined): Response {
       })
     case '/settings':
       return new Response(null, { status: 302, headers: { location: '/login' } })
+    case '/api/auth/ok':
+      return site.proxy ? json({ ok: true }) : new Response('not found', { status: 404 })
     case '/api/backend/health':
       if (!site.health) return new Response('not found', { status: 404 })
       return json(site.open ? { status: 'ok', capabilities: { auth: 'live' }, detail: { auth: { reason: 'x', missingEnv: [], top: null } } } : { status: 'ok', capabilities: { auth: 'live' } })
@@ -77,6 +79,7 @@ beforeEach(() => {
   deployed.posture = HEALTHY
   site.open = false
   site.health = true
+  site.proxy = false
   site.asked = []
   for (const name of MACHINE_ENV) vi.stubEnv(name, undefined)
   rootDir = mkdtempSync(join(tmpdir(), 'doctor-posture-'))
@@ -274,6 +277,21 @@ describe('production\'s site', () => {
     const report = (await diagnose(rootDir, { prod: true })).report
     expect(report.capabilities.find(capability => capability.name === 'monitoring')).toMatchObject({ state: 'failing', top: { id: 'monitoring-health', status: 'fail' } })
     expect(report.status).toBe('failing')
+  })
+})
+
+describe('the backend URL this shell lacks', () => {
+  it('warns until the live site\'s sign-in proxy reaches the deployment, which settles it', async () => {
+    // A host's build holds a deploy key and no URL.
+    writeFileSync(join(rootDir, '.env.local'), '')
+    vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:prod-slug-42|key')
+    writeFileSync(join(rootDir, 'nuxt.config.ts'), 'export default {}\n')
+    expect((await doctor())['backend-site-url']).toMatchObject({ status: 'warn' })
+    vi.mocked(console.log).mockClear()
+    site.proxy = true
+    const findings = await doctor()
+    expect(findings['site-auth-proxy']).toMatchObject({ status: 'pass' })
+    expect(findings['backend-site-url']).toBeUndefined()
   })
 })
 

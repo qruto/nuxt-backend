@@ -10,7 +10,7 @@ AI features the app sells for prepaid credits. `nuxt-backend/ai` is experimental
 
 Everything hangs off `backend.ai`, from `defineBackend({ ai: { … } })` in `backend/backend.ts`. The `ai`
 key needs `billing: { catalog, products }` beside it. An app has no `backend/ai.ts`.
-Install `ai` (the AI SDK) and the gateway's provider first.
+Install `ai` (the AI SDK) first, and `@convex-dev/ai-sdk-provider` for Convex's gateway.
 
 ## Metered actions
 
@@ -20,6 +20,7 @@ Install `ai` (the AI SDK) and the gateway's provider first.
   charges. A handler that throws gives them back, except with `charge: 'start'`.
 - `cost: { estimate, creditsPerUsd }` reserves the estimate and charges what the calls cost. Add `prices`
   for a model that reports no cost.
+- Refuse bad input before it costs anything: throw `backendError('invalid_input', { field })` in a `cost` function.
 - Show refusals with `getBackendError(error)`: `insufficient_credits` (`data.need`), `rate_limited`
   (`data.retryAfter`), `unavailable`, `invalid_input` with `content_blocked`.
 
@@ -34,10 +35,13 @@ Install `ai` (the AI SDK) and the gateway's provider first.
 
 ## Streaming
 
-- `export const { start, body } = backend.ai.stream({ name, meter, cost, args, handler })`; the handler calls
-  `append(chunk)`. `useAiStream({ start, body })` shows it, also after a reload.
-- A stream that fails gives the credits back. One the person stops, or leaves, still finishes on the server
-  and is charged.
+- `export const { start, body } = backend.ai.stream({ name, meter, cost, args, handler })`, with
+  `handler: async (ctx, args, { append })`. `useAiStream({ start, body })` shows it, also after a reload.
+- Import the stream's file in `backend/http.ts` when that file is your own.
+- The text is kept 30 days. To keep an answer, write it to your table at the end of the handler, under
+  `ctx.usage.userId` or `ctx.usage.entityId` (who pays: the workspace, or the account).
+- A stream that fails gives the credits back and ends in `status` `error` or `timeout`: show it. One the
+  person stops, or leaves, still finishes on the server and is charged.
 - `body` is public: anyone with a stream's id can read it.
 
 ## Jobs

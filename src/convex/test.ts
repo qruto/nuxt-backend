@@ -563,7 +563,11 @@ export interface DrainOptions {
  * @experimental
  */
 export interface TestBilling {
-  /** The provider's product ids the entity holds. Default none. */
+  /**
+   * The provider's product ids the entity holds: they decide its plan, and
+   * with it the plan's quotas. Before the first `billing sync`, a free
+   * plan's id is `local:plan:<key>`. Default none.
+   */
   products?: string[]
   /** The feature keys its benefits grant, as `hasFeature` reads them. Default none. */
   features?: string[]
