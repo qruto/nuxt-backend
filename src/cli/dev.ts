@@ -29,6 +29,7 @@ import { delimiter, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { spawnConvex } from '../convex-cli'
 import { noDeploymentMessage, reachesHost } from '../convex-hosts'
+import { REQUIRED_DEPLOYMENT_ENV } from '../convex/core/env-registry'
 import { configuredDeployment, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, type EnvPushRunResult, type SelectedDeployment } from '../env-push'
 import { deriveDeploymentUrls, isLocalDeploymentId } from '../deployment'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
@@ -247,9 +248,11 @@ async function attachDeployment(rootDir: string, selected: SelectedDeployment, e
 /**
  * `env push` on a dev deployment, once: a clean run leaves the shared marker.
  * One refused because the env selects another deployment says why and leaves
- * no marker. False when a name could not be written, or none could be read.
+ * no marker. False when a name Convex waits for could not be written (a push
+ * writes only those the deployment lacks), `null` when the push never got to
+ * see what the deployment holds.
  */
-async function provisionEnv(rootDir: string, deployment: string, steps: DevSteps): Promise<boolean> {
+async function provisionEnv(rootDir: string, deployment: string, steps: DevSteps): Promise<boolean | null> {
   if (isEnvProvisioned(rootDir, deployment)) return true
   const { kind, why } = await selectedDeployment(rootDir)
   if (kind !== 'dev') {
@@ -264,15 +267,15 @@ async function provisionEnv(rootDir: string, deployment: string, steps: DevSteps
   })
   if (!run) {
     if (!failed) steps.log(`env push failed: the variables ${deployment} holds could not be read.`)
-    return false
+    return null
   }
   for (const { action, outcome, error } of run.results) {
     if (outcome === 'set') steps.log(`env push: ${action.name} — ${action.detail}`)
     else if (outcome === 'failed') steps.log(`env push: ${action.name} failed — ${error}`)
   }
-  if (run.results.some(result => result.outcome === 'failed')) return false
-  markEnvProvisioned(rootDir, deployment)
-  return true
+  const unwritten = run.results.filter(result => result.outcome === 'failed').map(result => result.action.name)
+  if (unwritten.length === 0) markEnvProvisioned(rootDir, deployment)
+  return !REQUIRED_DEPLOYMENT_ENV.some(name => unwritten.includes(name))
 }
 
 /** Whether the first run would have to ask for a login and a project: no deployment yet, and nothing in the shell, `.env.local` or `.env` that stands in for a person. */
@@ -307,10 +310,14 @@ export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps
     return 1
   }
   const { deployment, created } = attached
-  // Convex would wait for the names a new deployment lacks, and never start Nuxt.
-  if (!await provisionEnv(rootDir, deployment, steps) && created) {
+  // Convex would wait for the names the deployment lacks, and never start Nuxt. A new one has none.
+  const provisioned = await provisionEnv(rootDir, deployment, steps)
+  if (provisioned === false || (provisioned === null && created)) {
     steps.log(`${deployment} is set up, but not its variables, and Convex starts nothing without AUTH_SECRET and SITE_URL. Run this command again: it goes on from here.`)
     return 1
+  }
+  if (provisioned === null) {
+    steps.log(`Starting on what ${deployment} holds already. If Nuxt doesn't start, AUTH_SECRET or SITE_URL is missing there: run \`npx nuxt-backend env push\`.`)
   }
   const stopWatching = watchManagedFiles(rootDir, steps.log)
   return steps.convex(['dev', '--start', nuxtDevCommand(nuxtArgs)], env).finally(stopWatching)

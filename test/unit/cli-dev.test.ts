@@ -132,16 +132,30 @@ describe('runDev', () => {
     for (const host of [asked, ...others]) expect(lines.at(-1)).toContain(host)
   })
 
-  it('still starts after a failed env set, and leaves no marker so the next start retries', async () => {
+  it.each([
+    ['a new deployment', false],
+    ['one the app already had', true],
+  ])('still starts on %s when a variable Convex does not wait for failed, and leaves no marker so the next start retries', async (_label, configured) => {
     mkdirSync(join(rootDir, 'backend'))
-    configureDeployment('dev:brave-fox-123')
-    const failed: EnvPushRunResult = { ...cleanPush, results: [{ ...cleanPush.results[0]!, outcome: 'failed', error: 'offline' }] }
-    const { steps, convexCalls, lines } = recordingSteps({ envPush: vi.fn(async () => failed) })
+    if (configured) configureDeployment('dev:brave-fox-123')
+    const failed: EnvPushRunResult = { ...cleanPush, results: [...cleanPush.results, { action: { name: 'EMAIL_API_KEY', action: 'forward', detail: 'forwarded' }, outcome: 'failed', error: 'offline' }] }
+    const { steps, convexCalls, lines } = recordingSteps({ onOnce: () => configureDeployment('dev:brave-fox-123'), envPush: vi.fn(async () => failed) })
 
     expect(await runDev(rootDir, [], steps)).toBe(0)
     expect(convexCalls.at(-1)?.args).toEqual(['dev', '--start', 'nuxt dev'])
-    expect(lines).toContain('env push: AUTH_SECRET failed — offline')
+    expect(lines).toContain('env push: EMAIL_API_KEY failed — offline')
     expect(isEnvProvisioned(rootDir, 'dev:brave-fox-123')).toBe(false)
+  })
+
+  it('stops each time a variable Convex waits for could not be written, not only on the first run', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    const failed: EnvPushRunResult = { ...cleanPush, results: [{ ...cleanPush.results[0]!, outcome: 'failed', error: 'offline' }] }
+    const { steps, convexCalls, lines } = recordingSteps({ onOnce: () => configureDeployment('dev:brave-fox-123'), envPush: vi.fn(async () => failed) })
+
+    expect(await runDev(rootDir, [], steps)).toBe(1)
+    expect(await runDev(rootDir, [], steps)).toBe(1)
+    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--once', '--typecheck', 'disable']])
+    expect(lines.at(-1)).toContain('Run this command again')
   })
 
   // Convex waits for the names a new deployment lacks: started without them, Nuxt never came up and nothing said why.
@@ -172,6 +186,7 @@ describe('runDev', () => {
     expect(await runDev(rootDir, [], steps)).toBe(0)
     expect(convexCalls.at(-1)?.args).toEqual(['dev', '--start', 'nuxt dev'])
     expect(lines).toContain('env push failed: the variables dev:brave-fox-123 holds could not be read.')
+    expect(lines.at(-1)).toContain('npx nuxt-backend env push')
   })
 
   it('never provisions through a deploy key that selects another deployment, and says why', async () => {
