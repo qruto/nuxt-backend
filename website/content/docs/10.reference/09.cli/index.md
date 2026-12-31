@@ -428,7 +428,7 @@ Rebuild the billing records from the provider: each billing entity's subscriptio
 
 ## `email sync`
 
-Create the email topics and the webhook at the email provider, from the code. When the deployment has no `EMAIL_WEBHOOK_SECRET`, it stores the webhook's.
+Create the email topics and the webhook at the email provider, from the code. When the deployment has no `EMAIL_WEBHOOK_SECRET`, it stores the webhook's. The domain of `EMAIL_FROM` (and `EMAIL_MARKETING_FROM`) is added too, in `EMAIL_REGION`. Until it is verified, the command prints the link that adds its DNS records, or the records themselves ([Add your domain](/docs/build/email/resend#add-your-domain)).
 
 | Flag | Effect |
 |---|---|
@@ -436,7 +436,7 @@ Create the email topics and the webhook at the email provider, from the code. Wh
 
 <!-- generated:cli-email-sync (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes provider accounts; writes the dev deployment; --prod --yes: writes provider accounts, writes production. **`--json`:** `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`: `webhook.secret` is `stored`, `not-stored` or `none`, never the value, and `inbound` the support inbox, or `null`. **Exit codes:** `3` `EMAIL_API_KEY` is not set on the deployment, or may only send.
+**Side effects:** writes provider accounts; writes the dev deployment; --prod --yes: writes provider accounts, writes production. **`--json`:** `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders: [{ variable, domain, status?, region, dmarc, dns? }], region, inbound }`: `webhook.secret` is `stored`, `not-stored` or `none`, never the value; a sender's `dns` is what verifies its domain until it is verified, `{ host, links }` to open or `{ records }` to add by hand; and `inbound` is the support inbox, or `null`. **Exit codes:** `3` `EMAIL_API_KEY` is not set on the deployment, or may only send.
 
 <!-- /generated:cli-email-sync -->
 

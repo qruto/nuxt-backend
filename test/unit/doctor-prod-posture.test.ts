@@ -168,7 +168,7 @@ describe('production\'s environment and sender', () => {
 describe('production\'s email, as it reports it', () => {
   it('fails a sender domain the account lacks, and a key the provider refuses', async () => {
     deployed.posture = { sender: { domain: 'acme.dev' }, provider: { access: 'full', domain: 'absent' } }
-    expect((await doctor())['email-sender-domain']).toMatchObject({ status: 'fail', message: expect.stringContaining('acme.dev is not a domain') })
+    expect((await doctor())['email-sender-domain']).toMatchObject({ status: 'fail', message: expect.stringContaining('acme.dev is not a domain'), fix: expect.stringContaining('email sync --prod --yes') })
     vi.mocked(console.log).mockClear()
     deployed.posture = { sender: { domain: 'acme.dev' }, provider: { access: 'refused', reason: 'validation_error' } }
     expect((await doctor())['email-sender-domain']).toMatchObject({ status: 'fail', message: expect.stringContaining('validation_error') })

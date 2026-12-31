@@ -70,7 +70,7 @@ vi.mock('#hub/convex-cli', async (importOriginal) => {
         const { webhook = 'auto', dryRun } = JSON.parse(words.at(-1)!) as { webhook?: string, dryRun: boolean }
         const missing = webhook !== 'off' && !dryRun
         if (missing) production.email.webhooks.push(`${CLOUD}/email/events`)
-        return { stdout: JSON.stringify({ key: 'full', log: [{ action: 'created', kind: 'topic', key: 'news' }], topics: 1, flows: { declared: [], unsynced: [] }, webhook: missing ? { url: `${CLOUD}/email/events`, action: 'created', missingEvents: [], secret: 'whsec_only_once' } : { url: null, action: 'skipped', missingEvents: [] } }), stderr: '' }
+        return { stdout: JSON.stringify({ key: 'full', log: [{ action: 'created', kind: 'topic', key: 'news' }], topics: 1, senders: [], region: { expected: null, actual: null }, flows: { declared: [], unsynced: [] }, webhook: missing ? { url: `${CLOUD}/email/events`, action: 'created', missingEvents: [], secret: 'whsec_only_once' } : { url: null, action: 'skipped', missingEvents: [] } }), stderr: '' }
       }
       if (words.includes('erasures:lost')) return { stdout: '{"deletions":0,"due":0,"retries":0}', stderr: '' }
       throw Object.assign(new Error(`convex ${words[0]} exited with code 1: Could not find function`), { missingFunction: true })

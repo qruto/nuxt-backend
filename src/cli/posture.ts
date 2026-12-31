@@ -224,7 +224,7 @@ function accessFinding(domain: string, readout: EmailProviderReadout): Preflight
 /** The sender's domain at the provider: verified passes; partly verified warns; unverified, absent or not sending fails. */
 function domainFinding(domain: string, found: EmailProviderReadout['domain']): PreflightFinding {
   if (found === undefined) return finding('email-sender-domain', 'warn', `${domain} was not found among the first domains the email provider listed, so whether it is verified is unknown.`, 'Check it in the email provider\'s dashboard.')
-  const fix = `Verify ${domain} in the email provider's dashboard (publish the DNS records it lists), or set EMAIL_FROM to an address on a verified domain.`
+  const fix = `Run npx nuxt-backend email sync --prod --yes: it adds ${domain} to the account if it is not there, and prints the link (or the DNS records) that verifies it. Or set EMAIL_FROM to an address on a verified domain.`
   if (found === 'absent') return finding('email-sender-domain', 'fail', `${domain} is not a domain of the email provider account production's key belongs to: every send from it is refused.`, fix)
   if (!found.sending) return finding('email-sender-domain', 'fail', `Sending from ${domain} is turned off at the email provider: every send from it is refused.`, `Turn sending on for ${domain} in the email provider's dashboard.`)
   if (found.status === 'verified') return finding('email-sender-domain', 'pass', `${domain} is verified with the email provider.`)

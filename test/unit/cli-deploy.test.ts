@@ -192,6 +192,31 @@ describe('nuxt-backend deploy', () => {
     expect(report.doctor).toEqual({ pass: 1, warn: 1, fail: 0, failing: [] })
   })
 
+  it('names what is left to do for a sender\'s domain that is not verified: the link to open, or the command that prints the records', async () => {
+    const detail = async (sender: object, log: object[] = []) => {
+      const run = deps(fakeProduction({ exists: true }))
+      const plain = await run.emailSync({ dryRun: false })
+      run.emailSync.mockResolvedValue({ ...plain, log, senders: [{ variable: 'EMAIL_FROM', domain: 'mail.panels.example', region: 'eu-west-1', dmarc: null, ...sender }] } as never)
+      const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
+      return report.steps.find(step => step.id === 'email-sync')
+    }
+    const made = [{ kind: 'domain', key: 'mail.panels.example', action: 'created' }]
+    expect(await detail({ status: 'pending', dns: { host: 'Cloudflare', links: ['https://dns.example/apply'] } }, made)).toMatchObject({
+      outcome: 'done',
+      detail: 'made domain mail.panels.example. mail.panels.example is not verified yet: open https://dns.example/apply and approve its DNS records at Cloudflare',
+    })
+    expect(await detail({ status: 'pending', dns: { records: [] } })).toMatchObject({
+      outcome: 'unchanged',
+      detail: '1 topic, every one in place. mail.panels.example is not verified yet: npx nuxt-backend email sync --prod --yes prints the DNS records to add',
+    })
+    // A domain the provider refused was not made.
+    expect(await detail({ status: 'absent' }, [{ kind: 'domain', key: 'mail.panels.example', action: 'drift', note: 'not added: Your plan includes 1 domain.' }])).toMatchObject({
+      outcome: 'unchanged',
+      detail: '1 topic, every one in place. domain mail.panels.example: not added: Your plan includes 1 domain.',
+    })
+    expect((await detail({ status: 'verified' }))!.detail).toBe('1 topic, every one in place')
+  })
+
   it('prints no value it handles', async () => {
     const production = fakeProduction({ exists: false })
     const run = deps(production, { ask: createAnswer('yes') })

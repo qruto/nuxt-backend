@@ -480,7 +480,7 @@ export const FINDING_DOCS = {
     prodFails: 'the domain is not verified, not in the key\'s account, or not sending; the key is refused; or `EMAIL_FROM` holds no address',
     prodOnly: true,
     why: 'The provider refuses mail from a domain its account has not verified, so every sign-in code would be refused on the day of launch.',
-    fix: 'Add the domain in the email provider\'s dashboard, publish the DNS records it lists and wait for it to verify, or set `EMAIL_FROM` to an address on a verified domain ([Get email into inboxes](/docs/build/email/delivery#get-email-into-inboxes)). For a refused key, create one and set it: `npx convex env set --prod EMAIL_API_KEY`.',
+    fix: 'Run `npx nuxt-backend email sync --prod --yes`: it adds the domain to the account and prints the link, or the DNS records, that verifies it. Or set `EMAIL_FROM` to an address on a verified domain ([Get email into inboxes](/docs/build/email/delivery#get-email-into-inboxes)). For a refused key, create one and set it: `npx convex env set --prod EMAIL_API_KEY`.',
   },
   'email-reputation': {
     checks: 'The last 7 days of production\'s sending, as the email provider counts them (read with a full-access key): the bounce rate (bounced over sent) against the provider\'s limit of 4%, and the complaint rate (marked as spam over delivered) against 0.08%. Under half of each passes, and so does a week with nothing sent; from half the limit it warns; above it, it fails once 100 or more were sent, and warns on fewer, where one bounce moves the rate too far.',

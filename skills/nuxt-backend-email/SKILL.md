@@ -82,6 +82,9 @@ change follows.
 
 - Only `BACKEND_ENVIRONMENT=production` sends to real people. It also needs `EMAIL_API_KEY` and an
   `EMAIL_FROM` on a verified domain; otherwise codes and invitations are refused on the page.
+- `npx nuxt-backend email sync` adds the senders' domains to Resend and prints, for each one not verified,
+  a link the person opens to approve its DNS records (or the records to add by hand). Set
+  `EMAIL_REGION` before the first sync: a domain's region can't be changed later.
 - Marketing uses `EMAIL_MARKETING_FROM`, on a subdomain of its own.
 - Check with `npx nuxt-backend doctor --prod`. Leave the provider's free plan before launch: it stops
   after 100 emails a day, sign-in codes included.

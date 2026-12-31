@@ -128,7 +128,7 @@ Set the [build command](#the-build-command) on your host, and deploy.
 ### Switch the providers over
 
 - **Billing:** `npx nuxt-backend billing sync --prod --yes` creates the live products and the webhook. Commit `backend/billing.generated.ts` and deploy again ([Go live](/docs/build/billing/setup#go-live)).
-- **Email:** verify your domain at Resend, set `EMAIL_FROM`, and run `npx nuxt-backend email sync --prod --yes` ([Go to production](/docs/build/email/resend#go-to-production)).
+- **Email:** set `EMAIL_FROM` and run `npx nuxt-backend email sync --prod --yes`. Open the link it prints to verify your domain ([Go to production](/docs/build/email/resend#go-to-production)).
 - **The rest, if you use it:** [bot protection](/docs/build/auth/sign-in/bots), the [AI gateway](/docs/build/ai/models/gateway#go-to-production) and [error reports](/docs/operate/monitoring#set-up-sentry).
 
 ### Make the first administrator

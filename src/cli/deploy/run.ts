@@ -547,8 +547,9 @@ async function emailWebhookStep(state: DeployState): Promise<void> {
 /**
  * 11. Production's `email sync`: the topics, the accounts' segment, the
  * contact properties and the lifecycle flows `backend/backend.ts` declares,
- * made at the email provider with production's own key, once the backend
- * that declares them is pushed. The webhook is the step before's.
+ * and the domain of each sender, made at the email provider with
+ * production's own key, once the backend that declares them is pushed. The
+ * webhook is the step before's.
  */
 async function emailSyncStep(state: DeployState): Promise<void> {
   const base = { id: 'email-sync', capability: 'email', title: 'The email topics and flows' } as const
@@ -568,9 +569,19 @@ async function emailSyncStep(state: DeployState): Promise<void> {
 function emailSyncOutcome(report: EmailSyncReport | null, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
   if (!report) return { outcome: 'skipped', detail: 'production has no syncEmail function: the backend it holds predates it (npx nuxt-backend upgrade, then deploy)' }
   if (report.key !== 'full') return { outcome: 'failed', detail: report.key === 'missing' ? 'EMAIL_API_KEY is not set on production' : 'EMAIL_API_KEY may only send: topics, segments and flows need a full-access key' }
-  const changed = report.log.filter(entry => entry.action !== 'exists').map(entry => `${entry.kind} ${entry.key}`)
-  if (dryRun) return { outcome: 'planned', detail: changed.length ? `would make ${changed.join(', ')}` : 'nothing to change' }
-  return changed.length ? { outcome: 'done', detail: `made ${changed.join(', ')}` } : { outcome: 'unchanged', detail: `${report.topics} topic${report.topics === 1 ? '' : 's'}, every one in place` }
+  const changed = report.log.filter(entry => entry.action !== 'exists' && entry.action !== 'drift').map(entry => `${entry.kind} ${entry.key}`)
+  // What the provider would not take, then what waits for the domain's owner.
+  const waiting = [...report.log.filter(entry => entry.action === 'drift').map(entry => `. ${entry.kind} ${entry.key}: ${entry.note}`), unverifiedDomains(report)].join('')
+  if (dryRun) return { outcome: 'planned', detail: `${changed.length ? `would make ${changed.join(', ')}` : 'nothing to change'}${waiting}` }
+  return changed.length ? { outcome: 'done', detail: `made ${changed.join(', ')}${waiting}` } : { outcome: 'unchanged', detail: `${report.topics} topic${report.topics === 1 ? '' : 's'}, every one in place${waiting}` }
+}
+
+/** What the owner still does for each sender's domain that is not verified: nothing is sent from it until then. */
+function unverifiedDomains({ senders }: EmailSyncReport): string {
+  const waiting = new Map(senders.flatMap(({ domain, dns }) => dns ? [[domain, dns] as const] : []))
+  return [...waiting].map(([domain, dns]) => 'links' in dns
+    ? `. ${domain} is not verified yet: open ${dns.links.join(' and ')} and approve its DNS records at ${dns.host}`
+    : `. ${domain} is not verified yet: npx nuxt-backend email sync --prod --yes prints the DNS records to add`).join('')
 }
 
 async function hostValues(state: DeployState): Promise<Array<{ name: string, value: () => Promise<string> }>> {
