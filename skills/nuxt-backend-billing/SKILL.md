@@ -21,9 +21,9 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 - `BILLING_PROVIDER` is `polar` (the default), `stripe`, `dodo` or `creem`. The same code runs on each. What one
   can't do is refused as `unavailable`, reason `provider_unsupported`; in a page, ask `useBilling().capabilities`.
 - `npx nuxt-backend add billing --catalog <name>` writes that key and a first catalog. The name is what the app sells:
-  `subscription` (projects per plan, a trial), `ai-credits` (free credits, a plan with more, a pack) or `team` (one price
-  per workspace, members free). Its names, prices and limits are examples: change them before the first `billing sync`.
-  `init` takes the same flag. An app that has a catalog keeps it.
+  `subscription` (projects per plan, a trial), `ai-credits` (free credits, a plan with more, a pack), `lifetime` (Pro by
+  the month, by the year or once for good) or `team` (one price per workspace, members free). Its names, prices and limits
+  are examples: change them before the first `billing sync`. `init` takes the same flag. An app that has a catalog keeps it.
 
 ## The catalog
 
