@@ -3277,6 +3277,233 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    agents: {
+      approve: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          codeHash: string;
+          permissions: Array<string>;
+          requestId: string;
+          userId: string;
+          workspaceId: string;
+        },
+        | { ok: true; redirectUri: string; state?: string }
+        | { ok: false; reason: "expired" | "not_a_member" | "too_many" },
+        Name
+      >;
+      check: FunctionReference<
+        "query",
+        "internal",
+        { accessHash: string },
+        | {
+            connection: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            ok: true;
+            touch: boolean;
+            user: { id: string; name: string };
+            workspace: { id: string; name: string; role: string; slug: string };
+          }
+        | {
+            end?: string;
+            ok: false;
+            reason: "unknown" | "expired" | "reused" | "banned" | "access_lost";
+          },
+        Name
+      >;
+      connection: FunctionReference<
+        "query",
+        "internal",
+        { connectionId: string },
+        | {
+            connection: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            ok: true;
+            touch: boolean;
+            user: { id: string; name: string };
+            workspace: { id: string; name: string; role: string; slug: string };
+          }
+        | {
+            end?: string;
+            ok: false;
+            reason: "unknown" | "expired" | "reused" | "banned" | "access_lost";
+          },
+        Name
+      >;
+      decline: FunctionReference<
+        "mutation",
+        "internal",
+        { requestId: string; userId: string },
+        null | { redirectUri: string; state?: string },
+        Name
+      >;
+      end: FunctionReference<
+        "mutation",
+        "internal",
+        { connectionId: string; userId?: string },
+        null | {
+          app: { host?: string; id: string; name: string };
+          id: string;
+          permissions: Array<string>;
+          userId: string;
+          workspaceId: string;
+        },
+        Name
+      >;
+      endIn: FunctionReference<
+        "mutation",
+        "internal",
+        { userId?: string; workspaceId: string },
+        null,
+        Name
+      >;
+      exchange: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          accessHash: string;
+          appId: string;
+          codeChallenge: string;
+          codeHash: string;
+          redirectUri?: string;
+          refreshHash: string;
+        },
+        | {
+            connection: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            expiresIn: number;
+            ok: true;
+          }
+        | {
+            ended?: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            ok: false;
+            reason:
+              | "unknown"
+              | "mismatch"
+              | "expired"
+              | "access_lost"
+              | "reused"
+              | "too_many";
+          },
+        Name
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        { userId: string },
+        Array<{
+          app: { host?: string; id: string; name: string };
+          createdAt: number;
+          expiresAt: number;
+          id: string;
+          lastUsedAt: number;
+          permissions: Array<string>;
+          workspace: { id: string; name: string; role: string };
+        }>,
+        Name
+      >;
+      refresh: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          accessHash: string;
+          appId: string;
+          refreshHash: string;
+          token: string;
+        },
+        | {
+            connection: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            expiresIn: number;
+            ok: true;
+          }
+        | {
+            ended?: {
+              app: { host?: string; id: string; name: string };
+              id: string;
+              permissions: Array<string>;
+              userId: string;
+              workspaceId: string;
+            };
+            ok: false;
+            reason:
+              | "unknown"
+              | "mismatch"
+              | "expired"
+              | "access_lost"
+              | "reused"
+              | "too_many";
+          },
+        Name
+      >;
+      request: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          app: { host?: string; id: string; name: string };
+          codeChallenge: string;
+          permissions: Array<string>;
+          redirectUri: string;
+          state?: string;
+          userId: string;
+        },
+        string,
+        Name
+      >;
+      revoke: FunctionReference<
+        "mutation",
+        "internal",
+        { tokenHash: string },
+        null | {
+          app: { host?: string; id: string; name: string };
+          id: string;
+          permissions: Array<string>;
+          userId: string;
+          workspaceId: string;
+        },
+        Name
+      >;
+      touch: FunctionReference<
+        "mutation",
+        "internal",
+        { accessHash: string },
+        null,
+        Name
+      >;
+      workspaces: FunctionReference<
+        "query",
+        "internal",
+        { userId: string },
+        Array<{ id: string; name: string; role: string }>,
+        Name
+      >;
+    };
     ai: {
       appendText: FunctionReference<
         "mutation",
@@ -3717,6 +3944,135 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    apiKeys: {
+      admit: FunctionReference<
+        "mutation",
+        "internal",
+        { hash: string },
+        | { id: string; workspaceId: string }
+        | { refused: "unknown" | "revoked" | "expired" },
+        Name
+      >;
+      caller: FunctionReference<
+        "query",
+        "internal",
+        { id: string; makerPays: boolean },
+        {
+          createdBy: string;
+          id: string;
+          name: string;
+          permissions: Array<string>;
+          workspace: { id: string; name: string; slug: string };
+        } | null,
+        Name
+      >;
+      create: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          createdBy: string;
+          expiresAt?: number;
+          maxLive: number;
+          monthlyCredits?: number;
+          name: string;
+          permissions: Array<string>;
+          secret: { end: string; hash: string; start: string };
+          workspaceId: string;
+        },
+        string | null,
+        Name
+      >;
+      ending: FunctionReference<
+        "query",
+        "internal",
+        { expiresAt: number; id: string },
+        { name: string; workspaceId: string } | null,
+        Name
+      >;
+      keepReply: FunctionReference<
+        "mutation",
+        "internal",
+        { caller: string; reply: string; request: string; token: string },
+        null,
+        Name
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        { makerPays: boolean; workspaceId: string },
+        Array<{
+          createdAt: number;
+          createdBy: string;
+          creator: string | null;
+          end: string;
+          expiresAt: number | null;
+          id: string;
+          lastUsedAt: number | null;
+          monthlyCredits: number | null;
+          name: string;
+          permissions: Array<string>;
+          replaced: {
+            end: string;
+            expiresAt: number;
+            lastUsedAt: number | null;
+          } | null;
+          revokedAt: number | null;
+          spent: number;
+          start: string;
+          stopped: boolean;
+        }>,
+        Name
+      >;
+      madeBy: FunctionReference<
+        "query",
+        "internal",
+        { userId: string; workspaceId: string },
+        Array<{ id: string; name: string }>,
+        Name
+      >;
+      replace: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          by: string;
+          expiresAt?: number;
+          id: string;
+          makerPays: boolean;
+          overlap: number;
+          secret: { end: string; hash: string; start: string };
+          workspaceId: string;
+        },
+        { name: string } | null,
+        Name
+      >;
+      reply: FunctionReference<
+        "query",
+        "internal",
+        { caller: string; token: string },
+        { reply: string; request: string } | null,
+        Name
+      >;
+      revoke: FunctionReference<
+        "mutation",
+        "internal",
+        { by: string; id: string; workspaceId: string },
+        { name: string } | null,
+        Name
+      >;
+      update: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          id: string;
+          monthlyCredits?: number | null;
+          name?: string;
+          permissions?: Array<string>;
+          workspaceId: string;
+        },
+        { name: string; permissions: Array<string> } | null,
+        Name
+      >;
+    };
     audit: {
       firstEvents: FunctionReference<
         "query",
@@ -3763,7 +4119,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           page: Array<{
             actor: {
               id: string | null;
-              kind: "you" | "user" | "administrator" | "app" | "erased";
+              kind:
+                | "you"
+                | "user"
+                | "key"
+                | "agent"
+                | "administrator"
+                | "app"
+                | "erased";
               name: string | null;
             };
             at: number;
@@ -3772,7 +4135,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             impersonated: boolean;
             subject: {
               id: string | null;
-              kind: "you" | "user" | "administrator" | "app" | "erased";
+              kind:
+                | "you"
+                | "user"
+                | "key"
+                | "agent"
+                | "administrator"
+                | "app"
+                | "erased";
               name: string | null;
             } | null;
             targetId: string | null;
@@ -3843,6 +4213,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           allowOverage?: boolean;
           amount: number;
+          apiKey?: string;
           externalId: string;
           hold?: number;
           meterId: string;
@@ -3850,8 +4221,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         {
           balance: number;
+          cap?: { limit: number; used: number };
           ok: boolean;
-          reason?: "no-row" | "no-meter" | "insufficient";
+          reason?: "no-row" | "no-meter" | "insufficient" | "key-cap";
         },
         Name
       >;
@@ -3882,6 +4254,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          apiKey?: string;
           externalId: string;
           finalAmount?: number;
           spend?: {
@@ -3933,6 +4306,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             meterId: string;
             rollover?: boolean;
           }>;
+          owned: Array<string>;
         } | null,
         Name
       >;
@@ -5307,6 +5681,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          apiKey?: string;
           args: any;
           budgetCounted: number;
           budgetWindow?: number;
@@ -5655,6 +6030,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           keep?: Array<string>;
           meterId: string;
           orderId?: string;
+          owned?: string;
           paidBy?: { since: number; subscriptionId: string; trialEnd?: number };
           pass?: string;
           provider?: "polar" | "stripe" | "dodo" | "creem";
@@ -5937,6 +6313,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {},
         {
+          agents: boolean;
           gifts: boolean;
           passes: boolean;
           referrals: boolean;
@@ -5970,7 +6347,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           isDone: boolean;
           page: Array<{
             actor: {
-              kind: "you" | "user" | "administrator" | "app" | "erased";
+              kind:
+                | "you"
+                | "user"
+                | "key"
+                | "agent"
+                | "administrator"
+                | "app"
+                | "erased";
               name: string | null;
             };
             at: number;
@@ -6026,7 +6410,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         null | {
           actor: {
-            kind: "you" | "user" | "administrator" | "app" | "erased";
+            kind:
+              | "you"
+              | "user"
+              | "key"
+              | "agent"
+              | "administrator"
+              | "app"
+              | "erased";
             name: string | null;
           };
           email: string | null;
@@ -6067,6 +6458,217 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    outgoing: {
+      addEndpoint: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          description?: string;
+          events: Array<string>;
+          url: string;
+          workspaceId: string;
+        },
+        {
+          endpoint: {
+            createdAt: number;
+            description?: string;
+            events: Array<string>;
+            id: string;
+            off?: "paused" | "gone" | "failing" | "copied";
+            url: string;
+          };
+          secret: string;
+        },
+        Name
+      >;
+      getDelivery: FunctionReference<
+        "query",
+        "internal",
+        { deliveryId: string; workspaceId: string },
+        null | {
+          attempts: Array<{
+            at: number;
+            duration: number;
+            result:
+              | "ok"
+              | "status"
+              | "redirect"
+              | "gone"
+              | "timeout"
+              | "unreachable"
+              | "refused_address"
+              | "unresolved"
+              | "interrupted";
+            status?: number;
+          }>;
+          body: string;
+          createdAt: number;
+          endpointId: string;
+          eventId: string;
+          id: string;
+          nextTryAt?: number;
+          status: "pending" | "delivered" | "failed";
+          type: string;
+        },
+        Name
+      >;
+      listDeliveries: FunctionReference<
+        "query",
+        "internal",
+        {
+          endpointId: string;
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+          status?: "pending" | "delivered" | "failed";
+          workspaceId: string;
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            attempts: Array<{
+              at: number;
+              duration: number;
+              result:
+                | "ok"
+                | "status"
+                | "redirect"
+                | "gone"
+                | "timeout"
+                | "unreachable"
+                | "refused_address"
+                | "unresolved"
+                | "interrupted";
+              status?: number;
+            }>;
+            createdAt: number;
+            endpointId: string;
+            eventId: string;
+            id: string;
+            nextTryAt?: number;
+            status: "pending" | "delivered" | "failed";
+            type: string;
+          }>;
+          pageStatus?: "SplitRecommended" | "SplitRequired" | null;
+          splitCursor?: string | null;
+        },
+        Name
+      >;
+      listEndpoints: FunctionReference<
+        "query",
+        "internal",
+        { workspaceId: string },
+        Array<{
+          createdAt: number;
+          description?: string;
+          events: Array<string>;
+          id: string;
+          off?: "paused" | "gone" | "failing" | "copied";
+          url: string;
+        }>,
+        Name
+      >;
+      removeEndpoint: FunctionReference<
+        "mutation",
+        "internal",
+        { endpointId: string; workspaceId: string },
+        null,
+        Name
+      >;
+      replay: FunctionReference<
+        "mutation",
+        "internal",
+        { deliveryId: string; workspaceId: string },
+        null,
+        Name
+      >;
+      replayFailed: FunctionReference<
+        "mutation",
+        "internal",
+        { endpointId: string; since: number; workspaceId: string },
+        null,
+        Name
+      >;
+      rotateSecret: FunctionReference<
+        "mutation",
+        "internal",
+        { endpointId: string; overlapMs: number; workspaceId: string },
+        { secret: string },
+        Name
+      >;
+      send: FunctionReference<
+        "mutation",
+        "internal",
+        { body: string; key?: string; type: string; workspaceId: string },
+        { deliveries: number; eventId: string | null },
+        Name
+      >;
+      sendTest: FunctionReference<
+        "mutation",
+        "internal",
+        { body: string; endpointId: string; workspaceId: string },
+        { deliveryId: string },
+        Name
+      >;
+      updateEndpoint: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          description?: string | null;
+          endpointId: string;
+          events?: Array<string>;
+          paused?: boolean;
+          url?: string;
+          workspaceId: string;
+        },
+        {
+          createdAt: number;
+          description?: string;
+          events: Array<string>;
+          id: string;
+          off?: "paused" | "gone" | "failing" | "copied";
+          url: string;
+        },
+        Name
+      >;
+    };
+    packs: {
+      own: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          at: number;
+          entityId: string;
+          giftId?: string;
+          orderId?: string;
+          pack: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
+        },
+        string,
+        Name
+      >;
+      owned: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<{
+          at: number;
+          giftId?: string;
+          id: string;
+          orderId?: string;
+          pack: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
+          restoredAt?: number;
+        }>,
+        Name
+      >;
+    };
     pipeline: {
       applyDelivery: FunctionReference<
         "mutation",
@@ -6082,6 +6684,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               units: number;
             }>;
             free: Array<string>;
+            owned: Array<{ pack: string; productId: string }>;
           };
           deliveryId: string;
           events: Array<
@@ -8216,6 +8819,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           dueAtOnce: number | null;
           metadata: Record<string, string>;
           orderId: string;
+          owns: boolean;
           paidAt: number;
           productId: null | string;
         }>,
@@ -8243,6 +8847,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           currency: string;
           due: number | null;
           orders: Array<{ amount: number; orderId: string; whole: boolean }>;
+          owned: boolean;
           productId: string;
         },
         Name
@@ -8630,7 +9235,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { workspaceId: string },
-        null | { id: string; logo: null | string; name: string; slug: string },
+        null | {
+          createdAt: number;
+          id: string;
+          logo: null | string;
+          name: string;
+          slug: string;
+        },
         Name
       >;
       inviteLink: FunctionReference<
@@ -8656,6 +9267,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             joined: boolean;
             linkId: string;
             workspace: {
+              createdAt: number;
               id: string;
               logo: null | string;
               name: string;
@@ -8677,6 +9289,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           member: boolean;
           status: "valid" | "expired" | "used-up" | "revoked" | "unknown";
           workspace: {
+            createdAt: number;
             id: string;
             logo: null | string;
             name: string;
@@ -8690,6 +9303,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { userId: string },
         Array<{
+          createdAt: number;
           id: string;
           logo: null | string;
           name: string;
@@ -8704,12 +9318,58 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { workspaceId: string },
         Array<{
           email: string;
+          id: string;
           image: null | string;
           joinedAt: number;
           name: string;
           role: string;
           userId: string;
         }>,
+        Name
+      >;
+      overview: FunctionReference<
+        "query",
+        "internal",
+        { activeId: null | string; userId: string },
+        {
+          current: null | {
+            id: string;
+            invitations: Array<{
+              email: string;
+              expiresAt: number;
+              id: string;
+              inviterId: string;
+              role: string;
+              workspaceId: string;
+            }>;
+            members: Array<{
+              email: string;
+              id: string;
+              image: null | string;
+              joinedAt: number;
+              name: string;
+              role: string;
+              userId: string;
+            }>;
+          };
+          received: Array<{
+            email: string;
+            expiresAt: number;
+            id: string;
+            inviterId: string;
+            role: string;
+            workspaceId: string;
+            workspaceName: string;
+          }>;
+          workspaces: Array<{
+            createdAt: number;
+            id: string;
+            logo: null | string;
+            name: string;
+            role: string;
+            slug: string;
+          }>;
+        },
         Name
       >;
       removeInviteLink: FunctionReference<

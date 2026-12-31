@@ -1,11 +1,12 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { computed, ref, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import type { ChatMessage, ChatMessagePage, ChatStreamArgs, ChatThread } from '../../../convex/ai/chat'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
+import { useAuthState } from '../../core/utils/session-gate'
 
 export type { ChatMessage, ChatThread } from '../../../convex/ai/chat'
 
@@ -122,7 +123,7 @@ const FAILED_REPLY = { code: 'unavailable', service: 'ai', reason: 'provider_ref
  */
 export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseChatReturn {
   if (!chat?.messages || !chat.send) throw new Error('[nuxt-backend] useChat() takes the functions ai.chat returns: pass your chat\'s module, such as `useChat(api.chat)`.')
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   // No auth state is no session: the reads refuse a caller signed out.
   const signedIn = () => auth?.isAuthenticated.value === true
   const threadId = ref<string | undefined>(toValue(options.threadId) || undefined)

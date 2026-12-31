@@ -9,6 +9,7 @@ import { pagesOf, resolveAuthPath, resolvePagePath, type PublishedPages } from '
 import { registerDevtoolsPanel, runPreflight } from './nuxt/dev'
 import { registerI18nMessages } from './nuxt/i18n'
 import { registerLabels } from './nuxt/labels'
+import { registerAgents } from './nuxt/agents'
 import { type BuildCapabilities, buildCapabilities } from './nuxt/capabilities'
 import type { PolicyExceptions } from './runtime/server/csp'
 import { VISITOR_IP_ROUTE } from './convex/core/constants'
@@ -22,6 +23,7 @@ import { imageDependency } from './nuxt/image'
 import { registerStyles } from './nuxt/styles'
 import { registerPhotoDecoder } from './nuxt/photos'
 import { registerProtection } from './nuxt/protection'
+import { registerProgramPaths } from './nuxt/program-paths'
 import { registerSecurityRules, securityDefaults, securityDevOverrides, securityDisabled } from './nuxt/security'
 import { keepDevModulesUncached } from './nuxt/development'
 import { registerSearchIndexing } from './nuxt/site'
@@ -249,6 +251,8 @@ export default defineNuxtModule<ModuleOptions>({
 
     // The pages of a domain the app lacks stay out: no billing, no pricing page.
     const pagesInfo = registerModulePages({ ...options, pages: pagesOf(options.pages, capabilities) }, resolver, nuxt)
+    // The paths people's AI assistants call on the app's own address.
+    if (capabilities.agents) registerAgents(options, resolver, nuxt)
     // The paths the backend links to, and the brand and the labels its emails and
     // notifications read, carried from this config and app.config into the functions directory.
     registerConfigFile(options, nuxt)
@@ -263,6 +267,8 @@ export default defineNuxtModule<ModuleOptions>({
     registerMonitoring(resolver, nuxt)
     // The visitor's address for the billing provider's local pricing: a checkout is created on the deployment.
     addServerHandler({ route: VISITOR_IP_ROUTE, method: 'get', handler: { nuxt: resolver.resolve('./runtime/server/visitor-ip') } })
+    // The API of an app that issues API keys, on the app's own address.
+    registerProgramPaths(capabilities.api.map(version => `/api/${version}/**`), resolver)
     // The preflight checks the env a first run needs, and a build's backend URL.
     runPreflight(options, nuxt)
 

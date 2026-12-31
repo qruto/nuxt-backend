@@ -2,6 +2,7 @@ import type { GenericCtx } from '@convex-dev/better-auth'
 import { betterAuth } from 'better-auth/minimal'
 import type { FunctionReference, GenericDataModel, QueryBuilder } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import { backendError } from '../core/errors.js'
 import { vAuthUser, vSignInAlert } from './validators.js'
 import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
@@ -24,14 +25,19 @@ export { storesLastSignInCookie } from './plugins.js'
 // through it. The public types live in types.ts and are re-exported in
 // declaration order; the rest of the implementation sits next to this file,
 // one responsibility per module.
-export type { BackendWorkspaces, WorkspaceInfo, WorkspacePerson } from './workspace-functions.js'
+export type { BackendWorkspaces } from './workspace-functions.js'
 export type {
   InviteLink,
   InviteLinkOptions,
   InviteLinkPreview,
+  ReceivedInvitation,
   WorkspaceCreateInput,
+  WorkspaceInfo,
+  WorkspaceInvitation,
   WorkspaceInviteInput,
+  WorkspaceMember,
   WorkspaceOptions,
+  WorkspacesView,
   SetupAuthOptions,
   AuthSetupComponents,
   Session,
@@ -52,6 +58,7 @@ const vBackendPaths = v.object({
   report: v.string(),
   settings: v.string(),
   privacy: v.string(),
+  connect: v.string(),
 })
 
 /** `createAuth`: the auth instance for one request ctx. */
@@ -119,7 +126,7 @@ function authApi<DM extends GenericDataModel>(
     args: { name: v.string() },
     returns: v.null(),
     handler: async (ctx, { name }) => {
-      const identity = (await ctx.auth.getUserIdentity())!
+      const identity = (await identityOf(ctx))!
       const trimmed = name.trim()
       if (!trimmed || trimmed.length > 256) {
         throw backendError('invalid_input', { field: 'name' }, 'Name must be 1-256 characters.')
@@ -147,7 +154,7 @@ function authApi<DM extends GenericDataModel>(
     args: {},
     returns: v.union(v.array(vDeviceSession), v.null()),
     handler: async (ctx): Promise<Session[] | null> => {
-      const identity = (await ctx.auth.getUserIdentity())!
+      const identity = (await identityOf(ctx))!
       const sessionId = identitySessionId(identity)
       if (!sessionId) return null
       const rows = await userSessions(ctx, adapter, identity.subject)
@@ -175,7 +182,7 @@ function authApi<DM extends GenericDataModel>(
     args: { sessionId: v.string() },
     returns: v.null(),
     handler: async (ctx, { sessionId }) => {
-      const identity = (await ctx.auth.getUserIdentity())!
+      const identity = (await identityOf(ctx))!
       if (!identitySessionId(identity)) throw backendError('unauthenticated', {}, 'Sign in to manage your sessions.')
       const target = (await userSessions(ctx, adapter, identity.subject)).find(row => row._id === sessionId)
       if (!target) throw backendError('invalid_input', { field: 'sessionId' }, 'Session not found.')
@@ -196,7 +203,7 @@ function authApi<DM extends GenericDataModel>(
     // `null` to a caller signed out, as every read of the account's own.
     returns: v.union(v.array(vSignInAlert), v.null()),
     handler: async (ctx): Promise<SignInAlert[] | null> => {
-      const identity = (await ctx.auth.getUserIdentity())!
+      const identity = (await identityOf(ctx))!
       return devices ? await ctx.runQuery(devices.alerts, { userId: identity.subject }) : []
     },
   })

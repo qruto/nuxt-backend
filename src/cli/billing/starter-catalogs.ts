@@ -22,6 +22,14 @@ const opening = (sells: string): string => `import { defineCatalog } from 'nuxt-
 // Prices are in cents. https://nuxt-backend.dev/docs/build/billing/catalog
 `
 
+/** The quota a plan limits, and what its features do: the same lines in every catalog that has both. */
+const limitsAndGates = `  // How many of a thing a plan allows. The function that makes one asks first:
+  // \`await backend.billing.requireQuota(ctx, 'projects')\`.
+  quotas: { projects: { description: 'projects' } },
+  // What a plan unlocks. A function only its subscribers may call says
+  // \`feature: 'export'\`, and a page wraps it in \`<Gate feature="export">\`.
+`
+
 const subscription: StarterCatalog = {
   sells: 'A subscription',
   hint: 'a free plan with a limit, and Pro by the month or year',
@@ -43,12 +51,7 @@ const subscription: StarterCatalog = {
       features: ['export'],
     },
   },
-  // How many of a thing a plan allows. The function that makes one asks first:
-  // \`await backend.billing.requireQuota(ctx, 'projects')\`.
-  quotas: { projects: { description: 'projects' } },
-  // What a plan unlocks. A function only its subscribers may call says
-  // \`feature: 'export'\`, and a page wraps it in \`<Gate feature="export">\`.
-  features: { export: { description: 'Export your work' } },
+${limitsAndGates}  features: { export: { description: 'Export your work' } },
 })
 `,
 }
@@ -87,6 +90,40 @@ const aiCredits: StarterCatalog = {
 `,
 }
 
+const lifetime: StarterCatalog = {
+  sells: 'Access for life, paid once',
+  hint: 'a free plan with a limit, and Pro by the month, by the year or once for good',
+  text: `${opening('access for life, paid once')}export default defineCatalog({
+  plans: {
+    // Everyone starts here, with no card.
+    free: {
+      name: 'Free',
+      description: 'For trying things out.',
+      prices: { month: 0 },
+      quotas: { projects: 3 },
+    },
+    // Give this plan no credits: whoever has it for life would get them every
+    // month, with no payment behind them.
+    pro: {
+      name: 'Pro',
+      description: 'For everyday work.',
+      prices: { month: 900, year: 9000 },
+      quotas: { projects: 'unlimited' },
+      features: ['export'],
+    },
+  },
+  // Paid once, and Pro is theirs for good. The price is close to three years of
+  // Pro, so it doesn't undercut the subscription. To sell a single feature this way,
+  // write \`features: ['export']\` in place of \`plan\`.
+  // https://nuxt-backend.dev/docs/build/billing/subscriptions/one-time
+  packs: {
+    lifetime: { name: 'Pro for life', description: 'Pay once and keep it.', price: 24900, plan: 'pro' },
+  },
+${limitsAndGates}  features: { export: { description: 'Export your work' } },
+})
+`,
+}
+
 const team: StarterCatalog = {
   sells: 'A plan for a whole team',
   hint: 'one price for a workspace, however many people are in it',
@@ -118,12 +155,7 @@ export default defineCatalog({
       features: ['export', 'priority_support'],
     },
   },
-  // How many of a thing a plan allows. The function that makes one asks first:
-  // \`await backend.billing.requireQuota(ctx, 'projects')\`.
-  quotas: { projects: { description: 'projects' } },
-  // What a plan unlocks. A function only its subscribers may call says
-  // \`feature: 'export'\`, and a page wraps it in \`<Gate feature="export">\`.
-  features: {
+${limitsAndGates}  features: {
     export: { description: 'Export your work' },
     priority_support: { description: 'Priority support' },
   },
@@ -132,7 +164,7 @@ export default defineCatalog({
 }
 
 /** The first catalogs, by the name \`--catalog\` takes. */
-export const STARTER_CATALOGS = { subscription, 'ai-credits': aiCredits, team } as const satisfies Record<string, StarterCatalog>
+export const STARTER_CATALOGS = { subscription, 'ai-credits': aiCredits, lifetime, team } as const satisfies Record<string, StarterCatalog>
 
 export type StarterCatalogName = keyof typeof STARTER_CATALOGS
 

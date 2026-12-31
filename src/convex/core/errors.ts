@@ -24,21 +24,24 @@ const personMessage = v.optional(v.string())
  * - `forbidden` — signed in, but not allowed; `reason` says why (`banned`,
  *   `role`, `permission`, `not_member`, `workspace_role`, `admin_only`,
  *   `not_owner`, `impersonating`, `admin_target`,
- *   `sign_in_refused`, `already_subscribed`,
+ *   `sign_in_refused`, `already_subscribed`, `already_owned`,
  *   `not_billing_manager`, `gift_refused`,
  *   `gift_refunded`, `not_recipient`, `no_email`, `bot_check`,
  *   `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`,
  *   `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`,
- *   `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a
+ *   `consent_required`, `age_required`, `under_age`, `passkey_only_admin`, `api_key_limit`). A `banned` refusal of a
  *   sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal
  *   also carries `kind`, the required consent not yet accepted at its latest version. A
  *   `ticket_required` refusal also carries `phase`, the launch phase that
  *   asks for a ticket, and `invite`, how the invite code given checked
- *   (`expired`, `used-up`, `revoked`, `unknown`), when one was.
+ *   (`expired`, `used-up`, `revoked`, `unknown`), when one was. A `permission`
+ *   refusal of an API key's call also carries `permission`, the one the key lacks.
  * - `reauthentication_required` — the call is a sensitive action, and the
  *   session's sign-in is older than it takes: sign in again
  *   (`useReauthentication`), then retry. Better Auth's own refusals of a
  *   session too old for its route read as this code too.
+ * - `not_found` — what the call names is not there, or not the caller's to
+ *   know of: an endpoint of the API nobody listed, an API key of another workspace.
  * - `no_workspace` — the call needs an active workspace and there is none.
  * - `rate_limited` — a named limit is spent; `retryAfter` is in milliseconds.
  *   The job queue's budget (`limit: 'jobBudget'`) also names the `plans`
@@ -46,7 +49,8 @@ const personMessage = v.optional(v.string())
  * - `insufficient_credits` — the balance can't cover the spend.
  * - `feature_required` — the billing entity's plan does not include the
  *   feature the call needs; `plans` names the catalog plans on sale that
- *   do, in pricing order (none when no plan on sale includes it).
+ *   do, and `packs` the packs that sell it for good, in pricing order
+ *   (none when nothing on sale includes it).
  * - `quota_exceeded` — the billing entity's plan allows `limit` of the
  *   `quota`, `used` are held, and `amount` more do not fit; `plans` names
  *   the catalog plans on sale that allow enough, in pricing order.
@@ -86,9 +90,10 @@ const personMessage = v.optional(v.string())
  */
 export const BACKEND_ERRORS = {
   unauthenticated: { status: 401, data: v.object({ message: personMessage }) },
-  forbidden: { status: 403, data: v.object({ reason: v.string(), message: personMessage, phase: v.optional(v.string()), invite: v.optional(v.string()), kind: v.optional(v.string()), until: v.optional(v.number()), waitlist: v.optional(v.object({ position: v.optional(v.number()), total: v.optional(v.number()), token: v.string() })) }) },
+  forbidden: { status: 403, data: v.object({ reason: v.string(), message: personMessage, permission: v.optional(v.string()), phase: v.optional(v.string()), invite: v.optional(v.string()), kind: v.optional(v.string()), until: v.optional(v.number()), waitlist: v.optional(v.object({ position: v.optional(v.number()), total: v.optional(v.number()), token: v.string() })) }) },
   reauthentication_required: { status: 403, data: v.object({ message: personMessage }) },
   no_workspace: { status: 409, data: v.object({ message: personMessage }) },
+  not_found: { status: 404, data: v.object({ message: personMessage }) },
   rate_limited: {
     status: 429,
     data: v.object({ retryAfter: v.optional(v.number()), limit: v.optional(v.string()), plans: v.optional(v.array(v.string())), message: personMessage }),
@@ -99,7 +104,7 @@ export const BACKEND_ERRORS = {
   },
   feature_required: {
     status: 402,
-    data: v.object({ feature: v.string(), plans: v.array(v.string()), message: personMessage }),
+    data: v.object({ feature: v.string(), plans: v.array(v.string()), packs: v.array(v.string()), message: personMessage }),
   },
   quota_exceeded: {
     status: 402,

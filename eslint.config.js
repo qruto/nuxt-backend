@@ -143,6 +143,15 @@ export default createConfigForNuxt({
       },
       rules: typeAwareRules,
     },
+    // Who is calling has one answer, core/caller.ts: a check that read the
+    // token itself would not know a call made with an API key.
+    {
+      files: ['src/convex/**/*.ts'],
+      ignores: ['src/convex/core/caller.ts', '**/_generated/**', '**/*.test.ts'],
+      rules: {
+        'no-restricted-properties': ['error', { property: 'getUserIdentity', message: 'Ask core/caller.ts: identityOf(ctx) for the person, callerOf(ctx) for a person or a program (an API key).' }],
+      },
+    },
     // The package's own ESLint preset (`nuxt-backend/eslint`) over its own
     // Convex code, so the rule set consumers get is the one this code passes.
     // Imported from source: CI lints before anything is built, and Node strips
@@ -162,7 +171,7 @@ export default createConfigForNuxt({
     },
     // Convex component test files use `any` for generic adapters
     {
-      files: ['test/convex-component/**/*.test.ts', 'src/convex/test.ts'],
+      files: ['test/convex-component/**/*.test.ts', 'test/helpers/agents.ts', 'src/convex/test.ts'],
       rules: {
         '@typescript-eslint/no-explicit-any': 'off',
       },

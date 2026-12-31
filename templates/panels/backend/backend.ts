@@ -120,12 +120,23 @@ export const backend = defineBackend({
   },
   // The strip-ready event strips.ts records becomes a notification in the
   // inbox, an email, and a push to each device that allowed them. Its words
-  // are labels: app.config.ts sets them.
+  // are labels: app.config.ts sets them. The email shows the first panel.
   notifications: {
     notify: {
       'app.strip_ready': {
         channels: ['app', 'email', 'push'],
         link: event => routes.strip(event.targetId ?? ''),
+        email: async ({ event, words, link }, { ctx }) => {
+          const cover = await ctx.runQuery(internal.strips.cover, { id: event.targetId as Id<'strips'> })
+          return cover && {
+            subject: words.title,
+            blocks: [
+              { image: { src: cover.url, alt: cover.caption, url: link } },
+              { heading: cover.idea },
+              { button: { label: 'Read it', url: link } },
+            ],
+          }
+        },
       },
     },
   },
@@ -136,6 +147,21 @@ export const backend = defineBackend({
       default: false,
       description: 'Three more ideas to start a strip from.',
     },
+  },
+  // What a program may be allowed to do. Owners and administrators pick from
+  // these for an API key on the settings page, and a person for their AI
+  // assistant on the consent page, by the words here. v1.ts lists what each
+  // one opens.
+  permissions: {
+    'strips:read': 'Read strips',
+    'strips:draw': 'Draw strips, for credits',
+  },
+  apiKeys: {},
+  // People connect Claude, ChatGPT or another AI assistant to Panels at
+  // /mcp, and see and disconnect them at /connected-apps. The assistant's
+  // model reads this text.
+  agents: {
+    instructions: 'Panels turns an idea into a comic strip of three panels. A strip belongs to a workspace, and drawing one costs credits.',
   },
   // Photos only, up to 8 MB, 200 files and 500 MB a workspace, stripped of
   // their EXIF and GPS data.
@@ -182,8 +208,9 @@ export const backend = defineBackend({
 })
 
 // The builders of Panels' own functions: a signed-in person, a member of the
-// active workspace, an admin.
-export const { user, member, admin } = backend.functions
+// active workspace, an admin, and a program: a workspace's API key, or a
+// person's AI assistant (v1.ts).
+export const { user, member, admin, key } = backend.functions
 
 // A finished strip can be shared by a link: a long random token in a URL
 // under routes.share (/s). Anyone with it reads the strip, without an

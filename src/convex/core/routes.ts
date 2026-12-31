@@ -8,6 +8,7 @@ import { SIGNED_URL_PATH } from '../data/files.js'
 import { UNSUBSCRIBE_ROUTE } from '../email/preferences/index.js'
 import { type HealthFacts, healthRoute } from './health.js'
 import type { Administrators } from './policy.js'
+import { type ApiOptions, mountApi } from '../keys/http.js'
 
 /**
  * One call to mount every inbound route the backend handles on your Convex
@@ -80,6 +81,16 @@ export interface RegisterBackendRoutesOptions {
     /** @internal */
     fileRoute: unknown
   }
+  /**
+   * From the agents domain, when people may connect their AI assistants:
+   * mounts the MCP endpoint and the OAuth routes in front of it.
+   */
+  agents?: {
+    /** @internal */
+    registerRoutes: (http: HttpRouter) => void
+  }
+  /** Set where other programs call this app: mounts the API at `/api/<version>/`, for the endpoints `defineApi` lists. Without it those addresses answer 404. */
+  api?: ApiOptions
   /** Route for the billing events webhook. Default `/billing/events`. */
   billingPath?: string
   /** Route for the email events webhook. Default `/email/events`. */
@@ -149,6 +160,10 @@ export function registerBackendRoutes(http: HttpRouter, options: RegisterBackend
   if (options.storage?.fileRoute) {
     http.route({ pathPrefix: SIGNED_URL_PATH, method: 'GET', handler: options.storage.fileRoute as Parameters<HttpRouter['route']>[0]['handler'] })
   }
+
+  // Unmounted without the key: an assistant that asks learns there is nothing to connect to.
+  options.agents?.registerRoutes(http)
+  if (options.api) mountApi(http, options.api)
 
   const aiPath = options.aiPath ?? '/ai/stream'
   http.route({

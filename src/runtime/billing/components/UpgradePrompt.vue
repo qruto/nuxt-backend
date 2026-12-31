@@ -2,22 +2,23 @@
 import { computed } from 'vue'
 import type { BackendLabels, LabelOverrides } from '../../core/composables/use-labels'
 import { useUpgradePrompt } from '../composables/use-upgrade-prompt'
-import { planNames } from '../utils/upgrade-offer'
+import { offerNames } from '../utils/upgrade-offer'
 import { SingleRoot } from '../../core/utils/vnodes'
 import type { UpgradePromptSlotContext, UpgradePromptSlots } from './upgrade-prompt'
 
 /**
  * What a person sees when their plan lacks a feature: the plans that include
- * it, and a link to one. It names the plans on sale that include the
- * feature, in pricing order, and links to the first of them on the pricing
- * page (`/pricing?plan=<key>`). The plans come from the catalog
- * (`usePricing`, by each plan's `featureKeys`), so they are exactly the ones
+ * it, the packs that sell it for good, and a link to one. It names the plans
+ * on sale that include the feature, in pricing order, and links to the first
+ * of them on the pricing page (`/pricing?plan=<key>`), or with none to the
+ * first pack (`/pricing?pack=<key>`). They come from the catalog
+ * (`usePricing`, by each one's `featureKeys`), so they are exactly the ones
  * the server's `requireFeature` names. A workspace member who manages no
  * billing gets no link, and is told to ask an owner or admin instead. To
  * write your own markup, use `useUpgradePrompt`.
  *
- * A `feature_required` refusal's own `plans` can go into the `plans` prop as
- * they are.
+ * A `feature_required` refusal's own `plans` and `packs` can go into the props
+ * of the same names as they are.
  *
  * Use it as the `fallback` of `<Gate feature>`: the gate decides whether the
  * feature is there, and the prompt says how to get it. Style it by its
@@ -47,6 +48,8 @@ const props = withDefaults(defineProps<{
    * refusal's `data.plans`. Shown in pricing order, and only while on sale.
    */
   plans?: string[]
+  /** The packs to offer instead, by catalog key, such as the same refusal's `data.packs`. */
+  packs?: string[]
   /** Copy for this prompt, over `appConfig.backend.labels.upgrade` and the translations. */
   labels?: LabelOverrides<BackendLabels['upgrade']>
   /**
@@ -55,7 +58,7 @@ const props = withDefaults(defineProps<{
    * `plans` named) for the signed-in person.
    */
   cooldown?: number
-}>(), { feature: undefined, plans: undefined, labels: undefined, cooldown: undefined })
+}>(), { feature: undefined, plans: undefined, packs: undefined, labels: undefined, cooldown: undefined })
 const emit = defineEmits({
   /** "Not now": the prompt hides for `cooldown`. */
   dismissed: () => true,
@@ -65,6 +68,7 @@ defineSlots<UpgradePromptSlots>()
 const offer = useUpgradePrompt({
   feature: () => props.feature,
   plans: () => props.plans,
+  packs: () => props.packs,
   cooldown: () => props.cooldown,
   labels: () => props.labels,
   onDismissed: () => emit('dismissed'),
@@ -76,6 +80,8 @@ const context = computed<UpgradePromptSlotContext>(() => ({
   feature: props.feature,
   plans: offer.plans.value,
   plan: offer.plan.value,
+  packs: offer.packs.value,
+  pack: offer.pack.value,
   href: offer.href.value,
   canManage: offer.canManage.value,
   isLoading: offer.isLoading.value,
@@ -101,7 +107,9 @@ const context = computed<UpgradePromptSlotContext>(() => ({
             role="status"
           >
             {{ t('message') }}<template v-if="context.plans.length > 0">
-              {{ ' ' }}{{ t('availableOn', { plans: planNames(context.plans, locale) }) }}
+              {{ ' ' }}{{ t('availableOn', { plans: offerNames(context.plans, locale) }) }}
+            </template><template v-if="context.packs.length > 0">
+              {{ ' ' }}{{ t('availableOnce', { packs: offerNames(context.packs, locale) }) }}
             </template>
           </p>
         </slot>
@@ -113,7 +121,7 @@ const context = computed<UpgradePromptSlotContext>(() => ({
             <a
               data-upgrade="action"
               :href="context.href"
-            >{{ context.plan ? t('upgrade', { plan: context.plan.name }) : t('seePlans') }}</a>
+            >{{ context.plan ? t('upgrade', { plan: context.plan.name }) : context.pack ? t('buy', { pack: context.pack.name }) : t('seePlans') }}</a>
           </slot>
         </template>
         <p

@@ -1,10 +1,10 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject, ref, type Ref } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef, ref, type Ref } from 'vue'
 import { type AdminFunnel, weekOf } from '../../../convex/events/funnel'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 
 export type { AdminFunnel } from '../../../convex/events/funnel'
 
@@ -50,7 +50,7 @@ export interface UseFunnelReturn {
  */
 export function useFunnel(options: UseFunnelOptions = {}): UseFunnelReturn {
   const api = useBackendNamespace<FunnelApiRefs>('admin', 'useFunnel', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const weeks = ref<FunnelWindow>(options.weeks ?? FUNNEL_WINDOWS[1])
   const until = weekOf(Date.now())

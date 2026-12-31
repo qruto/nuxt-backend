@@ -1,5 +1,6 @@
 import type { GenericDataModel, GenericQueryCtx } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
@@ -8,6 +9,7 @@ import { currentGrants } from './grants.js'
 import type { HandOver } from './hand-over.js'
 import type { BillingHistory } from './history.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
+import { coveredBy, ownedPacks, ownedPlans, ownedRows } from './owned.js'
 import { heldPass } from './passes.js'
 import { isHeld } from './reads.js'
 import type { BillingQuotas } from './quotas.js'
@@ -95,6 +97,32 @@ export function createBillingFunctions(
     }
   }
 
+  /**
+   * The plan the entity holds for good, read as its subscription: paid for
+   * once, with no renewal and no end (`owned`). The first one bought, where
+   * it holds more. `null` with none.
+   */
+  const ownedSubscription = async (ctx: GenericQueryCtx<GenericDataModel>, entityId: string): Promise<HeldSubscription | null> => {
+    const held = (await ownedPlans(ctx, { components, adapter, catalogIds }, entityId)).find(({ productId }) => productId !== null)
+    if (!held) return null
+    return {
+      id: `owned:${held.pack}`,
+      productId: held.productId!,
+      status: 'active',
+      cancelAtPeriodEnd: false,
+      createdAt: held.at,
+      currentPeriodStart: held.at,
+      currentPeriodEnd: null,
+      trialEnd: null,
+      endedAt: null,
+      amount: 0,
+      currency: null,
+      pendingChange: null,
+      resumesAt: null,
+      owned: { pack: held.pack, name: adapter.catalog.packs?.[held.pack]?.name ?? held.pack, since: held.at, plan: held.plan },
+    }
+  }
+
   // --- Ready-made reactive functions (re-exported by the consumer's billing.ts) ---
 
   // The reactive reads answer `null` for whoever may not read the entity's
@@ -113,7 +141,8 @@ export function createBillingFunctions(
   /**
    * The entity's live subscriptions, the current one first, each with its
    * plan change, resume date and free-plan mark joined on; a plan pass read
-   * as one where no subscription runs. In single-subscription mode the
+   * as one where no subscription runs, else a plan held for good. In
+   * single-subscription mode the
    * current one; with `multipleSubscriptions` every live one. `paused` counts as live, so a paused plan never reads
    * as the free plan.
    */
@@ -126,8 +155,8 @@ export function createBillingFunctions(
       const live = (await reads.ownSubscriptions(ctx, userId)).filter(isHeld)
       if (live.length > 0) return markFree(ctx, await withChanges(ctx, live))
     }
-    const pass = await passSubscription(ctx, userId)
-    return pass ? [pass] : []
+    const held = await passSubscription(ctx, userId) ?? await ownedSubscription(ctx, userId)
+    return held ? [held] : []
   }
 
   /**
@@ -174,8 +203,8 @@ export function createBillingFunctions(
   /** Whether a plan on sale starts with the provider's trial: without one, no read asks whose trial is left. */
   const sellsTrial = adapter.products.some(product => product.trial !== null && !product.archived)
   /** Whether a checkout for this entity, on this subscription, starts a plan's trial. */
-  const canTrial = async (ctx: Parameters<typeof trialLeft>[0], entityId: string, subscription: { free?: boolean } | null): Promise<boolean> =>
-    sellsTrial && (subscription === null || subscription.free === true) && await trialLeft(ctx, entityId)
+  const canTrial = async (ctx: Parameters<typeof trialLeft>[0], entityId: string, subscription: { free?: boolean, owned?: unknown } | null): Promise<boolean> =>
+    sellsTrial && (subscription === null || subscription.free === true || subscription.owned !== undefined) && await trialLeft(ctx, entityId)
 
   // The one read a client makes of the entity's billing: its plan and
   // subscriptions in catalog keys, its credits and open checkout, what the
@@ -194,10 +223,11 @@ export function createBillingFunctions(
       const subscriptions = (await liveSubscriptions(ctx, userId)).map(row => subscriptionOf(catalogIds, row))
       const subscription = subscriptions[0] ?? null
       const row = await ctx.runQuery(cache.getByUser, { userId })
+      const owned = await ownedRows(ctx, { components }, userId)
       // The open checkout's link is a way to pay: only for a manager in
       // person (as `createCheckout` requires), and only the one they opened.
       const buyer = await allowedEntity(ctx, BILLING_ACCESS.checkout)
-      const caller = buyer ? (await ctx.auth.getUserIdentity())?.subject : undefined
+      const caller = buyer ? (await identityOf(ctx))?.subject : undefined
       return {
         provider: adapter.name,
         capabilities,
@@ -209,6 +239,8 @@ export function createBillingFunctions(
         subscription,
         subscriptions,
         pass: subscription?.pass ?? null,
+        owned: ownedPacks(owned, adapter.catalog),
+        covered: coveredBy(owned, adapter.catalog),
         former: await formerPlan(ctx, userId),
         credits: creditBalances(row?.meters ?? []),
         checkout: caller ? await openCheckout(ctx, userId, caller) : null,
@@ -288,7 +320,7 @@ export function createBillingFunctions(
       await throttleCaller(ctx, 'entitlement syncs')
       // The return reads the checkout, and applies its order once it is paid.
       // Found by its key, and the caller's if they opened it: a gift bought for their own workspace settles with a team one active.
-      if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200), (await ctx.auth.getUserIdentity())?.subject)
+      if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200), (await identityOf(ctx))?.subject)
       await refreshEntitlements(ctx, userId)
       return null
     },

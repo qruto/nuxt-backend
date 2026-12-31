@@ -126,7 +126,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   const own = usePricing({
     server: false,
     currency: () => currency.value,
-    enabled: () => enabled() && billing.isSubscribed.value
+    enabled: () => enabled() && billing.isSubscribed.value && !held.value?.owned
       && (shown === undefined || (currency.value !== undefined && shown.currency.value !== undefined && shown.currency.value !== currency.value)),
   })
   const plans = computed(() => (shown ?? own).plans.value)
@@ -177,13 +177,15 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
       currency: price.currency,
     }
   }
-  const switches = () => enabled() && billing.isSubscribed.value && !trialHoldsPlan(held.value, billing.capabilities.value)
+  // A plan held for good is no subscription to switch: another plan is a checkout of its own.
+  const subscribed = () => billing.isSubscribed.value && !held.value?.owned
+  const switches = () => enabled() && subscribed() && !trialHoldsPlan(held.value, billing.capabilities.value)
 
   function targetFor(key: string, interval: PricingInterval): PlanSwitchTarget | null | undefined {
     if (!switches()) return undefined
     const plan = plans.value?.find(entry => entry.key === key)
     if (!plan?.prices[interval]) return plans.value === undefined ? null : undefined
-    if (plan.free || plan.retired) return undefined
+    if (plan.free || plan.retired || billing.owns({ plan: key })) return undefined
     const price = priceAt(key, interval)
     return price === null ? null : price && targetOf(plan, interval, price)
   }

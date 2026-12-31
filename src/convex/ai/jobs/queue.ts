@@ -1,6 +1,7 @@
 import { WorkflowManager, type WorkflowComponent } from '@convex-dev/workflow'
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, type GenericQueryCtx, getFunctionName, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { getConvexSize, type ObjectType, type PropertyValidators, v, type Value } from 'convex/values'
+import { callerOf, personOf } from '../../core/caller.js'
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
 import { clip } from '../../core/text.js'
 import { backendError, getBackendError } from '../../core/errors.js'
@@ -394,6 +395,8 @@ export interface JobRecord extends Omit<Job, 'canCancel'> {
   owner: string
   /** Who put it in line, when somebody signed in did. */
   userId?: string
+  /** The API key that put it in line, by id, when one did. */
+  apiKey?: string
   /** The args it was put in line with. */
   args: unknown
 }
@@ -509,6 +512,7 @@ export type JobRow = {
   args: unknown
   owner: string
   userId?: string
+  apiKey?: string
   visitor?: string
   status: Job['status']
   tier?: string
@@ -584,7 +588,7 @@ export function chargedOf(job: JobRow): number {
 export const released = (hold: Reservation): Reservation => ({ ...hold, reserved: true })
 /** A reservation as the job row keeps it. */
 export const holdData = (hold: Reservation) => defined({ externalId: hold.externalId, reserved: hold.reserved, value: hold.value, meter: hold.meter, meterId: hold.meterId })
-export const reservationOf = (job: JobRow): Reservation | undefined => job.hold && { ...job.hold, entityId: job.owner }
+export const reservationOf = (job: JobRow): Reservation | undefined => job.hold && defined({ ...job.hold, entityId: job.owner, apiKey: job.apiKey })
 
 /** The trail the queue records on: the app's, or the component's own for a queue built without one. */
 const trailOf = (config: SetupAiConfig, components: JobQueueComponents): EventTrail | undefined =>
@@ -684,9 +688,9 @@ export function joinLine(core: QueueCore) {
 
   // ── Joining the line ────────────────────────────────────────────────────
 
-  /** The plans on sale that grant any of `features` and the owner lacks, cheapest tier first. */
-  const plansFor = async (ctx: Ctx, owner: string, features: readonly string[]): Promise<string[]> => {
-    const plans: string[] = []
+  /** The plans and packs on sale that grant any of `features` and the owner lacks, cheapest tier first. */
+  const offersFor = async (ctx: Ctx, owner: string, features: readonly string[]): Promise<{ plans: string[], packs: string[] }> => {
+    const offers = { plans: new Set<string>(), packs: new Set<string>() }
     for (const feature of features) {
       try {
         await billing.requireFeature(ctx as never, feature, { userId: owner })
@@ -694,10 +698,11 @@ export function joinLine(core: QueueCore) {
       catch (error) {
         const refusal = getBackendError(error)
         if (refusal?.code !== 'feature_required') throw error
-        for (const plan of refusal.data.plans ?? []) if (!plans.includes(plan)) plans.push(plan)
+        for (const plan of refusal.data.plans ?? []) offers.plans.add(plan)
+        for (const pack of refusal.data.packs ?? []) offers.packs.add(pack)
       }
     }
-    return plans
+    return { plans: [...offers.plans], packs: [...offers.packs] }
   }
 
   /** Count the job's cost in its owner's budget window, or refuse it as the tier's budget says. */
@@ -714,14 +719,14 @@ export function joinLine(core: QueueCore) {
       if (cost > units) {
         const fitting = better.filter(tier => tier.units === undefined || tier.units >= cost)
         for (const tier of fitting) {
-          const plans = await plansFor(ctx, owner, [tier.feature!])
-          if (plans.length > 0) throw backendError('feature_required', { feature: tier.feature!, plans }, `[nuxt-backend] This job costs ${cost} credits, over the ${units} a day this plan's queue allows.`)
+          const offers = await offersFor(ctx, owner, [tier.feature!])
+          if (offers.plans.length + offers.packs.length > 0) throw backendError('feature_required', { feature: tier.feature!, ...offers }, `[nuxt-backend] This job costs ${cost} credits, over the ${units} a day this plan's queue allows.`)
         }
         throw backendError('invalid_input', { field: 'cost', reason: 'over_budget', need: cost, units }, `[nuxt-backend] This job costs ${cost} credits, over any budget of the queue (${units} here).`)
       }
       if (state.used + cost > units) {
         const fitting = better.filter(tier => tier.units === undefined || state.used + cost <= tier.units)
-        const plans = await plansFor(ctx, owner, fitting.map(tier => tier.feature!))
+        const { plans } = await offersFor(ctx, owner, fitting.map(tier => tier.feature!))
         const retryAfter = windowStart + period - now
         throw backendError('rate_limited', { limit: 'jobBudget', retryAfter, plans }, `[nuxt-backend] The queue's budget for this window is spent: ${state.used} of ${units} credits.`)
       }
@@ -762,7 +767,8 @@ export function joinLine(core: QueueCore) {
    * cannot be refreshed from a mutation: the job joins holding nothing yet,
    * and its first step reads the balance and takes the hold, or fails the
    * job short of credits. A balance read without a credit meter is refused
-   * here, as before: no step would find credits there.
+   * here, as before: no step would find credits there. In a call by an API
+   * key, a hold past the key's monthly cap is refused.
    */
   const holdCredits = async (ctx: Ctx, owner: string, meter: string | false, cost: number) => {
     if (meter === false) return undefined
@@ -834,10 +840,10 @@ export function joinLine(core: QueueCore) {
     const { meter, cost, forGuests } = await quoteOf(ctx, kindRef, args)
     if (options.billTo === 'app') return await enqueueForApp(ctx, kindRef, args, meter, cost)
     if (options.billTo !== undefined && options.billTo !== 'entity') throw new TypeError('[nuxt-backend] jobs.enqueue: `billTo` is \'entity\' or \'app\'.')
-    // 1. The caller: signed in, a member of the paying workspace, in person;
+    // 1. The caller: signed in, a member of the paying workspace, in person, or a program of it;
     // signed out, a visitor verifyHuman proved, for a kind open to guests.
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) return await enqueueGuest(ctx, kindRef, args, cost, forGuests)
+    const caller = await callerOf(ctx)
+    if (!caller) return await enqueueGuest(ctx, kindRef, args, cost, forGuests)
     const owner = (await billing.requireEntity(ctx as never, BILLING_ACCESS.spend)).id
     // 2. The pause_ai switch. 3. The model routes. 4. The `ai` rate limit.
     await refuseAi(ctx)
@@ -851,7 +857,8 @@ export function joinLine(core: QueueCore) {
       kind: getFunctionName(kindRef),
       args,
       owner,
-      userId: identity.subject,
+      userId: personOf(caller),
+      apiKey: caller.kind === 'key' ? caller.id : undefined,
       cost: free ? 0 : cost,
       meter: meter === false || free ? undefined : meter,
       hold,

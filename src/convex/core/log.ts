@@ -12,6 +12,8 @@
  * @internal
  */
 export const LOG_CODES = {
+  'api_keys.warning_failed': 'Someone left a workspace, or was removed from it, and the workspace could not be told of the API keys whose secret that person has read. Look at the keys on its settings page.',
+  'api.failed': 'A call of the app\'s API failed for a reason that was no refusal: an endpoint threw, or answered something its `returns` does not declare. The program that called read a 500, which says none of it.',
   'auth.otp_echo': 'A sign-in code, echoed because BACKEND_ENVIRONMENT is development.',
   'email.skipped_no_api_key': 'An email was not sent: EMAIL_API_KEY is not set on the deployment.',
   'auth.email_change_notice_unsent': 'The old address was not told of an email change; the change itself went through.',
@@ -59,6 +61,7 @@ export const LOG_CODES = {
   'webhook.secret_missing': 'A provider sent a webhook, but the secret that checks it is not set on the deployment, so every delivery is refused with 503.',
   'webhook.log_write_failed': 'A webhook delivery was handled but its row in the delivery log could not be written.',
   'webhook.tracking_failed': 'A verified email delivery event could not update its email\'s status: the route answered 500 and gave up the delivery\'s claim, so the provider sends it again.',
+  'webhook.endpoint_off': 'An address of a workspace\'s outgoing webhooks was turned off: it answered 410, or nothing was received there for five days. The line names the address by its id. What waited for it has failed, and `backend.webhooks.replayFailed` sends it again once the address is on.',
   'webhook.rejected': 'A webhook route refused a delivery before running anything: over the size cap (413), a bad signature (403) or no secret on the backend component (503). Once per isolate for each route and outcome.',
   'billing.provider_failed': 'The billing provider refused a request; the caller sees "Billing is temporarily unavailable".',
   'billing.key_rejected': 'The billing provider answered 401 or 403 to a read a webhook needs: `BILLING_ACCESS_TOKEN` is revoked, expired, or may not read that. The delivery was answered 503 and nothing of it kept, so the provider sends it again.',
@@ -92,6 +95,8 @@ export const LOG_CODES = {
   'billing.pass_cycle_failed': 'A plan pass started or ended, and the plan and credits it changes could not be written at once: they are queued to run again.',
   'billing.extra_trial_ended': 'A second trial of one owner started, from a checkout opened before their first one did: the subscription was cancelled at the provider at once, with nothing charged.',
   'billing.extra_subscription_ended': 'A second plan was paid beside a running one, from a checkout opened before the first one was paid or again in the provider\'s portal, and the app sells one plan at a time: the subscription was cancelled at the provider at once, and its payment is refunded.',
+  'billing.owned_twice': 'A pack that sells a feature or a plan for good was paid for twice, from two checkouts opened before either was paid: the second payment is refunded, and the first purchase stands.',
+  'billing.owned_unsettled': 'Somebody received or gave back a pack that sells a plan for good, but what follows could not all be done: a subscription to that plan may still renew, or their plan and credits are not written yet.',
   'billing.checkout_discount_dropped': 'The provider no longer redeems the discount billing.checkoutDiscount picked (it ended, is used up, or the customer redeemed it already), so the checkout opened again at the regular price.',
   'billing.subscription_change_unrecorded': 'A subscription change went through at the provider, but its scheduled plan change or resume date could not be kept; the next subscription webhook records it.',
   'billing.plan_change_retry': 'A plan change that waits for the end of the paid period could not be made at Creem, which keeps none itself (an outage, or a declined card): it is tried every ten minutes until shortly before the period ends.',
@@ -163,6 +168,9 @@ export const LOG_CODES = {
   'account.deletion_email_unsent': 'An account\'s scheduled deletion, or its cancellation, was not announced by email: the deployment has no SITE_URL, the account has no address, or the provider refused it. The deletion itself stands; the app shows it and the person can still cancel it.',
   'account.erasure_retried': 'A participant of an account\'s or a workspace\'s erasure failed and runs again after a wait: five tries, each wait twice the one before.',
   'account.erasure_failed': 'An account\'s or a workspace\'s erasure gave up on a participant after five tries, could not start, or dropped an erasure that failed 30 days ago: what that participant holds is left. Run `npx convex run backend:runErasure \'{"retryFailed":true}\'` for what a provider or a source of yours holds, or backend.account.forget for the account or the workspace.',
+  'agents.event_unrecorded': 'An AI assistant was connected or disconnected, or a copy of its token turned up, and the event did not reach the activity trail (nor the person\'s notifications); the connection stands, or is gone, all the same.',
+  'agents.tool_failed': 'A tool of the app crashed when a person\'s AI assistant called it. The assistant was told that something went wrong, and nothing of the error.',
+  'agents.unended': 'A workspace was deleted, or someone left it, but the rows of the AI assistants connected to it could not be removed. They already work no more, and expire by themselves.',
   'presence.leave_failed': 'Someone was removed from a workspace, left it, or it was deleted, but its presence room `workspace:<id>` still lists them: the presence component is not mounted, or it did not answer.',
   'monitoring.report_failed': 'An error report or a cron check-in could not be posted to the monitoring service (MONITORING_DSN is malformed, or the service did not take it); what it reported on went on.',
   'monitoring.alert': 'An alert of the backend fired: the email plan\'s daily or monthly quota passed 80% or ran out, the day\'s AI spend passed twice the daily average of the week before (and $5) or its limit, or the backend gave up on something a person must look at (`needs_attention`: a billing effect, a paid delivery that gave nobody anything, an erasure). Once per alert and period, also sent to the monitoring service when MONITORING_DSN is set.',

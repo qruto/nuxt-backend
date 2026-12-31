@@ -143,6 +143,7 @@
       "backupCodesNew": "Créer de nouveaux codes de secours",
       "backupCodesMaking": "Création des nouveaux codes…",
       "sessions": "Sessions actives",
+      "connectedApps": "Applications connectées",
       "sessionsLoading": "Chargement des sessions…",
       "unknownDevice": "Appareil inconnu",
       "device": "{browser} · {os}",
@@ -253,6 +254,62 @@
         "usedUp": "Toutes les places de ce lien d’invitation sont prises. Demandez-en un nouveau à la personne qui vous l’a envoyé."
       }
     },
+    "connect": {
+      "title": "Connecter un assistant",
+      "loading": "Vérification de l’origine de la demande…",
+      "asks": "{app} souhaite utiliser cette application pour vous.",
+      "proven": "La demande vient de {host}.",
+      "unproven": "Personne n’a vérifié ce nom : n’importe quel programme peut le porter. Ne continuez que si vous venez de lancer cette demande vous-même.",
+      "signedInAs": "Vous êtes connecté en tant que {email}.",
+      "workspace": "Espace de travail où il agira",
+      "onlyWorkspace": "Il n’agira que dans {workspace}.",
+      "permissions": "Ce qu’il pourra faire",
+      "permissionsHint": "Il ne pourra jamais faire plus que vous.",
+      "noPermissions": "Il verra votre nom et celui de l’espace de travail, et rien d’autre.",
+      "withheld": "Il a demandé plus que ce que votre rôle dans {workspace} permet : ce surplus est écarté.",
+      "answersTo": "Votre réponse est envoyée à {host}.",
+      "answersToDevice": "Votre réponse est envoyée à un programme de cet appareil.",
+      "allow": "Autoriser",
+      "allowing": "Connexion…",
+      "deny": "Ne pas autoriser",
+      "denying": "Refus en cours…",
+      "allowed": "{app} est connecté. Si rien d’autre ne s’ouvre, fermez cette page et retournez-y.",
+      "declined": "{app} n’a pas été connecté.",
+      "manage": "Voir vos applications connectées",
+      "returned": "{app} a demandé quelque chose que cette application ne peut pas lui donner : rien n’a été connecté.",
+      "goBack": "Retourner à {app}",
+      "refused": {
+        "bad_request": "Ce lien est incomplet. Retournez à votre assistant et connectez-le de nouveau.",
+        "unknown_app": "Nous n’avons pas pu vérifier qui fait la demande : rien n’a été connecté. Retournez à votre assistant et réessayez.",
+        "redirect_mismatch": "Ce lien enverrait votre réponse à une adresse que l’assistant n’a jamais indiquée. Nous l’avons donc arrêté.",
+        "no_workspace": "Vous n’avez pas encore d’espace de travail : il n’y a rien à connecter. Créez-en un, puis connectez de nouveau votre assistant."
+      },
+      "failed": "Cela n’a pas fonctionné. {message}"
+    },
+    "connectedApps": {
+      "title": "Applications connectées",
+      "add": "Connecter un assistant IA",
+      "addHint": "Dans Claude, ChatGPT, Cursor ou un autre assistant, ajoutez un connecteur (parfois appelé serveur MCP) avec cette adresse. Il vous ramènera ici pour choisir ce qu’il peut faire.",
+      "address": "Adresse pour votre assistant",
+      "copy": "Copier l’adresse",
+      "copied": "Adresse copiée.",
+      "copyFailed": "Le navigateur n’a pas autorisé la copie. Sélectionnez l’adresse et copiez-la vous-même.",
+      "list": "Connectées en ce moment",
+      "loading": "Chargement des applications connectées…",
+      "empty": "Aucun assistant n’est connecté.",
+      "unproven": "nom non vérifié",
+      "worksIn": "Agit dans {workspace}",
+      "noPermissions": "Voit seulement votre nom et celui de l’espace de travail",
+      "connectedOn": "Connexion : {date}",
+      "lastUsed": "Dernière utilisation : {date}",
+      "disconnect": "Déconnecter",
+      "disconnectNamed": "Déconnecter {app} de {workspace}",
+      "disconnecting": "Déconnexion…",
+      "disconnectConfirm": "Déconnecter {app} ? Son accès à {workspace} prend fin immédiatement.",
+      "disconnected": "{app} est déconnecté.",
+      "confirmAccept": "Déconnecter",
+      "confirmCancel": "Annuler"
+    },
     "pricing": {
       "title": "Tarifs",
       "emailNotice": "Nous vous enverrons un e-mail au sujet des nouveautés.",
@@ -287,6 +344,12 @@
       "perCredit": "{price} par {unit}",
       "lessPerCredit": "{percent} % de moins par {unit}",
       "bestValue": "Meilleure offre",
+      "oneTime": "Paiement unique",
+      "includesPlan": "Tout ce qu’inclut {plan}, sans renouvellement",
+      "endsSubscription": "Votre abonnement prend fin avec la période déjà payée.",
+      "buy": "Acheter",
+      "signInToBuy": "Se connecter pour acheter",
+      "owned": "À vous pour toujours",
       "promotion": {
         "once": "{off} de réduction sur le premier paiement, puis {price}",
         "months": "{off} de réduction pendant {count} mois, puis {price} | {off} de réduction pendant {count} mois, puis {price}",
@@ -458,6 +521,9 @@
       "keepPlan": "Conserver le forfait",
       "keeping": "Conservation du forfait…",
       "kept": "Le forfait sera de nouveau renouvelé.",
+      "owned": "À vous pour toujours",
+      "ownedSince": "depuis le {date}",
+      "subscriptionEnds": "votre abonnement prend fin le {date}",
       "gifted": "Offert",
       "giftedUntil": "offert jusqu’au {date}",
       "keepGiftedPlan": "Conserver ce forfait",
@@ -529,6 +595,78 @@
       "refresh": "Actualiser",
       "refreshing": "Actualisation…"
     },
+    "apiKeys": {
+      "title": "Clés API",
+      "hint": "Avec une clé, un autre programme travaille avec cet espace de travail et ne fait que ce que vous autorisez. Elle continue de fonctionner après le départ de la personne qui l’a créée.",
+      "loading": "Chargement des clés…",
+      "empty": "Aucune clé pour l’instant.",
+      "create": "Nouvelle clé",
+      "full": "Cet espace de travail a déjà le maximum de clés actives ({max}). Désactivez-en une pour en créer une autre.",
+      "createTitle": "Nouvelle clé",
+      "editTitle": "Modifier « {name} »",
+      "name": "Nom",
+      "nameHint": "Ce qui utilisera la clé, par exemple « Site web » ou « Comptabilité ».",
+      "permissions": "Ce qu’elle peut faire",
+      "ends": "Valable pendant",
+      "endDays": "{count} jour | {count} jours",
+      "endYears": "{count} an | {count} ans",
+      "endNever": "Jusqu’à sa désactivation",
+      "cap": "Maximum de {unit} par mois",
+      "capHint": "Laissez vide pour ne pas fixer de limite. Une fois ce montant dépensé, la clé ne peut plus rien dépenser jusqu’au mois suivant.",
+      "make": "Créer la clé",
+      "making": "Création de la clé…",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "saved": "« {name} » est enregistrée.",
+      "cancel": "Annuler",
+      "replaceTitle": "Nouveau secret pour « {name} »",
+      "replaceHint": "La clé garde son nom et ce qu’elle peut faire. Mettez le nouveau secret partout où l’ancien est utilisé.",
+      "oldSecret": "L’ancien secret",
+      "overlaps": {
+        "none": "Cesse de fonctionner maintenant, car quelqu’un d’autre l’a peut-être",
+        "day": "Fonctionne encore un jour",
+        "week": "Fonctionne encore une semaine"
+      },
+      "replaceSubmit": "Créer un nouveau secret",
+      "replacing": "Création du secret…",
+      "secretTitle": "Le secret de « {name} »",
+      "secretHint": "Copiez-le maintenant et gardez-le en lieu sûr. Il ne s’affiche qu’une fois.",
+      "secret": "Secret",
+      "copy": "Copier",
+      "copied": "Copié",
+      "copyFailed": "Votre navigateur n’a pas autorisé la copie. Sélectionnez le secret et copiez-le vous-même.",
+      "done": "Terminé",
+      "statuses": {
+        "active": "Active",
+        "stopped": "Arrêtée",
+        "expired": "Expirée",
+        "revoked": "Désactivée"
+      },
+      "stoppedHint": "Elle s’est arrêtée parce que le compte qui l’a créée a été banni ou a quitté l’espace de travail. Un nouveau secret la remet en marche.",
+      "created": "créée le {date}",
+      "createdBy": "créée le {date} par {name}",
+      "expires": "valable jusqu’au {date}",
+      "expired": "expirée le {date}",
+      "endless": "sans date de fin",
+      "revokedOn": "désactivée le {date}",
+      "lastUsed": "dernière utilisation le {date}",
+      "neverUsed": "pas encore utilisée",
+      "spent": "{count} {unit} ce mois-ci",
+      "spentOf": "{count} sur {cap} {unit} ce mois-ci",
+      "replacedUnused": "L’ancien secret, qui se termine par {end}, fonctionne jusqu’au {date}. Personne ne l’a utilisé.",
+      "replacedUsed": "L’ancien secret, qui se termine par {end}, fonctionne jusqu’au {date}. Dernière utilisation le {used}.",
+      "edit": "Modifier",
+      "editNamed": "Modifier la clé {name}",
+      "replace": "Nouveau secret",
+      "replaceNamed": "Nouveau secret pour la clé {name}",
+      "revoke": "Désactiver",
+      "revokeNamed": "Désactiver la clé {name}",
+      "revoking": "Désactivation…",
+      "revokeConfirm": "Désactiver « {name} » ? Tout ce qui l’utilise cesse aussitôt de fonctionner, et elle ne peut pas être réactivée.",
+      "revoked": "« {name} » est désactivée.",
+      "confirmAccept": "Désactiver",
+      "confirmCancel": "Annuler"
+    },
     "history": {
       "title": "Paiements",
       "invoice": "Facture",
@@ -569,6 +707,10 @@
         "you": "Vous",
         "administrator": "Un administrateur",
         "app": "L’application",
+        "key": "La clé API {name}",
+        "keyUnnamed": "Une clé API supprimée",
+        "agent": "L’assistant {name}",
+        "agentUnnamed": "Un assistant déconnecté",
         "erased": "Un compte supprimé",
         "unknown": "Quelqu’un"
       },
@@ -576,6 +718,10 @@
         "you": "vous",
         "administrator": "un administrateur",
         "app": "l’application",
+        "key": "la clé API {name}",
+        "keyUnnamed": "une clé API supprimée",
+        "agent": "l’assistant {name}",
+        "agentUnnamed": "un assistant déconnecté",
         "erased": "un compte supprimé",
         "unknown": "quelqu’un"
       },
@@ -608,6 +754,11 @@
           "session_revoked": "{actor} : fermeture d’une session",
           "new_device": "{actor} : connexion depuis un nouvel appareil"
         },
+        "agent": {
+          "connected": "{actor} : connexion de {app} à {workspace}",
+          "disconnected": "{actor} : déconnexion de {app} de {workspace}",
+          "token_reused": "{actor} : déconnexion de {app} de {workspace}, un jeton déjà utilisé est revenu"
+        },
         "workspace": {
           "created": "{actor} : création de {workspace}",
           "member_invited": "{actor} : invitation d’une personne dans {workspace} en tant que {role}",
@@ -617,6 +768,14 @@
           "invite_link_created": "{actor} : création d’un lien d’invitation à {workspace}",
           "invite_link_revoked": "{actor} : fermeture du lien d’invitation à {workspace}",
           "transferred": "{actor} : transfert de {workspace} à {subject}"
+        },
+        "api_key": {
+          "created": "{actor} : création de la clé API {label}",
+          "replaced": "{actor} : remplacement du secret de la clé API {label}",
+          "updated": "{actor} : modification de la clé API {label}",
+          "revoked": "{actor} : désactivation de la clé API {label}",
+          "ending": "{actor} : avertissement, la clé API {label} expire bientôt",
+          "maker_left": "{actor} : avertissement, des clés d’un membre parti fonctionnent encore"
         },
         "admin": {
           "impersonation_started": "{actor} : début d’une session en tant que {subject}",
@@ -1625,7 +1784,9 @@
     "upgrade": {
       "message": "Votre forfait n’inclut pas cette fonction.",
       "availableOn": "Disponible avec {plans}.",
+      "availableOnce": "Un seul paiement le débloque pour toujours : {packs}.",
       "upgrade": "Passer à {plan}",
+      "buy": "Acheter {pack}",
       "seePlans": "Voir les forfaits",
       "askManager": "Demandez au propriétaire ou à un administrateur de l’espace de travail de changer de forfait.",
       "dismiss": "Plus tard"
@@ -1679,6 +1840,8 @@
       "confirmText": "Votre forfait prend fin immédiatement. Nous vous envoyons un reçu par e-mail et remboursons ce qui vous est dû.",
       "confirmPack": "Vous n’avez pas utilisé {unused} crédits sur {total}. Ils quittent votre solde maintenant et {amount} sont remboursés sur votre moyen de paiement d’origine. Nous vous envoyons un reçu par e-mail.",
       "confirmPackOpen": "Vos crédits non utilisés quittent votre solde maintenant. Nous vous envoyons un reçu par e-mail et remboursons ce qui vous est dû sous 14 jours.",
+      "confirmLifetime": "Ce que vous avez acheté prend fin maintenant et {amount} sont remboursés sur votre moyen de paiement d’origine. Nous vous envoyons un reçu par e-mail.",
+      "confirmLifetimeOpen": "Ce que vous avez acheté prend fin maintenant. Nous vous envoyons un reçu par e-mail et remboursons ce qui vous est dû sous 14 jours.",
       "confirm": "Confirmer la rétractation",
       "confirming": "Rétractation…",
       "back": "Revenir en arrière",
@@ -1763,6 +1926,7 @@
       "kind": "Quoi offrir",
       "kinds": {
         "pack": "Des crédits",
+        "lifetime": "Un achat unique",
         "pass": "Un forfait"
       },
       "packChoice": "Quel pack",
@@ -1827,6 +1991,7 @@
       "claim": "Recevoir le cadeau",
       "claiming": "Réception…",
       "claimed": "Cadeau reçu. Vos {unit} arrivent dans un instant.",
+      "claimedLifetime": "Cadeau reçu. Il est à vous pour toujours.",
       "claimedPass": "Cadeau reçu. Votre forfait commence maintenant.",
       "claimFailed": "Impossible de recevoir le cadeau. Réessayez."
     },
@@ -2164,6 +2329,10 @@
           "holds": "Les appareils depuis lesquels le compte s’est connecté, pour les alertes de nouvel appareil : un hachage à clé du navigateur, du système et de la plage réseau de chaque appareil (jamais l’empreinte elle-même), les noms du navigateur et du système, la date de première et de dernière détection, si sa première connexion a fait l’objet d’une alerte, et les identifiants des sessions ouvertes par un appareil signalé.",
           "kept": "Un an après la dernière détection de l’appareil ; le fait que le compte s’est déjà connecté, aussi longtemps que le compte."
         },
+        "agents": {
+          "holds": "Les assistants IA et autres applications que le compte a connectés : le nom de chaque application et le site dont elle a prouvé venir, l’espace de travail où elle agit, les autorisations accordées et les dates de connexion et de dernière utilisation ; les demandes en attente sur la page de consentement ; et les empreintes SHA-256 des jetons des connexions.",
+          "kept": "Une connexion, jusqu’à ce que la personne la déconnecte, 30 jours après sa dernière utilisation ou un an après son autorisation ; une demande, dix minutes."
+        },
         "access": {
           "holds": "Les invitations par adresse qu’un administrateur a créées pour l’adresse, le ticket qui a admis le compte pendant que l’application était fermée (le registre des utilisations, qui nomme le membre dont le ticket a admis un ami), les codes et liens qu’il a créés en tant qu’administrateur, ses tickets de membre (un hachage de chaque lien, ses utilisations et sa fin), et son inscription sur la liste d’attente : l’adresse, ses réponses, sa place, sa provenance (le formulaire, suivi des utm_source et utm_campaign de l’adresse de la page, choisis par l’auteur du lien et pouvant contenir un identifiant) et l’état de son contact pour les nouvelles du lancement (le consentement à ces nouvelles figure lui-même dans le registre des consentements).",
           "kept": "Une invitation par adresse jusqu’à son utilisation ou sa révocation ; l’enregistrement du ticket aussi longtemps que le compte ; un ticket de membre jusqu’à 30 jours après sa fin ; une inscription sur la liste d’attente jusqu’à ce que la personne la quitte ou soit effacée, et une inscription dont le code n’a jamais été vérifié, un jour."
@@ -2244,6 +2413,14 @@
           "holds": "Chaque appareil sur lequel le compte a autorisé les notifications push Web : l’adresse du service push pour cet appareil et les clés avec lesquelles les messages qui lui sont destinés sont chiffrés.",
           "kept": "Jusqu’à la fin de la session dans laquelle il a été activé, jusqu’à ce que le service push indique que l’appareil n’existe plus, que le compte en abonne un plus récent au-delà de vingt, ou que l’appareil soit abonné par un autre compte."
         },
+        "apiKeys": {
+          "holds": "Les clés API qu’un compte a créées pour ses espaces de travail, et celles qu’il a désactivées : le nom, les autorisations, les dates et la dernière utilisation de chaque clé, et un hachage de son secret.",
+          "kept": "Tant que la clé fonctionne, et 90 jours après sa fin. Un secret remplacé, jusqu’à ce qu’il cesse de fonctionner."
+        },
+        "apiReplies": {
+          "holds": "Ce que l’API de l’application a répondu à une écriture envoyée avec un Idempotency-Key, pour qu’une répétition reçoive la même réponse.",
+          "kept": "24 heures."
+        },
         "announcements": {
           "holds": "Les annonces que le compte a fermées et, pour un administrateur, les annonces qu’il a publiées ou envoyées, par identifiant de compte.",
           "kept": "Une annonce et ses fermetures, 90 jours après son expiration."
@@ -2295,6 +2472,10 @@
         "files": {
           "holds": "Les fichiers qu’un compte a envoyés et les images que ses tâches ont générées, avec leurs enregistrements de propriété (compte, espace de travail, taille, type) et leurs décomptes de quota, et les liens de partage qu’il a activés (la ligne partagée, jamais le jeton).",
           "kept": "Jusqu’à leur libération par l’application ou leur effacement ; un envoi que personne n’a réclamé, un jour."
+        },
+        "webhooks": {
+          "holds": "Les adresses auxquelles un espace de travail fait envoyer ses événements, chacune avec sa description, les événements qu’elle reçoit et son secret de signature, ainsi que chaque événement envoyé, avec les données que l’application y a mises, et chaque tentative de livraison : quand, combien de temps elle a pris et ce que l’adresse a répondu.",
+          "kept": "Une adresse aussi longtemps que son espace de travail ; un événement et ses livraisons 30 jours."
         },
         "exports": {
           "holds": "Les exports de données du compte, chacun un fichier accessible par un lien, et les parties zip qui regroupent ses fichiers à côté.",
@@ -2507,6 +2688,8 @@
       "actorAdministrator": "Un administrateur",
       "actorApp": "L’application",
       "actorErased": "Un ancien membre",
+      "actorKey": "Une clé API",
+      "actorAgent": "Un assistant IA",
       "workspaceUnnamed": "un espace de travail",
       "fallbackTitle": "Nouvelle activité",
       "emailOpen": "Ouvrir",
@@ -2537,6 +2720,16 @@
           "body": "Un appareil que vous n’aviez jamais utilisé s’est connecté. Si ce n’était pas vous, déconnectez-le dans vos paramètres de sécurité."
         }
       },
+      "agent": {
+        "connected": {
+          "title": "{app} peut maintenant agir pour vous",
+          "body": "Vous avez connecté cette application à {workspace}. Si ce n’était pas vous, déconnectez-la dans « Applications connectées », dans vos paramètres de sécurité."
+        },
+        "token_reused": {
+          "title": "{app} a été déconnecté",
+          "body": "Une copie de son accès est peut-être entre d’autres mains : nous l’avons donc coupé. Reconnectez l’application si vous l’utilisez encore."
+        }
+      },
       "workspace": {
         "invitation_accepted": {
           "title": "{actor} a rejoint {workspace}",
@@ -2553,6 +2746,28 @@
         "transferred": {
           "title": "Vous êtes désormais propriétaire de {workspace}",
           "body": "Transfert effectué par {actor}, forfait et crédits compris."
+        }
+      },
+      "api_key": {
+        "created": {
+          "title": "Une nouvelle clé API dans {workspace}",
+          "body": "{actor} a créé la clé {label}. Si personne ne l’a voulu, désactivez-la dans les paramètres."
+        },
+        "replaced": {
+          "title": "Une clé API de {workspace} a un nouveau secret",
+          "body": "{actor} a remplacé le secret de {label}. Si personne ne l’a voulu, désactivez la clé dans les paramètres."
+        },
+        "revoked": {
+          "title": "Une clé API de {workspace} a été désactivée",
+          "body": "{actor} a désactivé {label}. Ce qui l’utilisait ne peut plus appeler l’application."
+        },
+        "ending": {
+          "title": "Une clé API de {workspace} est sur le point d’expirer",
+          "body": "{label} cesse de fonctionner dans {days} jours. Remplacez son secret pour qu’elle continue de fonctionner."
+        },
+        "maker_left": {
+          "title": "Une personne qui a créé des clés API a quitté {workspace}",
+          "body": "Ces clés fonctionnent encore, et cette personne connaît leurs secrets : {labels}. Remplacez les secrets par précaution."
         }
       },
       "admin": {
@@ -2893,10 +3108,13 @@
       "forbidden_under_age": "Nous ne pouvons pas créer de compte pour vous.",
       "forbidden_email_unverified": "Confirmez d’abord votre adresse e-mail : connectez-vous avec un code envoyé à cette adresse.",
       "forbidden_sole_owner": "Vous êtes le seul propriétaire d’un espace de travail dont d’autres personnes sont membres. Nommez d’abord un autre membre propriétaire.",
+      "forbidden_already_owned": "Vous possédez déjà ceci. Vous l’avez payé une fois et cela n’expire pas.",
       "forbidden_paid_subscription": "Cet espace de travail a un forfait payant. Résiliez-le avant de supprimer l’espace de travail.",
       "forbidden_cannot_share": "Vous ne pouvez pas partager cet élément.",
+      "forbidden_api_key_limit": "Cet espace de travail a déjà le maximum de clés API. Désactivez-en une d’abord.",
       "reauthentication_required": "Confirmez votre identité pour continuer : cette action nécessite une connexion récente.",
       "no_workspace": "Créez ou choisissez d’abord un espace de travail.",
+      "not_found": "Cet élément n’est plus ici. Rechargez la page.",
       "rate_limited": "Trop de requêtes. Réessayez dans un instant.",
       "rate_limited_for": "Trop de requêtes. Réessayez dans {count} seconde. | Trop de requêtes. Réessayez dans {count} secondes.",
       "rate_limited_job_budget": "Vous avez atteint la limite du jour. Réinitialisation dans {count} minute. | Vous avez atteint la limite du jour. Réinitialisation dans {count} minutes.",
@@ -2934,6 +3152,7 @@
       "invalid_input_no_password": "Cette application utilise des codes et des clés d’accès pour la connexion : il n’y a pas de mot de passe à réinitialiser.",
       "invalid_input_comment": "Ce commentaire est trop long. Limitez-le à 500 caractères.",
       "invalid_input_reason": "Indiquez un motif.",
+      "invalid_input_connect_expired": "Cette demande a expiré. Retournez à votre assistant et connectez-le de nouveau.",
       "invalid_input_digitalConsent": "Cochez d’abord la case : votre achat commence immédiatement, et il nous faut votre accord.",
       "invalid_input_goodFaith": "Confirmez que votre signalement est exact et fait de bonne foi.",
       "invalid_input_cancel_scheduled": "La résiliation de ce forfait est déjà programmée pour la fin de sa période.",
@@ -2944,12 +3163,16 @@
       "invalid_input_discount_active": "Ce forfait ne peut pas être modifié tant qu’une remise s’y applique.",
       "invalid_input_former_provider": "Ce forfait est encore facturé par notre ancien prestataire de paiement. Pour le résilier ou en changer, utilisez le lien dans l’e-mail de reçu de ce prestataire.",
       "invalid_input_withdrawal_closed": "Aucun achat n’est plus dans son délai de rétractation : il n’y a rien dont vous rétracter.",
-      "invalid_input_retired": "Ce forfait n’est plus proposé. Choisissez-en un autre.",
+      "invalid_input_retired": "Ceci n’est plus proposé. Faites un autre choix.",
       "invalid_input_free_plan": "Le forfait gratuit reste actif jusqu’à ce qu’un forfait payant le remplace. Choisissez un forfait pour passer au niveau supérieur.",
       "invalid_input_currency": "Les prix ne sont pas proposés dans cette devise. Choisissez-en une autre.",
       "invalid_input_no_change_scheduled": "Aucun changement de forfait n’est programmé : il n’y a rien à annuler.",
       "invalid_input_confirmation": "Saisissez votre adresse e-mail exactement telle qu’elle est affichée pour confirmer.",
       "invalid_input_has_account": "Cette adresse appartient à un compte. Supprimez plutôt le compte.",
+      "invalid_input_api_key_name": "Donnez à la clé un nom de 60 caractères au maximum.",
+      "invalid_input_api_key_permissions": "Choisissez au moins une chose que la clé peut faire.",
+      "invalid_input_api_key_days": "Choisissez combien de temps la clé fonctionne.",
+      "invalid_input_api_key_credits": "Saisissez un nombre de crédits supérieur à zéro, ou laissez vide pour ne pas fixer de limite.",
       "invalid_input_file": "Ce fichier ne peut pas être conservé. Essayez-en un autre.",
       "invalid_input_over_budget": "C’est plus que ce qu’un forfait autorise en une journée. Réduisez la taille.",
       "invalid_input_oversized": "C’est trop à la fois. Raccourcissez et réessayez.",
@@ -2972,6 +3195,7 @@
       "not_ready_sandbox": "Cette application est une démo : cette fonctionnalité est donc désactivée ici.",
       "not_ready_refund_pending": "Un remboursement de cette commande est déjà en cours, donc cette demande n’a rien remboursé. Réessayez plus tard.",
       "not_ready_refund_pending_until": "Un remboursement de cette commande est déjà en cours, donc cette demande n’a rien remboursé. Réessayez après le {date}.",
+      "not_ready_connected_apps_full": "Vous avez autant d’applications connectées qu’un compte peut en avoir. Déconnectez-en une que vous n’utilisez plus, puis réessayez.",
       "not_ready_environment": "Cette fonctionnalité est désactivée sur ce déploiement.",
       "unavailable": "Cette fonctionnalité n’est pas disponible pour le moment. Réessayez dans un instant.",
       "unavailable_not_configured": "Cette fonctionnalité n’est pas encore configurée sur cette application.",
@@ -3179,7 +3403,9 @@
         "plan": "Le forfait a pris fin. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
         "planOpen": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
         "pack": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
-        "packOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
+        "packOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
+        "lifetime": "Ce que vous aviez acheté a pris fin. Nous vous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
+        "lifetimeOpen": "Ce que vous aviez acheté a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
       },
       "withdrawalRefundDue": {
         "subject": "Remboursement dû : rétractation de {item}",

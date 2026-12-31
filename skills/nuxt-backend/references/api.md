@@ -18,11 +18,12 @@ ships inside the package, so it describes exactly the version in `node_modules`.
 | `useEmailChange()` | The email change behind `<ProfileSettings>`, with a code sent to the current address and one to the new address. |
 | `useWorkspace()` | The person's workspaces: the list, the switch, the members, and invitations to send, accept, decline and cancel. |
 | `useWorkspaceInviteLink()` | The active workspace's invite link, for its owners and admins. |
+| `useApiKeys()` | The API keys of the active workspace, for its owners and admins: the live list, and making, changing, replacing and turning off a key. |
 | `useSearch()` | Reactive, debounced full-text search. |
 | `useBilling()` | The person's subscription, live, with checkout, the portal and every change to the plan. |
 | `useFeatures()` | The features the person's plan includes, live, to decide what the page shows. |
 | `useCredits()` | The person's prepaid-credit balance, live, with a `topUp()` checkout and a `refresh()` re-sync. |
-| `usePricing()` | The app's plans and credit packs, with their live prices, as a pricing page shows them. |
+| `usePricing()` | The app's plans and packs, with their live prices, as a pricing page shows them. |
 | `useCampaign()` | The campaign a visitor arrived with, read from the address: its discount code and UTM attribution, ready for checkout. |
 | `useOrders()` | The signed-in customer's past charges, each with a link to its invoice. |
 | `useUsage()` | The spends of a credit meter, one by one, read from the deployment's credit ledger. |
@@ -40,6 +41,7 @@ ships inside the package, so it describes exactly the version in `node_modules`.
 | `useAuditLog()` | The activity trail, a page at a time, for an account, a workspace or the whole app. |
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
+| `useConnectedApps()` | The AI assistants the signed-in person connected to the app (Claude, ChatGPT, Cursor and other clients of the Model Context Protocol): list them, end one's access, and read the address that connects one more. |
 | `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of accounts or workspaces, one in full, and an administrator's actions on an account. |
 | `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan. |
 | `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`. |
@@ -99,16 +101,18 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
 | `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts. |
 | `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
+| `useConnectApp()` | `<ConnectApp>` without its markup: an AI assistant's request to use the app for the person, read from the link that opened the page, and the person's answer. |
 | `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the members, the plan and the credits. |
+| `useApiKeySettings()` | `<ApiKeySettings>` without its markup: the workspace's keys, the one form that is open, the secret made last, and turning a key off. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
 | `useJoinWorkspace()` | `<JoinWorkspace>` without its markup: the workspace an invite link leads to, the way to sign in, and joining it. |
 | `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, and the account open in the drawer. |
 | `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
-| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the credit packs, and what each card's button does. |
+| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the packs, and what each card's button does. |
 | `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, and what that state calls for. |
 | `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
-| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
+| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the packs that sell it for good, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
 | `useCancelFlow()` | `<CancelFlow>` without its markup: one optional question, then at most one offer, then the end. |
 | `useWithdrawalButton()` | `<WithdrawalButton>` without its markup, over `useWithdrawal()`. |
 | `useGiftForm()` | `<GiftForm>` without its markup: what to give, who receives it and when, and the checkout that pays for it. |
@@ -142,20 +146,23 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<OnboardingFlow>` | The first run a new account sees once, at `/welcome`, as a few short steps. |
 | `<ActivationChecklist>` | A checklist of the first tasks that lead to value, for a page of your app. |
 | `<HowDidYouHear>` | Asks one optional question after sign-up, "How did you hear about us?", with a Skip button. |
+| `<ConnectApp>` | Where a person allows an AI assistant to use the app for them, or refuses it. |
+| `<ConnectedApps>` | The AI assistants a person connected to the app, each with the workspace it works in, what it may do, when it last did something, and a button that ends its access at once. |
 | `<AccountData>` | The account's data rights: download everything the app keeps about it, or delete it. |
 | `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
 | `<AcceptInvitation>` | Where an invited person accepts or declines a workspace invitation. |
 | `<JoinWorkspace>` | What a workspace's invite link opens (`/join#<token>`). |
+| `<ApiKeySettings>` | The active workspace's API keys, for its owners and admins: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off. |
 | `<AuditLog>` | The activity trail as a list, one page at a time. |
-| `<PricingTable>` | A complete pricing table with plans, credit packs and checkout, rendered on the server. |
-| `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a credit pack, for the caller's billing entity. |
+| `<PricingTable>` | A complete pricing table with plans, packs and checkout, rendered on the server. |
+| `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a pack, for the caller's billing entity. |
 | `<BillingPortalLink>` | A link that opens the billing provider's customer portal for the caller's billing entity. |
 | `<BillingHistory>` | The customer's past charges, each with a link to its invoice. |
 | `<UsageHistory>` | The customer's metered usage, event by event, on every provider. |
-| `<UpgradePrompt>` | What a person sees when their plan lacks a feature: the plans that include it, and a link to one. |
+| `<UpgradePrompt>` | What a person sees when their plan lacks a feature: the plans that include it, the packs that sell it for good, and a link to one. |
 | `<CancelFlow>` | Cancels the plan in one step, with one optional question and at most one save offer. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19), for a plan or credit pack inside its withdrawal period. |
-| `<GiftForm>` | The form for sending a gift: a credit pack, or a plan for a set length of time. |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19), for a plan or a pack inside its withdrawal period. |
+| `<GiftForm>` | The form for sending a gift: a pack, or a plan for a set length of time. |
 | `<GiftList>` | The gifts a person received and the gifts they sent. |
 | `<ReferralCard>` | A person's referral link, with copy and share buttons and what the reward is. |
 | `<AdminUsers>` | Every account of the app, for its administrators. |
@@ -191,6 +198,8 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 | `acceptInvitation` | `/accept-invitation` | Where an invited person accepts a workspace invitation (private). |
 | `accessibility` | `/legal/accessibility` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier. |
 | `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). |
+| `connect` | `/connect` | Where a person allows an AI assistant or refuses it: the assistant sends them here (private, and only in an app whose backend has `agents`). |
+| `connectedApps` | `/connected-apps` | The AI assistants a person connected, each with a button that ends its access, and the address to connect one more (private, and only in an app whose backend has `agents`). |
 | `gifts` | `/gifts` | The gifts a person sent and received, with resend, change, cancel and claim (private). |
 | `invite` | `/invite` | The page an access link opens (public, kept out of search indexes). |
 | `join` | `/join` | Where a workspace's invite link lands (public, kept out of search indexes): it says which workspace the link leads to, sends a signed-out person to sign in, and joins on a press. |
@@ -230,7 +239,7 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
 | `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
 | `reportError()` | Report an error to the monitoring service, from an action. |
-| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `reportAnonymousGlobal`, `write` and `upload` — guarding the flows the package itself drives. |
+| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `reportAnonymousGlobal`, `write`, `upload`, `apiKey`, `apiWorkspace`, `apiKeyCreate`, `agentRequest` and `agentCall` — guarding the flows the package itself drives. |
 | `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
 | `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
 | `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
@@ -238,16 +247,18 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `withCheckIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
 | `withReporting()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
 
-Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Policy`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`.
+Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Permission`, `PermissionDefinitions`, `ProgramCaller`, `Policy`, `ApiKeysOptions`, `Api`, `EndpointCaller`, `EndpointMutationCtx`, `EndpointQueryCtx`, `KeyBuilder`, `MutationEndpointOptions`, `QueryEndpointOptions`, `JsonSchema`, `ApiEndpoints`, `ApiRouteDescription`, `Endpoint`, `EndpointDefinition`, `ToolHints`, `WriteMethod`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`.
 
 ### `nuxt-backend/api`
 
 | Export | What it is |
 |---|---|
 | `acceptSaveOffer` | `backend:acceptSaveOffer`: a public action of billing, with the `billing` key. |
+| `admitApiKey` | `backend:admitApiKey`: an internal mutation of apiKeys, with the `apiKeys` key. |
 | `admitEmails` | `backend:admitEmails`: a public mutation of access. |
 | `admitWaitlist` | `backend:admitWaitlist`: a public mutation of waitlist. |
 | `appealDecision` | `backend:appealDecision`: a public mutation of admin, with the `admin.reports` key. |
+| `approveConnection` | `backend:approveConnection`: a public mutation of agents, with the `agents` key. |
 | `authConfig` | `backend:authConfig`: a public query of auth. |
 | `cancelAccountDeletion` | `backend:cancelAccountDeletion`: a public mutation of account. |
 | `cancelAnnouncement` | `backend:cancelAnnouncement`: a public action of email. |
@@ -263,6 +274,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `closeReports` | `backend:closeReports`: an internal mutation of admin, with the `admin.reports` key. |
 | `completeOnboarding` | `backend:completeOnboarding`: a public mutation of account. |
 | `confirmEmailTopic` | `backend:confirmEmailTopic`: a public mutation of email. |
+| `createApiKey` | `backend:createApiKey`: a public action of apiKeys, with the `apiKeys` key. |
 | `createCheckout` | `backend:createCheckout`: a public action of billing, with the `billing` key. |
 | `createGiftCheckout` | `backend:createGiftCheckout`: a public action of billing, with the `billing` key. |
 | `createInvite` | `backend:createInvite`: a public mutation of access. |
@@ -270,7 +282,9 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `createPortal` | `backend:createPortal`: a public action of billing, with the `billing` key. |
 | `decideAppeal` | `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. |
 | `decideReport` | `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. |
+| `declineConnection` | `backend:declineConnection`: a public mutation of agents, with the `agents` key. |
 | `declineWaitlist` | `backend:declineWaitlist`: a public mutation of waitlist. |
+| `disconnectApp` | `backend:disconnectApp`: a public mutation of agents, with the `agents` key. |
 | `dismissActivation` | `backend:dismissActivation`: a public mutation of events. |
 | `dismissAnnouncement` | `backend:dismissAnnouncement`: a public mutation of email. |
 | `emailInvitations` | `backend:emailInvitations`: an internal action of access. |
@@ -328,6 +342,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getWaitlistQuestions` | `backend:getWaitlistQuestions`: a public query of waitlist. |
 | `getWaitlistStatus` | `backend:getWaitlistStatus`: a public query of waitlist. |
 | `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
+| `getWorkspaces` | `backend:getWorkspaces`: a public query of auth. |
 | `grantConsent` | `backend:grantConsent`: a public mutation of account. |
 | `handOverCustomer` | `backend:handOverCustomer`: an internal action of billing, with the `billing` key. |
 | `issueMemberTicket` | `backend:issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key. |
@@ -345,9 +360,12 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `listAdminWebhooks` | `backend:listAdminWebhooks`: a public query of webhooks. |
 | `listAdminWorkspaces` | `backend:listAdminWorkspaces`: a public query of admin. |
 | `listAnnouncements` | `backend:listAnnouncements`: a public query of email. |
+| `listApiKeys` | `backend:listApiKeys`: a public query of apiKeys, with the `apiKeys` key. |
+| `listConnectedApps` | `backend:listConnectedApps`: a public query of agents, with the `agents` key. |
 | `listGifts` | `backend:listGifts`: a public query of billing, with the `billing` key. |
 | `listNotifications` | `backend:listNotifications`: a public query of notifications. |
 | `listOrders` | `backend:listOrders`: a public action of billing, with the `billing` key. |
+| `listPermissions` | `backend:listPermissions`: a public query of permissions. |
 | `listRoomMembers` | `backend:listRoomMembers`: a public query of presence, with the `presence` key. |
 | `listSessions` | `backend:listSessions`: a public query of auth. |
 | `listSignInAlerts` | `backend:listSignInAlerts`: a public query of auth. |
@@ -365,6 +383,8 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `recordSource` | `backend:recordSource`: a public mutation of events. |
 | `recordTimeZone` | `backend:recordTimeZone`: a public mutation of email. |
 | `refundOrder` | `backend:refundOrder`: a public action of billing, with the `billing` key. |
+| `remindOfApiKey` | `backend:remindOfApiKey`: an internal mutation of apiKeys, with the `apiKeys` key. |
+| `replaceApiKey` | `backend:replaceApiKey`: a public action of apiKeys, with the `apiKeys` key. |
 | `replayWebhook` | `backend:replayWebhook`: a public action of webhooks. |
 | `replyToInbox` | `backend:replyToInbox`: a public action of email. |
 | `reportContent` | `backend:reportContent`: a public mutation of admin, with the `admin.reports` key. |
@@ -373,6 +393,8 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `resolveReferral` | `backend:resolveReferral`: a public mutation of referrals, with the `referrals` key. |
 | `resumeSubscription` | `backend:resumeSubscription`: a public action of billing, with the `billing` key. |
 | `resyncEntitlements` | `backend:resyncEntitlements`: an internal action of billing, with the `billing` key. |
+| `reviewConnection` | `backend:reviewConnection`: a public action of agents, with the `agents` key. |
+| `revokeApiKey` | `backend:revokeApiKey`: a public mutation of apiKeys, with the `apiKeys` key. |
 | `revokeInvite` | `backend:revokeInvite`: a public mutation of access. |
 | `revokeInviteLink` | `backend:revokeInviteLink`: a public mutation of auth. |
 | `revokeSession` | `backend:revokeSession`: a public mutation of auth. |
@@ -396,6 +418,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `setUserRole` | `backend:setUserRole`: an internal mutation of auth. |
 | `startFreePlan` | `backend:startFreePlan`: an internal action of billing, with the `billing` key. |
 | `startUpload` | `backend:startUpload`: a public mutation of storage. |
+| `storeApiKey` | `backend:storeApiKey`: an internal mutation of apiKeys, with the `apiKeys` key. |
 | `submitContactMessage` | `backend:submitContactMessage`: a public action of email, with the `email.contact` key. |
 | `subscribePush` | `backend:subscribePush`: a public mutation of notifications. |
 | `sweepSequence` | `backend:sweepSequence`: an internal mutation of email. |
@@ -407,6 +430,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `unsubscribeAllTopics` | `backend:unsubscribeAllTopics`: a public mutation of email. |
 | `unsubscribeByLink` | `backend:unsubscribeByLink`: a public mutation of email. |
 | `unsubscribePush` | `backend:unsubscribePush`: a public mutation of notifications. |
+| `updateApiKey` | `backend:updateApiKey`: a public mutation of apiKeys, with the `apiKeys` key. |
 | `updateProfile` | `backend:updateProfile`: a public mutation of auth. |
 | `withdraw` | `backend:withdraw`: a public action of billing, with the `billing` key. |
 | `withdrawConsent` | `backend:withdrawConsent`: a public mutation of account. |
@@ -423,7 +447,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 |---|---|
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `ReceivedInvitation`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInvitation`, `WorkspaceInviteInput`, `WorkspaceMember`, `WorkspaceOptions`, `WorkspacesView`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`, `AgentsOptions`.
 
 ### `nuxt-backend/billing`
 
@@ -446,7 +470,7 @@ Types: `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `CancelSubscri
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
 | `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
 
-Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailBroadcast`, `EmailContact`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailSegment`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
+Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailBroadcast`, `EmailContact`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailSegment`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEmail`, `NotificationEmailContext`, `NotificationEmailMessage`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
 
 ### `nuxt-backend/ai`
 
@@ -476,8 +500,10 @@ Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `Invite
 |---|---|
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
+| `vWebhookDelivery` | A delivery as the log lists it: one event to one address. |
+| `vWebhookEndpoint` | An address as its workspace reads it. |
 
-Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `EventsOptions`.
+Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `EventsOptions`, `BackendWebhooks`, `OutgoingDelivery`, `WebhookEndpoint`, `WebhookEvent`, `WebhookEventDefinition`, `WebhookSend`, `WebhooksOptions`.
 
 ### `nuxt-backend/app`
 
@@ -552,7 +578,7 @@ Scaffold the backend files, .env.example, and nuxt.config wiring (re-run to rest
 
 - `--cwd`: Project directory
 - `--force`: Overwrite backend.ts, the lock, a managed file edited under its marker (one without the marker is yours and kept) and .env.example, replace AGENTS.md's nuxt-backend section, and replace or remove agent skill copies another version wrote
-- `--catalog`: Turn billing on with a first catalog, by what the app sells: subscription, ai-credits, team. A catalog the app has is kept, with --force too
+- `--catalog`: Turn billing on with a first catalog, by what the app sells: subscription, ai-credits, lifetime, team. A catalog the app has is kept, with --force too
 - `--agents`: Coding-agent files: --agents rewrites only AGENTS.md's nuxt-backend section, .mcp.json and the agent skills in .agents/skills for the installed version, and adds the MCP SDK to devDependencies when missing; --no-agents skips them all
 - `--no-agents`: Coding-agent files: --agents rewrites only AGENTS.md's nuxt-backend section, .mcp.json and the agent skills in .agents/skills for the installed version, and adds the MCP SDK to devDependencies when missing; --no-agents skips them all
 - `--dry-run`: Print the plan, and write nothing
@@ -566,7 +592,7 @@ Turn a capability on: write its config, its env names and the files it cannot do
 
 - `--cwd`: Project directory
 - `<capability>`: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting
-- `--catalog`: With billing: the first catalog to write, by what the app sells: subscription, ai-credits, team (ai-credits without it). A catalog the app has is kept
+- `--catalog`: With billing: the first catalog to write, by what the app sells: subscription, ai-credits, lifetime, team (ai-credits without it). A catalog the app has is kept
 - `--provider`: With billing: polar, stripe, dodo, creem (polar without it), written to .env.local as BILLING_PROVIDER
 - `--from`: With email: the sender, "Acme <hello@example.com>", written to .env.local as EMAIL_FROM
 - `--dry-run`: Name the files it would write, write none, and run the checks
@@ -637,7 +663,7 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 
 ### `npx nuxt-backend billing sync`
 
-Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (a credit benefit the package made is detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
+Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (a credit benefit the package made is detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency; what the catalog retired is archived — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
 
 - `--cwd`: Project directory
 - `--prod`: Sync the live catalog to the provider's production, and write the production deployment
@@ -830,12 +856,13 @@ A `?` marks a field that can be left out; `backendError(code, data)` refuses wit
 | Code | Status | Data | Meaning |
 |---|---|---|---|
 | `unauthenticated` | 401 | `message?` | Nobody is signed in, or the session is gone. |
-| `forbidden` | 403 | `reason`, `message?`, `phase?`, `invite?`, `kind?`, `until?`, `waitlist?` | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
+| `forbidden` | 403 | `reason`, `message?`, `permission?`, `phase?`, `invite?`, `kind?`, `until?`, `waitlist?` | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `already_owned`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`, `api_key_limit`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. A `permission` refusal of an API key's call also carries `permission`, the one the key lacks. |
 | `reauthentication_required` | 403 | `message?` | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
 | `no_workspace` | 409 | `message?` | The call needs an active workspace and there is none. |
+| `not_found` | 404 | `message?` | What the call names is not there, or not the caller's to know of: an endpoint of the API nobody listed, an API key of another workspace. |
 | `rate_limited` | 429 | `retryAfter?` (ms), `limit?`, `plans?`, `message?` | A named limit is spent; `retryAfter` is in milliseconds. The job queue's budget (`limit: 'jobBudget'`) also names the `plans` on sale whose tier would fit the job now, in pricing order. |
 | `insufficient_credits` | 402 | `meter?`, `balance`, `need`, `message?` | The balance can't cover the spend. |
-| `feature_required` | 402 | `feature`, `plans`, `message?` | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, in pricing order (none when no plan on sale includes it). |
+| `feature_required` | 402 | `feature`, `plans`, `packs`, `message?` | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, and `packs` the packs that sell it for good, in pricing order (none when nothing on sale includes it). |
 | `quota_exceeded` | 402 | `quota`, `limit`, `used`, `amount`, `plans`, `message?` | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
 | `invalid_input` | 400 | `field`, `reason?`, `need?`, `units?`, `message?` | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; one whose arguments are too large is `oversized` on `args`, both in bytes; a step's model refusing the content is `content_blocked` on `prompt`. |
 | `not_ready` | 409 | `reason`, `until?`, `message?` | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, `payment_declined`, and `no_budget`: AI on a sandbox deployment whose AI domain sets no `spendLimit`). An order's refund that waits for another one is `refund_pending`, the one that does pass: at `until`, in epoch ms, at the latest; without one, once the provider settles a refund it holds as pending. |
@@ -1028,7 +1055,7 @@ The composables call these functions by name, `api.backend.<name>`. `export * fr
 [backend.md](backend.md) has what each public one takes and answers, and the methods of `backend`.
 Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentUser`; `api.backend.getBilling`, not `api.billing.getSubscription`; `api.backend.getCredits`, not `api.billing.getBalance`.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getWorkspaces`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
 - billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `handOverCustomer`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
 - email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `sendSequenceEmail`, `sweepSequence`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`

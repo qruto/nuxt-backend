@@ -86,6 +86,7 @@ const COMPOSABLE_NAMES = [
   'useAdminReferrals',
   'usePasskeys',
   'useSessions',
+  'useApiKeys',
   'useSignInAlerts',
   'useTwoFactor',
   'useRoomPresence',
@@ -93,6 +94,7 @@ const COMPOSABLE_NAMES = [
   'useAuditLog',
   'useAccount',
   'useConsents',
+  'useConnectedApps',
   'useAdminDirectory',
   'useFlag',
   'useAdminFlags',
@@ -396,6 +398,9 @@ describe('module registration (defaults)', () => {
         terms: '/legal/terms',
         subprocessors: '/legal/subprocessors',
         accessibility: '/legal/accessibility',
+        // backend.ts has no `agents`: no assistant connects, so neither page exists.
+        connect: false,
+        connectedApps: false,
         auth: '/api/auth',
       },
       redirects: { afterSignIn: '/' },
@@ -406,7 +411,7 @@ describe('module registration (defaults)', () => {
       monitoring: { dsn: '', environment: expect.any(String), tunnel: false },
       // backend.ts has billing; no reports in its admin options and no jobs module:
       // the console has neither tab, and the shell shows its bell.
-      capabilities: { billing: true, notifications: true, reports: false, jobs: false },
+      capabilities: { agents: false, billing: true, notifications: true, reports: false, jobs: false, api: [] },
       // No SEO module: the pricing page keeps to its meta description.
       seo: false,
     })
@@ -1220,7 +1225,7 @@ describe('with @nuxtjs/i18n installed', () => {
 
   // The fixture has no backend.ts: sign-in is all it has.
   it('gates the client plugins on the capabilities it detects: no checkout return without billing, no presence without notifications', () => {
-    expect((nuxt.options.runtimeConfig.public.backend as { capabilities?: unknown }).capabilities).toEqual({ billing: false, notifications: false, reports: false, jobs: false })
+    expect((nuxt.options.runtimeConfig.public.backend as { capabilities?: unknown }).capabilities).toEqual({ agents: false, billing: false, notifications: false, reports: false, jobs: false, api: [] })
     const names = ourPlugins(nuxt).map(src => src.replace(/^.*[\\/]runtime[\\/]plugins[\\/]/, '').replace(/\.ts$/, ''))
     expect(names).toContain('session-ended')
     expect(names).not.toContain('checkout-return')
@@ -1515,9 +1520,10 @@ describe('an app on the backend.ts layout', () => {
       'import { defineBackend } from \'nuxt-backend/server\'',
       'import { config } from \'./config.generated\'',
       'export * from \'nuxt-backend/api\'',
-      'export const backend = defineBackend({ ...config, billing: { catalog: {} } })',
+      'export const backend = defineBackend({ ...config, billing: { catalog: {} }, permissions: {}, apiKeys: {} })',
       '',
     ].join('\n'))
+    write('backend/v1.ts', 'export {}\n')
     // Codegen's api: the one packaged module, and the app's own, three of them named like a packaged namespace.
     write('backend/_generated/api.d.ts', 'declare const fullApi: ApiFromModules<{\n  backend: typeof backend;\n  notes: typeof notes;\n  account: typeof account;\n  email: typeof email;\n  ai: typeof ai;\n}>;\n')
     // `test: false`: under a test runner the config file is never synced.
@@ -1527,6 +1533,11 @@ describe('an app on the backend.ts layout', () => {
   afterAll(async () => {
     await nuxt?.close()
     rmSync(appDir, { recursive: true, force: true })
+  })
+
+  it('serves the API of an app that issues keys on its own address, outside nuxt-security\'s limits', () => {
+    expect(nuxt.options.serverHandlers.filter(({ route }) => route?.startsWith('/api/v')).map(({ route, handler }) => [route, handler])).toEqual([['/api/v1/**', join(runtimeDir, 'server/forward')], ['/api/v1', join(runtimeDir, 'server/forward')]])
+    expect(nuxt.options.routeRules?.['/api/v1/**']).toMatchObject({ security: { rateLimiter: false, xssValidator: false } })
   })
 
   it('carries the paths, the brand and the labels into one config.generated.ts', () => {

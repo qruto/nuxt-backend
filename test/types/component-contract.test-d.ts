@@ -26,6 +26,7 @@ import type { BackendNoticesSlots } from '../../src/runtime/shell/components/not
 import type { NotificationInboxSlots } from '../../src/runtime/email/components/notification-inbox'
 import type { UploadFieldSlots } from '../../src/runtime/data/components/upload-field'
 import type { AiLabelSlots } from '../../src/runtime/ai/components/ai-label'
+import type { ApiKeySettingsSlots } from '../../src/runtime/auth/components/workspaces/api-key-settings'
 import type { AcceptInvitationSlots } from '../../src/runtime/auth/components/workspaces/accept-invitation'
 import type { AuditLogSlots } from '../../src/runtime/events/components/audit-log'
 import type { JoinWorkspaceSlots } from '../../src/runtime/auth/components/workspaces/join-workspace'
@@ -45,6 +46,7 @@ interface Slots {
   SecuritySettings: SecuritySettingsSlots
   AcceptInvitation: AcceptInvitationSlots
   JoinWorkspace: JoinWorkspaceSlots
+  ApiKeySettings: ApiKeySettingsSlots
   PricingTable: PricingTableSlots
   BillingCheckoutLink: BillingLinkSlots
   BillingPortalLink: BillingLinkSlots
@@ -73,6 +75,9 @@ interface Slots {
   // No slots: the button and the card render their parts by registered name.
   WithdrawalButton: Record<never, never>
   ReferralCard: Record<never, never>
+  // No slots: a consent page reads the same in every app, and the list of connected apps is swapped whole.
+  ConnectApp: Record<never, never>
+  ConnectedApps: Record<never, never>
   // No slots: the gift form and the gift lists are swapped whole.
   GiftForm: Record<never, never>
   GiftList: Record<never, never>

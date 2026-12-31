@@ -308,6 +308,20 @@
   },
   {
     "addComponent": {
+      "name": "ConnectApp",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/account/ConnectApp.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ConnectedApps",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/account/ConnectedApps.vue"
+    }
+  },
+  {
+    "addComponent": {
       "name": "AccountData",
       "export": "default",
       "filePath": "<src>/runtime/auth/components/account/AccountData.vue"
@@ -388,6 +402,34 @@
       "name": "JoinWorkspace",
       "export": "default",
       "filePath": "<src>/runtime/auth/components/workspaces/JoinWorkspace.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ApiKeySettings",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/ApiKeySettings.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ApiKeyRow",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/ApiKeyRow.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ApiKeyForm",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/ApiKeyForm.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "ApiKeySecret",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/ApiKeySecret.vue"
     }
   },
   {
@@ -810,6 +852,12 @@
   },
   {
     "addImports": {
+      "name": "useApiKeys",
+      "from": "<src>/runtime/auth/composables/use-api-keys"
+    }
+  },
+  {
+    "addImports": {
       "name": "useSearch",
       "from": "<src>/runtime/data/composables/use-search"
     }
@@ -938,6 +986,12 @@
     "addImports": {
       "name": "useConsents",
       "from": "<src>/runtime/auth/composables/use-consents"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useConnectedApps",
+      "from": "<src>/runtime/auth/composables/use-connected-apps"
     }
   },
   {

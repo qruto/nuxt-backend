@@ -102,6 +102,7 @@ function componentReads({ customer = null, subscriptions = [], row = null }: Mak
       case 'records.customerEntities': return []
       case 'records.subscriptionsOf': return subscriptions
       case 'records.invoiceFilesOf': return []
+      case 'packs.owned': return []
       case 'billing.getByUser': return row
       case 'account.isDeleting': return false
       default: return null
@@ -196,7 +197,7 @@ describe('getCustomerState', () => {
   it('returns an empty state when the records link no provider customer to the entity', async () => {
     const state = await billing.getCustomerState(makeCtx() as never, { userId: 'u1' })
 
-    expect(state).toStrictEqual({ customerId: null, activeProductIds: [], benefits: [], meters: [] })
+    expect(state).toStrictEqual({ customerId: null, activeProductIds: [], owned: [], benefits: [], meters: [] })
     expect(polar).toEqual([])
   })
 })
@@ -714,7 +715,7 @@ describe('billing entity resolution (billTo)', () => {
     const signedOut = identityCtx(null)
 
     expect(await instance.resolveEntity(signedOut as never)).toBeNull()
-    expect(resolveEntity).toHaveBeenCalledWith(signedOut)
+    expect(resolveEntity).toHaveBeenCalledWith(signedOut, undefined)
     expect(await handlerOf(instance.api.getCredits)(signedOut, {})).toBeNull()
     await expect(handlerOf(instance.api.createCheckout)(signedOut, checkoutArgs))
       .rejects.toMatchObject({ data: { code: 'unauthenticated' } })

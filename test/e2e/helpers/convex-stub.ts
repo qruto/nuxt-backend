@@ -18,7 +18,7 @@ export interface RecordedCall {
   path: string
   args: unknown
   transport: 'http' | 'ws'
-  /** The bearer token an HTTP call carried, if any: who the caller is. */
+  /** The token an HTTP call carried, or its WebSocket signed in with, if any: who the caller is. */
   token?: string
 }
 
@@ -88,8 +88,9 @@ type ClientMessage
     | { type: 'Mutation', requestId: string, udfPath: string, args?: unknown[] }
     | { type: 'Action', requestId: string, udfPath: string, args?: unknown[] }
 
-/** `module:function`; a bare module means its default export (`module:default`). */
+/** `module:function`; a bare module means its default export (`module:default`). `'*'`, every path without a handler, stays as it is. */
 function canonicalizeUdfPath(udfPath: string): string {
+  if (udfPath === '*') return udfPath
   const pieces = udfPath.split(':')
   const moduleName = (pieces.length === 1 ? pieces[0]! : pieces.slice(0, -1).join(':')).replace(/\.js$/, '')
   const functionName = pieces.length === 1 ? 'default' : pieces[pieces.length - 1]!
@@ -220,6 +221,7 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
   wss.on('connection', (ws: WebSocket) => {
     sockets.add(ws)
     const version = { querySet: 0, identity: 0, ts: 0n }
+    let token: string | undefined
     const send = (message: Record<string, unknown>) => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message))
     }
@@ -267,7 +269,7 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
               continue
             }
             try {
-              const value = await invoke('query', modification.udfPath!, modification.args?.[0] ?? {}, 'ws')
+              const value = await invoke('query', modification.udfPath!, modification.args?.[0] ?? {}, 'ws', token)
               results.push({ type: 'QueryUpdated', queryId: modification.queryId, value: value ?? null, logLines: [] })
             }
             catch (error) {
@@ -282,6 +284,7 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
           // Any token (or `tokenType: 'None'`) is accepted as-is: the identity
           // version bump is what the client waits for.
           const { baseVersion } = message
+          token = message.value
           version.identity = baseVersion
           transition({ identity: baseVersion + 1 }, [])
           return
@@ -292,7 +295,7 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
           const kind: FunctionKind = message.type === 'Mutation' ? 'mutation' : 'action'
           const responseType = kind === 'mutation' ? 'MutationResponse' : 'ActionResponse'
           try {
-            const result = await invoke(kind, udfPath, args?.[0] ?? {}, 'ws')
+            const result = await invoke(kind, udfPath, args?.[0] ?? {}, 'ws', token)
             if (kind === 'action') {
               send({ type: responseType, requestId, success: true, result: result ?? null, logLines: [] })
               return
@@ -329,11 +332,11 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
         requests,
         calls,
         on(path, handler) {
-          handlers.set(path === '*' ? path : canonicalizeUdfPath(path), handler)
+          handlers.set(canonicalizeUdfPath(path), handler)
           return stub
         },
         off(path) {
-          handlers.delete(path === '*' ? path : canonicalizeUdfPath(path))
+          handlers.delete(canonicalizeUdfPath(path))
           return stub
         },
         route(key, handler) {

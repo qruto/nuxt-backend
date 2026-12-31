@@ -1,7 +1,7 @@
-import { computed, type ComputedRef, inject } from 'vue'
+import { computed, type ComputedRef } from 'vue'
 import type { BetterAuthSession, BetterAuthUser } from 'nuxt-convex-module/better-auth/client'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useAuthSession } from '../utils/auth-session'
+import { useAuthState } from '../../core/utils/session-gate'
 
 /** The signed-in account, as the session carries it: `id`, `email`, `name`, `role`, `banned`, `image`, `locale`, … */
 export type BackendUser = BetterAuthUser & {
@@ -85,7 +85,7 @@ export interface UseAuthReturn {
 export function useAuth(): UseAuthReturn {
   const auth = useAuthSession()
   // The backend connection's own state: whether the client holds the session's token.
-  const connection = inject(ConvexAuthStateKey, null)
+  const connection = useAuthState()
   return {
     user: computed(() => auth.user.value as BackendUser | null),
     session: computed(() => (auth.session.value.data?.session ?? null) as BackendSession | null),

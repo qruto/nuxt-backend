@@ -77,7 +77,7 @@ type Strip = { _id: string, status: string, jobId?: string, photoId?: string, co
 let t: App
 let fake: PolarFake
 /** What reached the email provider's API: each message's body. */
-let mail: Array<{ to?: string | string[], subject?: string }>
+let mail: Array<{ to?: string | string[], subject?: string, html?: string }>
 
 /** The email provider's API, answered here: every message is taken and recorded. */
 async function emailProvider(request: Request): Promise<Response> {
@@ -645,7 +645,10 @@ describe('templates/panels/backend', () => {
     expect(await stored(stale)).toBe(false)
     const inbox = await ada.query(fn<'query'>('backend:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }
     expect(inbox.page.filter(item => item.type === 'app.strip_ready')).toHaveLength(1)
-    expect(mail.filter(message => message.subject === 'Your strip is ready')).toHaveLength(1)
+    // The email shows the strip: its idea, and its first panel, which opens it.
+    const ready = mail.filter(message => message.subject === 'Your strip is ready')
+    expect(ready).toHaveLength(1)
+    expect(ready[0]!.html).toMatch(new RegExp(`<a href="${SITE}/strips/${id}"[^>]*><img src="[^"]+" alt="Surf"`))
   })
 
   test('the ready email follows the author\'s channels', async () => {
@@ -925,6 +928,32 @@ describe('templates/panels/backend', () => {
     expect(await reader.query(fn<'query'>('strips:get'), { id })).toBeNull()
     expect(await reader.mutation(fn<'mutation'>('backend:reportContent'), { subject: { table: 'strips', id }, reason: 'spam' })).toBeNull()
     expect(await t.query(fn<'query'>('strips:shared'), { token: 'not-a-token' })).toBeNull()
+  })
+
+  test('a program with an API key reads its workspace\'s strips, and has a draft drawn up to the key\'s monthly cap', async () => {
+    const ada = await withCredits('delivered+program@resend.dev')
+    const grace = await asUser(t)
+    const before = await balance(ada)
+    const { secret } = await ada.action(fn<'action'>('backend:createApiKey'), { name: 'Website', permissions: ['strips:read', 'strips:draw'], days: 30, monthlyCredits: 40 }) as { secret: string }
+    const ask = async (path: string, method = 'GET') => {
+      const answer = await t.fetch(`/api/v1${path}`, { method, headers: { authorization: `Bearer ${secret}` } })
+      return { status: answer.status, body: answer.status === 204 ? null : await answer.json() as unknown }
+    }
+    const [id, second] = await Promise.all(['A cat learns to surf', 'A dog learns to sail'].map(idea => ada.mutation(fn<'mutation'>('strips:create'), { idea }))) as [string, string]
+    const theirs = await grace.mutation(fn<'mutation'>('strips:create'), { idea: 'A fish learns to fly' }) as string
+
+    holdTheClock()
+    expect(await ask(`/strips/${id}/drawing`, 'POST')).toEqual({ status: 204, body: null })
+    // The first one took 30 of the key's 40 credits.
+    expect(await ask(`/strips/${second}/drawing`, 'POST')).toMatchObject({ status: 402, body: { code: 'quota_exceeded', quota: 'api_key_credits', limit: 40, used: 30 } })
+    await drain()
+
+    expect(await ask(`/strips/${id}`)).toMatchObject({ status: 200, body: { id, idea: 'A cat learns to surf', status: 'ready', panels: [{ caption: expect.any(String), url: expect.any(String) }] } })
+    expect((await ask('/strips')).body).toMatchObject([{ id: second, status: 'draft', panels: [] }, { id }])
+    expect(await balance(ada)).toBe(before! - 30)
+    // Another workspace's strip reads as none.
+    expect(await ask(`/strips/${theirs}`)).toMatchObject({ status: 404 })
+    expect(await ask(`/strips/${theirs}/drawing`, 'POST')).toMatchObject({ status: 404 })
   })
 
   test('removing an intimate image takes the drawn panels with it, not the photo alone', async () => {

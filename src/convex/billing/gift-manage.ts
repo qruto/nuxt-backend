@@ -1,5 +1,6 @@
 import type { Auth, FunctionReference, GenericDataModel, GenericQueryCtx, Scheduler } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import { canReceive, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
@@ -107,7 +108,7 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
 
   /** The gifts the caller sent, newest first. `null` for whoever is not signed in. */
   const sentGifts = async (ctx: GenericQueryCtx<GenericDataModel>) => {
-    const identity = await ctx.auth.getUserIdentity()
+    const identity = await identityOf(ctx)
     if (!identity) return null
     // A banned or deleted account, or an ended session, lists nothing, whatever its token says.
     const stored = await callerNow(ctx, identity)

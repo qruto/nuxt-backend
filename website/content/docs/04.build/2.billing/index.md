@@ -38,7 +38,7 @@ The provider is the merchant of record: it sells to your customer in its own nam
 
 Four steps take you to a first test payment:
 
-1. Run `npx nuxt-backend add billing --catalog` with what you sell: `subscription`, `ai-credits` or `team`. It writes plans that fit and turns billing on in `backend/backend.ts` ([Set up billing](/docs/build/billing/setup#pick-a-first-catalog)).
+1. Run `npx nuxt-backend add billing --catalog` with what you sell: `subscription`, `ai-credits`, `lifetime` or `team`. It writes plans that fit and turns billing on in `backend/backend.ts` ([Set up billing](/docs/build/billing/setup#pick-a-first-catalog)).
 2. Put your provider's test token in `.env.local` as `BILLING_ACCESS_TOKEN` ([Polar](/docs/build/billing/providers/polar#link-it)).
 3. Run `npx nuxt-backend env push`, then `npx nuxt-backend billing sync`.
 4. Open `/pricing` and pay with the test card `4242 4242 4242 4242`. On Creem it is `4111 1111 1111 1111`.
@@ -51,6 +51,7 @@ Decide this before you write the catalog. You can mix them.
 |---|---|---|
 | Access, every month or year | A plan with `prices` | Features people use every day |
 | Use, paid up front | `packs` of credits | Work that costs you money each time, such as AI |
+| A feature or a plan, paid once | A pack with `features` or a `plan` ([Sell a feature or lifetime access](/docs/build/billing/subscriptions/one-time)) | Tools people use now and then, and people who don't want a subscription |
 | Both | A plan with `credits` | An allowance each month, and packs for those who need more |
 | Use past the allowance, paid after | A plan with `usage`. Polar only | Work that can't stop at zero ([Usage past the balance](/docs/build/billing/credits#usage-past-the-balance)) |
 | Nothing yet | A plan with `prices: { month: 0 }` | Letting people try before they pay ([The free plan](/docs/build/billing/catalog#the-free-plan)) |
@@ -118,11 +119,15 @@ Generated from the code, each name linked to its reference:
   :::
 
   :::card{icon="i-pixelarticons-credit-card" title="Manage subscriptions" to="/docs/build/billing/subscriptions"}
-  Checkout, plan changes, paid features, limits and invoices.
+  Checkout, plan changes, paid features, one-time purchases, limits and invoices.
   :::
 
   :::card{icon="i-pixelarticons-coins" title="Sell credits and top-ups" to="/docs/build/billing/credits"}
   Show a balance, sell packs, and spend from your functions.
+  :::
+
+  :::card{icon="i-pixelarticons-lock-open" title="Sell a feature or lifetime access" to="/docs/build/billing/subscriptions/one-time"}
+  One payment, and it is theirs for good.
   :::
 
   :::card{icon="i-pixelarticons-zap" title="React to billing events" to="/docs/build/billing/events"}

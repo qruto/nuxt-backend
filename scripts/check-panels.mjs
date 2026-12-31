@@ -2,9 +2,9 @@
 // Walk "Run the playground" (website/content/docs/01.start/03.playground.md)
 // as a reader does, in an installed copy of templates/panels: start it with no
 // account, load the sample data, sign in as its first person with the code the
-// terminal prints, and read that person's strips. Then, with an app that runs
-// and holds made-up data, back it up and restore it (lib/backup-trip.mjs).
-
+// terminal prints, and read that person's strips. On the way someone else draws
+// strips, jobs that cost credits (lib/job-trip.mjs), and at the end the app,
+// which holds made-up data, is backed up and restored (lib/backup-trip.mjs).
 //
 // The template's tests run its functions in Node and its pages over a mock, so
 // they pass while the four commands of that page do not work together.
@@ -17,6 +17,7 @@ import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { backupTrip } from './lib/backup-trip.mjs'
+import { jobTrip } from './lib/job-trip.mjs'
 import { local } from './lib/local-fetch.mjs'
 
 const app = resolve(process.argv[2] ?? '.')
@@ -124,6 +125,7 @@ try {
   const listed = sample()
   expect('`npm run sample` lists who to sign in as', listed.includes(owner), listed)
   expect('a second run answers the same', sample().includes(owner))
+  await jobTrip({ app, env, expect, until, auth, signIn, call })
 
   await signIn(owner)
   expect('the terminal prints the sign-in code', true)
@@ -134,7 +136,7 @@ try {
   const strips = await call('strips:list', token)
   expect(`the owner's strips hold "${strip}", drawn once`, strips.value?.filter(each => each.idea === strip && each.status === 'ready').length === 1, strips)
   await backupTrip({ app, env, owner, strip, expect, until, auth, signIn, call, local })
-  console.log('\ncheck:panels: the playground starts as its page says, and comes back from a backup.')
+  console.log('\ncheck:panels: the playground starts as its page says, draws a strip, and comes back from a backup.')
 }
 catch (error) {
   console.error(`\ncheck:panels: ${error instanceof Error ? error.message : error}`)

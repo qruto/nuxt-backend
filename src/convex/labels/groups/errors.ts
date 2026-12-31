@@ -36,10 +36,13 @@ const ERROR_LABELS = {
   forbidden_under_age: 'We can\'t create an account for you.',
   forbidden_email_unverified: 'Confirm your email address first: sign in with a code sent to it.',
   forbidden_sole_owner: 'You\'re the only owner of a workspace others belong to. Make another member an owner first.',
+  forbidden_already_owned: 'You already own this. You paid for it once, and it doesn\'t end.',
   forbidden_paid_subscription: 'This workspace has a paid plan. Cancel it before you delete the workspace.',
   forbidden_cannot_share: 'You can\'t share this.',
+  forbidden_api_key_limit: 'This workspace has as many API keys as it can. Turn one off first.',
   reauthentication_required: 'Confirm it\'s you to continue: this needs a recent sign-in.',
   no_workspace: 'Create or choose a workspace first.',
+  not_found: 'That isn\'t here any more. Reload the page.',
   rate_limited: 'Too many requests. Try again in a moment.',
   // The same refusal when the wait is known.
   rate_limited_for: 'Too many requests. Try again in {count} second. | Too many requests. Try again in {count} seconds.',
@@ -82,6 +85,7 @@ const ERROR_LABELS = {
   invalid_input_no_password: 'This app signs in with codes and passkeys: there is no password to reset.',
   invalid_input_comment: 'That comment is too long. Keep it to 500 characters.',
   invalid_input_reason: 'Give a reason.',
+  invalid_input_connect_expired: 'This request ran out. Go back to your assistant and connect it again.',
   invalid_input_digitalConsent: 'Tick the box first: your purchase starts at once, so we need your agreement to that.',
   invalid_input_goodFaith: 'Confirm that your report is accurate and made in good faith.',
   // A plan's lifecycle with nothing to act on: what the subscription already is.
@@ -94,12 +98,17 @@ const ERROR_LABELS = {
   invalid_input_discount_active: 'This plan can\'t be changed while a discount applies to it.',
   invalid_input_former_provider: 'Our previous payment provider still bills this plan. To cancel or change it, use the link in that provider\'s receipt email.',
   invalid_input_withdrawal_closed: 'No purchase is inside its withdrawal period any more, so there is nothing to withdraw from.',
-  invalid_input_retired: 'That plan is no longer offered. Pick another one.',
+  invalid_input_retired: 'That is no longer offered. Pick another one.',
   invalid_input_free_plan: 'The free plan stays until a paid plan replaces it. Choose a plan to upgrade.',
   invalid_input_currency: 'Prices aren\'t offered in that currency. Pick another one.',
   invalid_input_no_change_scheduled: 'No plan change is scheduled, so there is nothing to undo.',
   invalid_input_confirmation: 'Type your email address exactly as it is shown to confirm.',
   invalid_input_has_account: 'This address belongs to an account. Delete the account instead.',
+  // An API key's form.
+  invalid_input_api_key_name: 'Give the key a name of up to 60 characters.',
+  invalid_input_api_key_permissions: 'Choose at least one thing the key may do.',
+  invalid_input_api_key_days: 'Choose how long the key works.',
+  invalid_input_api_key_credits: 'Enter a number of credits above zero, or leave it empty for no cap.',
   // A file storage refused: `invalid_input` on `file`, and why.
   invalid_input_file: 'That file can\'t be kept. Try another one.',
   // A job the queue refused: bigger than any budget, more input than a job carries, or content a model refused.
@@ -131,6 +140,7 @@ const ERROR_LABELS = {
   // A preview, or a deployment whose BACKEND_ENVIRONMENT is unset or mistyped, refuses the same.
   not_ready_refund_pending: 'A refund of this order is on its way, so this request refunded nothing. Try again later.',
   not_ready_refund_pending_until: 'A refund of this order is on its way, so this request refunded nothing. Try again after {date}.',
+  not_ready_connected_apps_full: 'You have as many connected apps as an account can. Disconnect one you no longer use, then try again.',
   not_ready_environment: 'This is turned off on this deployment.',
   // A provider's refusal may pass on a retry; the other reasons need the deployment fixed.
   unavailable: 'This isn\'t available right now. Try again shortly.',

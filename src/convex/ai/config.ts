@@ -156,8 +156,10 @@ export interface AiSpendLimit {
 export interface CreditsBalanceEvent {
   /** The billing entity (workspace/user) charged. */
   entityId: string
-  /** The member whose call spent the credits. */
-  userId: string
+  /** The member whose call spent the credits, when a member's did. */
+  userId?: string
+  /** The API key that spent them, by id, when one did. */
+  apiKey?: string
   /** The configured meter name, when the spend named one. */
   meter?: string
   /** The provider meter id. */

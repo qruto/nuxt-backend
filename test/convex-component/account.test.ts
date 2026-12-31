@@ -175,6 +175,13 @@ describe('the erasure sweep', () => {
       // Someone its workspace invitation let in while the app was closed.
       await ctx.db.insert('accessRedemptions', { userId: stays, ticket: 'workspace-invitation', inviterId: gone, at: now })
       await ctx.db.insert('referralTallies', { referrerId: gone, referrals: 2, rewarded: 1 })
+      // Where each workspace has its events sent, and one event sent there.
+      for (const workspaceId of [personal, shared]) {
+        const endpointId = await ctx.db.insert('outgoingEndpoints', { workspaceId, url: `https://${workspaceId === shared ? 'acme' : 'gone'}.com/in`, events: [], secret: 'whsec_c2VjcmV0' })
+        await ctx.db.insert('outgoingLines', { endpointId, taken: [], failures: 0 })
+        const eventId = await ctx.db.insert('outgoingEvents', { workspaceId, type: 'strip.finished', body: JSON.stringify({ by: workspaceId === shared ? stays : gone }), deliveries: 1 })
+        await ctx.db.insert('outgoingDeliveries', { endpointId, eventId, type: 'strip.finished', status: 'delivered', tries: 1, attempts: [] })
+      }
       return { gone, stays, personal, solo, shared, bought, received, storageId, partId, decided, onItsStrip }
     })
   }
@@ -222,6 +229,8 @@ describe('the erasure sweep', () => {
     expect(tables.consents).toEqual([expect.objectContaining({ userId: seeded.stays, kind: 'terms' })])
     expect(tables.guestTries).toEqual([expect.objectContaining({ visitor: 'visitor-of-stays', userId: seeded.stays })])
     expect(tables.referralTallies).toEqual([])
+    expect(tables.outgoingEndpoints).toEqual([expect.objectContaining({ workspaceId: seeded.shared })])
+    for (const table of ['outgoingLines', 'outgoingEvents', 'outgoingDeliveries']) expect(tables[table], table).toHaveLength(1)
     expect(tables.accessRedemptions).toEqual([expect.objectContaining({ userId: seeded.stays, ticket: 'workspace-invitation' })])
     // The flags on legal hold stay until they expire, the account and its own workspace under the pseudonym.
     expect(tables.aiFlags).toEqual([
@@ -652,6 +661,8 @@ describe('the erasure sweep', () => {
       const storageId = await ctx.storage.store(new Blob(['image']))
       await ctx.db.insert('files', { storageId, userId: gone, holder: gone, size: 5, status: 'ready', createdAt: now })
       await ctx.db.insert('shareLinks', { table: 'strips', rowId: 'strip-1', tokenHash: 'hash-of-a-share', sharedBy: gone, sharedAt: now })
+      const keyId = await ctx.db.insert('apiKeys', { workspaceId: personal, name: 'Zapier', permissions: ['strips:read'], createdBy: gone, createdAt: now })
+      await ctx.db.insert('apiKeySecrets', { keyId, hash: 'hash-of-an-api-key', start: 'app_live_ab', end: 'wxyz', createdAt: now })
       await ctx.db.insert('pushSubscriptions', { userId: gone, endpoint: 'https://push.example.com/secret-address', p256dh: 'push-key', auth: 'push-auth', at: now })
       await ctx.db.insert('notificationChoices', { userId: gone, type: 'billing.credits_low', channel: 'email', enabled: false, at: now })
       const contactId = await ctx.db.insert('emailContacts', { email: GONE, userId: gone, engagedAt: now })
@@ -660,6 +671,7 @@ describe('the erasure sweep', () => {
       await ctx.db.insert('jobs', { kind: 'strip', args: { prompt: 'A cat on the moon' }, owner: personal, userId: gone, status: 'done', rank: 0, score: 0, joinedAt: now, cost: 1, budgetCounted: 0, charged: true, refunded: false, attempts: 1, retries: 0, result: { url: 'https://app.example.com/cat.png' }, endedAt: now })
       await ctx.db.insert('lifecycleRuns', { userId: gone, email: GONE, flow: 'tips', step: 0, dueAt: now, state: 'sent', once: false })
       await ctx.db.insert('funnelPeople', { userId: gone, signedUpAt: now, week: 0, answer: 'friend' })
+      await ctx.db.insert('agentConnections', { userId: gone, workspaceId: personal, app: { id: 'https://assistant.example/client.json', name: 'Desk Assistant', host: 'assistant.example' }, permissions: ['strips:read'], createdAt: now, lastUsedAt: now, expiresAt: now + 1000 })
       await ctx.db.insert('referralCodes', { code: 'GONE1', ownerKind: 'user', ownerId: gone, createdAt: now })
       await ctx.db.insert('aiDocuments', { store: 'docs', owner: personal, addedBy: gone, title: 'Handbook', status: 'ready', characters: 5, createdAt: now, remove: 'handle-remove', read: 'handle-read' })
     })
@@ -679,7 +691,7 @@ describe('the erasure sweep', () => {
     expect(data.jobs).toEqual([expect.objectContaining({ kind: 'strip', input: { prompt: 'A cat on the moon' }, output: { url: 'https://app.example.com/cat.png' } })])
     expect(data.pushDevices).toEqual([{ service: 'push.example.com', at: expect.any(Number) }])
     const text = JSON.stringify(data)
-    for (const secret of ['secret-address', 'push-key', 'push-auth', 'hash-of-a-ticket', 'hash-of-a-share', 'handle-remove', 'Looks like a bot.', `fp-${seeded.gone}`]) expect(text).not.toContain(secret)
+    for (const secret of ['secret-address', 'push-key', 'push-auth', 'hash-of-a-ticket', 'hash-of-a-share', 'hash-of-an-api-key', 'wxyz', 'handle-remove', 'Looks like a bot.', `fp-${seeded.gone}`]) expect(text).not.toContain(secret)
   })
 
   test('exports every entry of a long list, and says how many it left out when the file is full', async () => {

@@ -33,6 +33,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
 | `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of accounts or workspaces, one in full, and an administrator's actions on an account. |
+| `useConnectedApps()` | The AI assistants the signed-in person connected to the app (Claude, ChatGPT, Cursor and other clients of the Model Context Protocol): list them, end one's access, and read the address that connects one more. |
 
 ## Headless composables
 
@@ -51,6 +52,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useOnboardingFlow()` | `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan. |
 | `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
+| `useConnectApp()` | `<ConnectApp>` without its markup: an AI assistant's request to use the app for the person, read from the link that opened the page, and the person's answer. |
 | `useJoinWorkspace()` | `<JoinWorkspace>` without its markup: the workspace an invite link leads to, the way to sign in, and joining it. |
 
 ## Components
@@ -69,6 +71,8 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<ReauthenticateDialog>` | The "Confirm it's you" dialog, which opens when the server refuses an action with `reauthentication_required`. |
 | `<AuditLog>` | The activity trail as a list, one page at a time. |
 | `<AccountData>` | The account's data rights: download everything the app keeps about it, or delete it. |
+| `<ConnectApp>` | Where a person allows an AI assistant to use the app for them, or refuses it. |
+| `<ConnectedApps>` | The AI assistants a person connected to the app, each with the workspace it works in, what it may do, when it last did something, and a button that ends its access at once. |
 | `<AdminUsers>` | Every account of the app, for its administrators. |
 | `<AdminWorkspaces>` | Every workspace of the app, read-only, for its administrators. |
 
@@ -84,7 +88,7 @@ Nitro auto-imports, in server code: `backendAuth`.
 |---|---|
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `ReceivedInvitation`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInvitation`, `WorkspaceInviteInput`, `WorkspaceMember`, `WorkspaceOptions`, `WorkspacesView`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`, `AgentsOptions`.
 
 ### `nuxt-backend/auth.config`
 
@@ -105,8 +109,10 @@ Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `Invite
 |---|---|
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
+| `vWebhookDelivery` | A delivery as the log lists it: one event to one address. |
+| `vWebhookEndpoint` | An address as its workspace reads it. |
 
-Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `EventsOptions`.
+Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `EventsOptions`, `BackendWebhooks`, `OutgoingDelivery`, `WebhookEndpoint`, `WebhookEvent`, `WebhookEventDefinition`, `WebhookSend`, `WebhooksOptions`.
 
 ## CLI
 
@@ -166,7 +172,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line. The core skill, `nuxt-backend`, has in its `references/backend.md` what each public one takes and answers, and the methods of `backend`.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getWorkspaces`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
 - admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`

@@ -36,6 +36,10 @@ import workpool from '@convex-dev/workpool/convex.config'
  * (`funnelCounts`) nested here, so the funnel needs nothing mounted beside
  * `backend` and nothing leaves the deployment.
  *
+ * Outgoing webhooks — the requests to the customers' own servers run on a
+ * workpool of their own (`outgoingPool`), so a slow server holds up no
+ * other work of the package's.
+ *
  * Limits, workflows and the free plan's queue — the app's code runs on these,
  * and an app calls only the functions of what it mounts itself. So
  * `rateLimiter/` and `workflow/` hold one forwarding function for each of the
@@ -79,5 +83,6 @@ component.use(aggregate, { name: 'funnelCounts' })
 component.use(rateLimiter)
 component.use(workflow)
 component.use(workpool, { name: 'planStarts' })
+component.use(workpool, { name: 'outgoingPool' })
 
 export default component

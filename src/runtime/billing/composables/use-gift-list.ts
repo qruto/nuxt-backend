@@ -5,7 +5,9 @@ import { useGifts } from './use-gifts'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 import { usePricing } from './use-pricing'
 import { useReauthentication } from '../../auth/composables/use-reauthentication'
-import { useManagedWorkspaces } from '../../auth/utils/managed-workspaces'
+import { BILLING_MANAGER_ROLES } from '../../../convex/core/constants.js'
+import { useWorkspace } from '../../auth/composables/use-workspace'
+import { hasAnyRole } from '../../auth/utils/roles'
 import { giftDeliveryTime, isGiftDay, useGiftDays } from '../utils/gift-days'
 import { useMeterUnit } from '../utils/meter-unit'
 
@@ -71,8 +73,8 @@ export interface UseGiftListReturn {
   busy: Ref<string | null>
   /**
    * Receive one gift into the workspace in `target` (the personal one by
-   * default), announcing it: `claimedPass` for a plan pass, `claimed` for a
-   * pack. Resolves whether it went through: `false` when another action was
+   * default), announcing it: `claimedPass` for a plan pass, `claimedLifetime` for a
+   * pack that gives a feature or a plan for good, `claimed` for credits. Resolves whether it went through: `false` when another action was
    * running, or the claim was refused (in `error`).
    */
   claim: (giftId: string) => Promise<boolean>
@@ -177,8 +179,11 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
   }))
 
   // Only a workspace the person manages takes a gift; a person who manages one has nothing to choose.
-  const managed = useManagedWorkspaces(() => received.value.some(gift => gift.claimable))
-  const workspaces = computed(() => managed.value.length > 1 ? managed.value.map(({ id, name }) => ({ id, name })) : [])
+  const { workspaces: joined } = useWorkspace()
+  const workspaces = computed(() => {
+    const managed = joined.value.filter(({ role }) => hasAnyRole(role, BILLING_MANAGER_ROLES))
+    return managed.length > 1 ? managed.map(({ id, name }) => ({ id, name })) : []
+  })
 
   const state = computed<GiftListState>(() => {
     if (gifts.isLoading.value) return 'loading'
@@ -221,8 +226,8 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
     busy,
     labels,
     claim: (giftId) => {
-      const pass = gifts.received.value?.find(gift => gift.id === giftId)?.plan !== undefined
-      return act(giftId, pass ? 'claimedPass' : 'claimed', () => gifts.claim(giftId, target.value[giftId] ? { workspaceId: target.value[giftId] } : {}))
+      const gift = gifts.received.value?.find(gift => gift.id === giftId)
+      return act(giftId, gift?.plan !== undefined ? 'claimedPass' : gift?.lifetime ? 'claimedLifetime' : 'claimed', () => gifts.claim(giftId, target.value[giftId] ? { workspaceId: target.value[giftId] } : {}))
     },
     resend: async (giftId) => {
       await act(giftId, 'resent', () => gifts.resend(giftId))

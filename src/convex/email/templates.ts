@@ -251,7 +251,7 @@ export interface GiftEmailData {
    * out, but still their own text, so write your HTML with the `html` tag, which escapes it.
    */
   purchaserName?: string
-  /** What the gift is: the credit pack's product name, or the plan's name for a plan pass. */
+  /** What the gift is: the pack's product name, or the plan's name for a plan pass. */
   item: string
   /** For a plan pass, how many months it lasts: the template then writes "3 months of Pro". */
   months?: number
@@ -314,8 +314,8 @@ export interface RenewalReminderEmailData {
 export interface WithdrawalReceiptEmailData {
   /** The person who withdrew. */
   email: string
-  /** What was withdrawn from. */
-  kind: 'plan' | 'pack'
+  /** What was withdrawn from: a plan, a pack of credits, or one that sold a feature or a plan for good (`lifetime`). */
+  kind: 'plan' | 'pack' | 'lifetime'
   /** Its name. */
   item: string
   /** When the withdrawal was received, epoch milliseconds. */
@@ -328,7 +328,7 @@ export interface WithdrawalReceiptEmailData {
 export interface WithdrawalRefundDueEmailData {
   /** An address `billing.lifecycle.withdrawal.notify` names. */
   email: string
-  /** The name of the plan or the credit pack that was withdrawn from. */
+  /** The name of the plan or the pack that was withdrawn from. */
   item: string
   /** The plan's subscription, or the pack's order, at the billing provider: to find the payment by. */
   id: string
@@ -476,19 +476,46 @@ export interface AppealDecidedEmailData {
   reason: string
 }
 
-/**
- * Data for the `notification` template: one notification by email, worded
- * already. `type` says which kind it is, so one override can give each kind
- * its own email and leave the rest to the default.
- */
-export interface NotificationEmailData {
-  /** The person notified: the email goes to their account's address. */
-  email: string
+/** The event a notification is about, as its email reads it. */
+export interface NotificationEmailEvent {
+  /** The recorded event's id. */
+  id: string
   /**
    * The kind: an event type of the package's catalog (`auth.passkey_added`),
    * or one of yours under `app.` (`app.strip_shared`).
    */
   type: string
+  /** When it was recorded, epoch ms. */
+  at: number
+  /** Who acted; absent for the app itself, and for an administrator acting as the account. */
+  actorId?: string
+  /** The workspace it happened in. */
+  entityId?: string
+  /** The thing acted on: what your email reads its picture or its text by. */
+  targetId?: string
+  /**
+   * The event's own flat values (`{ role }`, `{ balance }`): an email of
+   * your own can show what the words leave out.
+   */
+  data: Record<string, string | number | boolean | string[]>
+}
+
+/**
+ * Data for the `notification` template, and for a kind's own email
+ * (`notify`'s `email`): one notification, worded already, with the event
+ * behind it.
+ */
+export interface NotificationEmailData {
+  /** The person notified, by the id of their account. */
+  userId: string
+  /** The address of their account: the email goes there. */
+  email: string
+  /** The event it is about: its `type` says which kind this is. */
+  event: NotificationEmailEvent
+  /** Who did it, as the words name them: a name with every link taken out, or the word for an administrator, the app or someone unnamed. */
+  actor: string
+  /** The workspace it happened in, by its name with every link taken out; absent for an event of none. */
+  workspace?: string
   /**
    * The kind's words in the reader's language, as the inbox shows them: its
    * `title`, and its `body` when it has one. The kind's own fields, the
@@ -496,18 +523,11 @@ export interface NotificationEmailData {
    */
   words: { title: string, body?: string }
   /**
-   * Where the notification opens, an absolute URL of the app: your kind's
-   * `link`, or the ready-made page a package kind is about. The default
-   * puts it in the reader's language with `context.link`.
+   * Where the notification opens, an absolute URL of the app in the
+   * reader's language: your kind's `link`, or the ready-made page a package
+   * kind is about.
    */
   link: string
-  /**
-   * The kind's own fields, as the event recorded them (`{ role }`,
-   * `{ balance }`): an email of your own can show what the words leave out.
-   * Values a person typed are their own text, so write your HTML
-   * with the `html` tag, which escapes them.
-   */
-  fields: Record<string, string | number | boolean | string[]>
 }
 
 /**
@@ -579,8 +599,10 @@ export interface EmailTemplates {
   /**
    * A notification by email, for every kind whose email channel the person
    * keeps on: the kind's words, a button that opens it, and where to choose
-   * which notifications reach them by email. Switch on `data.type` to give
-   * a kind its own, and return `byDefault(data)` for the rest.
+   * which notifications reach them by email. Replace it to change the look
+   * of them all. One kind of yours gets an email of its own from its `email`
+   * in `defineBackend({ notifications: { notify } })`; for one of the
+   * package's, look at `data.event.type` here.
    */
   notification: (data: NotificationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
 }
@@ -873,6 +895,16 @@ export function recipientOf<Name extends EmailTemplateName>(name: Name, data: Em
 }
 
 /**
+ * A template's message as it is sent: its `blocks` rendered in the layout;
+ * one with `html` of its own, or the packaged email `byDefault` made, as it is.
+ *
+ * @internal
+ */
+export function laidOut(message: EmailMessage, context: EmailRenderContext): EmailMessage {
+  return message.blocks === undefined ? message : withLayout(message, context)
+}
+
+/**
  * The templates in effect: each override in place of its default, called
  * with the default bound to the same context. An override that returns
  * `blocks` gets them rendered in the layout, as `compose` does; one that
@@ -890,7 +922,7 @@ export function resolveEmailTemplates(overrides: EmailTemplateOverrides = {}): E
         data,
         { ...context, byDefault: (input: never) => byDefault(input, context) },
       )
-      const settle = (message: EmailMessage) => message.blocks === undefined ? message : withLayout(message, context)
+      const settle = (message: EmailMessage) => laidOut(message, context)
       return typeof (built as Promise<EmailMessage>).then === 'function' ? (built as Promise<EmailMessage>).then(settle) : settle(built as EmailMessage)
     }
   }
@@ -1125,16 +1157,25 @@ export const EMAIL_PREVIEW_SAMPLES: readonly PreviewSample[] = [
   { key: 'renewalReminder', template: 'renewalReminder', note: 'Once a year, to the billing managers of a plan renewing every month.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, renewsAt: Date.UTC(2027, 0, 15), manageUrl: `${site}/settings` }) } satisfies PreviewSample<'renewalReminder'>,
   { key: 'withdrawalReceipt', template: 'withdrawalReceipt', note: 'To the person who pressed the withdrawal button.', data: () => ({ email: SAMPLE_EMAIL, kind: 'plan', item: 'Pro', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2), refund: { amount: 2175, currency: 'usd' } }) } satisfies PreviewSample<'withdrawalReceipt'>,
   { key: 'withdrawalRefundDue', template: 'withdrawalRefundDue', note: 'To the addresses `billing.lifecycle.withdrawal.notify` names, when a refund of a withdrawal did not go out by itself.', data: () => ({ email: SAMPLE_EMAIL, item: 'Pro', id: 'sub_sample', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2), refund: { amount: 2175, currency: 'usd' }, reason: 'partial' }) } satisfies PreviewSample<'withdrawalRefundDue'>,
-  { key: 'purchaseConfirmation', template: 'purchaseConfirmation', note: 'To the buyer of a credit pack or a plan whose checkout recorded what they agreed to.', data: site => ({ email: SAMPLE_EMAIL, item: '500 credits', paidAt: Date.UTC(2027, 0, 15, 14, 2), withdrawal: { until: Date.UTC(2027, 1, 2, 12), url: `${site}/settings` } }) } satisfies PreviewSample<'purchaseConfirmation'>,
+  { key: 'purchaseConfirmation', template: 'purchaseConfirmation', note: 'To the buyer of a pack or a plan whose checkout recorded what they agreed to.', data: site => ({ email: SAMPLE_EMAIL, item: '500 credits', paidAt: Date.UTC(2027, 0, 15, 14, 2), withdrawal: { until: Date.UTC(2027, 1, 2, 12), url: `${site}/settings` } }) } satisfies PreviewSample<'purchaseConfirmation'>,
   { key: 'giftPassEnding', template: 'giftPassEnding', note: 'To a workspace\'s billing managers, a week before a plan pass ends.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', workspace: 'Analytical Engines', endsAt: Date.UTC(2027, 0, 15), keepUrl: `${site}/settings` }) } satisfies PreviewSample<'giftPassEnding'>,
   {
     key: 'notification',
     template: 'notification',
     note: 'A notification by email, for each kind whose email the person keeps on: here, a role changed in a workspace.',
     data: (site, t) => {
-      const fields = { role: 'admin' }
-      const params = { ...fields, workspace: 'Analytical Engines' }
-      return { email: SAMPLE_EMAIL, type: 'workspace.member_role_changed', words: { title: t('notifications.workspace.member_role_changed.title', params), body: t('notifications.workspace.member_role_changed.body', params) }, link: `${site}/settings`, fields }
+      const data = { role: 'admin' }
+      const workspace = 'Analytical Engines'
+      const params = { ...data, workspace }
+      return {
+        userId: 'sample',
+        email: SAMPLE_EMAIL,
+        event: { id: 'sample', type: 'workspace.member_role_changed', at: SAMPLE_ORIGIN.at, entityId: 'sample', data },
+        actor: 'Grace Hopper',
+        workspace,
+        words: { title: t('notifications.workspace.member_role_changed.title', params), body: t('notifications.workspace.member_role_changed.body', params) },
+        link: `${site}/settings`,
+      }
     },
   } satisfies PreviewSample<'notification'>,
 ] as readonly PreviewSample[]

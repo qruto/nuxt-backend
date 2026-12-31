@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/email"
-description: "The exports of nuxt-backend/email, as TypeScript: linkBlocks, formatPrice, describeOrigin and 41 more."
+description: "The exports of nuxt-backend/email, as TypeScript: linkBlocks, formatPrice, describeOrigin and 44 more."
 kind: reference
 navigation:
   title: "nuxt-backend/email"
@@ -128,6 +128,15 @@ type EmailBlock
   = { kicker: string }
   | { heading: string }
   | { paragraph: string }
+  | {
+    image: {
+      src: string
+      alt: string
+      width?: number
+      url?: string
+    }
+  }
+  | { quote: { text: string, by?: string } }
   | { code: string }
   | { button: { label: string, url: string } }
   | { note: string }
@@ -348,7 +357,7 @@ interface NotificationKind {
   page: NotificationDestination // Where it links
   skipSelf?: true // Nobody hears of what they did themselves
   transactional?: true // News about the account's own safety or money
-  feature?: NotificationFeature // The billing feature that records it
+  feature?: NotificationFeature // The feature that records it
 }
 ```
 
@@ -359,6 +368,41 @@ A kind of the package's catalog that notifies.
 ```ts
 type NotificationType = keyof typeof NOTIFICATION_KINDS
 ```
+
+### NotificationEmailMessage
+
+The email of one kind, as you write it.
+
+```ts
+type NotificationEmailMessage = Omit<EmailMessage, 'to'>
+```
+
+Uses [`EmailMessage`](#emailmessage).
+
+### NotificationEmailContext
+
+What a kind's `email` is written with, beside the notification itself.
+
+```ts
+interface NotificationEmailContext extends EmailRenderContext {
+  // The Convex action the email is sent from: read what it shows with `ctx.runQuery(internal.…)`
+  ctx: GenericActionCtx<GenericDataModel>
+  // The email every kind shares, from the same data
+  byDefault: (notification: NotificationEmailData) => Promise<NotificationEmailMessage>
+}
+```
+
+Uses [`EmailRenderContext`](#emailrendercontext), [`NotificationEmailMessage`](#notificationemailmessage), [`Translate`](#translate).
+
+### NotificationEmail
+
+The email of one kind.
+
+```ts
+type NotificationEmail = (notification: NotificationEmailData, context: NotificationEmailContext) => NotificationEmailMessage | null | Promise<NotificationEmailMessage | null>
+```
+
+Uses [`NotificationEmailMessage`](#notificationemailmessage), [`NotificationEmailContext`](#notificationemailcontext).
 
 ### EmailTopicPreference
 

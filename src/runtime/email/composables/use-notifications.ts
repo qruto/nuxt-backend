@@ -1,11 +1,11 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
-import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
-import { ConvexAuthStateKey, useMutation, usePaginatedQuery_experimental } from 'nuxt-convex-module/client'
+import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { useMutation, usePaginatedQuery_experimental } from 'nuxt-convex-module/client'
 import type { MarkedRead, NotificationEntry, NotificationParty, NotificationPage, UnreadCount } from '../../../convex/email/notifications/index'
 import { NOTIFICATION_KINDS, NOTIFICATION_PAGE_MAX, notificationLabelKey, notificationWordKeys } from '../../../convex/email/notifications/rules'
 import { useActions } from '../../core/utils/actions'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { afterHydration } from '../../core/utils/hydrated'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useMeterUnit } from '../../billing/utils/meter-unit'
 import { useBackendNamespace } from '../../core/utils/namespace'
@@ -13,6 +13,8 @@ import { formatMoney } from '../../core/utils/format'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
+import { useAuthState } from '../../core/utils/session-gate'
+import { useVisiting } from '../../core/utils/visiting'
 
 export type { NotificationEntry, NotificationParty } from '../../../convex/email/notifications/index'
 
@@ -97,6 +99,9 @@ export interface UseNotificationsReturn {
 /** The default page size. */
 const DEFAULT_LIMIT = 20
 
+/** The inbox as the server renders it. */
+const UNREAD = { status: 'pending' as const, data: [] as NotificationEntry[], error: undefined, canLoadMore: false, loadMore: () => {} }
+
 /**
  * The signed-in account's in-app notifications, live: newest first, paged
  * with `loadMore`, with the unread count and the actions that mark them
@@ -120,19 +125,19 @@ const DEFAULT_LIMIT = 20
  */
 export function useNotifications(options: UseNotificationsOptions = {}): UseNotificationsReturn {
   const api = useBackendNamespace<NotificationsApiRefs>('notifications', 'useNotifications', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const { session } = useBetterAuth()
   // An administrator acting as the account reads nothing of its inbox: the deployment would refuse every read.
-  const visiting = computed(() => Boolean((session?.value?.data?.session as { impersonatedBy?: unknown } | undefined)?.impersonatedBy))
+  const visiting = useVisiting()
   const noInbox = computed(() => signedOut.value || visiting.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
   const limit = computed(() => Math.max(1, Math.min(Math.floor(toValue(options.limit) ?? DEFAULT_LIMIT), NOTIFICATION_PAGE_MAX)))
 
   const list = api.listNotifications
-  const page = list
+  const read = list
     ? usePaginatedQuery_experimental(computed(() => ({ query: list, args: noInbox.value ? 'skip' as const : {}, initialNumItems: limit.value })))
     : null
+  const page = read && afterHydration(() => read.value, UNREAD)
   const count = useLiveQuery(api.getUnreadCount, () => (noInbox.value ? 'skip' : {}))
   const runMark = api.markNotificationsRead ? useMutation(api.markNotificationsRead) : null
   const actions = useActions({ signedOut: () => noInbox.value })
@@ -162,7 +167,7 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     for (const [name, value] of Object.entries(data)) filled[name] = Array.isArray(value) ? value.join(', ') : typeof value === 'string' || typeof value === 'number' ? value : String(value)
     // An amount is kept in the currency's smallest unit; the words read it as the person's currency writes it.
     if (typeof data.amount === 'number' && typeof data.currency === 'string') filled.amount = formatMoney(data.amount, data.currency, labels.locale.value)
-    filled.actor = actor.name ?? labels.t(({ you: 'actorSomeone', user: 'actorSomeone', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const)[actor.kind])
+    filled.actor = actor.name ?? labels.t(({ you: 'actorSomeone', user: 'actorSomeone', administrator: 'actorAdministrator', key: 'actorKey', agent: 'actorAgent', app: 'actorApp', erased: 'actorErased' } as const)[actor.kind])
     filled.workspace = workspace?.name ?? labels.t('workspaceUnnamed')
     return filled
   }

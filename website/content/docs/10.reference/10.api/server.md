@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/server"
-description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 27 more."
+description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 45 more."
 kind: reference
 navigation:
   title: "nuxt-backend/server"
@@ -17,7 +17,7 @@ navigation:
 Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. The data is checked against the code's validator, so a throw site cannot send a field the catalog does not list.
 
 ```ts
-function backendError<C extends 'unavailable' | 'unauthenticated' | 'forbidden' | …>(code: C, ...args: BackendErrorArgs<C>): ConvexError<BackendErrorPayload<C>>
+function backendError<C extends 'no_workspace' | 'unavailable' | 'unauthenticated' | …>(code: C, ...args: BackendErrorArgs<C>): ConvexError<BackendErrorPayload<C>>
 ```
 
 ### getBackendError()
@@ -126,7 +126,7 @@ const BACKEND_ERRORS: {
   }
   forbidden: {
     status: 403
-    data: VObject<{ … }, { … }, 'required', 'waitlist' | 'invite' | 'kind' | 'until' | 'message' | 'reason' | 'phase' | 'waitlist.total' | 'waitlist.token' | 'waitlist.position'>
+    data: VObject<{ … }, { … }, 'required', 'waitlist' | 'invite' | 'kind' | …>
   }
   reauthentication_required: {
     status: 403
@@ -134,6 +134,10 @@ const BACKEND_ERRORS: {
   }
   no_workspace: {
     status: 409
+    data: VObject<{ … }, { … }, 'required', 'message'>
+  }
+  not_found: {
+    status: 404
     data: VObject<{ … }, { … }, 'required', 'message'>
   }
   rate_limited: {
@@ -146,7 +150,7 @@ const BACKEND_ERRORS: {
   }
   feature_required: {
     status: 402
-    data: VObject<{ … }, { … }, 'required', 'feature' | 'message' | 'plans'>
+    data: VObject<{ … }, { … }, 'required', 'feature' | 'message' | 'plans' | 'packs'>
   }
   quota_exceeded: {
     status: 402
@@ -172,7 +176,7 @@ const BACKEND_ERRORS: {
 The package's default rate limits.
 
 ```ts
-const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailRecipient, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, write, upload }
+const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailRecipient, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, write, upload, apiKey, apiWorkspace, apiKeyCreate, agentRequest, agentCall }
 ```
 
 ## Types
@@ -208,6 +212,22 @@ interface Workspace {
   slug: string
   name: string
   role: string // The caller's role *within the workspace*
+}
+```
+
+### ProgramCaller
+
+A program's call.
+
+```ts
+interface ProgramCaller {
+  kind: 'key' | 'agent' // `key`: a workspace's API key
+  id: string // The id of the key, or of the connection
+  name: string // The name its workspace gave the key
+  workspace: { id: string, slug: string, name: string } // The one workspace it works in
+  // What it may do, each a name of `permissions` in `defineBackend`
+  permissions: readonly string[]
+  userId: string // The account behind it
 }
 ```
 
@@ -293,6 +313,25 @@ interface CheckInOptions {
 
 Uses [`CronSchedule`](#cronschedule).
 
+### PermissionDefinitions
+
+What a holder may be allowed to do.
+
+```ts
+type PermissionDefinitions = Readonly<Record<string, string>>
+```
+
+### Permission
+
+One permission, as a page lists it.
+
+```ts
+interface Permission {
+  name: string // The name code checks
+  label: string // What a person reads
+}
+```
+
 ### Policy
 
 Who may call a function.
@@ -333,6 +372,226 @@ interface RetentionOptions<DM extends GenericDataModel, T extends TableNamesInDa
 ```
 
 Uses [`CronSchedule`](#cronschedule).
+
+### EndpointCaller
+
+Who calls an endpoint, as its handler reads it.
+
+```ts
+interface EndpointCaller {
+  // The program that calls
+  caller: { kind: 'key', id: string, name: string } | {
+    kind: 'agent'
+    id: string
+    name: string
+    userId: string
+  }
+  workspace: { id: string, slug: string, name: string } // The workspace it works in
+}
+```
+
+### EndpointQueryCtx
+
+The ctx of a `key.query` handler.
+
+```ts
+type EndpointQueryCtx = GenericQueryCtx<RegisteredDataModel> & EndpointCaller
+```
+
+Uses [`EndpointCaller`](#endpointcaller).
+
+### EndpointMutationCtx
+
+The ctx of a `key.mutation` handler.
+
+```ts
+type EndpointMutationCtx = GenericMutationCtx<RegisteredDataModel> & EndpointCaller
+```
+
+Uses [`EndpointCaller`](#endpointcaller).
+
+### QueryEndpointOptions
+
+What `key.query` takes.
+
+```ts
+interface QueryEndpointOptions<Args extends PropertyValidators, Returns extends GenericValidator> extends EndpointDefinition {
+  args: Args // What it takes
+  returns: Returns // What it answers
+  handler: (ctx: EndpointQueryCtx, args: ObjectType<Args>) => Infer<Returns> | Promise<Infer<Returns>>
+}
+```
+
+Uses [`EndpointDefinition`](#endpointdefinition), [`EndpointQueryCtx`](#endpointqueryctx), [`ToolHints`](#toolhints).
+
+### MutationEndpointOptions
+
+What `key.mutation` takes.
+
+```ts
+interface MutationEndpointOptions<Args extends PropertyValidators, Returns extends GenericValidator> extends EndpointDefinition {
+  args: Args // What it takes
+  returns: Returns // What it answers
+  // A limit it spends, a name of `limits`, counted per API key, and per person for their AI
+  // assistants together
+  limit?: string
+  handler: (ctx: EndpointMutationCtx, args: ObjectType<Args>) => Infer<Returns> | Promise<Infer<Returns>>
+}
+```
+
+Uses [`EndpointDefinition`](#endpointdefinition), [`EndpointMutationCtx`](#endpointmutationctx), [`ToolHints`](#toolhints).
+
+### KeyBuilder
+
+The builder of endpoints, `backend.functions.key`.
+
+```ts
+interface KeyBuilder {
+  // An endpoint that only reads, for a `GET`
+  query: <Args extends PropertyValidators, Returns extends GenericValidator>(definition: QueryEndpointOptions<Args, Returns>) => Endpoint<'query'>
+  // An endpoint that changes something, for every other method
+  mutation: <Args extends PropertyValidators, Returns extends GenericValidator>(definition: MutationEndpointOptions<Args, Returns>) => Endpoint<'mutation'>
+}
+```
+
+Uses [`Endpoint`](#endpoint), [`QueryEndpointOptions`](#queryendpointoptions), [`MutationEndpointOptions`](#mutationendpointoptions).
+
+### Api
+
+What `defineApi` returns, for the app's file to export.
+
+```ts
+interface Api {
+  read: RegisteredQuery<'internal', { … }, Promise<{ … }>> // Answers every `GET` of the list
+  // Runs every other endpoint of the list
+  write: RegisteredMutation<'internal', { … }, Promise<{ … }>>
+  // The list itself, for the description of the API
+  describe: RegisteredQuery<'internal', Record<string, never>, Promise<ApiRouteDescription[]>>
+}
+```
+
+Uses [`ApiRouteDescription`](#apiroutedescription).
+
+### ApiKeysOptions
+
+API keys, the `apiKeys` key of `defineBackend`.
+
+```ts
+interface ApiKeysOptions {
+  // What every secret starts with: a letter, then letters and digits, lower case, at most 16
+  prefix?: string
+  maxPerWorkspace?: number // How many working keys one workspace may have. Default `50`
+  maxDays?: number | false // The longest a key may work, in days. Default `365`
+  // Who reads the description of the API at `/api/v1/openapi.json`
+  openapi?: false | 'key' | 'public'
+}
+```
+
+### JsonSchema
+
+A JSON Schema, of the few keywords a validator needs.
+
+```ts
+interface JsonSchema {
+  type?: 'string' | 'number' | 'boolean' | 'object' | 'null' | 'array'
+  const?: string | number | boolean
+  enum?: (string | number | boolean)[]
+  anyOf?: JsonSchema[]
+  items?: JsonSchema
+  properties?: Record<string, JsonSchema>
+  required?: string[]
+  additionalProperties?: false | JsonSchema
+  description?: string
+}
+```
+
+### WriteMethod
+
+A method that changes something.
+
+```ts
+type WriteMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+```
+
+### EndpointDefinition
+
+What every endpoint declares, whatever it runs.
+
+```ts
+interface EndpointDefinition {
+  // What the caller must be allowed to do, a name of `permissions` in `defineBackend`
+  permission: string
+  summary: string // What it does, in one line
+  description?: string // More about it, for the API's description
+  // A sentence for each argument its name does not explain
+  fields?: Readonly<Record<string, string>>
+  // A feature the workspace's plan must include, matched as `billing.requireFeature` matches it
+  feature?: string
+  tool?: true | ToolHints // Offer it to people's AI assistants as a tool too
+}
+```
+
+Uses [`ToolHints`](#toolhints).
+
+### ToolHints
+
+What an assistant can't tell from a method and a path.
+
+```ts
+interface ToolHints {
+  destructive?: boolean // `false` when all it can do is add something
+  // `true` when it reaches people or services outside the app. Default `false`
+  openWorld?: boolean
+}
+```
+
+### Endpoint
+
+An endpoint as `key.query` and `key.mutation` return it.
+
+```ts
+interface Endpoint<Kind extends 'query' | 'mutation' = 'query' | 'mutation'> extends EndpointDefinition {
+  kind: Kind
+  args: PropertyValidators
+  returns: GenericValidator
+  limit?: string
+  handler: (ctx: never, args: never) => unknown
+}
+```
+
+Uses [`EndpointDefinition`](#endpointdefinition), [`ToolHints`](#toolhints).
+
+### ApiEndpoints
+
+The list `defineApi` takes.
+
+```ts
+type ApiEndpoints = { [Route in `GET /${string}`]: Endpoint<'query'> } & { [Route in `${WriteMethod} /${string}`]: Endpoint<'mutation'> }
+```
+
+Uses [`Endpoint`](#endpoint), [`WriteMethod`](#writemethod).
+
+### ApiRouteDescription
+
+One endpoint, as a description of the API lists it.
+
+```ts
+interface ApiRouteDescription {
+  name: string
+  method: string
+  path: string
+  summary: string
+  description?: string
+  permission: string
+  write: boolean // Whether it changes something
+  feature?: string
+  tool?: true | ToolHints
+  input: JsonSchema // What it takes, path, query and body together
+  output: JsonSchema // What it answers
+}
+```
+
+Uses [`ToolHints`](#toolhints), [`JsonSchema`](#jsonschema).
 
 ### Register
 
@@ -392,7 +651,8 @@ interface BackendHooks {
   // `ai.credits.lowBalanceThreshold` to it or below
   'credits:low'?: (ctx: GenericActionCtx<GenericDataModel>, event: {
     entityId: string
-    userId: string
+    userId?: string
+    apiKey?: string
     meter?: string
     meterId?: string
     balance: number
@@ -403,7 +663,8 @@ interface BackendHooks {
   // After a metered AI call or a job's charge took the balance from above zero to zero or below
   'credits:exhausted'?: (ctx: GenericActionCtx<GenericDataModel>, event: {
     entityId: string
-    userId: string
+    userId?: string
+    apiKey?: string
     meter?: string
     meterId?: string
     balance: number
@@ -444,6 +705,7 @@ interface BackendOptions {
   labels?: AppLabels // The app's own labels, by locale
   hooks?: BackendHooks // Every callback the package calls after something happened
   limits?: LimitsOptions // Your limit definitions, merged over `DEFAULT_LIMITS`
+  permissions?: Readonly<Record<string, string>> // What a holder may be allowed to do in your app
   auth?: AuthOptions // Sign-in: methods, gates, workspaces
   account?: AccountOptions // Account data: export, erasure, consents
   admin?: AdminOptions // The admin console
@@ -458,12 +720,18 @@ interface BackendOptions {
   ai?: AiOptions // AI
   referrals?: ReferralsOptions // Referrals
   presence?: PresenceOptions // Who is here
+  // AI assistants: with the key, people connect Claude, ChatGPT, Cursor and other MCP clients to
+  // the app, each to one workspace and with the `permissions` they allow
+  agents?: AgentsOptions
+  apiKeys?: ApiKeysOptions // API keys, so other programs can call this app
+  // Outgoing webhooks: the events your app tells its customers' own systems about
+  webhooks?: WebhooksOptions
   builders?: BackendBuilders // Only query, mutation and action builders of your own
   routes?: BackendRoutes // Where the provider webhooks and the AI stream mount
 }
 ```
 
-Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions).
+Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions), [`AgentsOptions`](/docs/reference/api/auth#agentsoptions), [`ApiKeysOptions`](#apikeysoptions), [`WebhooksOptions`](/docs/reference/api/events#webhooksoptions).
 
 ### Backend
 
@@ -472,6 +740,7 @@ What [`defineBackend`](#definebackend) returns.
 ```ts
 interface Backend {
   functions: BackendFunctions // The app's own function builders
+  defineApi: (endpoints: ApiEndpoints) => Api // What other programs may call, by method and path
   limits: RateLimiter<{ … } & LimitsOptions> // The one rate limiter
   workflows: WorkflowManager // The workflow manager durable work runs on
   search: BackendSearch<GenericDataModel> // Search queries over your own tables
@@ -486,7 +755,8 @@ interface Backend {
   access: BackendAccess
   flags: Flags<FlagDefinitions>
   storage: Storage<GenericDataModel>
-  webhooks: Webhooks
+  // Outgoing webhooks: tell a customer's own systems what happened, signed and tried again
+  webhooks: BackendWebhooks
   billing: BillingDomain
   ai: BackendAi
   referrals: ReferralsDomain
@@ -494,4 +764,4 @@ interface Backend {
 }
 ```
 
-Uses [`LimitsOptions`](#limitsoptions), [`BackendWorkspaces`](/docs/reference/api/auth#backendworkspaces).
+Uses [`Api`](#api), [`ApiEndpoints`](#apiendpoints), [`LimitsOptions`](#limitsoptions), [`BackendWorkspaces`](/docs/reference/api/auth#backendworkspaces), [`BackendWebhooks`](/docs/reference/api/events#backendwebhooks).

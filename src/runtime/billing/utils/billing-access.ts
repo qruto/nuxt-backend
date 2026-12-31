@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, type ComputedRef } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef } from 'vue'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { useAuthState } from '../../core/utils/session-gate'
 import type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
 
 /** The `getBilling` query, for what the caller may do: whether it may buy and manage, as the server decides it. */
@@ -35,7 +35,7 @@ export function useCanManage(getBilling: BillingAccessQuery | undefined): Comput
  * nothing, Creem pauses only until resumed.
  */
 export function useBillingAccess(getBilling: BillingAccessQuery | undefined): { canManage: ComputedRef<boolean>, saveOffers: ComputedRef<boolean>, softOptIn: ComputedRef<boolean>, capabilities: ComputedRef<BillingCapabilities | null>, pause: ComputedRef<boolean>, isLoading: ComputedRef<boolean>, isReady: ComputedRef<boolean> } {
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const read = getBilling ? useLiveQuery(getBilling, () => (signedOut.value ? 'skip' as const : {})) : null
   return {

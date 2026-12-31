@@ -62,7 +62,7 @@ Uses [`DrainOptions`](#drainoptions).
 
 ### seedBilling()
 
-**Experimental.** Give a billing entity the plans, features and credits a sync from the provider would leave it: the entitlement cache every gate, `hasFeature`, quota and credit spend reads. Replaces what the entity had.
+**Experimental.** Give a billing entity the plans, features and credits a sync from the provider would leave it: the entitlement cache every gate, `hasFeature`, quota and credit spend reads. Replaces what the entity had, apart from the packs it owns for good.
 
 ```ts
 function seedBilling<Schema extends AnySchema>(t: TestConvex<Schema>, entityId: string, billing?: TestBilling, name?: string): Promise<void>
@@ -195,6 +195,7 @@ interface TestBilling {
   products?: string[] // The provider's product ids the entity holds
   features?: string[] // The feature keys its benefits grant
   credits?: Record<string, number> // The balance of each meter
+  owned?: string[] // The packs it owns for good
   customer?: string | true // The provider's customer the entity is: an id
 }
 ```

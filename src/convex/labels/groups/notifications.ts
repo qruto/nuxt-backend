@@ -38,6 +38,8 @@ const NOTIFICATIONS_LABELS = {
   actorAdministrator: 'An administrator',
   actorApp: 'The app',
   actorErased: 'A former member',
+  actorKey: 'An API key',
+  actorAgent: 'An AI assistant',
   workspaceUnnamed: 'a workspace',
   // A kind with no words of its own: an app's kind nobody wrote labels for.
   fallbackTitle: 'New activity',
@@ -52,11 +54,23 @@ const NOTIFICATIONS_LABELS = {
     email_changed: { title: 'Your email address changed', body: 'If this wasn\'t you, review your security settings right away.' },
     new_device: { title: 'New sign-in to your account', body: 'A new device signed in. If this wasn\'t you, sign it out in your security settings.' },
   },
+  agent: {
+    connected: { title: '{app} can now act for you', body: 'You connected it to {workspace}. If this wasn\'t you, disconnect it under Connected apps in your security settings.' },
+    token_reused: { title: '{app} was disconnected', body: 'A copy of its access may be in other hands, so it was cut off. Connect it again if you still use it.' },
+  },
   workspace: {
     invitation_accepted: { title: '{actor} joined {workspace}', body: 'They accepted your invitation.' },
     member_removed: { title: 'You were removed from {workspace}', body: 'You no longer have access to it.' },
     member_role_changed: { title: 'Your role in {workspace} changed', body: 'You are now {role}.' },
     transferred: { title: 'You own {workspace} now', body: '{actor} handed it over to you, with its plan and credits.' },
+  },
+  // {label} is the name its workspace gave a key, {labels} several of them.
+  api_key: {
+    created: { title: 'A new API key in {workspace}', body: '{actor} made the key {label}. If nobody meant to, turn it off in the settings.' },
+    replaced: { title: 'An API key in {workspace} has a new secret', body: '{actor} replaced the secret of {label}. If nobody meant to, turn it off in the settings.' },
+    revoked: { title: 'An API key in {workspace} was turned off', body: '{actor} turned off {label}. Whatever used it can no longer call the app.' },
+    ending: { title: 'An API key in {workspace} is about to end', body: '{label} stops working in {days} days. Replace its secret to keep it working.' },
+    maker_left: { title: 'Someone who made API keys left {workspace}', body: 'These keys still work, and that person knows their secrets: {labels}. Replace the secrets to be safe.' },
   },
   admin: {
     role_changed: { title: 'Your role changed', body: 'An administrator set your role to {role}.' },

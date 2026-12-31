@@ -33,6 +33,13 @@ function timeOf(key: string, field: string, value: string | Date | undefined): n
 
 const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 
+/** Refuse a pack named by a discount's scope that the catalog has not, or no longer sells. */
+function requirePack(key: string, pack: string, catalog: Catalog): void {
+  const declared = catalog.packs?.[pack]
+  if (!declared) refuse(key, `names pack '${pack}', which the catalog does not declare.`)
+  if (declared!.retired) refuse(key, `names pack '${pack}', which is retired: it sells to nobody new.`)
+}
+
 /** A plan or pack named by a discount's scope, refused when the catalog has no such one or does not sell it. */
 function requireScope(key: string, discount: CatalogDiscount, catalog: Catalog): void {
   const { plans = [], packs = [], interval } = discount.products ?? {}
@@ -45,9 +52,7 @@ function requireScope(key: string, discount: CatalogDiscount, catalog: Catalog):
     if (plan === free) refuse(key, `names the free plan '${plan}': nobody pays for it, and nobody checks it out.`)
     if (interval && !pricedIntervals(declared!).includes(interval)) refuse(key, `is for plan '${plan}' at '${interval}', which the plan has no price at.`)
   }
-  for (const pack of packs) {
-    if (!catalog.packs?.[pack]) refuse(key, `names pack '${pack}', which the catalog does not declare.`)
-  }
+  for (const pack of packs) requirePack(key, pack, catalog)
 }
 
 /** Refuse an amount off that is neither a percentage nor a fixed amount, or both. */

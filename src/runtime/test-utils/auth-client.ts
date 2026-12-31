@@ -1,6 +1,6 @@
-import { computed, type ComputedRef } from 'vue'
-import { activeWorkspaceOf, BUILT_IN, fullWorkspace, isAdministratorOf, memberOf, Refusal, sessionOf, workspaceFields } from './auth-answers.js'
-import { activeBackendMock, internalsOf, type MockBackend } from './mock.js'
+import { computed } from 'vue'
+import { BUILT_IN, isAdministratorOf, Refusal, sessionOf } from './auth-answers.js'
+import { activeBackendMock, internalsOf } from './mock.js'
 import { adminClient } from '../auth/client/admin-client.js'
 import { organizationClient } from '../auth/client/organization-client.js'
 // Provides the mock on the Nuxt app as soon as the session layer loads.
@@ -41,48 +41,20 @@ async function answer(path: string, args: unknown[]): Promise<{ data: unknown, e
   }
 }
 
-/** A Better Auth read (`useSession()`, `useActiveOrganization()`, …) as its store's value. */
-interface AuthRead<T> {
-  data: T | null
-  isPending: boolean
-  isRefetching: boolean
-  error: unknown
-  refetch: () => Promise<void>
-}
-
 const refetch = async () => {}
 
 /**
- * A read of the active mock under the hook name `name`, which
- * `fail(name, error)` fails. While the session loads it is pending with no
- * data, as Better Auth's are; signed out, it has none.
+ * The session as `useSession()` gives it, from the active mock:
+ * `fail('useSession', error)` fails it. While the session loads it is
+ * pending with no data, as Better Auth's is; signed out, it has none.
  */
-function authRead<T>(name: string, data: (mock: MockBackend) => T | null): ComputedRef<AuthRead<T>> {
-  return computed(() => {
-    const mock = activeBackendMock()
-    const error = internalsOf(mock).failures.get(name) ?? null
-    const { isLoading, user } = mock.state
-    return { data: error || isLoading || !user ? null : data(mock), isPending: isLoading, isRefetching: false, error, refetch }
-  })
-}
-
-const sessionRead = authRead('useSession', mock => ({ user: { ...mock.state.user!, administrator: isAdministratorOf(mock) }, session: sessionOf(mock)! }))
-
-/** The hooks the session and workspace composables read through, as computed refs over the active mock. */
-const READS: Record<string, () => ComputedRef<AuthRead<unknown>>> = {
-  useSession: () => sessionRead,
-  useListOrganizations: () => authRead('useListOrganizations', mock => mock.state.workspaces.map(workspaceFields)),
-  useActiveOrganization: () => authRead('useActiveOrganization', (mock) => {
-    const workspace = activeWorkspaceOf(mock)
-    return workspace ? fullWorkspace(mock, workspace) : null
-  }),
-  useActiveMember: () => authRead('useActiveMember', (mock) => {
-    const workspace = activeWorkspaceOf(mock)
-    if (!workspace) return null
-    const { id, organizationId, userId, role } = memberOf(mock, workspace)
-    return { id, organizationId, userId, role }
-  }),
-}
+const sessionRead = computed(() => {
+  const mock = activeBackendMock()
+  const error = internalsOf(mock).failures.get('useSession') ?? null
+  const { isLoading, user } = mock.state
+  const data = error || isLoading || !user ? null : { user: { ...user, administrator: isAdministratorOf(mock) }, session: sessionOf(mock)! }
+  return { data, isPending: isLoading, isRefetching: false, error, refetch }
+})
 
 type RoleCheck = (args: { role: string, permissions: Record<string, string[]> }) => boolean
 
@@ -106,7 +78,7 @@ function clientNode(path: string[]): unknown {
     get: (_target, property) => (typeof property === 'string' && property !== 'then' && !property.startsWith('__v_') ? clientNode([...path, property]) : undefined),
     apply: (_target, _this, args: unknown[]) => {
       const name = path.join('.')
-      if (READS[name]) return READS[name]()
+      if (name === 'useSession') return sessionRead
       if (ROLE_CHECKS[name]) return checkRole(name, args[0] as never)
       return answer(name, args)
     },

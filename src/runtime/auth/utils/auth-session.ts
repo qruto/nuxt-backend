@@ -6,6 +6,7 @@ import { signInMethod, useLastSignInState } from './last-sign-in'
 import { markLocalSignOut, sessionKey } from './local-sign-out'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
+import { afterHydration, useHydrated } from '../../core/utils/hydrated'
 import type { SignInMethod } from '../../../convex/core/constants.js'
 import { backendError } from '../../../convex/core/errors.js'
 import { appRole, hasAnyRole, isAdministratorSession } from './roles'
@@ -308,6 +309,22 @@ async function rereadSession(session: UseBetterAuthReturn['session']): Promise<v
 }
 
 /**
+ * The base module's session, as the calling component may render it: until
+ * the component has hydrated it holds what the server knew, whether there is
+ * a token but neither the account nor that nobody is signed in.
+ */
+function useRenderedSession(): UseBetterAuthReturn {
+  const base = useBaseAuth()
+  const hydrated = useHydrated()
+  return {
+    ...base,
+    isLoading: computed(() => base.isLoading.value || (!hydrated.value && !base.isAuthenticated.value)),
+    session: computed(() => (hydrated.value ? base.session.value : { ...base.session.value, data: null, isPending: true })) as UseBetterAuthReturn['session'],
+    user: afterHydration(() => base.user.value, null),
+  }
+}
+
+/**
  * The session with the package's passwordless actions, for the packaged
  * composables and components. Every action resolves with its data, or
  * rejects and keeps the failure in `error`: the auth client answers a
@@ -318,7 +335,7 @@ async function rereadSession(session: UseBetterAuthReturn['session']): Promise<v
  * @internal
  */
 export function useAuthSession(): AuthSession {
-  const base = useBaseAuth()
+  const base = useRenderedSession()
   const { client } = base
   const actions = useActions({ signedOut: () => !base.isLoading.value && !base.isAuthenticated.value })
   const { isPending, run } = actions

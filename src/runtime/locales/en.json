@@ -143,6 +143,7 @@
       "backupCodesNew": "Make new backup codes",
       "backupCodesMaking": "Making new codes…",
       "sessions": "Active sessions",
+      "connectedApps": "Connected apps",
       "sessionsLoading": "Loading sessions…",
       "unknownDevice": "Unknown device",
       "device": "{browser} · {os}",
@@ -253,6 +254,62 @@
         "usedUp": "Every place on this invite link is taken. Ask whoever sent it for a new one."
       }
     },
+    "connect": {
+      "title": "Connect an assistant",
+      "loading": "Checking who is asking…",
+      "asks": "{app} wants to use this app for you.",
+      "proven": "It comes from {host}.",
+      "unproven": "Nobody has checked this name: any program can call itself that. Go on only if you started this yourself, just now.",
+      "signedInAs": "You are signed in as {email}.",
+      "workspace": "Workspace it works in",
+      "onlyWorkspace": "It will work in {workspace} only.",
+      "permissions": "What it may do",
+      "permissionsHint": "It never gets more than you may do yourself.",
+      "noPermissions": "It will see your name and the name of the workspace, and nothing else.",
+      "withheld": "It asked for more than your role in {workspace} allows, so that is left out.",
+      "answersTo": "Your answer goes to {host}.",
+      "answersToDevice": "Your answer goes to a program on this device.",
+      "allow": "Allow",
+      "allowing": "Connecting…",
+      "deny": "Don't allow",
+      "denying": "Refusing…",
+      "allowed": "{app} is connected. If nothing else opens, close this page and go back to it.",
+      "declined": "{app} was not connected.",
+      "manage": "See your connected apps",
+      "returned": "{app} asked for something this app can't give it, so nothing was connected.",
+      "goBack": "Go back to {app}",
+      "refused": {
+        "bad_request": "This link is not complete. Go back to your assistant and connect it again.",
+        "unknown_app": "We couldn't check who is asking, so nothing was connected. Go back to your assistant and try again.",
+        "redirect_mismatch": "This link would send your answer to an address the assistant never named, so we stopped it.",
+        "no_workspace": "You are in no workspace yet, so there is nothing to connect. Create one, then connect your assistant again."
+      },
+      "failed": "That didn't work. {message}"
+    },
+    "connectedApps": {
+      "title": "Connected apps",
+      "add": "Connect an AI assistant",
+      "addHint": "In Claude, ChatGPT, Cursor or another assistant, add a connector (some call it an MCP server) with this address. It brings you back here to choose what it may do.",
+      "address": "Address for your assistant",
+      "copy": "Copy address",
+      "copied": "Address copied.",
+      "copyFailed": "The browser didn't allow copying. Select the address and copy it yourself.",
+      "list": "Connected now",
+      "loading": "Loading connected apps…",
+      "empty": "No assistant is connected.",
+      "unproven": "unchecked name",
+      "worksIn": "Works in {workspace}",
+      "noPermissions": "Sees your name and the workspace's name only",
+      "connectedOn": "Connected {date}",
+      "lastUsed": "Last used {date}",
+      "disconnect": "Disconnect",
+      "disconnectNamed": "Disconnect {app} from {workspace}",
+      "disconnecting": "Disconnecting…",
+      "disconnectConfirm": "Disconnect {app}? It loses access to {workspace} at once.",
+      "disconnected": "{app} is disconnected.",
+      "confirmAccept": "Disconnect",
+      "confirmCancel": "Cancel"
+    },
     "pricing": {
       "title": "Pricing",
       "emailNotice": "We'll email you about new features.",
@@ -287,6 +344,12 @@
       "perCredit": "{price} per {unit}",
       "lessPerCredit": "{percent}% less per {unit}",
       "bestValue": "Best value",
+      "oneTime": "One-time payment",
+      "includesPlan": "Everything in {plan}, with nothing to renew",
+      "endsSubscription": "Your subscription ends with the period you paid for.",
+      "buy": "Buy",
+      "signInToBuy": "Sign in to buy",
+      "owned": "Yours for good",
       "promotion": {
         "once": "{off} off the first payment, then {price}",
         "months": "{off} off for {count} month, then {price} | {off} off for {count} months, then {price}",
@@ -458,6 +521,9 @@
       "keepPlan": "Keep plan",
       "keeping": "Keeping the plan…",
       "kept": "The plan renews again.",
+      "owned": "Yours for good",
+      "ownedSince": "since {date}",
+      "subscriptionEnds": "your subscription ends on {date}",
       "gifted": "Gifted",
       "giftedUntil": "gifted until {date}",
       "keepGiftedPlan": "Keep this plan",
@@ -529,6 +595,78 @@
       "refresh": "Refresh",
       "refreshing": "Refreshing…"
     },
+    "apiKeys": {
+      "title": "API keys",
+      "hint": "A key lets another program work with this workspace, and do only what you allow. It keeps working when the person who made it leaves.",
+      "loading": "Loading the keys…",
+      "empty": "No keys yet.",
+      "create": "New key",
+      "full": "This workspace has all the working keys it can ({max}). Turn one off to make another.",
+      "createTitle": "New key",
+      "editTitle": "Change “{name}”",
+      "name": "Name",
+      "nameHint": "What will use the key, such as “Website” or “Accounting”.",
+      "permissions": "What it may do",
+      "ends": "Works for",
+      "endDays": "{count} day | {count} days",
+      "endYears": "{count} year | {count} years",
+      "endNever": "Until it is turned off",
+      "cap": "Most {unit} a month",
+      "capHint": "Leave it empty for no limit. Once the key has spent this much, it can spend no more until the next month.",
+      "make": "Make key",
+      "making": "Making the key…",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "“{name}” is saved.",
+      "cancel": "Cancel",
+      "replaceTitle": "New secret for “{name}”",
+      "replaceHint": "The key keeps its name and what it may do. Put the new secret wherever the old one is used.",
+      "oldSecret": "The old secret",
+      "overlaps": {
+        "none": "Stops now, because someone else may have it",
+        "day": "Works for one more day",
+        "week": "Works for one more week"
+      },
+      "replaceSubmit": "Make new secret",
+      "replacing": "Making the secret…",
+      "secretTitle": "The secret of “{name}”",
+      "secretHint": "Copy it now and keep it somewhere safe. It is shown once.",
+      "secret": "Secret",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Your browser didn't allow copying. Select the secret and copy it yourself.",
+      "done": "Done",
+      "statuses": {
+        "active": "Working",
+        "stopped": "Stopped",
+        "expired": "Ended",
+        "revoked": "Turned off"
+      },
+      "stoppedHint": "It stopped because the account that made it was blocked, or left the workspace. A new secret starts it again.",
+      "created": "made {date}",
+      "createdBy": "made {date} by {name}",
+      "expires": "works until {date}",
+      "expired": "ended {date}",
+      "endless": "no end date",
+      "revokedOn": "turned off {date}",
+      "lastUsed": "last used {date}",
+      "neverUsed": "not used yet",
+      "spent": "{count} {unit} this month",
+      "spentOf": "{count} of {cap} {unit} this month",
+      "replacedUnused": "The old secret, which ends in {end}, works until {date}. Nobody has used it.",
+      "replacedUsed": "The old secret, which ends in {end}, works until {date}. It was last used {used}.",
+      "edit": "Change",
+      "editNamed": "Change key {name}",
+      "replace": "New secret",
+      "replaceNamed": "New secret for key {name}",
+      "revoke": "Turn off",
+      "revokeNamed": "Turn off key {name}",
+      "revoking": "Turning off…",
+      "revokeConfirm": "Turn off “{name}”? Whatever uses it stops working at once, and it can't be turned on again.",
+      "revoked": "“{name}” is turned off.",
+      "confirmAccept": "Turn off",
+      "confirmCancel": "Cancel"
+    },
     "history": {
       "title": "Payments",
       "invoice": "Invoice",
@@ -569,6 +707,10 @@
         "you": "You",
         "administrator": "An administrator",
         "app": "The app",
+        "key": "The API key {name}",
+        "keyUnnamed": "A deleted API key",
+        "agent": "The assistant {name}",
+        "agentUnnamed": "A disconnected assistant",
         "erased": "A deleted account",
         "unknown": "Someone"
       },
@@ -576,6 +718,10 @@
         "you": "you",
         "administrator": "an administrator",
         "app": "the app",
+        "key": "the API key {name}",
+        "keyUnnamed": "a deleted API key",
+        "agent": "the assistant {name}",
+        "agentUnnamed": "a disconnected assistant",
         "erased": "a deleted account",
         "unknown": "someone"
       },
@@ -608,6 +754,11 @@
           "session_revoked": "{actor} signed a session out",
           "new_device": "{actor} signed in from a new device"
         },
+        "agent": {
+          "connected": "{actor} connected {app} to {workspace}",
+          "disconnected": "{actor} disconnected {app} from {workspace}",
+          "token_reused": "{actor} disconnected {app} from {workspace}: a used-up token came back"
+        },
         "workspace": {
           "created": "{actor} created {workspace}",
           "member_invited": "{actor} invited someone to {workspace} as {role}",
@@ -617,6 +768,14 @@
           "invite_link_created": "{actor} made an invite link to {workspace}",
           "invite_link_revoked": "{actor} closed the invite link to {workspace}",
           "transferred": "{actor} handed {workspace} over to {subject}"
+        },
+        "api_key": {
+          "created": "{actor} made the API key {label}",
+          "replaced": "{actor} replaced the secret of the API key {label}",
+          "updated": "{actor} changed the API key {label}",
+          "revoked": "{actor} turned off the API key {label}",
+          "ending": "{actor} warned that the API key {label} ends soon",
+          "maker_left": "{actor} warned that keys of a member who left still work"
         },
         "admin": {
           "impersonation_started": "{actor} began acting as {subject}",
@@ -1625,7 +1784,9 @@
     "upgrade": {
       "message": "Your plan doesn't include this.",
       "availableOn": "Available on {plans}.",
+      "availableOnce": "One payment unlocks it for good: {packs}.",
       "upgrade": "Upgrade to {plan}",
+      "buy": "Buy {pack}",
       "seePlans": "See plans",
       "askManager": "Ask the workspace's owner or an admin to upgrade.",
       "dismiss": "Not now"
@@ -1679,6 +1840,8 @@
       "confirmText": "Your plan ends now. We email you a receipt, and refund what is due.",
       "confirmPack": "You haven't used {unused} of {total} credits. They leave your balance now, and {amount} goes back to your original payment method. We email you a receipt.",
       "confirmPackOpen": "Your unused credits leave your balance now. We email you a receipt, and refund what is due within 14 days.",
+      "confirmLifetime": "What you bought ends now, and {amount} goes back to your original payment method. We email you a receipt.",
+      "confirmLifetimeOpen": "What you bought ends now. We email you a receipt, and refund what is due within 14 days.",
       "confirm": "Confirm withdrawal",
       "confirming": "Withdrawing…",
       "back": "Go back",
@@ -1763,6 +1926,7 @@
       "kind": "What to give",
       "kinds": {
         "pack": "Credits",
+        "lifetime": "A one-time purchase",
         "pass": "A plan"
       },
       "packChoice": "Which pack",
@@ -1827,6 +1991,7 @@
       "claim": "Receive gift",
       "claiming": "Receiving…",
       "claimed": "Gift received. The {unit} arrive in a moment.",
+      "claimedLifetime": "Gift received. It's yours for good.",
       "claimedPass": "Gift received. Your plan starts now.",
       "claimFailed": "Couldn't receive the gift. Try again."
     },
@@ -2164,6 +2329,10 @@
           "holds": "The devices the account signed in from, for new-device alerts. Each is a keyed hash of the device's browser, system and network range, never the fingerprint itself. Beside the hash are the browser and system names, when the device was first and last seen, and whether its first sign-in was alerted. An alerted device also keeps the ids of the sessions it opened.",
           "kept": "A year after the device was last seen; that the account signed in before, as long as the account."
         },
+        "agents": {
+          "holds": "The AI assistants and other apps the account connected: each app's name and the site it proved to be from, the workspace it acts in, the permissions the person allowed, and when it was connected and last used; the requests waiting on the consent page; and SHA-256 hashes of the connections' tokens.",
+          "kept": "A connection until the person disconnects it, 30 days after it was last used, or a year after it was allowed; a request ten minutes."
+        },
         "access": {
           "holds": "The invitations by address an administrator made for the address, and the codes and links the account made as an administrator. Which ticket admitted the account while the app was closed: this redemption ledger names the member whose ticket admitted a friend. Its member tickets: a hash of each link, its uses and its end. Its waitlist entry: the address, its answers, its place, where it came from and the state of its launch-news contact. Where it came from is the form, followed by the page address's utm_source and utm_campaign. Whoever made the link chose those two, and they may carry an identifier. The launch-news consent itself is on the consent ledger.",
           "kept": "An invitation by address until it is used or revoked. The ticket record as long as the account, and a member ticket until 30 days after it ended. A waitlist entry until the person leaves or is erased. A join whose code was never confirmed, a day."
@@ -2181,7 +2350,7 @@
           "kept": "As long as the account."
         },
         "billing": {
-          "holds": "The plans, features and credit balances of the account's billing entities, how much of each plan quota they hold, and their scheduled plan changes. Their customer ids at the provider, subscriptions, checkouts, paid orders and refunds: amounts, tax, currency, and who opened or asked for each, never a card. The invoice files kept for them. The save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan's credits. On Stripe, Dodo or Creem, also the credit grants those orders made and the credits they spent.",
+          "holds": "The plans, features and credit balances of the account's billing entities, how much of each plan quota they hold, and their scheduled plan changes. Their customer ids at the provider, subscriptions, checkouts, paid orders and refunds: amounts, tax, currency, and who opened or asked for each, never a card. The invoice files kept for them. The save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan's credits. The features and plans they bought for good. On Stripe, Dodo or Creem, also the credit grants those orders made and the credits they spent.",
           "kept": "As long as the entity; a deletion mark 30 days."
         },
         "welcomeCredits": {
@@ -2244,6 +2413,14 @@
           "holds": "Each device the account allowed web push on: the push service's address for it and the keys messages to it are encrypted with.",
           "kept": "Until the session it was turned on in ends, or the push service says the device is gone. Also until another account subscribes the device, or the account subscribes a newer one past twenty."
         },
+        "apiKeys": {
+          "holds": "The API keys an account made for its workspaces, and the ones it turned off: each key's name, permissions, dates and last use, and a hash of its secret.",
+          "kept": "As long as the key works, and 90 days after it ended. A replaced secret until it stops working."
+        },
+        "apiReplies": {
+          "holds": "What the app's API answered to a write sent with an Idempotency-Key, so a repeat gets the same answer.",
+          "kept": "24 hours."
+        },
         "announcements": {
           "holds": "Which announcements the account dismissed, and, for an administrator, the announcements they published or sent, by account id.",
           "kept": "An announcement and its dismissals 90 days after it expired."
@@ -2295,6 +2472,10 @@
         "files": {
           "holds": "The files an account uploaded, and the images, videos and audio its jobs generated. Their owner records (account, workspace, size, type) and quota counts. The uploads it started and has not saved yet. The share links the account turned on: the shared row, never the token.",
           "kept": "Until released by the app or erased; an upload nobody claimed a day."
+        },
+        "webhooks": {
+          "holds": "The addresses a workspace has its events sent to, each with its description, the events it gets and its signing secret. Every event sent, with the data your app put in it, and each try to deliver it: when, how long it took and how the address answered.",
+          "kept": "An address as long as its workspace; an event and its deliveries 30 days."
         },
         "exports": {
           "holds": "The account's data exports, each a file behind a link, and the zip parts that bundle its files beside it.",
@@ -2507,6 +2688,8 @@
       "actorAdministrator": "An administrator",
       "actorApp": "The app",
       "actorErased": "A former member",
+      "actorKey": "An API key",
+      "actorAgent": "An AI assistant",
       "workspaceUnnamed": "a workspace",
       "fallbackTitle": "New activity",
       "emailOpen": "Open",
@@ -2537,6 +2720,16 @@
           "body": "A new device signed in. If this wasn't you, sign it out in your security settings."
         }
       },
+      "agent": {
+        "connected": {
+          "title": "{app} can now act for you",
+          "body": "You connected it to {workspace}. If this wasn't you, disconnect it under Connected apps in your security settings."
+        },
+        "token_reused": {
+          "title": "{app} was disconnected",
+          "body": "A copy of its access may be in other hands, so it was cut off. Connect it again if you still use it."
+        }
+      },
       "workspace": {
         "invitation_accepted": {
           "title": "{actor} joined {workspace}",
@@ -2553,6 +2746,28 @@
         "transferred": {
           "title": "You own {workspace} now",
           "body": "{actor} handed it over to you, with its plan and credits."
+        }
+      },
+      "api_key": {
+        "created": {
+          "title": "A new API key in {workspace}",
+          "body": "{actor} made the key {label}. If nobody meant to, turn it off in the settings."
+        },
+        "replaced": {
+          "title": "An API key in {workspace} has a new secret",
+          "body": "{actor} replaced the secret of {label}. If nobody meant to, turn it off in the settings."
+        },
+        "revoked": {
+          "title": "An API key in {workspace} was turned off",
+          "body": "{actor} turned off {label}. Whatever used it can no longer call the app."
+        },
+        "ending": {
+          "title": "An API key in {workspace} is about to end",
+          "body": "{label} stops working in {days} days. Replace its secret to keep it working."
+        },
+        "maker_left": {
+          "title": "Someone who made API keys left {workspace}",
+          "body": "These keys still work, and that person knows their secrets: {labels}. Replace the secrets to be safe."
         }
       },
       "admin": {
@@ -2893,10 +3108,13 @@
       "forbidden_under_age": "We can't create an account for you.",
       "forbidden_email_unverified": "Confirm your email address first: sign in with a code sent to it.",
       "forbidden_sole_owner": "You're the only owner of a workspace others belong to. Make another member an owner first.",
+      "forbidden_already_owned": "You already own this. You paid for it once, and it doesn't end.",
       "forbidden_paid_subscription": "This workspace has a paid plan. Cancel it before you delete the workspace.",
       "forbidden_cannot_share": "You can't share this.",
+      "forbidden_api_key_limit": "This workspace has as many API keys as it can. Turn one off first.",
       "reauthentication_required": "Confirm it's you to continue: this needs a recent sign-in.",
       "no_workspace": "Create or choose a workspace first.",
+      "not_found": "That isn't here any more. Reload the page.",
       "rate_limited": "Too many requests. Try again in a moment.",
       "rate_limited_for": "Too many requests. Try again in {count} second. | Too many requests. Try again in {count} seconds.",
       "rate_limited_job_budget": "You've reached today's limit. Resets in {count} minute. | You've reached today's limit. Resets in {count} minutes.",
@@ -2934,6 +3152,7 @@
       "invalid_input_no_password": "This app signs in with codes and passkeys: there is no password to reset.",
       "invalid_input_comment": "That comment is too long. Keep it to 500 characters.",
       "invalid_input_reason": "Give a reason.",
+      "invalid_input_connect_expired": "This request ran out. Go back to your assistant and connect it again.",
       "invalid_input_digitalConsent": "Tick the box first: your purchase starts at once, so we need your agreement to that.",
       "invalid_input_goodFaith": "Confirm that your report is accurate and made in good faith.",
       "invalid_input_cancel_scheduled": "This plan is already set to cancel at the end of its period.",
@@ -2944,12 +3163,16 @@
       "invalid_input_discount_active": "This plan can't be changed while a discount applies to it.",
       "invalid_input_former_provider": "Our previous payment provider still bills this plan. To cancel or change it, use the link in that provider's receipt email.",
       "invalid_input_withdrawal_closed": "No purchase is inside its withdrawal period any more, so there is nothing to withdraw from.",
-      "invalid_input_retired": "That plan is no longer offered. Pick another one.",
+      "invalid_input_retired": "That is no longer offered. Pick another one.",
       "invalid_input_free_plan": "The free plan stays until a paid plan replaces it. Choose a plan to upgrade.",
       "invalid_input_currency": "Prices aren't offered in that currency. Pick another one.",
       "invalid_input_no_change_scheduled": "No plan change is scheduled, so there is nothing to undo.",
       "invalid_input_confirmation": "Type your email address exactly as it is shown to confirm.",
       "invalid_input_has_account": "This address belongs to an account. Delete the account instead.",
+      "invalid_input_api_key_name": "Give the key a name of up to 60 characters.",
+      "invalid_input_api_key_permissions": "Choose at least one thing the key may do.",
+      "invalid_input_api_key_days": "Choose how long the key works.",
+      "invalid_input_api_key_credits": "Enter a number of credits above zero, or leave it empty for no cap.",
       "invalid_input_file": "That file can't be kept. Try another one.",
       "invalid_input_over_budget": "This is bigger than any plan allows in a day. Make it smaller.",
       "invalid_input_oversized": "This is too much at once. Shorten it and try again.",
@@ -2972,6 +3195,7 @@
       "not_ready_sandbox": "This app is a demo, so this is turned off here.",
       "not_ready_refund_pending": "A refund of this order is on its way, so this request refunded nothing. Try again later.",
       "not_ready_refund_pending_until": "A refund of this order is on its way, so this request refunded nothing. Try again after {date}.",
+      "not_ready_connected_apps_full": "You have as many connected apps as an account can. Disconnect one you no longer use, then try again.",
       "not_ready_environment": "This is turned off on this deployment.",
       "unavailable": "This isn't available right now. Try again shortly.",
       "unavailable_not_configured": "This isn't set up on this app yet.",
@@ -3179,7 +3403,9 @@
         "plan": "The plan has ended. We refund {amount} to the original payment method within 14 days.",
         "planOpen": "The plan has ended. Any refund due is sent to the original payment method within 14 days.",
         "pack": "The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.",
-        "packOpen": "The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days."
+        "packOpen": "The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days.",
+        "lifetime": "What you bought has ended. We refund {amount} to the original payment method within 14 days.",
+        "lifetimeOpen": "What you bought has ended. Any refund due is sent to the original payment method within 14 days."
       },
       "withdrawalRefundDue": {
         "subject": "Refund due: a withdrawal from {item}",

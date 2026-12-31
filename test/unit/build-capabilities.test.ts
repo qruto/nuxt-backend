@@ -22,15 +22,21 @@ const api = (modules: string[]) => write('backend/_generated/api.d.ts', `declare
 
 describe('the build\'s capabilities', () => {
   it('has none but sign-in without a backend file', async () => {
-    expect(await detectCapabilities(app())).toEqual({ billing: false, notifications: false, reports: false, jobs: false })
+    expect(await detectCapabilities(app())).toEqual({ billing: false, notifications: false, reports: false, jobs: false, agents: false, api: [] })
   })
 
   it('reads billing and reports from the options backend.ts spells out', async () => {
     app()
     backend('config')
-    expect(await detectCapabilities(root!)).toEqual({ billing: false, notifications: true, reports: false, jobs: false })
+    expect(await detectCapabilities(root!)).toEqual({ billing: false, notifications: true, reports: false, jobs: false, agents: false, api: [] })
     backend('{ ...config, billing: { plans }, admin: { reports: true } }')
     expect(await detectCapabilities(root!)).toMatchObject({ billing: true, notifications: true, reports: true })
+  })
+
+  it('reads the assistants from the `agents` key', async () => {
+    app()
+    backend('{ ...config, agents: {} }')
+    expect((await detectCapabilities(root!)).agents).toBe(true)
   })
 
   it('finds the job queue in codegen\'s modules, not in the text of jobs.ts', async () => {
@@ -50,6 +56,17 @@ describe('the build\'s capabilities', () => {
     expect((await detectCapabilities(root!)).jobs).toBe(false)
     write('backend/jobs.ts', 'export const queue = makeQueue()\n')
     expect((await detectCapabilities(root!)).jobs).toBe(true)
+  })
+})
+
+describe('the API for other programs', () => {
+  it('has a version for each of its files, once the app issues keys', async () => {
+    app()
+    for (const file of ['v1.ts', 'v2.ts', 'v1.test.ts', 'views.ts']) write(`backend/${file}`, '')
+    backend('{ ...config }')
+    expect((await detectCapabilities(root!)).api).toEqual([])
+    backend('{ ...config, permissions, apiKeys: {} }')
+    expect((await detectCapabilities(root!)).api).toEqual(['v1', 'v2'])
   })
 })
 

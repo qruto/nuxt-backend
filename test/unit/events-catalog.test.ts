@@ -23,7 +23,7 @@ const RESERVED: Record<string, string> = {
  * The package's write points: the auth layer's, the role bootstrap's, the
  * flags' and the launch access's admin writes and used tickets, billing's (its webhook, checkout, the plan's
  * lifecycle, refunds and gifts), a credit balance's crossing, a bounce, a
- * lifted suppression, a new device, a replayed webhook, an account's
+ * lifted suppression, a connected AI assistant, a new device, a replayed webhook, an account's
  * export and erasure, and the AI spend limit's pause.
  */
 const WRITE_POINTS = [
@@ -33,6 +33,7 @@ const WRITE_POINTS = [
   'src/convex/auth/admin/webhooks.ts',
   'src/convex/core/authorization.ts',
   'src/convex/flags/index.ts',
+  'src/convex/keys/index.ts',
   'src/convex/access/index.ts',
   'src/convex/auth/launch-gate.ts',
   'src/convex/access/waitlist/index.ts',
@@ -52,6 +53,8 @@ const WRITE_POINTS = [
   'src/convex/billing/withdrawal.ts',
   'src/convex/ai/balance.ts',
   'src/convex/ai/jobs/api.ts',
+  'src/convex/agents/oauth.ts',
+  'src/convex/agents/index.ts',
   'src/convex/email/index.ts',
   'src/convex/email/suppressions.ts',
   'src/convex/email/announcements/index.ts',
@@ -69,7 +72,7 @@ const writePoints = WRITE_POINTS.map(path => ({ path, code: codeOf(path) }))
 
 describe('the event catalog', () => {
   it.each(KINDS)('%s is named <area>.<what happened>, and its fields are flat and personal-data free', (type, kind) => {
-    expect(type).toMatch(/^(?:auth|workspace|admin|flag|announcement|access|waitlist|report|consent|agent|billing|gift|referral|email|account|job|webhook|ai)\.[a-z]+(?:_[a-z]+)*$/)
+    expect(type).toMatch(/^(?:auth|workspace|api_key|admin|flag|announcement|access|waitlist|report|consent|agent|billing|gift|referral|email|account|job|webhook|ai)\.[a-z]+(?:_[a-z]+)*$/)
     expect(kind.description.length).toBeGreaterThan(10)
     for (const [field, fieldType] of Object.entries(kind.data)) {
       expect(['string', 'string?', 'string[]', 'string[]?', 'boolean', 'boolean?', 'number', 'number?']).toContain(fieldType)

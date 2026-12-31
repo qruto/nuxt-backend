@@ -72,7 +72,7 @@ const billing = {
   },
   requireFeature: async (_ctx: unknown, feature: string) => {
     if (misbehave.plans === 'down') throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' })
-    throw backendError('feature_required', { feature, plans: misbehave.plans === 'pro' ? ['pro'] : [] })
+    throw backendError('feature_required', { feature, plans: misbehave.plans === 'pro' ? ['pro'] : [], packs: [] })
   },
   recordEvent: async () => {},
 } as unknown as Billing
@@ -561,6 +561,22 @@ describe('a running job', () => {
     expect(await row(t, jobId)).toMatchObject({ status: 'failed', charged: false })
     expect(provider.charges).toEqual([])
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+  })
+
+  // As a restored backup holds one: marked running, with nothing left that runs it. The restore runbook says what follows.
+  test.each([
+    ['long over', 6 * MINUTE, 'failed', 'running'],
+    ['not over yet', MINUTE, 'running', 'queued'],
+  ])('that nothing runs any more, its time %s, meets its workspace\'s next job', async (_label, since, left, next) => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const restored = await running(t, ada)
+    vi.setSystemTime(Date.now() + since)
+    const { jobId: added } = await ada.mutation(ref.create, { idea: 'A second fox', panels: 1 })
+    await t.mutation(ref.runQueue, { op: 'pick' })
+    expect(await row(t, restored)).toMatchObject({ status: left })
+    expect(await row(t, added)).toMatchObject({ status: next })
   })
 
   test('whose workflow cannot be canceled still fails once stalled, and the line moves on', async () => {

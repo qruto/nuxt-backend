@@ -8,6 +8,7 @@ import type {
 } from 'convex/server'
 import { v } from 'convex/values'
 import type { Resend } from 'resend'
+import { identityOf } from '../../core/caller.js'
 import { vAnnouncementInput, vAnnouncementsConsole, vLiveAnnouncement } from './rules.js'
 import { backendEnvironment } from '../../core/delivery.js'
 import type { EmailBlock } from '../blocks.js'
@@ -234,7 +235,7 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     args: {},
     returns: v.array(vLiveAnnouncement),
     handler: async (ctx): Promise<Announcement[]> => {
-      const identity = await ctx.auth.getUserIdentity()
+      const identity = await identityOf(ctx)
       if (!identity) return []
       return ctx.runQuery(refs.announcements.live, { userId: identity.subject })
     },
@@ -305,7 +306,7 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     args: { id: v.string() },
     returns: v.object({ emailId: v.union(v.string(), v.null()) }),
     handler: async (ctx, { id }): Promise<{ emailId: string | null }> => {
-      const identity = await ctx.auth.getUserIdentity()
+      const identity = await identityOf(ctx)
       const to = typeof (identity as { email?: unknown } | null)?.email === 'string' ? (identity as { email: string }).email : null
       if (!to) throw backendError('invalid_input', { field: 'to' }, '[nuxt-backend] previewAnnouncement: your session names no address to send the preview to.')
       const row = await broadcastOf(ctx, id)

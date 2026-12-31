@@ -1,6 +1,7 @@
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import type { Resend } from 'resend'
+import { identityOf } from '../../core/caller.js'
 import { clip } from '../../core/text.js'
 import { backendEnvironment, contactMailbox, readEnv } from '../../core/delivery.js'
 import { isLive } from '../../core/environment.js'
@@ -367,7 +368,7 @@ export function createInbound(deps: InboundDeps) {
    * message stored as the account's own would be words it never wrote.
    */
   async function senderOf(ctx: HookCtx & { auth: GenericActionCtx<GenericDataModel>['auth'] }) {
-    const identity = await ctx.auth.getUserIdentity()
+    const identity = await identityOf(ctx)
     if (identity) refuseCaller(identity as unknown as Record<string, unknown>, { impersonation: 'refused' }, 'submitContactMessage')
     const account = identity ? await findUser(ctx, '_id', identity.subject) : null
     return { accountId: account ? identity!.subject : null, account }

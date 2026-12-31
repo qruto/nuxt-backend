@@ -114,7 +114,9 @@ Four things people expect at first, and what is true instead:
 - **Not a hosted service.** It runs in your Convex account and your Nuxt app. The data and the customers are yours.
 - **Not a template to fork.** It is a dependency, so a new version is one `npm install` ([Upgrade](/docs/operate/releases/upgrade)).
 - **Not tied to a UI kit.** The pages come styled, and you can [change everything](/docs/build/ui/customize).
-- **Not for service providers yet.** API keys and outgoing webhooks for your users wait for a later release ([Roadmap](/docs/start/roadmap)).
+- **Not only for people.** Other programs can call your app with [API keys](/docs/build/data/api), and your app can [send webhooks](/docs/build/data/api/webhooks) to its customers' systems.
+
+What comes later, and why, is on the [Roadmap](/docs/start/roadmap).
 
 ## Where to go next
 

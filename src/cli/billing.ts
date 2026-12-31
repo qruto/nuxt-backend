@@ -14,7 +14,8 @@
  * product that exists gets the catalog's features it lacks attached, a
  * plan's quotas follow it on its `<plan>-quotas` feature, attached to
  * products that exist already too, a `retired` plan's products are archived
- * (subscribers keep them; nobody new buys them), and a credit benefit the
+ * (subscribers keep them; nobody new buys them), a `retired` pack's too, and a
+ * credit benefit the
  * package made is detached from the products this app sells (each listed, a
  * dry run's too; never a benefit of the merchant's own). A catalog with a
  * plan or pack that has no price in the organization's default currency is
@@ -425,7 +426,7 @@ export const billingSync = withContract('billing sync', {
     4: 'the provider did not answer',
   },
 }, {
-  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (a credit benefit the package made is detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived — then store the webhook endpoint\'s secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names' },
+  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (a credit benefit the package made is detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency; what the catalog retired is archived — then store the webhook endpoint\'s secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names' },
   args: {
     prod: { type: 'boolean', description: 'Sync the live catalog to the provider\'s production, and write the production deployment', default: false },
     env: { type: 'string', description: 'The billing environment to sync, where it is not the target\'s own: `--prod --env sandbox` syncs the test catalog for a demo app\'s production deployment (sandbox | production; default: production with --prod, else the one the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)' },

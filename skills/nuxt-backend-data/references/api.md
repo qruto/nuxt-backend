@@ -2,7 +2,7 @@
 
 # nuxt-backend-data: the API
 
-The public names of the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations, each with the first sentence of its doc comment.
+The public names of the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, API keys for other programs, retention, tokens, webhooks to customers' systems, and the Convex components for counts, queues, cached actions, crons and migrations, each with the first sentence of its doc comment.
 
 The file ships inside the package, so it describes exactly the version in `node_modules`. The
 core skill, `nuxt-backend`, lists every public name in its own `references/api.md`.
@@ -23,6 +23,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `preparePhoto()` | Makes one photo ready to send, in the browser: upright, scaled down, re-encoded and without metadata. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
+| `useApiKeys()` | The API keys of the active workspace, for its owners and admins: the live list, and making, changing, replacing and turning off a key. |
 
 ## Headless composables
 
@@ -32,6 +33,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 |---|---|
 | `useUploadField()` | `<UploadField>` without its markup: pick a file, upload it, and have your deployment check it. |
 | `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
+| `useApiKeySettings()` | `<ApiKeySettings>` without its markup: the workspace's keys, the one form that is open, the secret made last, and turning a key off. |
 
 ## Components
 
@@ -39,6 +41,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 |---|---|
 | `<ConnectionStatus>` | Says in words when the live connection drops, and nothing while it's up. |
 | `<UploadField>` | A labelled file field that uploads a file, then asks your deployment to check it. |
+| `<ApiKeySettings>` | The active workspace's API keys, for its owners and admins: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off. |
 
 ## Import paths
 

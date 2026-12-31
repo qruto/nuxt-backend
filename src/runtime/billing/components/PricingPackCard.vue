@@ -3,15 +3,22 @@ import { computed } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import type { PricingPackCardProps } from '../../parts'
 import { useMeterUnit } from '../utils/meter-unit'
+import { isLifetimePack } from '../utils/lifetime-pack'
 import { injectPricingTableContext } from './pricing-table'
 import PricingPromotion from './PricingPromotion.vue'
 
-/** One credit pack of `<PricingTable>`: its credits, price and price per credit, its promotion, and the button that buys it. */
+/**
+ * One pack of `<PricingTable>`: its price, its promotion and the button that
+ * buys it. A credit pack says its credits and what one costs. One that sells a
+ * feature or a plan for good says that it is paid once and what it gives, and
+ * once it is owned, that it is, in place of its button.
+ */
 defineOptions({ name: 'PricingPackCard' })
 const props = defineProps<PricingPackCardProps>()
 const view = injectPricingTableContext('PricingPackCard')
 const { t } = view.labels
 const nameId = computed(() => view.nameId('pack', props.pack.key))
+const lifetime = computed(() => isLifetimePack(props.pack.offer))
 const busy = computed(() => props.pricing.pending.value === props.pack.key)
 const promotion = computed(() => view.packPromotion(props.pack))
 const unit = useMeterUnit()
@@ -22,11 +29,16 @@ const credits = computed(() => {
   const text = count === undefined ? undefined : t('packCredits', { count, unit: unit.word(meterUnit.value, count) })
   return text === props.pack.name ? undefined : text
 })
+/** The features it gives, but one that the pack is named after. */
+const features = computed(() => props.pack.features.filter(feature => feature !== props.pack.name))
 </script>
 
 <template>
   <article
     data-pricing="pack"
+    :data-lifetime="lifetime || undefined"
+    :data-owned="pack.isOwned || undefined"
+    :data-requested="pack.isRequested || undefined"
     :data-best-value="pack.isBestValue || undefined"
     :aria-labelledby="nameId"
   >
@@ -42,8 +54,14 @@ const credits = computed(() => {
     <div data-pricing="pack-price">
       {{ pack.price }}
     </div>
+    <p
+      v-if="lifetime"
+      data-pricing="pack-once"
+    >
+      {{ t('oneTime') }}
+    </p>
     <PricingPromotion
-      v-if="promotion"
+      v-if="promotion && !pack.isOwned"
       hook="pack-promotion"
       :text="promotion"
     />
@@ -68,9 +86,60 @@ const credits = computed(() => {
     >
       {{ pack.blurb }}
     </p>
+    <!-- What its buyer owns for good: the plan it holds, then each feature. -->
+    <ul
+      v-if="pack.planName || features.length > 0"
+      data-pricing="pack-features"
+    >
+      <li
+        v-if="pack.planName"
+        data-pricing="pack-feature"
+        data-feature="plan"
+      >
+        {{ t('includesPlan', { plan: pack.planName }) }}
+      </li>
+      <li
+        v-for="feature in features"
+        :key="feature"
+        data-pricing="pack-feature"
+      >
+        {{ feature }}
+      </li>
+    </ul>
+    <p
+      v-if="pack.isOwned"
+      data-pricing="pack-owned"
+    >
+      {{ t('owned') }}
+    </p>
+    <template v-else-if="lifetime && view.manages()">
+      <p
+        v-if="pack.endsSubscription"
+        data-pricing="pack-ends-subscription"
+      >
+        {{ t('endsSubscription') }}
+      </p>
+      <a
+        v-if="!view.context.value.isAuthenticated"
+        data-pricing="pack-action"
+        data-intent="sign-in"
+        :href="view.packSignIn(pack)"
+        :aria-describedby="nameId"
+      >{{ t('signInToBuy') }}</a>
+      <button
+        v-else
+        data-pricing="pack-action"
+        type="button"
+        :aria-describedby="nameId"
+        v-bind="busyAttributes(busy)"
+        @click="view.context.value.buyPack(pack.key)"
+      >
+        {{ busy ? t('checkingOut') : t('buy') }}
+      </button>
+    </template>
     <!-- Unavailable without a session; busy while its checkout opens. -->
     <button
-      v-if="view.manages()"
+      v-else-if="view.manages()"
       data-pricing="pack-action"
       type="button"
       :disabled="!view.context.value.isAuthenticated"

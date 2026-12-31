@@ -36,9 +36,9 @@ const unit = useMeterUnit()
 const { t, rich, locale } = labels
 const uid = useId()
 const partId = (key: string, part: string) => `${uid}-${key}-${part}`
-// The gift being received, what the last claim left to say: a pack's credits on their way, or a plan pass that started.
+// The gift being received, what the last claim left to say: a pack's credits on their way, what a pack gives for good, or a plan pass that started.
 const claiming: Ref<string | null> = ref(null)
-const received: Ref<'credits' | 'plan' | null> = ref(null)
+const received: Ref<'claimed' | 'claimedLifetime' | 'claimedPass' | null> = ref(null)
 const failed: Ref<(() => string) | null> = ref(null)
 const busy = () => claiming.value !== null || gifts.isPending.value
 
@@ -70,13 +70,13 @@ async function claim(giftId: string): Promise<void> {
   if (busy()) return
   const hadFocus = holdsFocus(region.value)
   claimedAt = Math.max(0, gifts.unclaimed.value.findIndex(gift => gift.id === giftId))
-  const plan = gifts.unclaimed.value.find(gift => gift.id === giftId)?.plan !== undefined
+  const gift = gifts.unclaimed.value.find(gift => gift.id === giftId)
   claiming.value = giftId
   received.value = null
   failed.value = null
   try {
     await gifts.claim(giftId)
-    received.value = plan ? 'plan' : 'credits'
+    received.value = gift?.plan !== undefined ? 'claimedPass' : gift?.lifetime ? 'claimedLifetime' : 'claimed'
     emit('claimed', 1)
     keepFocus = hadFocus
     void nextTick(settleFocus)
@@ -161,7 +161,7 @@ const named = (gift: ReceivedGift) => `${partId(gift.id, 'message')} ${partId(gi
         data-gift="claimed"
         tabindex="-1"
       >
-        {{ received === 'plan' ? t('claimedPass') : t('claimed', { unit: unit.word(null) }) }}
+        {{ t(received, { unit: unit.word(null) }) }}
       </p>
     </div>
     <p

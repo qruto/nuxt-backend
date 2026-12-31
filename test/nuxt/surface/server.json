@@ -19,6 +19,10 @@
     "withReporting"
   ],
   "types": [
+    "Api",
+    "ApiEndpoints",
+    "ApiKeysOptions",
+    "ApiRouteDescription",
     "Backend",
     "BackendError",
     "BackendErrorCode",
@@ -27,13 +31,27 @@
     "BackendOptions",
     "CheckInOptions",
     "CronSchedule",
+    "Endpoint",
+    "EndpointCaller",
+    "EndpointDefinition",
+    "EndpointMutationCtx",
+    "EndpointQueryCtx",
     "FunctionDeclaration",
+    "JsonSchema",
+    "KeyBuilder",
     "LimitsOptions",
+    "MutationEndpointOptions",
+    "Permission",
+    "PermissionDefinitions",
     "Policy",
+    "ProgramCaller",
+    "QueryEndpointOptions",
     "Register",
     "ReportErrorOptions",
     "RetentionOptions",
+    "ToolHints",
     "User",
-    "Workspace"
+    "Workspace",
+    "WriteMethod"
   ]
 }

@@ -139,7 +139,7 @@ function contents({ tables, files }: { tables: readonly SnapshotTable[], files: 
 /** Copy what the deployment holds now, and keep what the restore compares with. Encrypted for the app's public keys, or for this private key's own where the app has none. */
 async function copyBefore(rootDir: string, { prod, files, privateKey, print }: { prod: boolean, files: boolean, privateKey: string, print: (line: string) => void }): Promise<Known & { file: string }> {
   const publicKeys = readPublicKeys(rootDir)
-  const file = copyName('before-restore', prod)
+  const file = copyName(rootDir, 'before-restore', prod)
   const { seen } = await makeCopy(rootDir, { prod, files, out: file, publicKeys: publicKeys?.length ? publicKeys : [await publicKeyOf(privateKey)] }, known)
   print(`[nuxt-backend] backup restore: what the deployment holds now is in ${file}, to undo this restore with`)
   return { file, ...seen! }
@@ -175,7 +175,7 @@ async function startQueues(rootDir: string, prod: boolean, queues: readonly Queu
  * sign in. The next sign-in makes a new one.
  */
 async function dropSigningKeys(rootDir: string, prod: boolean, print: (line: string) => void): Promise<void> {
-  await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', 'keys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER })])
+  await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', 'signingKeys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER })])
   print('[nuxt-backend] backup restore: the copy was made under another AUTH_SECRET than this deployment has, so the next sign-in makes a new session signing key. Sign-in may be refused for up to ten minutes. An authenticator app works only under the AUTH_SECRET it was set up with.')
 }
 

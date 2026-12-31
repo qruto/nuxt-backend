@@ -86,7 +86,8 @@ describe('the notification kinds', () => {
   })
 
   it('word every billing kind both ways in every language: about a workspace, and about the person\'s own account', () => {
-    const entityKinds = Object.entries(NOTIFICATION_KINDS).filter(([, kind]) => kind.audience === 'entity').map(([type]) => type)
+    // An API key belongs to a workspace, whoever pays.
+    const entityKinds = Object.entries(NOTIFICATION_KINDS).filter(([type, kind]) => kind.audience === 'entity' && !type.startsWith('api_key.')).map(([type]) => type)
     const languages: Array<[string, unknown]> = [['en', LABELS.notifications], ...TRANSLATED_LOCALES.map(locale => [locale, (LABEL_TRANSLATIONS[locale] as Record<string, unknown>).notifications] as [string, unknown])]
     const yours: string[] = []
     for (const [language, words] of languages) {
@@ -119,7 +120,7 @@ describe('the notification kinds', () => {
   })
 
   it('list a billing feature\'s kinds for choosing once the deployment used it, or as the app\'s kinds say', () => {
-    const none = { gifts: false, passes: false, trialPasses: false, referrals: false }
+    const none = { gifts: false, passes: false, trialPasses: false, referrals: false, agents: false }
     const listed = (features: typeof none | null, kinds: ReadonlySet<string> | null = null) => Object.keys(NOTIFICATION_KINDS).filter(type => listedKind(type, kinds, features))
     expect(listed(none)).not.toEqual(expect.arrayContaining(['billing.trial_pass_started']))
     for (const type of listed(none)) expect(type, type).not.toMatch(/^(?:gift|referral)\./)
@@ -144,6 +145,10 @@ describe('an app\'s notify option', () => {
     expect(notifyProblem({ 'app.strip_ready': { channels: ['sms'] } } as never)).toContain('channels are')
     expect(notifyProblem({ 'app.strip_ready': { channels: ['email'], transactional: true } })).toBeNull()
     expect(notifyProblem({ 'app.strip_ready': { channels: ['email'], transactional: 'yes' } } as never)).toContain('true or false')
+    expect(notifyProblem({ 'app.strip_ready': { channels: ['app', 'email'], email: () => null } })).toBeNull()
+    expect(notifyProblem({ 'app.strip_ready': { channels: ['email'], email: 'Ready' } } as never)).toContain('is a function')
+    // An email written for a kind that never goes by email would never be sent.
+    expect(notifyProblem({ 'app.strip_ready': { channels: ['app', 'push'], email: () => null } })).toContain('Add `email` to its channels')
   })
 
   it('is transactional only where it says so', () => {

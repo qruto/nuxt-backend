@@ -229,6 +229,8 @@ const OPEN_QUOTE = /(\\*["'])(?!\1)[^\n]*/y
 
 /** A part of a URL as long as a random token: `/s/<token>`, `#<token>` or a parameter's value, also percent-encoded in a query. A file's name has an extension. */
 const URL_PART = /(?<=[/#=]|%2F|%23|%3D)[\w-]{22,}(?!\.?[\w-])/gi
+/** An API key as the package writes one (`panels_live_…`), or a provider's own (`sk_live_…`), wherever it stands in a sentence. */
+const API_KEY = /\b[a-z][a-z0-9]{0,15}_(?:live|test)_[0-9A-Za-z]{20,}/g
 /** The ids payment providers give what an owner looks up there. */
 const PROVIDER_ID = /^(?:ch|cs|cus|evt|in|pay|pdt|pi|price|prod|req|sub)_/
 
@@ -291,7 +293,7 @@ function scrubParams(text: string): string {
 
 /**
  * A text with the personal data and secrets a report must not carry
- * replaced: email addresses (`[email]`), bearer and basic credentials, a
+ * replaced: email addresses (`[email]`), API keys, bearer and basic credentials, a
  * random token in a URL (`/s/<token>`, `#<token>`), and the value of every parameter, field or header whose name says it is a
  * secret (`token`, `invite_token`, `accessToken`, `code`, `api_key`,
  * `signature`, …), written `name=value`, `name="value"`, `"name":"value"`
@@ -303,6 +305,7 @@ export function scrubText(text: string): string {
   const read = text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT).replace(CUT_WORD, '')}…` : text
   return scrubParams(read
     .replace(EMAIL, '[email]')
+    .replace(API_KEY, key => PROVIDER_ID.test(key) ? key : FILTERED)
     .replace(BEARER, (_match, scheme: string) => `${scheme} ${FILTERED}`)
     .replace(URL_PART, part => isToken(part) ? FILTERED : part))
 }

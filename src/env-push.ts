@@ -18,7 +18,7 @@
  * never overwritten.
  */
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { readTextIfPresent } from './source-text'
 import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
@@ -523,6 +523,8 @@ export function configuredDeployment(rootDir: string): string | null {
 /** What a dev push provisions, as a number: raise it when `planEnvPush` provisions a new name (2: the stand-in marker; 3: the deployment's environment; 4: BACKEND_ENVIRONMENT in place of the mode variables; 5: EMAIL_DEV_INBOX; 6: the content-credentials signing key; 7: the web push key pair). */
 const PROVISION_VERSION = 7
 
+const MARKERS = 'node_modules/.cache/nuxt-backend'
+
 /**
  * The marker a clean `env push` leaves on a dev deployment: once it exists,
  * the module's dev-startup auto-provision and `nuxt-backend dev` skip the
@@ -532,7 +534,7 @@ const PROVISION_VERSION = 7
  * provisions more is pushed once again.
  */
 function envProvisionedMarker(rootDir: string, deployment: string): string {
-  return join(rootDir, 'node_modules/.cache/nuxt-backend', `env-ok-${PROVISION_VERSION}-${deployment.replace(/[^\w-]/g, '_')}`)
+  return join(rootDir, MARKERS, `env-ok-${PROVISION_VERSION}-${deployment.replace(/[^\w-]/g, '_')}`)
 }
 
 /** Whether a clean `env push` has already provisioned this deployment. */
@@ -545,6 +547,16 @@ export function markEnvProvisioned(rootDir: string, deployment: string): void {
   const marker = envProvisionedMarker(rootDir, deployment)
   mkdirSync(dirname(marker), { recursive: true })
   writeFileSync(marker, new Date().toISOString())
+}
+
+/**
+ * Drop the marker of every local deployment, before the Convex CLI sets one
+ * up: an app has one at a time, and a new one mostly takes the name of the
+ * one before it, whose marker would say that its env is set.
+ */
+export function forgetLocalMarkers(rootDir: string): void {
+  const cwd = join(rootDir, MARKERS)
+  for (const marker of globSync('env-ok-*-{local,anonymous}_*', { cwd })) rmSync(join(cwd, marker), { force: true })
 }
 
 /**

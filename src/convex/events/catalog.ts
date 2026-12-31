@@ -188,12 +188,77 @@ export const BACKEND_EVENTS = {
     description: 'The account was taken out of the workspace, or left it: then it is its own actor. `targetId` is the membership.',
     recordedBy: '`/organization/remove-member` and `/organization/leave`',
   },
+  'agent.connected': {
+    scope: 'workspace',
+    data: { app: STRING, host: OPTIONAL_STRING },
+    channels: ['in-app', 'email'],
+    description: 'The account connected an AI assistant, which acts for it in the workspace. `app` is the name the app gives itself, `host` the site that proves it; an app that proves none carries no `host`. `targetId` is the connection.',
+    recordedBy: '`/oauth/token`, when the app exchanges the code of an allowed request',
+  },
+  'agent.disconnected': {
+    scope: 'workspace',
+    data: { app: STRING, host: OPTIONAL_STRING },
+    channels: [],
+    description: 'A connected AI assistant was disconnected: by the account, by the app itself, or because the account lost its access to the workspace. `targetId` is the connection.',
+    recordedBy: 'The Connected apps page, `/oauth/revoke`, and the first call after the access was lost',
+  },
+  'agent.token_reused': {
+    scope: 'workspace',
+    data: { app: STRING, host: OPTIONAL_STRING },
+    channels: ['in-app', 'email'],
+    description: 'A connected AI assistant was disconnected because a code or a token of it that was used up came back: a copy of it may be in other hands. `targetId` is the connection.',
+    recordedBy: '`/oauth/token` and `/mcp`',
+  },
   'workspace.member_role_changed': {
     scope: 'workspace',
     data: { role: STRING },
     channels: ['in-app'],
     description: 'The account\'s role in the workspace became `role`. A change to the role it already held records nothing.',
     recordedBy: '`/organization/update-member-role`',
+  },
+
+  // ── API keys ──────────────────────────────────────────────────────────
+  'api_key.created': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'An API key was made for the workspace. `targetId` is the key, `label` the name it was given; never its secret.',
+    recordedBy: '`backend:createApiKey`',
+  },
+  'api_key.replaced': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'An API key got a new secret and a new end. The old secret stops at once, or after the overlap whoever replaced it chose.',
+    recordedBy: '`backend:replaceApiKey`',
+  },
+  'api_key.updated': {
+    scope: 'workspace',
+    data: { label: STRING, added: 'string[]?', removed: 'string[]?' },
+    channels: [],
+    description: 'An API key\'s name, permissions or monthly cap changed: `added` and `removed` are the permissions it gained and lost.',
+    recordedBy: '`backend:updateApiKey`',
+  },
+  'api_key.revoked': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'An API key was turned off, for good.',
+    recordedBy: '`backend:revokeApiKey`',
+  },
+  'api_key.ending': {
+    scope: 'workspace',
+    data: { label: STRING, days: NUMBER },
+    channels: ['in-app', 'email'],
+    description: 'An API key stops working in `days` days unless somebody replaces its secret. Nobody\'s act: the app records it.',
+    recordedBy: 'A reminder scheduled 14 and 3 days before the key\'s end, while the key still ends then',
+  },
+  'api_key.maker_left': {
+    scope: 'workspace',
+    data: { labels: 'string[]' },
+    channels: ['in-app', 'email'],
+    description: 'Someone who made API keys, or replaced their secret last, left the workspace or was removed from it, and the keys in `labels` still work: that person has read their secrets.',
+    recordedBy: 'A membership\'s end, while a key the member made works',
   },
 
   // ── Administration ────────────────────────────────────────────────────

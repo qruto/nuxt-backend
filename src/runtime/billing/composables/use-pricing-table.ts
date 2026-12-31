@@ -12,6 +12,7 @@ import type { PlanAction, PlanTrial, ResolvedPack, ResolvedPlan } from '../compo
 import { type CancelConfirm, createCancelConfirm } from '../utils/cancel-confirm'
 import { createPlanChangeConfirm, type PlanChangeConfirm } from '../utils/plan-change-confirm'
 import { useDigitalConsent } from '../utils/digital-consent'
+import { isLifetimePack } from '../utils/lifetime-pack'
 import { usePlanSwitch } from '../utils/plan-switch'
 import { onSite, pricingBindings, shownInterval, type PricingBindings } from '../utils/pricing-bindings'
 import { pageDiscounts, pricingCheckout } from '../utils/pricing-checkout'
@@ -34,7 +35,7 @@ export type PricingSuccessUrl<Item> = string | ((item: Item) => string)
 export interface PricingSuccessUrls {
   /** A plan's checkout. Default: back to the page it started on. */
   plan?: PricingSuccessUrl<Plan>
-  /** A credit pack's checkout. Default: back to the page it started on. */
+  /** A pack's checkout. Default: back to the page it started on. */
   pack?: PricingSuccessUrl<Pack>
 }
 
@@ -42,7 +43,7 @@ export interface PricingSuccessUrls {
 export interface UsePricingTableOptions {
   /** The plan cards, in order, with their copy. Default: `appConfig.backend.billing.plans`, else every plan on sale. */
   plans?: MaybeRefOrGetter<PricingPlan[] | undefined>
-  /** The credit packs, in order. Default: `appConfig.backend.billing.packs`, else every pack on sale. */
+  /** The packs, in order, of credits and of what is owned for good. Default: `appConfig.backend.billing.packs`, else every pack on sale. */
   packs?: MaybeRefOrGetter<CreditPack[] | undefined>
   /** A contact card after the plans; `null` hides the configured one. Default: `appConfig.backend.billing.contact`. */
   contact?: MaybeRefOrGetter<PricingContact | null | undefined>
@@ -90,8 +91,10 @@ export interface UsePricingTableReturn {
   labels: UseLabelsReturn<'pricing'>
   /** The plan cards: the app's copy joined with the live prices at the interval shown, current and requested marked. */
   plans: ComputedRef<ResolvedPlan[]>
-  /** The credit pack cards. */
+  /** The cards of the credit packs. */
   packs: ComputedRef<ResolvedPack[]>
+  /** The cards of the packs that sell a feature or a plan for good, bought once. */
+  lifetime: ComputedRef<ResolvedPack[]>
   /** The card of the current plan, the free plan's included; `null` for a gifted plan, or with no plan. */
   currentPlan: ComputedRef<ResolvedPlan | null>
   /** The contact card's content, or `null` for none. */
@@ -147,18 +150,22 @@ export interface UsePricingTableReturn {
   cancelPlan: (plan: string) => Promise<void>
   /** Undo a pending cancellation and stay on the plan. */
   uncancelPlan: (plan: string) => Promise<void>
-  /** Check a credit pack out, once the digital-content box is ticked where it shows. */
+  /** Check a pack out, once the consent box is ticked where it shows for it. */
   buyPack: (pack: string) => Promise<void>
   /** Open the billing portal. */
   openPortal: () => Promise<void>
   /** What a plan card's action area shows: a sign-in link, a note, a button, a switch to confirm or a cancellation. */
   planAction: (plan: ResolvedPlan) => PlanAction
+  /** The sign-in page for a visitor who picked a pack, coming back to this address with it marked. */
+  packSignIn: (pack: ResolvedPack) => string
   /** The current plan's one-step cancellation. */
   confirm: CancelConfirm
   /** A subscriber's one-step switch to another price. */
   change: PlanChangeConfirm
-  /** The consent box (`<PricingDigitalConsent>`) above the packs, unticked at first: while it shows, a pack is sold only once it is ticked. */
+  /** The consent box (`<PricingDigitalConsent>`) above the packs, unticked at first: while it shows, a pack it is about (`asksConsent`) is sold only once it is ticked. */
   digitalConsent: Ref<boolean>
+  /** Whether the box is about a pack: every credit pack, and with `digitalConsent: 'content'` a feature sold for good too. A plan sold for good never asks. */
+  asksConsent: (pack: ResolvedPack) => boolean
   /** Whether that box shows: there is a pack the caller may buy, and `appConfig.backend.billing.digitalConsent` is on. */
   showsDigitalConsent: ComputedRef<boolean>
   /** The consent box of a plan (`<PricingDigitalConsent plan>`) above the plans, unticked at first: while it shows, a plan is sold only once it is ticked. */
@@ -184,7 +191,7 @@ export interface UsePricingTableReturn {
 }
 
 /**
- * `<PricingTable>` without its markup: the plan cards, the credit packs, and
+ * `<PricingTable>` without its markup: the plan cards, the packs, and
  * what each card's button does. A card joins the app's copy with the live
  * price (`usePricing`) at the interval shown. It is marked current,
  * requested, an upgrade or a downgrade against the subscription
@@ -264,9 +271,12 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   // longer sells still reads as its plan's key, so its card stays current.
   // A gifted plan is no subscription to cancel or switch: its holder's cards
   // are offers, its own plan's included, whose checkout replaces the pass.
-  const held = computed(() => (billing.pass.value ? null : billing.subscription.value ?? null))
-  // The plan a link asked for (`?plan=<key>`, as `<UpgradePrompt>` sends it): its card is marked.
-  const requested = computed(() => (typeof route.query.plan === 'string' ? route.query.plan : undefined))
+  // Nor is a plan held for good: another plan's holder-to-be checks it out.
+  const owned = computed(() => billing.subscription.value?.owned !== undefined)
+  const held = computed(() => (billing.pass.value || owned.value ? null : billing.subscription.value ?? null))
+  const paying = computed(() => billing.isSubscribed.value && !owned.value)
+  // The plan or pack a link asked for (`?plan=<key>`, as `<UpgradePrompt>` sends it): its card is marked.
+  const asked = (kind: 'plan' | 'pack') => (typeof route.query[kind] === 'string' ? route.query[kind] : undefined)
 
   // What the customer pays per month today, so a plan card can say whether
   // switching to it is a step up or down rather than an unlabelled "switch".
@@ -321,11 +331,12 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
       ...(scheduledFor ? { scheduledFor } : {}),
       isRetired: offer.retired,
       isFree: offer.free === true,
-      isRequested: requested.value === card.key,
+      isOwned: billing.owns({ plan: offer.key }),
+      isRequested: asked('plan') === card.key,
       ...directionOf(isCurrent ? undefined : currentMonthly.value, priceAt.monthly),
       // Offered only where a checkout would take it: never on a paying
       // subscriber's cards, whose plan change goes through without one.
-      ...(promotion.value && priceAt.promotion && !isCurrent && !billing.isSubscribed.value ? { promotion: priceAt.promotion } : {}),
+      ...(promotion.value && priceAt.promotion && !isCurrent && !paying.value ? { promotion: priceAt.promotion } : {}),
     }
   }
 
@@ -340,7 +351,16 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   })
   // While billing is not launched on the deployment, nothing is on sale.
   const onSale = computed(() => pricing.launched.value !== false)
-  const packs = computed<ResolvedPack[]>(() => {
+  /** What a pack that sells a plan for good says of it: its name, and that the subscription to it, or to one it covers, ends. */
+  function planOf({ plan, covers }: Pack): Pick<ResolvedPack, 'planName' | 'endsSubscription'> {
+    const name = pricing.plans.value?.find(entry => entry.key === plan)?.name
+    const now = held.value
+    return {
+      ...(name === undefined ? {} : { planName: name }),
+      endsSubscription: now !== null && !now.free && !now.cancelAtPeriodEnd && covers?.includes(now.plan) === true,
+    }
+  }
+  const allPacks = computed<ResolvedPack[]>(() => {
     const offers = new Map((pricing.packs.value ?? []).map(pack => [pack.key, pack]))
     return packCards.value.flatMap((card) => {
       const offer = offers.get(card.key)
@@ -354,11 +374,17 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
         ...(offer.credits ? { credits: offer.credits.units } : {}),
         ...(offer.perCredit === undefined ? {} : { perCredit: formatUnitPrice(offer.perCredit, offer.currency, locale.value) }),
         ...(offer.lessPerCredit === undefined ? {} : { lessPerCredit: offer.lessPerCredit }),
+        ...planOf(offer),
+        features: card.features ?? offer.features ?? [],
+        isOwned: billing.owns({ pack: offer.key }),
+        isRequested: asked('pack') === card.key,
         isBestValue: offer.isBestValue,
         ...(promotion.value && offer.promotion ? { promotion: offer.promotion } : {}),
       }]
     })
   })
+  const packs = computed(() => allPacks.value.filter(pack => !isLifetimePack(pack.offer)))
+  const lifetime = computed(() => allPacks.value.filter(pack => isLifetimePack(pack.offer)))
   const currentPlan = computed(() => plans.value.find(plan => plan.isCurrent) ?? null)
   // Whether the entity has a plan is not known yet (loading), or could not be
   // read: nothing may offer a first subscription or a trial until it is, or a
@@ -419,9 +445,9 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   /** What a checkout says of the box: only where it showed. */
   const optOut = () => (showsEmailOptOut.value ? { emailOptOut: emailOptOut.value } : {})
 
-  const consent = useDigitalConsent(() => packs.value.length > 0 && isAuthenticated.value && billing.canManage.value)
+  const consent = useDigitalConsent(() => (isAuthenticated.value && billing.canManage.value ? allPacks.value.filter(pack => !pack.isOwned).map(pack => pack.offer) : false))
   // A subscriber switches plans, which agreed to this already; a gifted plan's holder buys one.
-  const planConsent = useDigitalConsent(() => plans.value.some(plan => !plan.isFree) && isAuthenticated.value && billing.canManage.value && (!billing.isSubscribed.value || billing.pass.value !== null), 'plan')
+  const planConsent = useDigitalConsent(() => plans.value.some(plan => !plan.isFree && !plan.isOwned) && isAuthenticated.value && billing.canManage.value && (!paying.value || billing.pass.value !== null), 'plan')
 
   /** Where a checkout of this kind returns, when the `successUrl` option names it. */
   function returnTo(kind: 'plan' | 'pack', key: string): { successUrl?: string } {
@@ -493,9 +519,9 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     options.onUncanceled?.()
   })
   const buyPack = (key: string) => run(key, () => t('checkingOut'), async () => {
-    const pack = packs.value.find(item => item.key === key)
-    if (!pack) return
-    const agreed = consent.option()
+    const pack = allPacks.value.find(item => item.key === key)
+    if (!pack || pack.isOwned) return
+    const agreed = consent.option(pack.offer)
     opened(await withCampaign(Boolean(pack.promotion), campaignOptions => credits.topUp(pack.key, { redirect: redirect(), ...payIn(pack.offer.currency), ...agreed, ...optOut(), ...returnTo('pack', key), ...campaignOptions })))
     options.onToppedUp?.(key)
   })
@@ -506,11 +532,10 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   // Back to this very address after signing in: a campaign's discount and
   // UTM, and a deep link's `?plan=`, ride along in the query.
   const loginPath = computed(() => `${login.value ?? ''}?redirect=${encodeURIComponent(route.fullPath)}`)
-  /** The sign-in page, coming back to this address with the plan and interval picked, so its card is marked and shown. */
-  function signInPath(plan: ResolvedPlan): string {
-    const query = new URLSearchParams(Object.entries(route.query).flatMap(([key, value]) => (typeof value === 'string' && key !== 'plan' && key !== 'interval' ? [[key, value]] : [])))
-    query.set('plan', plan.key)
-    query.set('interval', plan.interval)
+  /** The sign-in page, coming back to this address with what was picked in it, so its card is marked and shown. */
+  function signInPath(picked: { plan: string, interval: PricingInterval } | { pack: string }): string {
+    const query = new URLSearchParams(Object.entries(route.query).flatMap(([key, value]) => (typeof value === 'string' && !['plan', 'pack', 'interval'].includes(key) ? [[key, value]] : [])))
+    for (const [key, value] of Object.entries(picked)) query.set(key, value)
     return `${login.value ?? ''}?redirect=${encodeURIComponent(`${route.path}?${query}${route.hash ?? ''}`)}`
   }
 
@@ -546,14 +571,20 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     return asks ? { kind: 'change', ...button, target } : { kind: 'button', ...button, run: () => switchTo(plan.key) }
   }
 
+  // The free plan's card has no button: the workspace is on it until it
+  // buys a plan, and back on it when that one ends, which a paid
+  // subscriber's card says. Whoever holds a plan for good never comes back to it.
+  function freeAction(plan: ResolvedPlan): PlanAction {
+    const returns = paying.value && !plan.isCurrent && !billing.owned.value.some(pack => pack.plan)
+    return returns ? { kind: 'note', hook: 'plan-returns', text: t('returnsToFree') } : { kind: 'none' }
+  }
+
   /** What a plan card's action area shows: a sign-in link, a note, or the plan's own button. */
   function planAction(plan: ResolvedPlan): PlanAction {
-    if (!isAuthenticated.value) return { kind: 'sign-in', href: signInPath(plan), text: t(plan.isFree ? 'signInFree' : 'signIn') }
+    if (!isAuthenticated.value) return { kind: 'sign-in', href: signInPath({ plan: plan.key, interval: plan.interval }), text: t(plan.isFree ? 'signInFree' : 'signIn') }
     if (!manages()) return { kind: 'none' }
-    // The free plan's card has no button: the workspace is on it until it
-    // buys a plan, and back on it when that one ends — which a paid
-    // subscriber's card says.
-    if (plan.isFree) return billing.isSubscribed.value && !plan.isCurrent ? { kind: 'note', hook: 'plan-returns', text: t('returnsToFree') } : { kind: 'none' }
+    if (plan.isFree) return freeAction(plan)
+    if (plan.isOwned) return { kind: 'note', hook: 'plan-owned', text: t('owned') }
     if (plan.isCurrentPrice) {
       return billing.cancelAtPeriodEnd.value
         ? { kind: 'button', intent: 'uncancel', idle: t('uncancel'), busy: t('uncanceling'), run: () => uncancelPlan(plan.key) }
@@ -562,7 +593,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     // The subscription moves here when its period ends: say when, rather than
     // offer the same change again.
     if (plan.scheduledFor) return { kind: 'note', hook: 'plan-scheduled', text: t('scheduled', { date: formatDate(plan.scheduledFor, { dateStyle: 'medium' }, locale.value) }) }
-    if (billing.isSubscribed.value) return switchAction(plan)
+    if (paying.value) return switchAction(plan)
     const trial = offersTrial(plan) ? plan.trial : null
     // Unavailable, not busy, while the plan is unknown: nothing may start a plan until the current one is known.
     return { kind: 'button', intent: 'subscribe', idle: trial ? trialText(trial) : t('subscribe'), busy: t('checkingOut'), run: () => subscribe(plan.key), trial: Boolean(trial), unavailable: unknownPlan.value }
@@ -595,6 +626,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     labels,
     plans,
     packs,
+    lifetime,
     currentPlan,
     contact,
     interval,
@@ -626,9 +658,11 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     buyPack,
     openPortal,
     planAction,
+    packSignIn: pack => signInPath({ pack: pack.key }),
     confirm,
     change,
     digitalConsent: consent.agreed,
+    asksConsent: pack => consent.asks(pack.offer),
     showsDigitalConsent: consent.shows,
     planConsent: planConsent.agreed,
     showsPlanConsent: planConsent.shows,

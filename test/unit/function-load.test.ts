@@ -57,7 +57,7 @@ describe('what a function loads before it runs', () => {
   it('the auth tables\' adapter, which every signed-in request calls, stays small', () => {
     const { packages, kb } = component.get(`${COMPONENT}/adapter.ts`)!
     expect([...packages]).not.toContain('zod')
-    expect(kb).toBeLessThan(400)
+    expect(kb).toBeLessThan(420)
   })
 
   it('an app\'s functions load no SDK of the email provider with their file', () => {

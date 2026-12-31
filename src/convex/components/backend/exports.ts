@@ -108,6 +108,7 @@ export const EXPORT_LISTS = {
   authenticatorApps: { source: 'auth', reads: ({ userId }) => [read('twoFactor', rows => rows.withIndex('userId', q => q.eq('userId', userId)), ({ secret: _secret, backupCodes: _codes, ...row }) => exported(row))] },
   // Without the bare row that says only that the account signed in before (devices.ts).
   knownDevices: { source: 'knownDevices', reads: ({ userId }) => [read('knownDevices', rows => rows.withIndex('userId_fingerprint', q => q.eq('userId', userId).gt('fingerprint', '')), ({ browser, os, firstSeenAt, lastSeenAt, alertedAt }) => ({ browser: browser ?? null, os: os ?? null, firstSeenAt, lastSeenAt, alertedAt: alertedAt ?? null }))] },
+  connectedApps: { source: 'agents', reads: ({ userId }) => [read('agentConnections', rows => rows.withIndex('by_userId', q => q.eq('userId', userId)).order('desc'), ({ app, workspaceId, permissions, createdAt, lastUsedAt, expiresAt }) => ({ app: app.name, host: app.host ?? null, workspaceId, permissions, createdAt, lastUsedAt, expiresAt }))] },
   workspaces: { source: 'workspaces', reads: ({ userId }) => [read('member', rows => rows.withIndex('userId', q => q.eq('userId', userId)), membership)] },
   invitationsSent: { source: 'workspaces', reads: ({ userId }) => [read('invitation', rows => rows.withIndex('inviterId', q => q.eq('inviterId', userId)).order('desc'))] },
   inviteLinks: { source: 'workspaces', reads: ({ userId }) => [read('workspaceInviteLinks', rows => rows.withIndex('createdBy', q => q.eq('createdBy', userId)), ({ workspaceId, createdAt, expiresAt, maxUses, uses }) => ({ workspaceId, createdAt, expiresAt, maxUses, uses }))] },
@@ -142,6 +143,7 @@ export const EXPORT_LISTS = {
   billingOrders: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingOrders', rows => rows.withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).order('desc'))) },
   billingReversals: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingReversals', rows => rows.withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).order('desc'), ({ requestedBy: _by, ...row }) => exported(row))) },
   billingCreditGrants: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingCreditGrants', rows => rows.withIndex('userId_meterId', q => q.eq('userId', entityId)).order('desc'))) },
+  billingOwnedPacks: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingOwnedPacks', rows => rows.withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).order('desc'))) },
   // The proofs of the account, and those of its entities that name no account.
   billingRenewalConsents: {
     source: 'billingProofs',
@@ -161,6 +163,8 @@ export const EXPORT_LISTS = {
   notificationChoices: { source: 'notifications', reads: ({ userId }) => [read('notificationChoices', rows => rows.withIndex('userId_type_channel', q => q.eq('userId', userId)), ({ type, channel, enabled, at }) => ({ type, channel, enabled, at }))] },
   // The push service each device is reached through, and since when; never the address or the keys.
   pushDevices: { source: 'pushSubscriptions', reads: ({ userId }) => [read('pushSubscriptions', rows => rows.withIndex('userId', q => q.eq('userId', userId)), row => ({ service: new URL(row.endpoint).host, at: row.at }))] },
+  // The keys it made for its workspaces: never the secret, nor what tells it apart.
+  apiKeys: { source: 'apiKeys', reads: ({ userId }) => [read('apiKeys', rows => rows.withIndex('createdBy', q => q.eq('createdBy', userId)).order('desc'), ({ workspaceId, name, permissions, createdAt, expiresAt, revokedAt }) => ({ workspaceId, name, permissions, createdAt, expiresAt: expiresAt ?? null, revokedAt: revokedAt ?? null }))] },
   lifecycleEmails: { source: 'lifecycle', reads: ({ userId }) => [read('lifecycleRuns', rows => rows.withIndex('userId_flow', q => q.eq('userId', userId)), ({ email, flow, step, dueAt, state, reason, data }) => ({ email, flow, step, dueAt, state, reason: reason ?? null, data: data ?? null }))] },
   emailSuppressions: { source: 'suppressions', reads: () => [], byAddress: email => [read('suppressions', rows => rows.withIndex('email', q => q.eq('email', email)), ({ email: address, origin, suppressedAt, liftedAt }) => ({ email: address, origin, suppressedAt, liftedAt: liftedAt ?? null }))] },
   shareLinks: { source: 'files', reads: ({ userId }) => [read('shareLinks', rows => rows.withIndex('sharedBy', q => q.eq('sharedBy', userId)).order('desc'), ({ table, rowId, sharedAt }) => ({ table, rowId, sharedAt }))] },
@@ -172,6 +176,8 @@ export const EXPORT_LISTS = {
       ...ownedAlone.map(workspaceId => read('files', rows => rows.withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)).order('desc'), exportedFile)),
     ],
   },
+  // Where the workspaces it is the only member of have their events sent; never the signing secret.
+  webhookAddresses: { source: 'webhooks', reads: ({ ownedAlone }) => ownedAlone.map(workspaceId => read('outgoingEndpoints', rows => rows.withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)), ({ url, events, description, _creationTime }) => ({ url, events, description, createdAt: _creationTime }))) },
   activity: { source: 'audit', reads: ({ userId }) => [read('auditEvents', rows => rows.withIndex('subjectId_at', q => q.eq('subjectId', userId)).order('desc'), ownActivity)] },
   notifications: { source: 'notifications', reads: ({ userId }) => [read('notifications', rows => rows.withIndex('userId_at', q => q.eq('userId', userId)).order('desc'), exportedNotification)] },
   billingUsage: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingUsage', rows => rows.withIndex('userId_at', q => q.eq('userId', entityId)).order('desc'))) },

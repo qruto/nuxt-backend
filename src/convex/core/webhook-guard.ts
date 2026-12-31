@@ -1,4 +1,5 @@
 import type { FunctionReference } from 'convex/server'
+import { readCapped } from './body.js'
 import { logBackend } from './log.js'
 import type { WebhookNote } from './webhook-notes.js'
 import { reportError } from './monitoring/index.js'
@@ -286,37 +287,8 @@ function deliveryRecorder(log: GuardCtx, refs: WebhookLogRefs, service: WebhookS
   return { verified, record, settle, refuse }
 }
 
-/**
- * The request's body as text, or `null` when it is over
- * {@link WEBHOOK_BODY_LIMIT}: refused on a declared `Content-Length` before
- * anything is read, and otherwise counted as it streams in (a chunked body,
- * or one that understated its length), the read cancelled the moment the
- * count passes the cap, so no more than the cap is ever held. Both webhook
- * routes read their body with it.
- */
-export async function readCappedBody(request: Request): Promise<string | null> {
-  const declared = Number(request.headers.get('content-length') ?? Number.NaN)
-  if (Number.isFinite(declared) && declared > WEBHOOK_BODY_LIMIT) return null
-  if (!request.body) return ''
-  const reader = request.body.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  for (let read = await reader.read(); !read.done; read = await reader.read()) {
-    total += read.value.byteLength
-    if (total > WEBHOOK_BODY_LIMIT) {
-      await reader.cancel()
-      return null
-    }
-    chunks.push(read.value)
-  }
-  const bytes = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return new TextDecoder().decode(bytes)
-}
+/** The request's body as text, or `null` when it is over {@link WEBHOOK_BODY_LIMIT}. Both webhook routes read their body with it. */
+export const readCappedBody = (request: Request): Promise<string | null> => readCapped(request, WEBHOOK_BODY_LIMIT)
 
 /** The answer before any route runs: 503 without a secret, 413 over the cap — or the body to verify. */
 async function answerBeforeRoute(delivery: GuardedWebhook, logged: DeliveryRecorder): Promise<Response | string> {

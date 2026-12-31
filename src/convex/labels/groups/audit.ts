@@ -4,7 +4,8 @@ import type { LabelTree } from '../format.js'
  * `<AuditLog>`: the activity trail. Each event reads as one sentence from
  * `events.<area>.<kind>`, its actor first: `{actor}` is a name or one of
  * `actors`, `{subject}` a name or one of `subjects`, `{workspace}` a
- * workspace's name, `{role}` one of `roles`. What
+ * workspace's name, `{role}` one of `roles`, `{label}` the name of
+ * an API key. What
  * a sentence leaves out (the account it is about, the workspace, the sign-in
  * method, an administrator acting for the account) follows it as
  * a detail. A kind without a sentence (one of the app's own) reads as `other`.
@@ -23,6 +24,10 @@ const AUDIT_LABELS = {
     you: 'You',
     administrator: 'An administrator',
     app: 'The app',
+    key: 'The API key {name}',
+    keyUnnamed: 'A deleted API key',
+    agent: 'The assistant {name}',
+    agentUnnamed: 'A disconnected assistant',
     erased: 'A deleted account',
     unknown: 'Someone',
   },
@@ -31,6 +36,10 @@ const AUDIT_LABELS = {
     you: 'you',
     administrator: 'an administrator',
     app: 'the app',
+    key: 'the API key {name}',
+    keyUnnamed: 'a deleted API key',
+    agent: 'the assistant {name}',
+    agentUnnamed: 'a disconnected assistant',
     erased: 'a deleted account',
     unknown: 'someone',
   },
@@ -65,6 +74,11 @@ const AUDIT_LABELS = {
       session_revoked: '{actor} signed a session out',
       new_device: '{actor} signed in from a new device',
     },
+    agent: {
+      connected: '{actor} connected {app} to {workspace}',
+      disconnected: '{actor} disconnected {app} from {workspace}',
+      token_reused: '{actor} disconnected {app} from {workspace}: a used-up token came back',
+    },
     workspace: {
       created: '{actor} created {workspace}',
       member_invited: '{actor} invited someone to {workspace} as {role}',
@@ -74,6 +88,14 @@ const AUDIT_LABELS = {
       invite_link_created: '{actor} made an invite link to {workspace}',
       invite_link_revoked: '{actor} closed the invite link to {workspace}',
       transferred: '{actor} handed {workspace} over to {subject}',
+    },
+    api_key: {
+      created: '{actor} made the API key {label}',
+      replaced: '{actor} replaced the secret of the API key {label}',
+      updated: '{actor} changed the API key {label}',
+      revoked: '{actor} turned off the API key {label}',
+      ending: '{actor} warned that the API key {label} ends soon',
+      maker_left: '{actor} warned that keys of a member who left still work',
     },
     admin: {
       impersonation_started: '{actor} began acting as {subject}',

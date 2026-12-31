@@ -3,6 +3,7 @@ import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel } from
 import type { Catalog, CatalogInterval } from '../catalog.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
+import type { ProgramCaller } from '../../core/caller.js'
 import type { CallerRule } from '../../core/policy.js'
 import type { Email } from '../../email/index.js'
 import type { EmailPreferences } from '../../email/preferences/index.js'
@@ -95,9 +96,11 @@ export interface BillingComponents {
         amount: number
         externalId: string
         allowOverage?: boolean
-      }, { ok: boolean, balance: number, reason?: 'no-row' | 'no-meter' | 'insufficient' }>
+        hold?: number
+        apiKey?: string
+      }, { ok: boolean, balance: number, reason?: 'no-row' | 'no-meter' | 'insufficient' | 'key-cap', cap?: { limit: number, used: number } }>
       /** Close a spend once: its hold's rest handed back and its usage recorded, in one transaction. */
-      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number, spend?: { meterId: string, name: string, amount: number, at?: number, metadata?: Record<string, string | number | boolean>, mirror?: { provider: BillingProviderName, runner: string } } }, SettleOutcome>
+      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number, apiKey?: string, spend?: { meterId: string, name: string, amount: number, at?: number, metadata?: Record<string, string | number | boolean>, mirror?: { provider: BillingProviderName, runner: string } } }, SettleOutcome>
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, keep?: number }, null>
       /** Delete one entity's entitlement cache row (account erasure). */
       deleteByUser: FunctionReference<'mutation', 'internal', { userId: string }, null>
@@ -187,8 +190,8 @@ export interface BillingComponents {
       dropWithdrawal: FunctionReference<'mutation', 'internal', { subscriptionId: string }, null>
       settleWithdrawal: FunctionReference<'mutation', 'internal', { provider: BillingProviderName, subscriptionId: string, since: number, period: { start: number, end: number | null }, currency: string, trial: boolean }, { due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
       refundLeft: FunctionReference<'mutation', 'internal', { provider: BillingProviderName }, null>
-      withdrawablePacks: FunctionReference<'query', 'internal', { entityId: string, provider: BillingProviderName, orderId?: string }, Array<{ orderId: string, productId: string | null, paidAt: number, currency: string, metadata: Record<string, string>, credits: { total: number, unused: number }, dueAtOnce: number | null, due: number | null }>>
-      withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
+      withdrawablePacks: FunctionReference<'query', 'internal', { entityId: string, provider: BillingProviderName, orderId?: string }, Array<{ orderId: string, productId: string | null, paidAt: number, currency: string, metadata: Record<string, string>, credits: { total: number, unused: number }, owns: boolean, dueAtOnce: number | null, due: number | null }>>
+      withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, owned: boolean, due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
       withdrawalOf: FunctionReference<'query', 'internal', { subscriptionId: string }, { at: number, userId: string } | null>
       lifecycleConsole: FunctionReference<'query', 'internal', { entityId?: string }, {
         saveOffers: Array<{ id: string, entityId: string, subscriptionId: string, reason: string, offer: SaveOfferTerms, madeAt: number, acceptedAt?: number }>
@@ -213,6 +216,8 @@ export interface BillingComponents {
     records: ComponentApi['records']
     /** The credit ledger of those providers: grants, their lapse and their reversal. */
     ledger: ComponentApi['ledger']
+    /** The packs billing entities own for good: a feature or a plan one payment bought. */
+    packs: ComponentApi['packs']
     /**
      * The plan quotas' counts: what each billing entity claimed of a quota,
      * beside what the storage module keeps under a quota key, so a quota
@@ -268,7 +273,9 @@ export interface BillingEntity {
  * Membership and the workspace role are read fresh from the member table
  * once per call, and so is the account (a banned one is refused).
  * `impersonation: 'refused'` (see {@link CallerRule}) also refuses a
- * session an administrator opened as the caller.
+ * session an administrator opened as the caller. An API key may do what
+ * `access: 'member'` covers, for the workspace it works in, and never what
+ * `'manage'` does.
  */
 export interface BillingAccessRule extends CallerRule {
   access: 'member' | 'manage'
@@ -284,11 +291,14 @@ export interface BillingAccessRule extends CallerRule {
  * auth, and `runQuery` to read the app's own tables. Queries, mutations and
  * actions all provide both, so one resolver serves the reactive reads and the
  * provider calls alike. `auth` is always there; an internal call with no
- * caller has a `null` identity.
+ * caller has a `null` identity, and so has a call by an API key, which
+ * `program` names.
  */
 export interface BillingEntityCtx {
   auth: Auth
   runQuery: RunQueryCtx['runQuery']
+  /** The API key that calls: its `workspace`, and `userId`, the account that made it. */
+  program?: Pick<ProgramCaller, 'kind' | 'id' | 'workspace' | 'userId'>
 }
 
 /**
@@ -391,12 +401,14 @@ export interface SetupBillingConfig {
    * (`getBilling`, `getFeatures`, `getCredits`), checkout and
    * the portal, spends and the subscription lifecycle. It is called with
    * every context, signed in or not, so it must return `null` when
-   * `ctx.auth.getUserIdentity()` does: reads then answer `null`, and
-   * provider operations refuse. With `billTo: 'workspace'` what it
-   * returns must be a workspace the caller belongs to: every billing call,
-   * the gifts included, reads their membership and role in it fresh; an
-   * entity of your own (a team in your own tables) goes with
-   * `billTo: 'user'`, where your resolver is the check. When a call checks its caller it hands the resolver its
+   * `ctx.auth.getUserIdentity()` does and no `ctx.program` calls: reads
+   * then answer `null`, and provider operations refuse. `ctx.program` is
+   * the API key a call is made by: answer who pays for its `workspace`.
+   * With `billTo: 'workspace'` what it returns must be a workspace the
+   * caller belongs to: every billing call, the gifts included, reads their
+   * membership and role in it fresh; an entity of your own (a team in your
+   * own tables) goes with `billTo: 'user'`, where your resolver is the
+   * check. When a call checks its caller it hands the resolver its
    * {@link BillingAccessRule} too: refuse a caller who may not have that
    * access by throwing a refusal (`backendError('forbidden', { reason:
    * 'not_billing_manager' })`), which the reads answer as `null`, or by

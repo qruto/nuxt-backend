@@ -1,11 +1,11 @@
 import type { Auth, FunctionReference } from 'convex/server'
+import { identityOf } from '../core/caller.js'
 import { resolveBackendPaths } from '../core/paths.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import { readEnv } from '../core/delivery.js'
 import type { CatalogDiscounts } from './discounts.js'
-import type { BillingFreePlan } from './free-plan.js'
 import { addMonths, type CatalogInterval } from './catalog.js'
 import { planOfProduct } from './catalog-keys.js'
 import type { BillingPasses } from './passes.js'
@@ -81,7 +81,7 @@ export function createLifecycle(
   subscriptions: BillingSubscriptions,
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'managersOf' | 'planName'>,
-  freePlan: Pick<BillingFreePlan, 'isFreeProduct'>,
+  freePlan: WithdrawalKit['freePlan'],
   refunds: WithdrawalKit['refunds'],
 ) {
   const { components, config, catalogIds, requireEntity, allowedEntity, recordEvent, cache, adapter, capabilities, reads } = context
@@ -266,7 +266,7 @@ export function createLifecycle(
     const { interval, startConsent } = checkout
     if (!interval || !checkout.productId) return
     try {
-      const userId = (await ctx.auth?.getUserIdentity())?.subject
+      const userId = (await identityOf(ctx))?.subject
       const terms = userId ? await ctx.runQuery(components.backend.consents.latest, { userId, kind: 'terms' }) : null
       await ctx.runMutation(records.recordConsent, {
         checkoutId: checkout.id,

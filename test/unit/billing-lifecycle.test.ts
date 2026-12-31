@@ -36,6 +36,7 @@ const components = {
     subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'refundLeft', 'settleWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
+    packs: { owned: ref('packs.owned') },
     consents: { latest: ref('consents.latest') },
   },
 } as never
@@ -120,7 +121,7 @@ function makeCtx(answers: Record<string, unknown> = {}) {
     if (key === 'findOne') return (args as { model?: string }).model === 'user' ? { role: 'user', banned: false, email: 'u1@example.com' } : null
     if (key === 'subscriptionChanges') return []
     if (key === 'records.subscriptionsOf') return held
-    if (key === 'lifecycle.withdrawablePacks') return []
+    if (key === 'lifecycle.withdrawablePacks' || key === 'packs.owned') return []
     if (key === 'records.customerOf') return 'cus_1'
     if (key === 'records.openCheckout') return { kind: 'open' }
     return null

@@ -32,10 +32,11 @@ export type ContractState
   = | 'ready' | 'loading' | 'empty' | 'error' | 'pending' | 'refused'
     | 'request-code' | 'verify-code' | 'passkey-offer' | 'recover' | 'waitlisted' | 'invite-code' | 'age' | 'two-factor' | 'undeliverable' | 'storage'
     | 'accepted' | 'declined' | 'missing' | 'joined' | 'member' | 'closed' | 'answered' | 'confirm-current'
-    | 'trialing' | 'past-due' | 'paused' | 'canceling' | 'changing' | 'confirm-cancel'
-    | 'yearly' | 'currencies' | 'promotion' | 'scheduled' | 'soon'
+    | 'trialing' | 'past-due' | 'paused' | 'canceling' | 'changing' | 'owned' | 'confirm-cancel'
+    | 'yearly' | 'currencies' | 'promotion' | 'lifetime' | 'scheduled' | 'soon'
     | 'uploading' | 'claiming' | 'done' | 'sent'
     | 'workspace' | 'teammates' | 'plan' | 'offered'
+    | 'allowed' | 'returned'
 
 /** One component's row. */
 export interface ComponentContract {
@@ -108,6 +109,24 @@ export const COMPONENT_CONTRACT = {
     states: ['ready', 'loading', 'pending', 'error'],
     a11y: 'Each row\'s buttons are named after the passkey or the session they act on. The rename field is named and takes focus when the person starts a rename, and Cancel or Escape gives focus back to the row\'s Rename. A busy button keeps focus (`aria-disabled`) and says what it waits for. When the button pressed goes away with its action, focus moves to the outcome or the next button of its section. That happens after a revoked session or a removed passkey, and once no other session is left.\n\nThe loading notes of the passkey and session lists are polite statuses, and their failures are alerts. Setting up an authenticator app moves focus to its code field. Its QR code is an image with a name, beside the same link and key in words. Each sign-in alert is one sentence naming the device and the time, and its sign-out button names the device it signs out.',
   },
+  ConnectApp: {
+    file: 'auth/components/account/ConnectApp',
+    family: 'connect',
+    labels: 'connect',
+    slots: [],
+    emits: ['allowed', 'declined', 'error'],
+    states: ['loading', 'ready', 'pending', 'allowed', 'declined', 'returned', 'refused', 'error'],
+    a11y: 'The request reads as sentences in the order a person needs them: who asks, whether a site proves the name, the account, the workspace, the permissions, and where the answer goes. A name no site proves says so in words, not in color alone.\n\nThe workspace is a select inside its label. The permissions are checkboxes in a fieldset with a legend, and each is named by what it allows. The answering button keeps focus (`aria-disabled`) and says what it waits for, and the wrapper is `aria-busy`.\n\nOnce answered, focus moves to the outcome, a polite status. A request that is no good, one this app can\'t give and a failure are alerts.',
+  },
+  ConnectedApps: {
+    file: 'auth/components/account/ConnectedApps',
+    family: 'connected-apps',
+    labels: 'connectedApps',
+    slots: [],
+    emits: ['disconnected', 'error'],
+    states: ['loading', 'empty', 'ready', 'pending', 'error'],
+    a11y: 'The address is a named read-only field that selects itself on focus, beside a button that copies it, and a polite status says whether it was copied. Each "Disconnect" is named after the assistant and the workspace it works in, and asks first, in a modal dialog. A busy button keeps focus (`aria-disabled`) and says what it waits for. When the row goes with its button, focus moves to the outcome.\n\nLoading and an empty list are polite statuses, and a failure is an alert.',
+  },
   AcceptInvitation: {
     file: 'auth/components/workspaces/AcceptInvitation',
     family: 'invitation',
@@ -126,14 +145,23 @@ export const COMPONENT_CONTRACT = {
     states: ['loading', 'ready', 'refused', 'pending', 'joined', 'member', 'closed', 'error'],
     a11y: 'One message says where the link leads and what came of joining. It is a polite status, or an alert for a link that lets nobody in. A failure is an alert beside it, and the button that tries again stays. A signed-out person gets one real link, to sign in. The component is `aria-busy` while the link is read and while joining. The busy button says so and keeps focus (`aria-disabled`). Once joined, focus moves to the sentence that says it.',
   },
+  ApiKeySettings: {
+    file: 'auth/components/workspaces/ApiKeySettings',
+    family: 'api-keys',
+    labels: 'apiKeys',
+    slots: ['header', 'key'],
+    emits: ['created', 'updated', 'replaced', 'revoked', 'error'],
+    states: ['ready', 'empty', 'pending', 'error', 'refused'],
+    a11y: 'The section is named by its heading. Each key\'s buttons are named after the key they act on. The button that opens a form says whether it is expanded. Focus moves to the form\'s first field, and back to the button once the form closes. Escape closes it too.\n\nThe permissions and the choices about the old secret are groups with a legend, and every field has a visible label. A refused field is `aria-invalid` and described by the refusal, which is an alert. A new secret is a named read-only field that takes focus and selects itself, beside a button that copies it. Where the browser refuses to copy, a polite status says how to do it by hand.\n\nTurning a key off asks first, in a modal dialog that opens on the button that changes nothing. A busy button keeps focus (`aria-disabled`) and says what it waits for. An outcome is a polite status and a failure is an alert, and focus moves there when the button pressed went away. It renders nothing at all for a member who may not manage the keys.',
+  },
   PricingTable: {
     file: 'billing/components/PricingTable',
     family: 'pricing',
     labels: 'pricing',
-    slots: ['header', 'interval', 'currency', 'loading', 'empty', 'soon', 'plan', 'plan-action', 'contact', 'packs', 'pack', 'portal', 'error', 'footer'],
+    slots: ['header', 'interval', 'currency', 'loading', 'empty', 'soon', 'plan', 'plan-action', 'contact', 'lifetime', 'packs', 'pack', 'portal', 'error', 'footer'],
     emits: ['update:interval', 'checkout-opened', 'plan-changed', 'canceled', 'uncanceled', 'topped-up', 'error'],
-    states: ['loading', 'empty', 'soon', 'ready', 'yearly', 'currencies', 'promotion', 'pending', 'confirm-cancel', 'error', 'refused'],
-    a11y: 'The monthly / yearly switch is a fieldset of radios sharing one name under a legend, so the arrow keys move between them and the choice is announced. The currency switch is a select inside its label, with each currency named in the reader\'s language. A promotion is a line of text on each price it applies to: its name, its terms, the regular price after it and its end as a date. It is never a countdown or a struck-through price.\n\nEach plan, each pack and the contact card is a group named by its name. The name also describes the group\'s buttons, so a row of the same words reads apart in any language. A member who manages no billing reads one note instead of buttons.\n\nThe current plan\'s "Cancel plan" says whether it is expanded, and opens one group named by its first line. The group says what ends when, and has one button, which cancels. Escape or the same button closes it and keeps focus there. Once the cancellation went through, focus stays on the plan\'s button.\n\nA subscriber\'s switch button says whether it is expanded, and opens one group named by its question. The group says the price it moves to, when the switch happens and how the period settles, with "Confirm switch" and "Not now". Escape or "Not now" closes it and gives focus back to the button. Once the switch went through, focus moves to the card\'s button.\n\nA busy button keeps focus (`aria-disabled`) and says what it waits for, and a status announces it. Loading, empty and "Plans open soon" (billing not launched on the deployment) are polite statuses, and a failure is an alert. The table is `aria-busy` while the plans load or an action runs.',
+    states: ['loading', 'empty', 'soon', 'ready', 'yearly', 'currencies', 'promotion', 'lifetime', 'pending', 'confirm-cancel', 'error', 'refused'],
+    a11y: 'The monthly / yearly switch is a fieldset of radios sharing one name under a legend, so the arrow keys move between them and the choice is announced. The currency switch is a select inside its label, with each currency named in the reader\'s language. A promotion is a line of text on each price it applies to: its name, its terms, the regular price after it and its end as a date. It is never a countdown or a struck-through price.\n\nEach plan, each pack and the contact card is a group named by its name. The name also describes the group\'s buttons, so a row of the same words reads apart in any language. A member who manages no billing reads one note instead of buttons. A pack or a plan owned for good says so in words where its button was.\n\nThe current plan\'s "Cancel plan" says whether it is expanded, and opens one group named by its first line. The group says what ends when, and has one button, which cancels. Escape or the same button closes it and keeps focus there. Once the cancellation went through, focus stays on the plan\'s button.\n\nA subscriber\'s switch button says whether it is expanded, and opens one group named by its question. The group says the price it moves to, when the switch happens and how the period settles, with "Confirm switch" and "Not now". Escape or "Not now" closes it and gives focus back to the button. Once the switch went through, focus moves to the card\'s button.\n\nA busy button keeps focus (`aria-disabled`) and says what it waits for, and a status announces it. Loading, empty and "Plans open soon" (billing not launched on the deployment) are polite statuses, and a failure is an alert. The table is `aria-busy` while the plans load or an action runs.',
   },
   BillingCheckoutLink: {
     file: 'billing/components/BillingCheckoutLink',
@@ -269,7 +297,7 @@ export const COMPONENT_CONTRACT = {
     labels: 'settings',
     slots: ['workspaces', 'workspace', 'create', 'members', 'billing', 'credits', 'footer'],
     emits: ['workspace-created', 'workspace-switched', 'member-invited', 'workspace-transferred', 'workspace-left', 'plan-canceled', 'plan-uncanceled', 'plan-resumed', 'change-canceled', 'plan-changed', 'plan-paused', 'topped-up', 'error'],
-    states: ['ready', 'loading', 'pending', 'error', 'refused', 'trialing', 'past-due', 'paused', 'canceling', 'changing', 'confirm-cancel'],
+    states: ['ready', 'loading', 'pending', 'error', 'refused', 'trialing', 'past-due', 'paused', 'canceling', 'changing', 'owned', 'confirm-cancel'],
     a11y: 'Each workspace row is named by its name and slug, which also describe its switch button. The active row is `aria-current`. In the default rows (not a `workspace` slot of yours), it takes focus once the person\'s switch to it is done. The create field has a visible label.\n\nEach member\'s role select, removal and "Make owner" are named with who they are about. Taking someone out, handing the workspace over, leaving it and replacing a working invite link ask first, in a modal dialog named by its question, which gives focus back. The invite link is a labelled read-only field, described by how many joined and until when it works. Copying it is a status, or an alert where the browser refuses.\n\nThe plan\'s state is words (a trial, a failed payment, a pause, a cancellation or a change and its date), never colour alone. "Cancel plan" says whether it is expanded, and opens one group named by its heading. The group says what ends when, and has one button, which cancels. Escape or the same button closes it and keeps focus there.\n\n"Change plan" and "Pause plan" say whether they are expanded, and each opens one group named by its heading. The switch is a select inside its label, then a group named by its question. That group says the price, when the switch happens and how the period settles, with "Confirm switch" and "Not now". The pause says in words what it does, and has its lengths as radios under a legend, with "Confirm pause" and "Not now". Escape closes either and gives focus back to its button.\n\nOnce a cancellation, a switch or a pause went through, focus moves to the plan\'s state. A busy button keeps focus. A status announces what it waits for, the outcome, that the plan or the credits load, and that a purchase is being finished. A failure is an alert.',
   },
   Gate: {

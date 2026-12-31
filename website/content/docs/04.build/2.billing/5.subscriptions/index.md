@@ -51,6 +51,7 @@ It says where the plan stands, and offers what makes sense now:
 | What it shows | Says | Main button |
 |---|---|---|
 | Gifted (`gifted`) | When the gift ends | Keep this plan |
+| Bought for life (`owned`) | Since when it is theirs. If a subscription to it still runs, when that ends | Manage billing |
 | Payment failed (`past_due`) | That the card was refused | Update payment method |
 | Paused (`paused`) | When it resumes, if a date is set | Resume plan |
 | Set to cancel (`canceling`) | When the plan ends | Keep plan |
@@ -59,7 +60,7 @@ It says where the plan stands, and offers what makes sense now:
 | Trial (`trialing`) | When the trial ends | Cancel plan |
 | Active (`active`) | When it renews | Change, pause or cancel |
 
-The first line that fits is shown, from top to bottom. Below it are past payments, invoices and [usage](/docs/build/billing/subscriptions/orders). Other members see the same without the buttons, and a note on who can change the plan.
+The first line that fits is shown, from top to bottom. Below it are the packs the workspace [owns for good](/docs/build/billing/subscriptions/one-time), past payments, invoices and [usage](/docs/build/billing/subscriptions/orders). Other members see the same without the buttons, and a note on who can change the plan.
 
 ### Cancelling takes one step
 
@@ -107,6 +108,7 @@ Only your catalog counts. Something you add in the provider's dashboard, such as
 | `pendingChange` | A change that waits: `{ plan, interval, appliesAt }` |
 | `canManage` | This person may change the plan |
 | `canPause` | The provider can pause |
+| `owned`, `owns({ pack })` | What they [bought for good](/docs/build/billing/subscriptions/one-time), and whether one pack or plan is theirs |
 
 A visitor who isn't signed in has no plan: `plan` is `null`. `subscription` has the rest, and is `null` on the free plan ([`useBilling`](/docs/reference/nuxt/composables#usebilling)).
 

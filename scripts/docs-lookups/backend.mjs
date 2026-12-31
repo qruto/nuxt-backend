@@ -47,17 +47,22 @@ export function setupHelpers() {
 
 const COMPONENT_API = 'src/convex/components/backend/_generated/component.ts'
 
-/** The functions the component exposes, by module: each one's name and kind, read from its generated `ComponentApi`. */
+/** The functions of a module of `ComponentApi`, and of the modules in it: a folder of the component is a module of modules (`rateLimiter.lib`). */
+function functionsOf(module, type) {
+  return type.members.filter(ts.isPropertySignature).flatMap((member) => {
+    const name = member.name.getText()
+    if (ts.isTypeLiteralNode(member.type)) return functionsOf(`${module}.${name}`, member.type)
+    const kind = member.type.typeArguments?.[0]?.getText().replace(/"/g, '')
+    if (!kind) throw new Error(`${COMPONENT_API}: ${module}.${name} is no function`)
+    return { module, name, kind }
+  })
+}
+
+/** The functions the component exposes: each one's module, name and kind, read from its generated `ComponentApi`. */
 function componentFunctions() {
   const alias = sourceOf(COMPONENT_API).statements.find(statement => ts.isTypeAliasDeclaration(statement) && statement.name.text === 'ComponentApi')
   if (!alias || !ts.isTypeLiteralNode(alias.type)) throw new Error(`${COMPONENT_API}: no ComponentApi type literal`)
-  return alias.type.members.filter(ts.isPropertySignature).map(module => ({
-    module: module.name.getText(),
-    functions: module.type.members.filter(ts.isPropertySignature).map(member => ({
-      name: member.name.getText(),
-      kind: member.type.typeArguments?.[0]?.getText().replace(/"/g, '') ?? 'unknown',
-    })),
-  }))
+  return alias.type.members.filter(ts.isPropertySignature).flatMap(member => functionsOf(member.name.getText(), member.type))
 }
 
 /**
@@ -70,10 +75,10 @@ export const APP_CALLABLE = {
 
 /** One row per component function: its module, kind, and whether app code calls it. */
 export function componentFunctionsTable() {
-  const rows = componentFunctions().flatMap(({ module, functions }) => functions.map(({ name, kind }) => {
+  const rows = componentFunctions().map(({ module, name, kind }) => {
     const callable = APP_CALLABLE[`${module}.${name}`]
     return [code(module), code(name), kind, callable ? `Yes, ${callable}` : 'No']
-  }))
+  })
   return table(['Module', 'Function', 'Kind', 'App code calls it'], rows)
 }
 
@@ -81,7 +86,7 @@ export function componentFunctionsTable() {
 const SCHEMA_DIR = 'src/convex/components/backend/schema'
 
 /** The schema's table groups: the export that holds them, and the module that owns them. The page lists them in this order. */
-const TABLE_GROUPS = { tables: 'adapter', billingTables: 'billing and gifts', aiTables: 'ai', webhookTables: 'webhooks', emailTables: 'email', maintenanceTables: 'maintenance', auditTables: 'audit', flagTables: 'flags', accountTables: 'account', consentTables: 'consents', inboundTables: 'inbound', accessTables: 'access', waitlistTables: 'waitlist', referralTables: 'referrals', storageTables: 'storage', jobTables: 'jobs', notificationTables: 'notifications', preferenceTables: 'preferences', announcementTables: 'announcements', lifecycleTables: 'lifecycle', monitoringTables: 'monitoring', reportTables: 'reports', suppressionTables: 'suppressions', deviceTables: 'devices', funnelTables: 'funnel' }
+const TABLE_GROUPS = { tables: 'adapter', billingTables: 'billing and gifts', aiTables: 'ai', webhookTables: 'webhooks', emailTables: 'email', maintenanceTables: 'maintenance', auditTables: 'audit', flagTables: 'flags', accountTables: 'account', consentTables: 'consents', inboundTables: 'inbound', accessTables: 'access', waitlistTables: 'waitlist', referralTables: 'referrals', storageTables: 'storage', jobTables: 'jobs', notificationTables: 'notifications', preferenceTables: 'preferences', announcementTables: 'announcements', lifecycleTables: 'lifecycle', monitoringTables: 'monitoring', reportTables: 'reports', suppressionTables: 'suppressions', deviceTables: 'devices', apiKeyTables: 'apiKeys', funnelTables: 'funnel', outgoingTables: 'outgoing', agentTables: 'agents' }
 
 /**
  * The module a schema declaration's tables belong to, or `undefined` for a
@@ -126,6 +131,13 @@ export const DEPLOYMENT_ROUTES = {
   ai: ['POST, OPTIONS', 'The browser, through `useAiStream`', 'A session token; spends credits through the metered stream it starts'],
 }
 
+/** What a person's AI assistant calls, on the app's own address: methods, what it is for, and what guards it. */
+const AGENT_ROUTES = [
+  ['/mcp', 'POST', 'The endpoint of people\'s [AI assistants](/docs/build/auth/accounts/assistants), over the Model Context Protocol', 'A connection\'s access token, with the person\'s workspace and permissions read on each call'],
+  ['/oauth/*', 'POST', 'An assistant\'s sign-in: `register` names it, `token` gives and renews its tokens, `revoke` ends them', 'A code or token of its own, and for a code the PKCE verifier only the assistant that asked has; registering keeps nothing'],
+  ['/.well-known/*', 'GET', 'The documents an assistant finds its way by: `oauth-protected-resource` and `oauth-authorization-server`', 'Public: they say where to sign in, and name the app\'s permissions'],
+]
+
 /** The deployment's routes: the auth routes, one row per key of `routes` (`BackendRoutes`), then the fixed ones. */
 export function deploymentRoutesTable() {
   const options = interfaceFields(SERVER, 'BackendRoutes')
@@ -139,7 +151,9 @@ export function deploymentRoutesTable() {
     [code(`${DEFAULT_AUTH_ROUTE}/*`), 'GET, POST', 'The app\'s auth proxy', 'Better Auth: sessions, codes and the route limits `auth` sets', `${code('backend.pages.auth')} in nuxt.config, through the paths file`],
     ...rows,
     [code(UNSUBSCRIBE_ROUTE), 'GET, POST', 'A mail client\'s one-click unsubscribe (RFC 8058), from the `List-Unsubscribe` header of every email sent under a topic', 'A token signed under `AUTH_SECRET`: `GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once; mounted with the email events route', 'fixed'],
+    [code('/api/v1/*'), 'GET, POST, PUT, PATCH, DELETE', 'A program with an API key, through the app\'s own `/api/v1/**`', 'The key, its permission and its limits; `/api/v1/openapi.json` is public unless `apiKeys.openapi` says otherwise; mounted with the `apiKeys` key', 'fixed'],
     [code('/storage/<id>'), 'GET', 'Whoever holds a URL `storage.signedUrl` minted', 'A signature under the app\'s secret that expires (an hour by default, seven days at most); mounted with the `storage` key', 'fixed'],
+    ...AGENT_ROUTES.map(([route, methods, , guard]) => [code(route), methods, 'The app\'s server, for a person\'s AI assistant', `${guard}; mounted with the \`agents\` key`, 'fixed']),
     [code(DEFAULT_HEALTH_PATH), 'GET', `The app's ${code(HEALTH_ROUTE)}, or an uptime check`, 'Public: each capability\'s state only; the detail for an administrator\'s session (`admin.adminRoles`, `admin.adminUserIds`), or on a deployment named `development`', 'fixed'],
   ])
 }
@@ -158,10 +172,12 @@ export function appRoutesTable() {
     [code(`${DEFAULT_AUTH_ROUTE}/**`), 'GET, POST', 'Public', 'The same-origin proxy to the deployment\'s auth routes', code('pages.auth')],
     [code(HUMAN_PROOF_ROUTE), 'POST', 'Public, behind the bot check', 'Signs a short-lived proof for one call that `verifyHuman` checks', 'fixed'],
     [code(HEALTH_ROUTE), 'GET', 'Public: each capability\'s state only; the detail for an admin, or on a deployment named `development`', 'The app\'s [health](/docs/operate/monitoring#the-health-endpoint), for uptime checks', 'fixed'],
+    [code('/api/v1/**'), 'any', 'An API key, checked on the deployment', 'Hands a program\'s call on to the deployment\'s [API](/docs/build/data/api), without cookies. Once the app has `apiKeys` and a `backend/v1.ts`; `v2.ts` adds `/api/v2/**`', 'fixed'],
     [code(VISITOR_IP_ROUTE), 'GET', 'Public, never cached', 'The caller\'s own IP address as the app\'s server sees it, which a checkout forwards for the billing provider\'s local pricing; nothing keeps it', 'fixed'],
     [code(PUSH_WORKER_URL), 'GET', 'Public', 'The web push service worker: shows a message the deployment sent and opens the app on a click; it caches nothing and controls no page outside its own scope', 'fixed'],
     [code(MANIFEST_ROUTE), 'GET', 'Public', 'The web app manifest, once `public/` holds the icons and app.config names the brand, and the app ships no manifest of its own', 'fixed'],
     [code(LOCAL_LOG_ROUTE), 'GET, POST, DELETE', 'The dev server only, same site; never in a build', 'The local error log the browser reports to under `nuxt dev`', 'fixed'],
+    ...AGENT_ROUTES.map(([route, methods, what]) => [code(route), methods, `${route === '/mcp' ? 'A connection\'s access token' : 'Public'}, handed on to the deployment; in an app whose backend has \`agents\``, what, 'fixed']),
     ...pages,
   ])
 }
@@ -285,12 +301,17 @@ function constantOf(file, name) {
 /** A window measured from an event: `1 day after expiry`. */
 const after = event => value => `${duration(value)} after ${event}`
 
-const bytes = value => value % 1_048_576 === 0 ? `${value / 1_048_576} MiB` : `${value} bytes`
+const bytes = value => value % 1_048_576 === 0 ? `${value / 1_048_576} MiB` : value % 1024 === 0 ? `${value / 1024} KiB` : `${value} bytes`
 
 /** The windows and lifetimes the package enforces: the constant behind each and how to read its value. */
 const RETENTION = [
   ['src/convex/core/webhook-guard.ts', 'WEBHOOK_BODY_LIMIT', 'Webhook body', bytes],
   ['src/convex/components/backend/webhooks.ts', 'MIN_RETENTION_MS', 'Webhook delivery log', after('it was received')],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_LOG_RETENTION_MS', 'Outgoing webhook and its log', after('it was sent')],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_ENDPOINTS_MAX', 'Outgoing webhook addresses', value => `${value} per workspace`],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_BODY_MAX', 'Outgoing webhook body', bytes],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_TIMEOUT_MS', 'Outgoing webhook answer', duration],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_FAILING_MAX_MS', 'Outgoing webhook address that fails', value => `turned off after ${duration(value)}`],
   ['src/convex/email/sandbox-inbox.ts', 'SANDBOX_INBOX_WINDOW_MS', 'Dev inbox window', duration],
   ['src/convex/email/sandbox-inbox.ts', 'SANDBOX_INBOX_LIMIT', 'Dev inbox read', value => `${value} messages`],
   ['src/convex/ai/context.ts', 'DEFAULT_STREAM_TIMEOUT_MS', 'Metered stream reservation', duration],

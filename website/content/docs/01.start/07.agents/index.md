@@ -29,11 +29,11 @@ A skill is a short guide an agent reads before it works. The agent always reads 
 |---|---|
 | `nuxt-backend` | The ground rules, install, the CLI and env, and where each task lives |
 | `nuxt-backend-auth` | Sign-in, sessions, passkeys, roles, user-scoped functions, workspaces and invitations, invite codes and the waitlist, the admin console with impersonation, the activity trail, consents, and account export and deletion |
-| `nuxt-backend-billing` | The catalog, plans, checkout, the portal, feature gates, plan quotas and credits |
+| `nuxt-backend-billing` | The catalog, plans, one-time purchases, checkout, the portal, feature gates, plan quotas and credits |
 | `nuxt-backend-growth` | Launch phases, offers, referrals, gifts, lifecycle email and the funnel |
 | `nuxt-backend-email` | Transactional email, templates, delivery tracking, the dev inbox and notifications |
 | `nuxt-backend-ai` | Metered AI actions, streams and the job queue |
-| `nuxt-backend-data` | The function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations |
+| `nuxt-backend-data` | The function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, API keys for other programs, retention, tokens, webhooks to customers' systems, and the Convex components for counts, queues, cached actions, crons and migrations |
 | `nuxt-backend-ui` | The packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject |
 | `nuxt-backend-ship` | Provider setup, tests, deploying, production checks, backups, monitoring, flags and kill switches, webhooks and rate limits |
 
@@ -197,7 +197,7 @@ The plugin has the newest skills, and your project has those of its own version.
 
 - **An agent in the cloud** may work where only some websites can be reached. Then `npx nuxt-backend dev --anonymous` stops, and names every host to allow in that environment's network settings.
 - **For AI features your app sells**, see [AI](/docs/build/ai).
-- **Your users' agents** can't sign in to your app yet ([Roadmap](/docs/start/roadmap#service-app-features)).
+- **For your users' own assistants**, such as Claude or ChatGPT, see [Connect AI assistants](/docs/build/auth/accounts/assistants).
 - **Write around the markers, not between them.** `<!-- nuxt-backend-start -->` and `<!-- nuxt-backend-end -->` mark the section, and a refresh replaces what is between. If one is missing or doubled, `init` changes nothing and exits with `1`.
 - **Skills you installed with the skills CLI stay with it.** They are in your `skills-lock.json`, and `init` leaves them alone. To match your version: `npx skills add ./node_modules/nuxt-backend/skills --skill '*' -y`.
 - **pnpm 12 offers the same skills.** Say no, or your agent sees each one twice ([What pnpm may ask](/docs/start/installation#what-pnpm-may-ask)).

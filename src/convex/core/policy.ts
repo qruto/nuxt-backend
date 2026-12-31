@@ -1,4 +1,5 @@
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
+import { type CallerCtx, identityOf } from './caller.js'
 import { identitySessionId } from '../auth/identity.js'
 import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, RECENT_SIGN_IN_TTL, SIGN_IN_METHOD_CLAIM } from './constants.js'
 import { backendEnvironment, readEnv } from './delivery.js'
@@ -143,8 +144,8 @@ export function refuseStaleSignIn(claims: Record<string, unknown>, ttl: number |
  * signed in (`unauthenticated`), or an administrator acting as the account
  * (`forbidden`, `impersonating`). `what` names the call in the message.
  */
-export async function ownCaller(ctx: { auth: { getUserIdentity: () => Promise<{ subject: string } | null> } }, what: string): Promise<string> {
-  const identity = await ctx.auth.getUserIdentity()
+export async function ownCaller(ctx: CallerCtx, what: string): Promise<string> {
+  const identity = await identityOf(ctx)
   if (!identity) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: sign in first.`)
   refuseCaller(identity as unknown as Record<string, unknown>, { impersonation: 'refused' }, what)
   return identity.subject
@@ -265,7 +266,7 @@ export async function isAdministratorNow(
   administrators: Administrators,
   what: string,
 ): Promise<boolean> {
-  const identity = await ctx.auth.getUserIdentity()
+  const identity = await identityOf(ctx)
   if (!identity) return false
   if (callerRefusal(identity as unknown as Record<string, unknown>, { impersonation: 'refused' }, what)) return false
   const account = await reads.caller(ctx, identity)
@@ -287,7 +288,7 @@ export async function requireAdministratorNow(
   administrators: Administrators,
   what: string,
 ): Promise<string> {
-  const identity = await ctx.auth.getUserIdentity()
+  const identity = await identityOf(ctx)
   if (!identity) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what} is for administrators: sign in as one.`)
   // In person first: a visit is refused as `impersonating`, whoever's account it is.
   const userId = await ownCaller(ctx, what)
@@ -315,6 +316,6 @@ export async function requireAdministratorInPerson(
   what: string,
 ): Promise<string> {
   const userId = await requireAdministratorNow(ctx, reads, administrators, what)
-  refuseStaleSignIn(((await ctx.auth.getUserIdentity()) ?? {}) as Record<string, unknown>, RECENT_SIGN_IN_TTL, what)
+  refuseStaleSignIn(((await identityOf(ctx)) ?? {}) as Record<string, unknown>, RECENT_SIGN_IN_TTL, what)
   return userId
 }

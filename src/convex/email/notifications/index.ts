@@ -1,8 +1,9 @@
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, makeFunctionReference, paginationOptsValidator, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../../core/caller.js'
 import { readEnv } from '../../core/delivery.js'
 import { plainName } from '../helpers.js'
-import type { EmailMessage, EmailRenderContext, EmailData, EmailTemplateName } from '../templates.js'
+import { type EmailData, type EmailMessage, type EmailRenderContext, type EmailTemplateName, laidOut, type NotificationEmailData } from '../templates.js'
 import { backendError } from '../../core/errors.js'
 import { identitySessionId } from '../../auth/identity.js'
 import { NOTIFICATION_DELIVERY_FUNCTION, whereExported } from '../../core/function-names.js'
@@ -11,6 +12,7 @@ import {
   declaredChannels,
   NOTIFICATION_KINDS,
   type NotificationChannel,
+  type NotificationEmail,
   choosableChannels,
   isTransactional,
   listedKind,
@@ -22,6 +24,7 @@ import {
   type NotificationPlan,
   type NotificationType,
   notificationWordKeys,
+  notifyKind,
   type NotifyEvent,
   type NotifyOptions,
   notifyProblem,
@@ -41,6 +44,9 @@ import type { EmailPreferences } from '../preferences/index.js'
 
 export type {
   NotificationChannel,
+  NotificationEmail,
+  NotificationEmailContext,
+  NotificationEmailMessage,
   NotificationEntity,
   NotificationKind,
   NotificationPlan,
@@ -49,9 +55,9 @@ export type {
   NotifyOptions,
 } from './rules.js'
 
-/** Someone a notification names. `administrator`: unnamed, to the account they acted on, and to everyone for what they did while acting as an account. `app`: nobody signed in. `erased`: an account since erased. */
+/** Someone a notification names. `key`: one of the workspace's API keys, by its name. `agent`: an AI assistant someone connected, by its name. `administrator`: unnamed, to the account they acted on, and to everyone for what they did while acting as an account. `app`: nobody signed in. `erased`: an account since erased. */
 export interface NotificationParty {
-  kind: 'you' | 'user' | 'administrator' | 'app' | 'erased'
+  kind: 'you' | 'user' | 'key' | 'agent' | 'administrator' | 'app' | 'erased'
   name: string | null
 }
 
@@ -209,11 +215,11 @@ export interface SetupNotificationsOptions {
    * the activity trail.
    *
    * @guarantee
-   * - Runs: `link`, in the mutation or action that records the event (`audit.recordBackendEvent`), before its row is written
+   * - Runs: `link`, in the mutation or action that records the event (`audit.recordBackendEvent`), before its row is written; `email`, in the action that sends the email, scheduled by that transaction
    * - Delivery: once per event recorded; a notification is delivered in the transaction that records the event, and rolls back with it
-   * - Order: before the event is written, and before the `'event:recorded'` hook is scheduled
-   * - When it throws: the throw is logged as `notifications.deliver_failed` and the notification goes out without a link; the event is recorded either way
-   * - Idempotency: a read only: it can run again for a retried mutation
+   * - Order: `link` before the event is written, and before the `'event:recorded'` hook is scheduled; `email` after the person's choice of channels is read, and before the weekly cap and the quiet hours are
+   * - When it throws: the throw is logged as `notifications.deliver_failed`; the notification goes out without a link, or its email as the one every kind shares. The event is recorded either way
+   * - Idempotency: a read only: `link` can run again for a retried mutation, and an email can be written and then held back by the weekly cap
    */
   notify?: NotifyOptions
   /**
@@ -274,8 +280,11 @@ interface NotificationsRefs {
   }
 }
 
-/** What a delivery runs with: an action's reads, writes and scheduler. */
-type DeliveryCtx = Pick<GenericActionCtx<GenericDataModel>, 'runQuery' | 'runMutation' | 'scheduler'>
+/** What a delivery runs with: an action. */
+type DeliveryCtx = GenericActionCtx<GenericDataModel>
+
+/** A notification as its reader gets it, and the context it was worded in. */
+type WordedNotification = Pick<NotificationEmailData, 'actor' | 'workspace' | 'words' | 'link'> & { context: EmailRenderContext }
 
 /** Who a delivery is for, as the component reads them when it is sent. */
 interface Recipient {
@@ -302,15 +311,30 @@ const PUSH_ATTEMPTS = 5
 const PUSH_RETRY_MAX_MS = 60 * 60 * 1000
 
 /** The words of a party, when the event names none by name. */
-const ACTOR_WORDS = { you: 'actorSomeone', user: 'actorSomeone', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const
+const ACTOR_WORDS = { you: 'actorSomeone', user: 'actorSomeone', key: 'actorKey', agent: 'actorAgent', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const
+
+/** The names of the keys an event is about, as its words show them: people typed them too. */
+function keyNames({ label, labels }: Record<string, string | number | boolean | string[]>): Record<string, string> {
+  const shown = (name: unknown): string => plainName(String(name), 60) ?? '…'
+  return { ...(label === undefined ? {} : { label: shown(label) }), ...(Array.isArray(labels) ? { labels: labels.map(shown).join(', ') } : {}) }
+}
+
+/** Who did it and where, as an email or a push names them: names people typed, so without any link from them. */
+function plainParties(t: EmailRenderContext['t'], recipient: Recipient): { actor: string, workspace?: string } {
+  const workspace = plainName(recipient.workspace ?? undefined, 60)
+  return {
+    actor: plainName(recipient.actor.name ?? undefined, 40) ?? t(`notifications.${ACTOR_WORDS[recipient.actor.kind]}`),
+    ...(workspace ? { workspace } : {}),
+  }
+}
 
 /** A notification's words in a reader's language: its title and body, the kind's own (those for the reader's own account, when the billing entity is theirs) or the fallback. */
-function notificationWords(t: EmailRenderContext['t'], type: string, recipient: Recipient, data: Record<string, string | number | boolean | string[]>, entity: NotificationEntity | null): { title: string, body: string | null } {
+function notificationWords(t: EmailRenderContext['t'], type: string, parties: { actor: string, workspace?: string }, data: Record<string, string | number | boolean | string[]>, entity: NotificationEntity | null): { title: string, body?: string } {
   const params: Record<string, string | number> = {}
   for (const [name, value] of Object.entries(data)) params[name] = Array.isArray(value) ? value.join(', ') : typeof value === 'boolean' ? String(value) : value
-  // Names people typed: an email or a push of the app's carries no link from them.
-  params.actor = plainName(recipient.actor.name ?? undefined, 40) ?? t(`notifications.${ACTOR_WORDS[recipient.actor.kind]}`)
-  params.workspace = plainName(recipient.workspace ?? undefined, 60) ?? t('notifications.workspaceUnnamed')
+  params.actor = parties.actor
+  params.workspace = parties.workspace ?? t('notifications.workspaceUnnamed')
+  if (type.startsWith('api_key.')) Object.assign(params, keyNames(data))
   // A package kind's words sit under `backend.notifications` (packaged); an app's own kind's under the same key of its messages.
   const key = type.startsWith('app.') ? `backend.notifications.${notificationLabelKey(type)}` : `notifications.${notificationLabelKey(type)}`
   const read = (part: 'title' | 'body') => {
@@ -320,8 +344,9 @@ function notificationWords(t: EmailRenderContext['t'], type: string, recipient: 
     }
     return null
   }
+  const body = read('body')
   // One line: the title is the email's subject, and a field of the event may hold a line break.
-  return { title: (read('title') ?? t('notifications.fallbackTitle')).replace(/\s+/g, ' ').trim(), body: read('body') }
+  return { title: (read('title') ?? t('notifications.fallbackTitle')).replace(/\s+/g, ' ').trim(), ...(body ? { body } : {}) }
 }
 
 /** The most ids one call marks. */
@@ -451,7 +476,7 @@ export function setupNotifications(components: NotificationsComponents, options:
       if (!pushKeys()) throw backendError('unavailable', { service: 'push', reason: 'not_configured' }, '[nuxt-backend] subscribePush: web push is off on this deployment: set PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY (npx nuxt-backend env push generates them).')
       if (!isPushTarget(target)) throw backendError('invalid_input', { field: 'endpoint' }, '[nuxt-backend] subscribePush: pass the browser\'s push subscription: an https endpoint and its p256dh and auth keys.')
       // The device gets push while this session lasts.
-      const sessionId = identitySessionId(await ctx.auth.getUserIdentity())
+      const sessionId = identitySessionId(await identityOf(ctx))
       if (!sessionId || !await ctx.runMutation(refs.push.subscribe, { userId, sessionId, ...target })) throw backendError('unauthenticated', {}, '[nuxt-backend] subscribePush: this session is over. Sign in first.')
       return null
     },
@@ -485,29 +510,48 @@ export function setupNotifications(components: NotificationsComponents, options:
     return `${site}${page}`
   }
 
-  /** The words and the link of one notification for its reader, and the language they are in; `null` without an email instance to word it with. */
-  const worded = async (delivery: ScheduledDelivery, recipient: Recipient) => {
+  /** One notification as its reader gets it, in their language: the names, the words and the link, with the context they were written in; `null` without an email instance to word it with. */
+  const worded = async (delivery: ScheduledDelivery, recipient: Recipient): Promise<WordedNotification | null> => {
     if (!email) return null
-    let words: { title: string, body: string | null, url: string, locale: string } | null = null
+    const { event } = delivery
+    let notification: WordedNotification | null = null
     await email.compose((context) => {
-      words = { ...notificationWords(context.t, delivery.event.type, recipient, delivery.event.data ?? {}, notificationEntity(delivery.event.type, delivery.event.entityId)), url: context.link(target(delivery.event.type, delivery.link)), locale: context.locale }
+      const parties = plainParties(context.t, recipient)
+      const words = notificationWords(context.t, event.type, parties, event.data ?? {}, notificationEntity(event.type, event.entityId))
+      notification = { ...parties, words, link: context.link(target(event.type, delivery.link)), context }
       return null
     }, { locale: recipient.locale })
-    return words as { title: string, body: string | null, url: string, locale: string } | null
+    return notification
+  }
+
+  /** The email of one notification: its kind's own (`notify`'s `email`), else the `notification` template, the app's override in effect; `null` for none. */
+  const emailOf = async (ctx: DeliveryCtx, template: NotificationEmail | undefined, notification: NotificationEmailData, context: EmailRenderContext): Promise<EmailMessage | null> => {
+    const byDefault = (data: NotificationEmailData) => email!.render('notification', data, { locale: context.locale })
+    if (!template) return byDefault(notification)
+    try {
+      const own = await template(notification, { ...context, ctx, byDefault })
+      return own && laidOut({ ...own, to: notification.email }, context)
+    }
+    catch (error) {
+      logBackend('warn', 'notifications.deliver_failed', `The email of a ${notification.event.type} notification could not be written; the one every kind shares goes out instead.`, error)
+      return byDefault(notification)
+    }
   }
 
   const deliverEmail = async (ctx: DeliveryCtx, delivery: ScheduledDelivery, recipient: Recipient) => {
     if (!email || !recipient.email) return
-    const words = await worded(delivery, recipient)
-    if (!words) return
-    // The `notification` template, the app's override in effect, in the language the words are in: it puts the link in that language itself.
-    const message = await email.render('notification', {
+    const written = await worded(delivery, recipient)
+    if (!written) return
+    const { context, ...notification } = written
+    const { impersonated, actorId, data, ...event } = delivery.event
+    const message = await emailOf(ctx, notifyKind(notify, event.type)?.email, {
+      userId: delivery.userId,
       email: recipient.email,
-      type: delivery.event.type,
-      words: { title: words.title, ...(words.body ? { body: words.body } : {}) },
-      link: target(delivery.event.type, delivery.link),
-      fields: delivery.event.data ?? {},
-    }, { locale: words.locale })
+      // An administrator acting as the account is not the account: it is left out.
+      event: { ...event, ...(actorId && !impersonated ? { actorId } : {}), data: data ?? {} },
+      ...notification,
+    }, context)
+    if (!message) return
     // A transactional kind goes at once, as a transactional email does: no cap, no quiet hours.
     if (isTransactional(notify, delivery.event.type)) {
       await email.send(ctx, message)
@@ -564,13 +608,14 @@ export function setupNotifications(components: NotificationsComponents, options:
   const deliverPush = async (ctx: DeliveryCtx, delivery: ScheduledDelivery, recipient: Recipient) => {
     const keys = pushKeys()
     if (!keys || await heldByQuietHours(ctx, delivery)) return
-    const words = await worded(delivery, recipient)
-    if (!words) return
+    const notification = await worded(delivery, recipient)
+    if (!notification) return
+    const { words, link, context } = notification
     const subject = readEnv('SITE_URL') ?? 'https://localhost'
     const only = delivery.deviceIds
     const devices = (await ctx.runQuery(refs.push.devices, { userId: delivery.userId })).filter(device => !only || only.includes(device.id))
     const attempt = delivery.attempt ?? 1
-    const message = { title: words.title, ...(words.body ? { body: words.body } : {}), navigate: words.url, lang: words.locale }
+    const message = { ...words, navigate: link, lang: context.locale }
     const send = (device: PushTarget) => sendPush(device, message, keys, subject, { fallbackRetryMs: Math.min(60_000 * 2 ** (attempt - 1), PUSH_RETRY_MAX_MS) })
     const { busy, wait } = await pushToAll(ctx, delivery.event, devices, send)
     if (busy.length === 0) return

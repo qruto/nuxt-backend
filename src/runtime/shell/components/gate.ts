@@ -1,11 +1,11 @@
 import type { BackendError } from '../../core/utils/backend-error'
 import type { Plan } from '../../billing/composables/use-pricing'
-import type { ActiveWorkspace } from '../../auth/composables/use-workspace'
+import type { Workspace } from '../../auth/composables/use-workspace'
 
 /** What the content of `<Gate>` receives: the active workspace with `workspace`, the quota as it stands with `quota`. */
 export interface GateContent {
   /** The active workspace, with `workspace`. */
-  workspace?: ActiveWorkspace
+  workspace?: Workspace
   /** How many the plan allows, or `'unlimited'`, with `quota`. */
   limit?: number | 'unlimited'
   /** How many are used, with `quota`. */

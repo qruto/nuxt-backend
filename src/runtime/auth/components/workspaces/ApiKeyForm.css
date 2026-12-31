@@ -1,0 +1,93 @@
+/*
+ * ApiKeyForm's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-api-keys='form'] {
+    display: grid;
+    gap: 0.6rem;
+    max-width: 34rem;
+  }
+
+  /* The new key's own frame. */
+  [data-api-keys='form'][data-form='create'] {
+    padding: 1rem;
+    border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
+    box-shadow: var(--bk-shadow);
+    border-radius: var(--bk-radius);
+  }
+
+  /* In its key's row, which has a frame already. */
+  [data-api-keys='key'] [data-api-keys='form'] {
+    margin-top: 0.5rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--bk-edge);
+  }
+
+  [data-api-keys='form-title'] {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  [data-api-keys='field'] {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  [data-api-keys='input-name'],
+  [data-api-keys='input-end'],
+  [data-api-keys='input-cap'] {
+    font-weight: 400;
+  }
+
+  [data-api-keys='permissions'],
+  [data-api-keys='overlap'] {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-api-keys='legend'] {
+    margin-bottom: 0.4rem;
+    padding: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  [data-api-keys='option'] {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    font-size: 0.88rem;
+  }
+
+  [data-api-keys='form-hint'] {
+    margin: 0;
+    color: var(--bk-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  [data-api-keys='form-error'] {
+    margin: 0;
+    color: var(--bk-error);
+    font-size: 0.85rem;
+  }
+
+  [data-api-keys='form-actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  [data-api-keys='submit'] {
+    background: var(--bk-background-accent, var(--bk-accent));
+    border-color: var(--bk-accent);
+    color: var(--bk-on-accent);
+  }
+}

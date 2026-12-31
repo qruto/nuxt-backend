@@ -16,6 +16,8 @@ const GIFT_LABELS = {
   kind: 'What to give',
   kinds: {
     pack: 'Credits',
+    // In place of `pack` once a pack on sale gives a feature or a plan for good.
+    lifetime: 'A one-time purchase',
     pass: 'A plan',
   },
   packChoice: 'Which pack',
@@ -85,8 +87,9 @@ const GIFT_LABELS = {
   someone: 'Someone',
   claim: 'Receive gift',
   claiming: 'Receiving…',
-  // Announced once a claim went through: a credit pack's credits land a moment later, a plan pass starts at once.
+  // Announced once a claim went through: a credit pack's credits land a moment later, what a pack gives for good is there at once, and a plan pass starts at once.
   claimed: 'Gift received. The {unit} arrive in a moment.',
+  claimedLifetime: 'Gift received. It\'s yours for good.',
   claimedPass: 'Gift received. Your plan starts now.',
   claimFailed: 'Couldn\'t receive the gift. Try again.',
 } satisfies LabelTree

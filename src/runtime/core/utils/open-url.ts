@@ -66,3 +66,20 @@ export function openUrl(url: string, options: { redirect?: boolean } = {}): void
   // fallow-ignore-next-line security-sinks -- provider-issued destination, scheme-checked above; verified 2026-12-10
   window.location.href = target.href
 }
+
+/** The schemes a browser would run or show itself, in the page's own name. */
+const OWN_SCHEMES: ReadonlySet<string> = new Set(['about:', 'blob:', 'data:', 'file:', 'filesystem:', 'javascript:', 'vbscript:', 'view-source:'])
+
+/**
+ * Send the person on to another program that waits for their answer: a page
+ * of its own, a port on this device, or a desktop app's own scheme
+ * (`cursor://…`). Back in the browser's history skips the page they leave,
+ * whose request is answered. The backend named the address, and refuses the
+ * same schemes; one a browser would run is dropped here too.
+ */
+export function leaveTo(url: string): void {
+  if (typeof window === 'undefined' || !URL.canParse(url)) return
+  if (OWN_SCHEMES.has(new URL(url).protocol)) return
+  // fallow-ignore-next-line security-sinks -- an address the backend checked against the ones the program listed, scheme-checked above; verified 2026-12-31
+  window.location.replace(url)
+}

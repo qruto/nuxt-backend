@@ -895,16 +895,16 @@ describe('<ImpersonationBanner>', () => {
     expect(wrapper.emitted('stopped')).toHaveLength(1)
   })
 
-  it('names no time in its first render, the one a server render must match', async () => {
+  it('shows nothing in its first render, the one a server render must match, which knows no visit', async () => {
     me.value = { id: 'ada', email: 'ada@example.com', name: 'Ada' }
     sessionData.value = { id: 's2', impersonatedBy: 'u_root', expiresAt: new Date(Date.now() + 1_800_000).toISOString() }
     const nuxtApp = useNuxtApp()
     nuxtApp.isHydrating = true
     try {
       const wrapper = render(ImpersonationBanner)
-      expect(wrapper.find('[data-impersonation="message"]').exists()).toBe(true)
-      expect(wrapper.find('[data-impersonation="ends"]').exists()).toBe(false)
+      expect(wrapper.find('[data-impersonation="banner"]').exists()).toBe(false)
       await nextTick()
+      expect(wrapper.find('[data-impersonation="message"]').exists()).toBe(true)
       expect(wrapper.find('[data-impersonation="ends"]').exists()).toBe(true)
     }
     finally {

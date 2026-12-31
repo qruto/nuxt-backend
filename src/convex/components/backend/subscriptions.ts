@@ -5,6 +5,7 @@ import { internal } from './_generated/api.js'
 import { internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { needsAttention } from './alerts.js'
 import { lapseSubscriptionIn, type PackCredits, packCreditsOf, planCreditsOf, takeUnusedPack } from './ledger.js'
+import { ownsOfOrder, withdrawOwnedPacks } from './packs.js'
 import { vBillingProvider, vRenewalConsent, vSaveOfferTerms } from './schema.js'
 
 // The billing lifecycle's own records: the cancel flow's save
@@ -328,21 +329,33 @@ async function withdrawable(ctx: { db: QueryCtx['db'] }, order: Doc<'billingOrde
  * rounded up to the buyer, and never more than the order still holds. All of
  * it for a buyer who used none. `null` for one who used some without having
  * asked for them at once (`askedAtOnce`): they may owe nothing for those, and
- * how much goes back is an administrator's to say.
+ * how much goes back is an administrator's to say. So it is for a pack that
+ * sold a feature or a plan for good too (`owns`) once some of its credits
+ * are used: no share of the price is the credits'. With none used, or none
+ * sold, all of it is owed, as what they used of the feature has no price.
  */
-function owedFor(order: Doc<'billingOrders'>, { total, kept, unused }: PackCredits, askedAtOnce: boolean): number | null {
-  if (unused < kept && !askedAtOnce) return null
+function owedFor(order: Doc<'billingOrders'>, { total, kept, unused }: PackCredits, askedAtOnce: boolean, owns: boolean): number | null {
+  if (unused < kept && (!askedAtOnce || owns)) return null
+  if (total === 0) return order.amount - order.refundedAmount
   return Math.min(order.amount - order.refundedAmount, Math.ceil(order.amount * unused / total))
 }
 
 /** How many of an entity's latest orders the withdrawal button looks through: far more than anyone buys in its two weeks. */
 const WITHDRAWABLE_ORDERS = 30
 
+/** What is left to withdraw from of a pack's order: its credits, and whether what it sold for good is still owned. `null` for one that sold neither. */
+async function packLeft(ctx: { db: QueryCtx['db'] }, order: Doc<'billingOrders'>): Promise<{ credits: PackCredits, owns: boolean } | null> {
+  const credits = await packCreditsOf(ctx, order)
+  const owns = await ownsOfOrder(ctx, order)
+  return credits.total > 0 || owns ? { credits, owns } : null
+}
+
 /**
- * The credit packs among the entity's latest orders that were neither given
+ * The packs among the entity's latest orders that were neither given
  * back nor withdrawn from, newest first, with what is left of each and what
  * would be owed for it (`dueAtOnce` for a buyer who asked for the credits at
- * once, `due` for one who did not). Whether the period is open and what the
+ * once, `due` for one who did not). `owns`: it sold a feature or a plan for
+ * good. Whether the period is open and what the
  * buyer agreed to is the app's side's to say.
  */
 export const withdrawablePacks = query({
@@ -354,6 +367,7 @@ export const withdrawablePacks = query({
     currency: v.string(),
     metadata: v.record(v.string(), v.string()),
     credits: v.object({ total: v.number(), unused: v.number() }),
+    owns: v.boolean(),
     dueAtOnce: v.union(v.number(), v.null()),
     due: v.union(v.number(), v.null()),
   })),
@@ -364,35 +378,38 @@ export const withdrawablePacks = query({
     const packs = []
     for (const candidate of orders) {
       const order = candidate.entityId === entityId && candidate.provider === provider ? await withdrawable(ctx, candidate) : null
-      const credits = order && await packCreditsOf(ctx, order)
-      if (!order || !credits || credits.total === 0) continue
-      packs.push({ orderId: order.orderId, productId: order.productId, paidAt: order.paidAt, currency: order.currency, metadata: order.metadata, credits: { total: credits.total, unused: credits.unused }, dueAtOnce: owedFor(order, credits, true), due: owedFor(order, credits, false) })
+      const left = order && await packLeft(ctx, order)
+      if (!order || !left) continue
+      const { credits, owns } = left
+      packs.push({ orderId: order.orderId, productId: order.productId, paidAt: order.paidAt, currency: order.currency, metadata: order.metadata, credits: { total: credits.total, unused: credits.unused }, owns, dueAtOnce: owedFor(order, credits, true, owns), due: owedFor(order, credits, false, owns) })
     }
     return packs
   },
 })
 
 /**
- * Withdraw from a credit pack, once: what is left of it leaves the balance
- * and the withdrawal is recorded with what is owed, in one transaction, so
- * nothing is spent in between. `null` when there is nothing to withdraw
+ * Withdraw from a pack, once: what is left of its credits leaves the
+ * balance, what it sold for good is over, and the withdrawal is recorded
+ * with what is owed, in one transaction, so nothing is spent in between.
+ * `null` when there is nothing to withdraw
  * from any more: given back, withdrawn from, or, for a buyer who asked for
  * the credits at once, all used.
  */
 export const withdrawPack = mutation({
   args: { entityId: v.string(), provider: vBillingProvider, orderId: v.string(), userId: v.string(), askedAtOnce: v.boolean() },
-  returns: v.union(v.null(), vOwed.extend({ at: v.number(), productId: v.string() })),
+  returns: v.union(v.null(), vOwed.extend({ at: v.number(), productId: v.string(), owned: v.boolean() })),
   handler: async (ctx, { entityId, provider, orderId, userId, askedAtOnce }) => {
     const order = await withdrawable(ctx, await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique())
     if (!order || order.entityId !== entityId) return null
-    const left = await packCreditsOf(ctx, order)
-    if (left.total === 0 || (askedAtOnce && left.unused === 0)) return null
-    const due = owedFor(order, left, askedAtOnce)
+    const left = await packLeft(ctx, order)
+    if (!left || (askedAtOnce && !left.owns && left.credits.unused === 0)) return null
+    const due = owedFor(order, left.credits, askedAtOnce, left.owns)
     await takeUnusedPack(ctx, order)
+    await withdrawOwnedPacks(ctx, order)
     const at = Date.now()
     const productId = order.productId ?? ''
     await keepWithdrawal(ctx, { entityId, orderId, userId, productId, at, refund: { provider, due, currency: order.currency, before: order.refundedAmount } })
-    return { at, productId, due, currency: order.currency, orders: due === null ? [] : spread(due, [order]) }
+    return { at, productId, owned: left.owns, due, currency: order.currency, orders: due === null ? [] : spread(due, [order]) }
   },
 })
 

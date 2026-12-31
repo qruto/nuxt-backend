@@ -1,6 +1,6 @@
 import { computed, type ComputedRef } from 'vue'
-import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { useDeletionNotice } from '../../auth/composables/use-deletion-notice'
+import { useVisiting } from '../../core/utils/visiting'
 import { useMaintenanceNotice } from '../../flags/composables/use-flags'
 
 // Whether the frame of a ready-made page places `<BackendNotices>`: while a
@@ -16,8 +16,8 @@ import { useMaintenanceNotice } from '../../flags/composables/use-flags'
  * while the app's api is not generated).
  */
 export function useFrameNotices(): ComputedRef<boolean> {
-  const { session } = useBetterAuth()
+  const visiting = useVisiting()
   const maintenance = useMaintenanceNotice()
   const { visible: deletion } = useDeletionNotice()
-  return computed(() => Boolean((session?.value?.data?.session as { impersonatedBy?: unknown } | undefined)?.impersonatedBy) || maintenance.value !== null || deletion.value)
+  return computed(() => visiting.value || maintenance.value !== null || deletion.value)
 }

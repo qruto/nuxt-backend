@@ -79,6 +79,19 @@ describe('useProfileSettings', () => {
     expect(profile.name.value).toBe('Grace Hopper')
   })
 
+  it('keeps a name typed before the account loads', async () => {
+    const account = { ...backend.state.user! }
+    backend.state.user = null
+    const profile = await setup(() => useProfileSettings())
+    profile.name.value = 'Ada King'
+    backend.state.user = account
+    await flushPromises()
+    expect(profile.name.value).toBe('Ada King')
+    backend.state.user = { ...account, id: 'user-2', name: 'Grace Hopper' }
+    await flushPromises()
+    expect(profile.name.value).toBe('Grace Hopper')
+  })
+
   it('refuses a second save while one runs', async () => {
     const profile = await setup(() => useProfileSettings())
     const first = profile.saveName()

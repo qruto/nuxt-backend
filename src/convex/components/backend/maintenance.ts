@@ -10,6 +10,7 @@ import { SECRET_OUTBOX_TTL_MS } from './email.js'
 import { checksIn, scheduleHeartbeat } from './monitoring.js'
 import { pruneJoins, retryMirrors, WAITLIST_DECLINE_RETENTION_MS, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
 import { MEMBER_TICKET_RETENTION_MS } from './access.js'
+import { dropPartsOf, ENDED_KEY_RETENTION_MS, noteLastUse, REPLY_RETENTION_MS } from './apiKeys.js'
 import { UNCLAIMED_FILE_MS } from '../../data/files.js'
 import { INBOUND_RETENTION_MS, REPLY_ADDRESS_RETENTION_MS } from '../../email/inbound/rules.js'
 import { GUEST_TRIES_RETENTION_MS, JOB_RETENTION_MS } from './jobs.js'
@@ -24,6 +25,7 @@ import { LIFECYCLE_RUN_RETENTION_MS, pruneLifecycleRuns } from './lifecycle.js'
 import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../email/notifications/rules.js'
 import { pruneDecisions } from './reports.js'
 import { reviveRunner } from './pipeline.js'
+import { dropEventDeliveries, outgoingLogEnd } from './outgoing.js'
 
 /**
  * The component's own housekeeping. Its cron (`crons.ts`) starts a pass every
@@ -320,6 +322,26 @@ export const MAINTENANCE_TASKS = {
   memberTickets: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'accessInvites', [ctx.db.query('accessInvites')
     .withIndex('heldUntil', q => q.gt('heldUntil', 0).lt('heldUntil', startedAt - MEMBER_TICKET_RETENTION_MS))]),
 
+  // An API key, 90 days after it was turned off or ran out, with its secrets.
+  apiKeys: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'apiKeys', [
+    ctx.db.query('apiKeys').withIndex('revokedAt', q => q.gt('revokedAt', 0).lt('revokedAt', startedAt - ENDED_KEY_RETENTION_MS)),
+    ctx.db.query('apiKeys').withIndex('expiresAt', q => q.gt('expiresAt', 0).lt('expiresAt', startedAt - ENDED_KEY_RETENTION_MS)),
+  ], async (row) => {
+    await dropPartsOf(ctx, row._id)
+    return undefined
+  }),
+
+  // A replaced API key secret once it stopped working: its last use stays on the key.
+  apiKeySecrets: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'apiKeySecrets', [ctx.db.query('apiKeySecrets')
+    .withIndex('expiresAt', q => q.gt('expiresAt', 0).lt('expiresAt', startedAt))], async (row) => {
+    await noteLastUse(ctx, row)
+    return undefined
+  }),
+
+  // The kept answer to an API write, a day after it.
+  apiReplies: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'apiReplies', [ctx.db.query('apiReplies')
+    .withIndex('at', q => q.lt('at', startedAt - REPLY_RETENTION_MS))]),
+
   // A launch-news contact left pending or drifting is written again; nothing is deleted.
   waitlistMirror: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => {
     await retryMirrors(ctx, startedAt - WAITLIST_MIRROR_RETRY_MS)
@@ -373,6 +395,14 @@ export const MAINTENANCE_TASKS = {
   knownDevices: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'knownDevices', [ctx.db.query('knownDevices')
     .withIndex('lastSeenAt', q => q.lt('lastSeenAt', startedAt - KNOWN_DEVICE_RETENTION_MS))], async row => keepSignedInBefore(ctx, row)),
 
+  // Connected apps: a request once it ran out, a connection and a pair of tokens at their end.
+  agentRequests: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'agentRequests', [ctx.db.query('agentRequests')
+    .withIndex('by_expiresAt', q => q.lt('expiresAt', startedAt))]),
+  agentConnections: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'agentConnections', [ctx.db.query('agentConnections')
+    .withIndex('by_expiresAt', q => q.lt('expiresAt', startedAt))]),
+  agentTokens: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'agentTokens', [ctx.db.query('agentTokens')
+    .withIndex('by_expiresAt', q => q.lt('expiresAt', startedAt))]),
+
   // A suppression the provider lifted, a week on: a late event from before the lift no longer comes.
   suppressions: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'suppressions', [ctx.db.query('suppressions')
     .withIndex('liftedAt_suppressedAt', q => q.gt('liftedAt', 0).lt('liftedAt', startedAt - LIFTED_SUPPRESSION_RETENTION_MS))]),
@@ -397,6 +427,13 @@ export const MAINTENANCE_TASKS = {
     .withIndex('status_closedAt', q => q.eq('status', 'closed').lt('closedAt', startedAt - REPORT_RETENTION_MS))]),
 
   reportDecisions: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => pruneDecisions(ctx, startedAt - REPORT_RETENTION_MS, DECISION_BATCH),
+
+  // The outgoing webhooks' log, 30 days on: an event with its body, and its delivery to each address.
+  outgoingEvents: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'outgoingEvents', [ctx.db.query('outgoingEvents')
+    .withIndex('by_creation_time', q => q.lt('_creationTime', outgoingLogEnd(startedAt)))], async (row) => {
+    await dropEventDeliveries(ctx, row._id)
+    return undefined
+  }),
 
   billingDeletions: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingDeletions', [ctx.db.query('billingDeletions')
     .withIndex('at', q => q.lt('at', startedAt - BILLING_DELETION_RETENTION_MS))]),

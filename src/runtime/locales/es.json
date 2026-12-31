@@ -143,6 +143,7 @@
       "backupCodesNew": "Crear nuevos códigos de respaldo",
       "backupCodesMaking": "Creando códigos nuevos…",
       "sessions": "Sesiones activas",
+      "connectedApps": "Aplicaciones conectadas",
       "sessionsLoading": "Cargando sesiones…",
       "unknownDevice": "Dispositivo desconocido",
       "device": "{browser} · {os}",
@@ -253,6 +254,62 @@
         "usedUp": "Todas las plazas de este enlace de invitación están ocupadas. Pide uno nuevo a quien te lo envió."
       }
     },
+    "connect": {
+      "title": "Conectar un asistente",
+      "loading": "Comprobando quién lo pide…",
+      "asks": "{app} quiere usar esta aplicación por ti.",
+      "proven": "La solicitud viene de {host}.",
+      "unproven": "Nadie ha comprobado este nombre: cualquier programa puede llamarse así. Continúa solo si acabas de iniciar esto tú.",
+      "signedInAs": "Has iniciado sesión como {email}.",
+      "workspace": "Espacio de trabajo en el que actuará",
+      "onlyWorkspace": "Solo actuará en {workspace}.",
+      "permissions": "Qué podrá hacer",
+      "permissionsHint": "Nunca podrá hacer más que tú.",
+      "noPermissions": "Verá tu nombre y el nombre del espacio de trabajo, y nada más.",
+      "withheld": "Ha pedido más de lo que permite tu rol en {workspace}, así que eso queda fuera.",
+      "answersTo": "Tu respuesta se envía a {host}.",
+      "answersToDevice": "Tu respuesta se envía a un programa de este dispositivo.",
+      "allow": "Permitir",
+      "allowing": "Conectando…",
+      "deny": "No permitir",
+      "denying": "Rechazando…",
+      "allowed": "{app} está conectado. Si no se abre nada más, cierra esta página y vuelve allí.",
+      "declined": "{app} no se ha conectado.",
+      "manage": "Ver tus aplicaciones conectadas",
+      "returned": "{app} ha pedido algo que esta aplicación no puede darle, así que no se ha conectado nada.",
+      "goBack": "Volver a {app}",
+      "refused": {
+        "bad_request": "Este enlace no está completo. Vuelve a tu asistente y conéctalo de nuevo.",
+        "unknown_app": "No hemos podido comprobar quién lo pide, así que no se ha conectado nada. Vuelve a tu asistente e inténtalo de nuevo.",
+        "redirect_mismatch": "Este enlace enviaría tu respuesta a una dirección que el asistente nunca indicó, así que lo hemos detenido.",
+        "no_workspace": "Todavía no estás en ningún espacio de trabajo, así que no hay nada que conectar. Crea uno y vuelve a conectar tu asistente."
+      },
+      "failed": "No ha funcionado. {message}"
+    },
+    "connectedApps": {
+      "title": "Aplicaciones conectadas",
+      "add": "Conectar un asistente de IA",
+      "addHint": "En Claude, ChatGPT, Cursor u otro asistente, añade un conector (algunos lo llaman servidor MCP) con esta dirección. Te traerá de vuelta aquí para elegir qué puede hacer.",
+      "address": "Dirección para tu asistente",
+      "copy": "Copiar dirección",
+      "copied": "Dirección copiada.",
+      "copyFailed": "El navegador no ha permitido copiar. Selecciona la dirección y cópiala tú.",
+      "list": "Conectadas ahora",
+      "loading": "Cargando las aplicaciones conectadas…",
+      "empty": "No hay ningún asistente conectado.",
+      "unproven": "nombre sin comprobar",
+      "worksIn": "Actúa en {workspace}",
+      "noPermissions": "Solo ve tu nombre y el del espacio de trabajo",
+      "connectedOn": "Conexión: {date}",
+      "lastUsed": "Último uso: {date}",
+      "disconnect": "Desconectar",
+      "disconnectNamed": "Desconectar {app} de {workspace}",
+      "disconnecting": "Desconectando…",
+      "disconnectConfirm": "¿Desconectar {app}? Perderá el acceso a {workspace} de inmediato.",
+      "disconnected": "{app} se ha desconectado.",
+      "confirmAccept": "Desconectar",
+      "confirmCancel": "Cancelar"
+    },
     "pricing": {
       "title": "Precios",
       "emailNotice": "Te escribiremos sobre las novedades.",
@@ -287,6 +344,12 @@
       "perCredit": "{price} por {unit}",
       "lessPerCredit": "Un {percent}% menos por {unit}",
       "bestValue": "Mejor precio",
+      "oneTime": "Pago único",
+      "includesPlan": "Todo lo de {plan}, sin renovaciones",
+      "endsSubscription": "Tu suscripción termina con el periodo que ya pagaste.",
+      "buy": "Comprar",
+      "signInToBuy": "Inicia sesión para comprar",
+      "owned": "Tuyo para siempre",
       "promotion": {
         "once": "{off} de descuento en el primer pago, luego {price}",
         "months": "{off} de descuento durante {count} mes, luego {price} | {off} de descuento durante {count} meses, luego {price}",
@@ -458,6 +521,9 @@
       "keepPlan": "Mantener plan",
       "keeping": "Manteniendo el plan…",
       "kept": "El plan vuelve a renovarse.",
+      "owned": "Tuyo para siempre",
+      "ownedSince": "desde el {date}",
+      "subscriptionEnds": "tu suscripción termina el {date}",
       "gifted": "Regalado",
       "giftedUntil": "regalado hasta el {date}",
       "keepGiftedPlan": "Mantener este plan",
@@ -529,6 +595,78 @@
       "refresh": "Actualizar",
       "refreshing": "Actualizando…"
     },
+    "apiKeys": {
+      "title": "Claves de API",
+      "hint": "Con una clave, otro programa trabaja con este espacio de trabajo y hace solo lo que permites. Sigue funcionando aunque se vaya la persona que la creó.",
+      "loading": "Cargando las claves…",
+      "empty": "Todavía no hay claves.",
+      "create": "Nueva clave",
+      "full": "Este espacio de trabajo tiene todas las claves activas que puede tener ({max}). Desactiva una para crear otra.",
+      "createTitle": "Nueva clave",
+      "editTitle": "Cambiar «{name}»",
+      "name": "Nombre",
+      "nameHint": "Qué va a usar la clave, por ejemplo «Sitio web» o «Contabilidad».",
+      "permissions": "Qué puede hacer",
+      "ends": "Funciona durante",
+      "endDays": "{count} día | {count} días",
+      "endYears": "{count} año | {count} años",
+      "endNever": "Hasta que se desactive",
+      "cap": "Máximo de {unit} al mes",
+      "capHint": "Déjalo vacío si no quieres límite. Cuando la clave haya gastado esa cantidad, no podrá gastar más hasta el mes siguiente.",
+      "make": "Crear clave",
+      "making": "Creando la clave…",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "«{name}» se guardó.",
+      "cancel": "Cancelar",
+      "replaceTitle": "Nuevo secreto para «{name}»",
+      "replaceHint": "La clave conserva su nombre y lo que puede hacer. Pon el nuevo secreto en todos los lugares donde se usa el anterior.",
+      "oldSecret": "El secreto anterior",
+      "overlaps": {
+        "none": "Deja de funcionar ya, porque otra persona podría tenerlo",
+        "day": "Funciona un día más",
+        "week": "Funciona una semana más"
+      },
+      "replaceSubmit": "Crear nuevo secreto",
+      "replacing": "Creando el secreto…",
+      "secretTitle": "El secreto de «{name}»",
+      "secretHint": "Cópialo ahora y guárdalo en un lugar seguro. Se muestra una sola vez.",
+      "secret": "Secreto",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "Tu navegador no permitió copiar. Selecciona el secreto y cópialo tú.",
+      "done": "Listo",
+      "statuses": {
+        "active": "Activa",
+        "stopped": "Detenida",
+        "expired": "Caducada",
+        "revoked": "Desactivada"
+      },
+      "stoppedHint": "Se detuvo porque la cuenta que la creó fue bloqueada o salió del espacio de trabajo. Un nuevo secreto la pone en marcha otra vez.",
+      "created": "creada el {date}",
+      "createdBy": "creada el {date} por {name}",
+      "expires": "funciona hasta el {date}",
+      "expired": "caducó el {date}",
+      "endless": "sin fecha de fin",
+      "revokedOn": "desactivada el {date}",
+      "lastUsed": "último uso el {date}",
+      "neverUsed": "sin usar todavía",
+      "spent": "{count} {unit} este mes",
+      "spentOf": "{count} de {cap} {unit} este mes",
+      "replacedUnused": "El secreto anterior, que termina en {end}, funciona hasta el {date}. Nadie lo ha usado.",
+      "replacedUsed": "El secreto anterior, que termina en {end}, funciona hasta el {date}. Se usó por última vez el {used}.",
+      "edit": "Cambiar",
+      "editNamed": "Cambiar la clave {name}",
+      "replace": "Nuevo secreto",
+      "replaceNamed": "Nuevo secreto para la clave {name}",
+      "revoke": "Desactivar",
+      "revokeNamed": "Desactivar la clave {name}",
+      "revoking": "Desactivando…",
+      "revokeConfirm": "¿Desactivar «{name}»? Todo lo que la usa deja de funcionar al instante, y no se puede volver a activar.",
+      "revoked": "«{name}» está desactivada.",
+      "confirmAccept": "Desactivar",
+      "confirmCancel": "Cancelar"
+    },
     "history": {
       "title": "Pagos",
       "invoice": "Factura",
@@ -569,6 +707,10 @@
         "you": "Tu cuenta",
         "administrator": "Un administrador",
         "app": "La app",
+        "key": "La clave de API {name}",
+        "keyUnnamed": "Una clave de API eliminada",
+        "agent": "El asistente {name}",
+        "agentUnnamed": "Un asistente desconectado",
         "erased": "Una cuenta eliminada",
         "unknown": "Alguien"
       },
@@ -576,6 +718,10 @@
         "you": "tu cuenta",
         "administrator": "un administrador",
         "app": "la app",
+        "key": "la clave de API {name}",
+        "keyUnnamed": "una clave de API eliminada",
+        "agent": "el asistente {name}",
+        "agentUnnamed": "un asistente desconectado",
         "erased": "una cuenta eliminada",
         "unknown": "alguien"
       },
@@ -608,6 +754,11 @@
           "session_revoked": "{actor} cerró una sesión",
           "new_device": "{actor} inició sesión desde un dispositivo nuevo"
         },
+        "agent": {
+          "connected": "{actor} conectó {app} a {workspace}",
+          "disconnected": "{actor} desconectó {app} de {workspace}",
+          "token_reused": "{actor} desconectó {app} de {workspace}: se volvió a usar un token ya gastado"
+        },
         "workspace": {
           "created": "{actor} creó {workspace}",
           "member_invited": "{actor} invitó a alguien a {workspace} como {role}",
@@ -617,6 +768,14 @@
           "invite_link_created": "{actor} creó un enlace de invitación a {workspace}",
           "invite_link_revoked": "{actor} cerró el enlace de invitación a {workspace}",
           "transferred": "{actor} traspasó {workspace} a {subject}"
+        },
+        "api_key": {
+          "created": "{actor} creó la clave de API {label}",
+          "replaced": "{actor} cambió el secreto de la clave de API {label}",
+          "updated": "{actor} modificó la clave de API {label}",
+          "revoked": "{actor} desactivó la clave de API {label}",
+          "ending": "{actor} avisó de que la clave de API {label} caduca pronto",
+          "maker_left": "{actor} avisó de que las claves de un miembro que se fue siguen activas"
         },
         "admin": {
           "impersonation_started": "{actor} empezó a actuar como {subject}",
@@ -1625,7 +1784,9 @@
     "upgrade": {
       "message": "Tu plan no incluye esto.",
       "availableOn": "Disponible en {plans}.",
+      "availableOnce": "Un solo pago lo desbloquea para siempre: {packs}.",
       "upgrade": "Mejorar a {plan}",
+      "buy": "Comprar {pack}",
       "seePlans": "Ver planes",
       "askManager": "Pide al propietario o a un administrador del espacio de trabajo que mejore el plan.",
       "dismiss": "Ahora no"
@@ -1679,6 +1840,8 @@
       "confirmText": "Tu plan termina ahora. Te enviamos un justificante por correo y reembolsamos lo que corresponda.",
       "confirmPack": "No has usado {unused} de {total} créditos. Salen de tu saldo ahora y {amount} vuelven a tu método de pago original. Te enviamos un justificante por correo.",
       "confirmPackOpen": "Tus créditos sin usar salen de tu saldo ahora. Te enviamos un justificante por correo y reembolsamos lo que corresponda en un plazo de 14 días.",
+      "confirmLifetime": "Lo que compraste termina ahora y {amount} vuelven a tu método de pago original. Te enviamos un justificante por correo.",
+      "confirmLifetimeOpen": "Lo que compraste termina ahora. Te enviamos un justificante por correo y reembolsamos lo que corresponda en un plazo de 14 días.",
       "confirm": "Confirmar desistimiento",
       "confirming": "Desistiendo…",
       "back": "Volver",
@@ -1763,6 +1926,7 @@
       "kind": "Qué regalar",
       "kinds": {
         "pack": "Créditos",
+        "lifetime": "Una compra única",
         "pass": "Un plan"
       },
       "packChoice": "Qué paquete",
@@ -1827,6 +1991,7 @@
       "claim": "Recibir regalo",
       "claiming": "Recibiendo…",
       "claimed": "Regalo recibido. Tus {unit} llegarán en un momento.",
+      "claimedLifetime": "Regalo recibido. Es tuyo para siempre.",
       "claimedPass": "Regalo recibido. Tu plan empieza ahora.",
       "claimFailed": "No se pudo recibir el regalo. Inténtalo de nuevo."
     },
@@ -2164,6 +2329,10 @@
           "holds": "Los dispositivos desde los que la cuenta inició sesión, para las alertas de dispositivo nuevo: un hash con clave del navegador, el sistema y el rango de red de cada dispositivo (nunca la huella en sí), los nombres del navegador y del sistema, cuándo se vio por primera y última vez, si se alertó de su primer inicio de sesión, y los identificadores de las sesiones que abrió un dispositivo alertado.",
           "kept": "Un año después de la última vez que se vio el dispositivo; que la cuenta ya inició sesión antes, mientras exista la cuenta."
         },
+        "agents": {
+          "holds": "Los asistentes de IA y otras aplicaciones que conectó la cuenta: el nombre de cada aplicación y el sitio del que demostró venir, el espacio de trabajo en el que actúa, los permisos que la persona concedió y cuándo se conectó y se usó por última vez; las solicitudes que esperan en la página de consentimiento; y los hashes SHA-256 de los tokens de las conexiones.",
+          "kept": "Una conexión, hasta que la persona la desconecta, 30 días después de su último uso o un año después de permitirla; una solicitud, diez minutos."
+        },
         "access": {
           "holds": "Las invitaciones por dirección que un administrador creó para la dirección, qué pase dio acceso a la cuenta mientras la aplicación estaba cerrada (el registro de canjes, que nombra al miembro cuyo pase dio acceso a un amigo), los códigos y enlaces que creó como administrador, sus pases de miembro (un hash de cada enlace, sus usos y su fin), y su entrada en la lista de espera: la dirección, sus respuestas, su posición, su procedencia (el formulario, seguido del utm_source y el utm_campaign de la dirección de la página, que eligió quien creó el enlace y pueden llevar un identificador) y el estado de su contacto para noticias del lanzamiento (el consentimiento para esas noticias consta en el registro de consentimientos).",
           "kept": "Una invitación por dirección, hasta que se use o se revoque; el registro del pase, mientras exista la cuenta; un pase de miembro, hasta 30 días después de terminar; una entrada en la lista de espera, hasta que la persona salga o se suprima, y una inscripción cuyo código nunca se verificó, un día."
@@ -2244,6 +2413,14 @@
           "holds": "Cada dispositivo en el que la cuenta permitió las notificaciones push web: la dirección del servicio push para ese dispositivo y las claves con las que se cifran los mensajes que recibe.",
           "kept": "Hasta que termine la sesión en la que se activó, el servicio push indique que el dispositivo ya no existe, la cuenta suscriba uno más reciente por encima de veinte o el dispositivo lo suscriba otra cuenta."
         },
+        "apiKeys": {
+          "holds": "Las claves de API que una cuenta creó para sus espacios de trabajo y las que desactivó: el nombre, los permisos, las fechas y el último uso de cada clave, y un hash de su secreto.",
+          "kept": "Mientras la clave funcione y 90 días después de su fin. Un secreto reemplazado, hasta que deje de funcionar."
+        },
+        "apiReplies": {
+          "holds": "Lo que la API de la app respondió a una escritura enviada con un Idempotency-Key, para que una repetición reciba la misma respuesta.",
+          "kept": "24 horas."
+        },
         "announcements": {
           "holds": "Qué anuncios descartó la cuenta y, en el caso de un administrador, los anuncios que publicó o envió, por id de cuenta.",
           "kept": "Un anuncio y sus descartes, 90 días después de su caducidad."
@@ -2295,6 +2472,10 @@
         "files": {
           "holds": "Los archivos que una cuenta subió y las imágenes que generaron sus tareas, con sus registros de titularidad (cuenta, espacio de trabajo, tamaño, tipo) y recuentos de cuota, y los enlaces para compartir que activó (la fila compartida, nunca el token).",
           "kept": "Hasta que la aplicación los libere o se supriman; una subida que nadie reclamó, un día."
+        },
+        "webhooks": {
+          "holds": "Las direcciones a las que un espacio de trabajo hace enviar sus eventos, cada una con su descripción, los eventos que recibe y su secreto de firma, y cada evento enviado, con los datos que la aplicación puso en él, y cada intento de entrega: cuándo, cuánto duró y qué respondió la dirección.",
+          "kept": "Una dirección, mientras exista su espacio de trabajo; un evento y sus entregas, 30 días."
         },
         "exports": {
           "holds": "Las exportaciones de datos de la cuenta, cada una un archivo detrás de un enlace, y las partes zip que agrupan sus archivos junto a ella.",
@@ -2507,6 +2688,8 @@
       "actorAdministrator": "Un administrador",
       "actorApp": "La app",
       "actorErased": "Un antiguo miembro",
+      "actorKey": "Una clave de API",
+      "actorAgent": "Un asistente de IA",
       "workspaceUnnamed": "un espacio de trabajo",
       "fallbackTitle": "Nueva actividad",
       "emailOpen": "Abrir",
@@ -2537,6 +2720,16 @@
           "body": "Un dispositivo que no habías usado antes inició sesión. Si no fuiste tú, cierra su sesión en tu configuración de seguridad."
         }
       },
+      "agent": {
+        "connected": {
+          "title": "{app} ya puede actuar por ti",
+          "body": "Conectaste la aplicación a {workspace}. Si no fuiste tú, desconéctala en «Aplicaciones conectadas», en tu configuración de seguridad."
+        },
+        "token_reused": {
+          "title": "{app} se ha desconectado",
+          "body": "Puede que alguien más tenga una copia de su acceso, así que lo hemos cortado. Conecta la aplicación de nuevo si todavía la usas."
+        }
+      },
       "workspace": {
         "invitation_accepted": {
           "title": "{actor} se unió a {workspace}",
@@ -2553,6 +2746,28 @@
         "transferred": {
           "title": "{workspace} ahora es tuyo",
           "body": "Te lo traspasó {actor}, con su plan y sus créditos."
+        }
+      },
+      "api_key": {
+        "created": {
+          "title": "Una nueva clave de API en {workspace}",
+          "body": "{actor} creó la clave {label}. Si nadie quería hacerlo, desactívala en los ajustes."
+        },
+        "replaced": {
+          "title": "Una clave de API en {workspace} tiene un nuevo secreto",
+          "body": "{actor} cambió el secreto de {label}. Si nadie quería hacerlo, desactiva la clave en los ajustes."
+        },
+        "revoked": {
+          "title": "Se desactivó una clave de API en {workspace}",
+          "body": "{actor} desactivó {label}. Lo que la usaba ya no puede llamar a la app."
+        },
+        "ending": {
+          "title": "Una clave de API en {workspace} está a punto de caducar",
+          "body": "{label} deja de funcionar en {days} días. Cambia su secreto para que siga funcionando."
+        },
+        "maker_left": {
+          "title": "Alguien que creó claves de API dejó {workspace}",
+          "body": "Estas claves siguen activas y esa persona conoce sus secretos: {labels}. Cambia los secretos para mayor seguridad."
         }
       },
       "admin": {
@@ -2893,10 +3108,13 @@
       "forbidden_under_age": "No podemos crearte una cuenta.",
       "forbidden_email_unverified": "Primero confirma tu dirección de correo: inicia sesión con un código enviado a ella.",
       "forbidden_sole_owner": "Eres el único propietario de un espacio de trabajo al que pertenecen otras personas. Primero haz propietario a otro miembro.",
+      "forbidden_already_owned": "Esto ya es tuyo. Lo pagaste una vez y no caduca.",
       "forbidden_paid_subscription": "Este espacio de trabajo tiene un plan de pago. Cancélalo antes de eliminar el espacio de trabajo.",
       "forbidden_cannot_share": "No puedes compartir esto.",
+      "forbidden_api_key_limit": "Este espacio de trabajo tiene todas las claves de API que puede tener. Desactiva una primero.",
       "reauthentication_required": "Confirma que eres tú para continuar: esto requiere un inicio de sesión reciente.",
       "no_workspace": "Primero crea o elige un espacio de trabajo.",
+      "not_found": "Eso ya no está aquí. Recarga la página.",
       "rate_limited": "Demasiadas solicitudes. Inténtalo de nuevo en un momento.",
       "rate_limited_for": "Demasiadas solicitudes. Inténtalo de nuevo en {count} segundo. | Demasiadas solicitudes. Inténtalo de nuevo en {count} segundos.",
       "rate_limited_job_budget": "Alcanzaste el límite de hoy. Se restablece en {count} minuto. | Alcanzaste el límite de hoy. Se restablece en {count} minutos.",
@@ -2934,6 +3152,7 @@
       "invalid_input_no_password": "En esta app se inicia sesión con códigos y llaves de acceso: no hay contraseña que restablecer.",
       "invalid_input_comment": "Ese comentario es demasiado largo. Usa como máximo 500 caracteres.",
       "invalid_input_reason": "Indica un motivo.",
+      "invalid_input_connect_expired": "Esta solicitud ha caducado. Vuelve a tu asistente y conéctalo de nuevo.",
       "invalid_input_digitalConsent": "Marca primero la casilla: tu compra empieza de inmediato y necesitamos tu acuerdo para ello.",
       "invalid_input_goodFaith": "Confirma que tu denuncia es exacta y que la haces de buena fe.",
       "invalid_input_cancel_scheduled": "Este plan ya está programado para cancelarse al final de su periodo.",
@@ -2944,12 +3163,16 @@
       "invalid_input_discount_active": "Este plan no se puede cambiar mientras tenga un descuento.",
       "invalid_input_former_provider": "Este plan lo sigue cobrando nuestro proveedor de pagos anterior. Para cancelarlo o cambiarlo, usa el enlace del correo con su recibo.",
       "invalid_input_withdrawal_closed": "Ninguna compra sigue dentro de su plazo de desistimiento, así que no hay nada de lo que desistir.",
-      "invalid_input_retired": "Ese plan ya no se ofrece. Elige otro.",
+      "invalid_input_retired": "Eso ya no se ofrece. Elige otra opción.",
       "invalid_input_free_plan": "El plan gratuito se mantiene hasta que lo sustituya un plan de pago. Elige un plan para mejorar.",
       "invalid_input_currency": "No se ofrecen precios en esa moneda. Elige otra.",
       "invalid_input_no_change_scheduled": "No hay ningún cambio de plan programado, así que no hay nada que deshacer.",
       "invalid_input_confirmation": "Escribe tu dirección de correo exactamente como se muestra para confirmar.",
       "invalid_input_has_account": "Esta dirección pertenece a una cuenta. Elimina la cuenta en su lugar.",
+      "invalid_input_api_key_name": "Ponle a la clave un nombre de hasta 60 caracteres.",
+      "invalid_input_api_key_permissions": "Elige al menos una cosa que la clave pueda hacer.",
+      "invalid_input_api_key_days": "Elige cuánto tiempo funciona la clave.",
+      "invalid_input_api_key_credits": "Escribe un número de créditos mayor que cero, o déjalo vacío si no quieres límite.",
       "invalid_input_file": "Ese archivo no se puede guardar. Prueba con otro.",
       "invalid_input_over_budget": "Esto supera lo que cualquier plan permite en un día. Hazlo más pequeño.",
       "invalid_input_oversized": "Es demasiado de una vez. Acórtalo e inténtalo de nuevo.",
@@ -2972,6 +3195,7 @@
       "not_ready_sandbox": "Esta app es una demo, así que esto está desactivado aquí.",
       "not_ready_refund_pending": "Ya hay un reembolso de este pedido en camino, así que esta solicitud no reembolsó nada. Inténtalo de nuevo más tarde.",
       "not_ready_refund_pending_until": "Ya hay un reembolso de este pedido en camino, así que esta solicitud no reembolsó nada. Inténtalo de nuevo después del {date}.",
+      "not_ready_connected_apps_full": "Tienes tantas aplicaciones conectadas como puede tener una cuenta. Desconecta una que ya no uses y vuelve a intentarlo.",
       "not_ready_environment": "Esto está desactivado en este despliegue.",
       "unavailable": "Esto no está disponible ahora mismo. Inténtalo de nuevo en breve.",
       "unavailable_not_configured": "Esto aún no está configurado en esta app.",
@@ -3179,7 +3403,9 @@
         "plan": "El plan ha terminado. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
         "planOpen": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
         "pack": "Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
-        "packOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
+        "packOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
+        "lifetime": "Lo que compraste ha terminado. Te devolvemos {amount} al método de pago original en un plazo de 14 días.",
+        "lifetimeOpen": "Lo que compraste ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
       },
       "withdrawalRefundDue": {
         "subject": "Reembolso pendiente: desistimiento de {item}",

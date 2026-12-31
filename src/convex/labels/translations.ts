@@ -189,6 +189,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         planOpen: 'Тариф прекращён. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
         pack: 'Кредиты, которые вы не использовали, списаны с баланса. Мы вернём {amount} на исходный способ оплаты в течение 14 дней.',
         packOpen: 'Кредиты, которые вы не использовали, списаны с баланса. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
+        lifetime: 'То, что вы купили, больше не действует. Мы вернём {amount} на исходный способ оплаты в течение 14 дней.',
+        lifetimeOpen: 'То, что вы купили, больше не действует. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
       },
       withdrawalRefundDue: {
         subject: 'Нужно вернуть деньги: отказ от покупки {item}',
@@ -311,6 +313,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorAdministrator: 'Администратор',
       actorApp: 'Приложение',
       actorErased: 'Бывший участник',
+      actorKey: 'Ключ API',
+      actorAgent: 'ИИ-помощник',
       workspaceUnnamed: 'без названия',
       fallbackTitle: 'Новые события',
       emailOpen: 'Открыть',
@@ -341,6 +345,16 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           body: 'В аккаунт вошли с устройства, которое раньше не использовалось. Если это были не вы, завершите его сеанс в настройках безопасности.',
         },
       },
+      agent: {
+        connected: {
+          title: '{app} теперь может действовать за вас',
+          body: 'Вы подключили это приложение к пространству {workspace}. Если это были не вы, отключите его в разделе «Подключённые приложения» в настройках безопасности.',
+        },
+        token_reused: {
+          title: 'Приложение {app} отключено',
+          body: 'Копия его доступа могла попасть в чужие руки, поэтому доступ закрыт. Если вы ещё пользуетесь этим приложением, подключите его снова.',
+        },
+      },
       workspace: {
         invitation_accepted: {
           title: 'Новый участник пространства {workspace}: {actor}',
@@ -357,6 +371,28 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         transferred: {
           title: 'Теперь вы владелец пространства {workspace}',
           body: 'Его передаёт вам {actor}, вместе с тарифом и кредитами.',
+        },
+      },
+      api_key: {
+        created: {
+          title: 'Новый ключ API в пространстве {workspace}',
+          body: 'Ключ: {label}. Создал: {actor}. Если это ошибка, отключите его в настройках.',
+        },
+        replaced: {
+          title: 'У ключа API в пространстве {workspace} новый секрет',
+          body: 'Ключ: {label}. Заменил секрет: {actor}. Если это ошибка, отключите ключ в настройках.',
+        },
+        revoked: {
+          title: 'Ключ API в пространстве {workspace} отключён',
+          body: 'Ключ: {label}. Отключил: {actor}. То, что им пользовалось, больше не может обращаться к приложению.',
+        },
+        ending: {
+          title: 'Срок ключа API в пространстве {workspace} скоро выйдет',
+          body: 'Ключ {label} перестанет работать через {days} дн. Чтобы он работал дальше, замените его секрет.',
+        },
+        maker_left: {
+          title: 'Из пространства {workspace} ушёл человек, который создавал ключи API',
+          body: 'Эти ключи ещё работают, и он знает их секреты: {labels}. Для надёжности замените секреты.',
         },
       },
       admin: {
@@ -727,6 +763,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         planOpen: 'Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
         pack: 'Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.',
         packOpen: 'Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
+        lifetime: 'Was Sie gekauft hatten, ist beendet. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.',
+        lifetimeOpen: 'Was Sie gekauft hatten, ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
       },
       withdrawalRefundDue: {
         subject: 'Erstattung fällig: Widerruf von {item}',
@@ -849,6 +887,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorAdministrator: 'Ein Administrator',
       actorApp: 'Die App',
       actorErased: 'Ein ehemaliges Mitglied',
+      actorKey: 'Ein API-Schlüssel',
+      actorAgent: 'Ein KI-Assistent',
       workspaceUnnamed: 'einem Workspace',
       fallbackTitle: 'Neue Aktivität',
       emailOpen: 'Öffnen',
@@ -879,6 +919,16 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           body: 'Ein bisher nicht verwendetes Gerät hat sich angemeldet. Falls Sie das nicht waren, melden Sie es in Ihren Sicherheitseinstellungen ab.',
         },
       },
+      agent: {
+        connected: {
+          title: '{app} kann jetzt für Sie handeln',
+          body: 'Sie haben die App mit {workspace} verbunden. Falls Sie das nicht waren, trennen Sie sie unter „Verbundene Apps“ in Ihren Sicherheitseinstellungen.',
+        },
+        token_reused: {
+          title: '{app} wurde getrennt',
+          body: 'Eine Kopie des Zugangs könnte in fremden Händen sein, deshalb wurde er gesperrt. Verbinden Sie die App erneut, wenn Sie sie noch nutzen.',
+        },
+      },
       workspace: {
         invitation_accepted: {
           title: '{actor} ist {workspace} beigetreten',
@@ -895,6 +945,28 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         transferred: {
           title: '{workspace} gehört jetzt Ihnen',
           body: 'Übergeben von {actor}, mit Tarif und Guthaben.',
+        },
+      },
+      api_key: {
+        created: {
+          title: 'Ein neuer API-Schlüssel in {workspace}',
+          body: '{actor} hat den Schlüssel {label} erstellt. War das nicht beabsichtigt, schalten Sie ihn in den Einstellungen ab.',
+        },
+        replaced: {
+          title: 'Ein API-Schlüssel in {workspace} hat ein neues Geheimnis',
+          body: '{actor} hat das Geheimnis von {label} ersetzt. War das nicht beabsichtigt, schalten Sie den Schlüssel in den Einstellungen ab.',
+        },
+        revoked: {
+          title: 'Ein API-Schlüssel in {workspace} wurde abgeschaltet',
+          body: '{actor} hat {label} abgeschaltet. Was ihn verwendet hat, kann die App nicht mehr aufrufen.',
+        },
+        ending: {
+          title: 'Ein API-Schlüssel in {workspace} läuft bald ab',
+          body: '{label} funktioniert in {days} Tagen nicht mehr. Ersetzen Sie das Geheimnis, damit er weiter gilt.',
+        },
+        maker_left: {
+          title: 'Jemand, der API-Schlüssel erstellt hat, hat {workspace} verlassen',
+          body: 'Diese Schlüssel gelten noch, und die Person kennt ihre Geheimnisse: {labels}. Ersetzen Sie die Geheimnisse, um sicherzugehen.',
         },
       },
       admin: {
@@ -1265,6 +1337,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         planOpen: 'El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
         pack: 'Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.',
         packOpen: 'Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
+        lifetime: 'Lo que compraste ha terminado. Te devolvemos {amount} al método de pago original en un plazo de 14 días.',
+        lifetimeOpen: 'Lo que compraste ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
       },
       withdrawalRefundDue: {
         subject: 'Reembolso pendiente: desistimiento de {item}',
@@ -1387,6 +1461,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorAdministrator: 'Un administrador',
       actorApp: 'La app',
       actorErased: 'Un antiguo miembro',
+      actorKey: 'Una clave de API',
+      actorAgent: 'Un asistente de IA',
       workspaceUnnamed: 'un espacio de trabajo',
       fallbackTitle: 'Nueva actividad',
       emailOpen: 'Abrir',
@@ -1417,6 +1493,16 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           body: 'Un dispositivo que no habías usado antes inició sesión. Si no fuiste tú, cierra su sesión en tu configuración de seguridad.',
         },
       },
+      agent: {
+        connected: {
+          title: '{app} ya puede actuar por ti',
+          body: 'Conectaste la aplicación a {workspace}. Si no fuiste tú, desconéctala en «Aplicaciones conectadas», en tu configuración de seguridad.',
+        },
+        token_reused: {
+          title: '{app} se ha desconectado',
+          body: 'Puede que alguien más tenga una copia de su acceso, así que lo hemos cortado. Conecta la aplicación de nuevo si todavía la usas.',
+        },
+      },
       workspace: {
         invitation_accepted: {
           title: '{actor} se unió a {workspace}',
@@ -1433,6 +1519,28 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         transferred: {
           title: '{workspace} ahora es tuyo',
           body: 'Te lo traspasó {actor}, con su plan y sus créditos.',
+        },
+      },
+      api_key: {
+        created: {
+          title: 'Una nueva clave de API en {workspace}',
+          body: '{actor} creó la clave {label}. Si nadie quería hacerlo, desactívala en los ajustes.',
+        },
+        replaced: {
+          title: 'Una clave de API en {workspace} tiene un nuevo secreto',
+          body: '{actor} cambió el secreto de {label}. Si nadie quería hacerlo, desactiva la clave en los ajustes.',
+        },
+        revoked: {
+          title: 'Se desactivó una clave de API en {workspace}',
+          body: '{actor} desactivó {label}. Lo que la usaba ya no puede llamar a la app.',
+        },
+        ending: {
+          title: 'Una clave de API en {workspace} está a punto de caducar',
+          body: '{label} deja de funcionar en {days} días. Cambia su secreto para que siga funcionando.',
+        },
+        maker_left: {
+          title: 'Alguien que creó claves de API dejó {workspace}',
+          body: 'Estas claves siguen activas y esa persona conoce sus secretos: {labels}. Cambia los secretos para mayor seguridad.',
         },
       },
       admin: {
@@ -1803,6 +1911,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         planOpen: 'Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
         pack: 'Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.',
         packOpen: 'Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
+        lifetime: 'Ce que vous aviez acheté a pris fin. Nous vous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.',
+        lifetimeOpen: 'Ce que vous aviez acheté a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
       },
       withdrawalRefundDue: {
         subject: 'Remboursement dû : rétractation de {item}',
@@ -1925,6 +2035,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorAdministrator: 'Un administrateur',
       actorApp: 'L’application',
       actorErased: 'Un ancien membre',
+      actorKey: 'Une clé API',
+      actorAgent: 'Un assistant IA',
       workspaceUnnamed: 'un espace de travail',
       fallbackTitle: 'Nouvelle activité',
       emailOpen: 'Ouvrir',
@@ -1955,6 +2067,16 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           body: 'Un appareil que vous n’aviez jamais utilisé s’est connecté. Si ce n’était pas vous, déconnectez-le dans vos paramètres de sécurité.',
         },
       },
+      agent: {
+        connected: {
+          title: '{app} peut maintenant agir pour vous',
+          body: 'Vous avez connecté cette application à {workspace}. Si ce n’était pas vous, déconnectez-la dans « Applications connectées », dans vos paramètres de sécurité.',
+        },
+        token_reused: {
+          title: '{app} a été déconnecté',
+          body: 'Une copie de son accès est peut-être entre d’autres mains : nous l’avons donc coupé. Reconnectez l’application si vous l’utilisez encore.',
+        },
+      },
       workspace: {
         invitation_accepted: {
           title: '{actor} a rejoint {workspace}',
@@ -1971,6 +2093,28 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         transferred: {
           title: 'Vous êtes désormais propriétaire de {workspace}',
           body: 'Transfert effectué par {actor}, forfait et crédits compris.',
+        },
+      },
+      api_key: {
+        created: {
+          title: 'Une nouvelle clé API dans {workspace}',
+          body: '{actor} a créé la clé {label}. Si personne ne l’a voulu, désactivez-la dans les paramètres.',
+        },
+        replaced: {
+          title: 'Une clé API de {workspace} a un nouveau secret',
+          body: '{actor} a remplacé le secret de {label}. Si personne ne l’a voulu, désactivez la clé dans les paramètres.',
+        },
+        revoked: {
+          title: 'Une clé API de {workspace} a été désactivée',
+          body: '{actor} a désactivé {label}. Ce qui l’utilisait ne peut plus appeler l’application.',
+        },
+        ending: {
+          title: 'Une clé API de {workspace} est sur le point d’expirer',
+          body: '{label} cesse de fonctionner dans {days} jours. Remplacez son secret pour qu’elle continue de fonctionner.',
+        },
+        maker_left: {
+          title: 'Une personne qui a créé des clés API a quitté {workspace}',
+          body: 'Ces clés fonctionnent encore, et cette personne connaît leurs secrets : {labels}. Remplacez les secrets par précaution.',
         },
       },
       admin: {

@@ -22,7 +22,9 @@ import { forgetFunnel } from './funnel.js'
 import { BATCH_TRANSACTION_LIMITS } from './maintenance.js'
 import { dropStream } from './ai.js'
 import { eraseNotifications } from './notifications.js'
+import { eraseOutgoing } from './outgoing.js'
 import { erasePushSubscriptions } from './push.js'
+import { forgetAgents } from './agents.js'
 import { forgetDevices } from './devices.js'
 import { forgetSuppression } from './suppressions.js'
 import { eraseAnnouncements } from './announcements.js'
@@ -32,6 +34,7 @@ import { exportEmailPreferences, forgetEmailContact } from './preferences.js'
 import { reserveSlug } from './slugs.js'
 import { eraseFiles, readFile } from './storage.js'
 import { writeEvent } from './trail.js'
+import { eraseKeys } from './apiKeys.js'
 import { zipSync } from 'fflate'
 
 /**
@@ -331,6 +334,7 @@ export const ERASURE_PARTICIPANTS = {
       await budget.remove(ctx, 'billingQuotaKeys', () => ctx.db.query('billingQuotaKeys').withIndex('userId_key', q => q.eq('userId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingSaveOffers', () => ctx.db.query('billingSaveOffers').withIndex('entityId_madeAt', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingCreditGrants', () => ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId)).take(budget.left))
+      await budget.remove(ctx, 'billingOwnedPacks', () => ctx.db.query('billingOwnedPacks').withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).take(budget.left))
       if (!erasure.appBilling) {
         await budget.remove(ctx, 'billingCustomers', () => ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(budget.left))
         await budget.remove(ctx, 'billingPlannedChanges', () => ctx.db.query('billingPlannedChanges').withIndex('entityId', q => q.eq('entityId', entityId)).take(budget.left))
@@ -565,6 +569,9 @@ export const ERASURE_PARTICIPANTS = {
   // The devices the account signed in from, for new-device alerts.
   knownDevices: async (ctx, { userId }) => userId ? await forgetDevices(ctx, userId, ERASURE_BATCH) : false,
 
+  // The apps it connected, and every connection to a workspace that goes.
+  agents: async (ctx, erasure) => await forgetAgents(ctx, erasure, ERASURE_BATCH),
+
   // The address's copy of the provider's suppression: the provider keeps its own.
   suppressions: async (ctx, { email }) => {
     if (email) await forgetSuppression(ctx, email)
@@ -608,6 +615,9 @@ export const ERASURE_PARTICIPANTS = {
   // The devices the account allowed web push on.
   pushSubscriptions: async (ctx, { userId }) => erasePushSubscriptions(ctx, userId, ERASURE_BATCH),
 
+  // The API keys it made for a workspace that stays keep working, with the pseudonym as their maker; a workspace that goes takes its own.
+  apiKeys: async (ctx, { userId, alias, deleted }) => eraseKeys(ctx, { userId, alias, deleted }, ERASURE_BATCH),
+
   // The announcements the account dismissed; its id becomes the pseudonym on the ones it published or sent.
   announcements: async (ctx, { userId, alias }) => eraseAnnouncements(ctx, { userId, alias }, ERASURE_BATCH),
 
@@ -618,6 +628,9 @@ export const ERASURE_PARTICIPANTS = {
   // their counts and the links it shared; a file it uploaded to a workspace
   // that stays keeps its place, its uploader the pseudonym.
   files: async (ctx, erasure) => eraseFiles(ctx, erasure, ERASURE_BATCH),
+
+  // The webhook addresses of the workspaces that go with it, and every event sent there.
+  webhooks: async (ctx, { deleted }) => eraseOutgoing(ctx, deleted, ERASURE_BATCH),
 
   exports: async (ctx, { userId }) => {
     if (!userId) return false

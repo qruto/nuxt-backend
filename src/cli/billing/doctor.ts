@@ -357,7 +357,7 @@ function catalogTerms(catalog: Catalog, currency: string | undefined): Array<{ k
     })
     return { key: planProductKey(key, interval), amounts }
   }))
-  const packs = Object.entries(catalog.packs ?? {}).map(([key, pack]) => ({ key, amounts: packPricesByCurrency(pack, currency) }))
+  const packs = Object.entries(catalog.packs ?? {}).filter(([, pack]) => !pack.retired).map(([key, pack]) => ({ key, amounts: packPricesByCurrency(pack, currency) }))
   return [...plans, ...packs]
 }
 
@@ -394,7 +394,7 @@ function catalogDriftFinding(catalog: Catalog, state: BillingOrganizationState):
       'billing-catalog-drift',
       'warn',
       `${archived.join(', ')} ${archived.length === 1 ? 'is' : 'are'} archived at the provider, and billing.catalog.ts sells ${archived.length === 1 ? 'it' : 'them'}: the pricing page offers what no checkout can open.`,
-      'Run `npx nuxt-backend billing sync`: it puts them back on sale (`--dry-run` lists each one first). To stop selling a plan, mark it `retired: true` in billing.catalog.ts; to stop selling a pack, remove it there.',
+      'Run `npx nuxt-backend billing sync`: it puts them back on sale (`--dry-run` lists each one first). To stop selling a plan or a pack, mark it `retired: true` in billing.catalog.ts.',
     )]
   }
   const problems = made.flatMap(({ entry, live }) => termsDrift(entry, live))
@@ -670,8 +670,8 @@ function promotionPortalFinding(catalog: Catalog, state: BillingOrganizationStat
  * The catalog keys the production ids lack: every price of a plan still
  * sold (`pro`, `pro:year`), every pack, every meter and every promotion,
  * as `billing sync --prod` writes them into
- * `billing.generated.ts`. A retired plan or promotion sells nothing new,
- * so it is not asked for.
+ * `billing.generated.ts`. A retired plan, pack or promotion sells nothing
+ * new, so it is not asked for.
  */
 export function missingProductionIds(catalog: Catalog, ids: Partial<ProviderIds> | undefined): string[] {
   const products = ids?.products ?? {}
@@ -680,7 +680,7 @@ export function missingProductionIds(catalog: Catalog, ids: Partial<ProviderIds>
     .flatMap(([key, plan]) => pricedIntervals(plan)
       .filter(interval => !ids?.plans?.[key]?.[interval] && !products[planProductKey(key, interval)])
       .map(interval => planProductKey(key, interval)))
-  const packs = Object.keys(catalog.packs ?? {}).filter(key => !products[key])
+  const packs = Object.entries(catalog.packs ?? {}).filter(([key, pack]) => !pack.retired && !products[key]).map(([key]) => key)
   const meters = Object.keys(catalog.meters ?? {}).filter(key => !ids?.meters?.[key]).map(key => `meter ${key}`)
   const discounts = Object.entries(catalog.discounts ?? {}).filter(([key, discount]) => !discount.retired && !ids?.discounts?.[key]).map(([key]) => `discount ${key}`)
   return [...plans, ...packs, ...meters, ...discounts]

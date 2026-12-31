@@ -13,6 +13,8 @@ const component = { backend: { email: { send: 'ref:send' } } } as never
 /** The English context on a deployment with this `SITE_URL`, branded `brandName` when given. */
 const renderContext = (siteUrl: string, brandName?: string) => createEmailRenderer({ brand: { name: brandName } }, () => ({ siteUrl })).context()
 const context = renderContext('https://app.example.com')
+/** A notification with these words and this link, about a shared strip. */
+const notified = (words: { title: string, body?: string }, link: string) => ({ userId: 'u1', email: 'ada@example.com', event: { id: 'e1', type: 'app.strip_shared', at: 0, data: {} }, actor: 'Grace', words, link })
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -93,6 +95,16 @@ describe('packaged templates', () => {
     expect(gift.text).toMatch(/^Someone sent you a gift: 500 credits. Sign in to receive it.\n\nhttps:\/\/app.example.com\/\n/)
   })
 
+  it('tells who withdrew what ended, a plan, the credits left or what was owned for good, and what comes back', () => {
+    const next = (kind: 'plan' | 'pack' | 'lifetime', refund: { amount: number, currency: string } | null) =>
+      PACKAGED_EMAIL_TEMPLATES.withdrawalReceipt({ email: 'a@b.com', kind, item: 'Export in 4K', withdrawnAt: 0, refund }, context).text!.split('\n\n')[1]
+    const paid = { amount: 900, currency: 'usd' }
+    expect(next('lifetime', paid)).toBe('What you bought has ended. We refund $9 to the original payment method within 14 days.')
+    expect(next('lifetime', null)).toBe('What you bought has ended. Any refund due is sent to the original payment method within 14 days.')
+    expect(next('pack', paid)).toMatch(/^The credits you had not used have left your balance. We refund \$9/)
+    expect(next('plan', paid)).toMatch(/^The plan has ended. We refund \$9/)
+  })
+
   it('render a link that is only a path, as a deployment with no SITE_URL builds it, as text', () => {
     // A button takes only an absolute link: every one-link email says the path instead of failing.
     const path = renderContext('')
@@ -102,20 +114,20 @@ describe('packaged templates', () => {
     const waitlist = PACKAGED_EMAIL_TEMPLATES.waitlistConfirmation({ email: 'a@b.com', statusUrl: '/waitlist#t', position: 3, total: 9 }, path)
     expect(waitlist.html).toContain('/waitlist#t')
     expect(waitlist.html).not.toContain('class="nb-button"')
-    const notification = PACKAGED_EMAIL_TEMPLATES.notification({ email: 'a@b.com', type: 'auth.passkey_added', words: { title: 'A passkey was added' }, link: '/security', fields: {} }, path)
+    const notification = PACKAGED_EMAIL_TEMPLATES.notification(notified({ title: 'A passkey was added' }, '/security'), path)
     expect(notification.html).not.toContain('class="nb-button"')
     expect(notification.text).toContain('/security')
   })
 
   it('word a notification with the words it is handed, escaped, a button to its link and where to choose', () => {
-    const message = PACKAGED_EMAIL_TEMPLATES.notification({ email: 'ada@example.com', type: 'app.strip_shared', words: { title: '<b>Grace</b> shared a strip', body: 'Open it.' }, link: 'https://app.example.com/strips/7', fields: {} }, context)
+    const message = PACKAGED_EMAIL_TEMPLATES.notification(notified({ title: '<b>Grace</b> shared a strip', body: 'Open it.' }, 'https://app.example.com/strips/7'), context)
     expect(message).toMatchObject({ to: 'ada@example.com', subject: '<b>Grace</b> shared a strip' })
     expect(message.html).toContain('&lt;b&gt;Grace&lt;/b&gt; shared a strip')
     expect(message.html).toContain('href="https://app.example.com/strips/7"')
     expect(message.html).toContain(LABELS.notifications.emailOpen)
     expect(message.text).toContain(LABELS.notifications.emailNote)
     // A kind with no body has no paragraph for one.
-    const bare = PACKAGED_EMAIL_TEMPLATES.notification({ email: 'ada@example.com', type: 'app.strip_shared', words: { title: 'New activity' }, link: 'https://app.example.com/', fields: {} }, context)
+    const bare = PACKAGED_EMAIL_TEMPLATES.notification(notified({ title: 'New activity' }, 'https://app.example.com/'), context)
     expect(bare.text!.split('\n\n')[0]).toBe('New activity')
   })
 })

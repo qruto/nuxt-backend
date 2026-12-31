@@ -42,12 +42,13 @@ export function registerBackendAuth(resolver: Resolver): void {
   }
 }
 
-/** Signing in, the address behind the account, and the workspace it acts in. */
+/** Signing in, the address behind the account, the workspace it acts in and that workspace's API keys. */
 export const signIn: readonly Composable[] = [
   { name: 'useLoginFlow', from: './runtime/auth/composables/use-login-flow' },
   { name: 'useEmailChange', from: './runtime/auth/composables/use-email-change' },
   { name: 'useWorkspace', from: './runtime/auth/composables/use-workspace' },
   { name: 'useWorkspaceInviteLink', from: './runtime/auth/composables/use-workspace-invite-link' },
+  { name: 'useApiKeys', from: './runtime/auth/composables/use-api-keys' },
 ]
 
 /** Passkeys and the second factor. */
@@ -56,7 +57,7 @@ export const factors: readonly Composable[] = [
   { name: 'useTwoFactor', from: './runtime/auth/composables/use-two-factor' },
 ]
 
-/** The account's sessions, alerts, re-authentication, trail, data and consents, and the admin console. */
+/** The account's sessions, alerts, re-authentication, trail, data, consents and connected assistants, and the admin console. */
 export const account: readonly Composable[] = [
   { name: 'useSessions', from: './runtime/auth/composables/use-sessions' },
   { name: 'useSignInAlerts', from: './runtime/auth/composables/use-sign-in-alerts' },
@@ -64,6 +65,7 @@ export const account: readonly Composable[] = [
   { name: 'useAuditLog', from: './runtime/events/composables/use-audit-log' },
   { name: 'useAccount', from: './runtime/auth/composables/use-account' },
   { name: 'useConsents', from: './runtime/auth/composables/use-consents' },
+  { name: 'useConnectedApps', from: './runtime/auth/composables/use-connected-apps' },
   { name: 'useAdminDirectory', from: './runtime/auth/composables/use-admin-directory' },
 ]
 

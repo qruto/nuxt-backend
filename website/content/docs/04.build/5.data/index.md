@@ -1,6 +1,6 @@
 ---
 title: "Data, files and jobs"
-description: "Build your own part of the backend: tables and functions, pages that update by themselves, files that people upload, links to share, and work that runs in the background."
+description: "Build your own part of the backend: tables and functions, pages that update by themselves, files that people upload, an API for other programs, and work that runs in the background."
 kind: landing
 navigation:
   title: Overview
@@ -77,6 +77,24 @@ Photos and other files that people upload, kept beside your rows:
   :::
 ::
 
+## For other programs
+
+A way in for a customer's own scripts and tools:
+
+::card-group
+  :::card{icon="i-pixelarticons-lock" title="Let other programs in" to="/docs/build/data/api"}
+  API keys for a workspace, and a page to manage them.
+  :::
+
+  :::card{icon="i-pixelarticons-code" title="Write an endpoint" to="/docs/build/data/api/endpoints"}
+  What a program can read and change, one address at a time.
+  :::
+
+  :::card{icon="i-pixelarticons-book-open" title="Describe your API" to="/docs/build/data/api/description"}
+  A file that documentation and client libraries are made from.
+  :::
+::
+
 ## In the background
 
 Work that nobody has to wait for:
@@ -92,6 +110,10 @@ Work that nobody has to wait for:
 
   :::card{icon="i-pixelarticons-sync" title="Migrate data" to="/docs/build/data/jobs/migrations"}
   Change rows that already exist while the app keeps running.
+  :::
+
+  :::card{icon="i-pixelarticons-send" title="Send webhooks" to="/docs/build/data/api/webhooks"}
+  Tell a customer's own systems what happened in your app.
   :::
 
   :::card{icon="i-pixelarticons-hourglass" title="Delete old data on a schedule" to="/docs/build/data/retention"}

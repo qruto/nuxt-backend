@@ -39,17 +39,17 @@ export interface LimitsApi {
 }
 
 /**
- * The package's limits counted by an email or a network address, not by the
- * caller: read by an account they would always look untouched.
+ * The package's limits counted by an address, an API key or a workspace, not
+ * by the caller: read by an account they would always look untouched.
  */
-const BY_ADDRESS: ReadonlySet<string> = new Set<keyof typeof DEFAULT_LIMITS>(['emailOtp', 'emailOtpClient', 'emailOtpAttempt', 'passkeySignIn', 'waitlistJoin', 'inboundMail', 'inboundMailRecipient'])
+const NOT_BY_ACCOUNT: ReadonlySet<string> = new Set<keyof typeof DEFAULT_LIMITS>(['emailOtp', 'emailOtpClient', 'emailOtpAttempt', 'passkeySignIn', 'waitlistJoin', 'inboundMail', 'inboundMailRecipient', 'apiKey', 'apiWorkspace', 'apiKeyCreate'])
 
 /** Why a name is no limit a page can read, for whoever wrote it; `undefined` for one it can. */
 function unreadable(name: string, names: ReadonlySet<string>): string | undefined {
   if (!names.has(name)) return `there is no limit named ${JSON.stringify(name)}. Add it to \`limits\` in defineBackend.`
   if (!Object.hasOwn(DEFAULT_LIMITS, name)) return undefined
   if (name.endsWith('Global')) return `\`${name}\` is one ceiling for the whole app, and how close it is to closing is not for a page to tell.`
-  if (BY_ADDRESS.has(name)) return `\`${name}\` counts per address, not per account, so the caller has none of it to read.`
+  if (NOT_BY_ACCOUNT.has(name)) return `\`${name}\` counts per address, API key or workspace, not per account, so the caller has none of it to read.`
   return undefined
 }
 

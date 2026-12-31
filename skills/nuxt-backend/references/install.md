@@ -75,7 +75,7 @@ functions folder), `convex.json` when that folder is not `convex/`, `.env.exampl
 `/` and the app extends no layer. It never replaces a file that exists.
 
 When the user has said what the app sells, name it: `npx nuxt-backend init --catalog subscription`,
-`--catalog ai-credits` or `--catalog team` also writes first plans to `billing.catalog.ts` and turns
+`--catalog ai-credits`, `--catalog lifetime` or `--catalog team` also writes first plans to `billing.catalog.ts` and turns
 billing on in `backend.ts`. Leave the flag out when they haven't:
 `npx nuxt-backend add billing --catalog <name>` does the same later. Tell them that the names, prices
 and limits in it are examples, for them to decide.

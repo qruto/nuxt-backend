@@ -1,5 +1,6 @@
 import { createClient, type CreateAuth, type GenericCtx } from '@convex-dev/better-auth'
 import { type FunctionReference, type GenericDataModel, queryGeneric } from 'convex/server'
+import { identityOf } from '../core/caller.js'
 import { authSchema } from '../components/backend/schema.js'
 import { backendError } from '../core/errors.js'
 import { setupAccount } from './account/index.js'
@@ -36,7 +37,7 @@ export function createAuthComponent<DM extends GenericDataModel>(componentRef: P
   )
 
   const safeGetAuthUser: typeof client.safeGetAuthUser = async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity()
+    const identity = await identityOf(ctx)
     if (!identity) return undefined
     return identitySessionId(identity) ? client.safeGetAuthUser(ctx) : undefined
   }
@@ -49,7 +50,7 @@ export function createAuthComponent<DM extends GenericDataModel>(componentRef: P
 
   // No session, no session token: Better Auth reads the call as signed out.
   const getHeaders: typeof client.getHeaders = async ctx =>
-    identitySessionId(await ctx.auth.getUserIdentity()) ? client.getHeaders(ctx) : new Headers()
+    identitySessionId(await identityOf(ctx)) ? client.getHeaders(ctx) : new Headers()
 
   const getAuth: typeof client.getAuth = async <T extends CreateAuth<DM>>(createAuth: T, ctx: GenericCtx<DM>) => ({
     auth: createAuth(ctx) as ReturnType<T>,

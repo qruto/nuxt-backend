@@ -16,7 +16,7 @@
  * @internal
  */
 export const REQUIRED_FUNCTION_EXPORTS = {
-  auth: ['getAuthUser', 'authConfig', 'updateProfile', 'listSessions', 'revokeSession', 'listSignInAlerts', 'getInviteLink', 'createInviteLink', 'revokeInviteLink', 'previewInviteLink', 'joinWorkspace', 'transferWorkspace'],
+  auth: ['getAuthUser', 'authConfig', 'updateProfile', 'listSessions', 'revokeSession', 'listSignInAlerts', 'getWorkspaces', 'getInviteLink', 'createInviteLink', 'revokeInviteLink', 'previewInviteLink', 'joinWorkspace', 'transferWorkspace'],
   billing: [
     'getBilling',
     'getPricing',

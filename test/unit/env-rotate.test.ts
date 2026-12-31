@@ -42,7 +42,7 @@ function deployment(env: Record<string, string>) {
       env[name] = value
     },
     runKeys: async (_root, fn, keyVersion) => {
-      calls.push(`keys:${fn} ${keyVersion}`)
+      calls.push(`signingKeys:${fn} ${keyVersion}`)
       return fn === 'rotate' ? { expired: 1 } : { removed: 1 }
     },
     staleInvites: async (_root, keyVersion) => {
@@ -51,11 +51,11 @@ function deployment(env: Record<string, string>) {
     },
     authenticators: () => ({
       sealed: async () => {
-        calls.push('keys:sealed')
+        calls.push('signingKeys:sealed')
         return { rows: apps.splice(0), cursor: null }
       },
       reseal: async (keyVersion, rows) => {
-        calls.push(`keys:reseal ${keyVersion}`)
+        calls.push(`signingKeys:reseal ${keyVersion}`)
         resealed.push(...rows)
         return rows.length
       },
@@ -79,7 +79,7 @@ describe('env rotate AUTH_SECRET', () => {
     const d = deployment({ AUTH_SECRET: OLD })
     const { exitCode, output } = await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)
     expect(exitCode).toBe(0)
-    expect(d.calls).toEqual(['set AUTH_SECRET', `keys:rotate ${NOW / 1000}`])
+    expect(d.calls).toEqual(['set AUTH_SECRET', `signingKeys:rotate ${NOW / 1000}`])
     expect(parseAuthSecret(d.env.AUTH_SECRET)).toEqual({ current: NEW, previous: [OLD], entries: [{ version: NOW / 1000, value: NEW }, { version: 0, value: OLD }] })
     expect(output).toMatchObject({ name: 'AUTH_SECRET', state: 'rotating', retiresAt: new Date(NOW + AUTH_SECRET_WINDOW_MS).toISOString() })
     expect(d.lines.join('\n')).not.toContain(OLD)
@@ -91,7 +91,7 @@ describe('env rotate AUTH_SECRET', () => {
     const { env, calls, deps, print } = deployment({ AUTH_SECRET: `${ahead}:${OLD}` })
     expect((await rotate(rootDir, 'AUTH_SECRET', {}, print, deps)).exitCode).toBe(0)
     expect(env.AUTH_SECRET).toBe(`${ahead + 1}:${NEW},${ahead}:${OLD}`)
-    expect(calls).toContain(`keys:rotate ${ahead + 1}`)
+    expect(calls).toContain(`signingKeys:rotate ${ahead + 1}`)
   })
 
   it('refuses to put a new secret beside one with a comma, which the deployment could not read back, and replaces it with --retire', async () => {
@@ -116,7 +116,7 @@ describe('env rotate AUTH_SECRET', () => {
     const later = deployment({ AUTH_SECRET: rotating })
     later.deps.now = () => NOW + AUTH_SECRET_WINDOW_MS
     const { output } = await rotate(rootDir, 'AUTH_SECRET', {}, later.print, later.deps)
-    expect(later.calls).toEqual([`access:staleInvites ${NOW / 1000}`, 'keys:sealed', `keys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
+    expect(later.calls).toEqual([`access:staleInvites ${NOW / 1000}`, 'signingKeys:sealed', `signingKeys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
     expect(later.env.AUTH_SECRET).toBe(`${NOW / 1000}:${NEW}`)
     expect(output?.state).toBe('rotated')
   })
@@ -124,7 +124,7 @@ describe('env rotate AUTH_SECRET', () => {
   it('retires the old secret at once with --retire, after a leak', async () => {
     const d = deployment({ AUTH_SECRET: OLD })
     await rotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)
-    expect(d.calls).toEqual(['set AUTH_SECRET', `keys:rotate ${NOW / 1000}`, `access:staleInvites ${NOW / 1000}`, 'keys:sealed', `keys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
+    expect(d.calls).toEqual(['set AUTH_SECRET', `signingKeys:rotate ${NOW / 1000}`, `access:staleInvites ${NOW / 1000}`, 'signingKeys:sealed', `signingKeys:retire ${NOW / 1000}`, 'set AUTH_SECRET'])
     expect(d.env.AUTH_SECRET).toBe(`${NOW / 1000}:${NEW}`)
   })
 
@@ -150,8 +150,8 @@ describe('env rotate AUTH_SECRET', () => {
     const bare = async (data: string) => symmetricEncrypt({ key: OLD, data })
     d.apps.push({ id: 'ada', secret: await bare('ADA-KEY'), backupCodes: await bare('["a-1"]') }, { id: 'eve', secret: 'not-encrypted' })
     expect((await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)).exitCode).toBe(0)
-    expect(d.calls).toContain(`keys:reseal ${version}`)
-    expect(d.calls.indexOf(`keys:reseal ${version}`)).toBeLessThan(d.calls.indexOf('set AUTH_SECRET'))
+    expect(d.calls).toContain(`signingKeys:reseal ${version}`)
+    expect(d.calls.indexOf(`signingKeys:reseal ${version}`)).toBeLessThan(d.calls.indexOf('set AUTH_SECRET'))
     // The new secret alone opens them now.
     const key = { keys: new Map([[version, NEW]]), currentVersion: version }
     expect(d.resealed.map(row => row.id)).toEqual(['ada'])

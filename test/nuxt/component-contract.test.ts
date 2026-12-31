@@ -4,7 +4,8 @@ import { config as testUtils, flushPromises, mount, RouterLinkStub, type VueWrap
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import type { StorageId } from 'nuxt-convex-module/client'
 import type { UploadQueueItem, UseUploadQueueOptions } from '../../src/runtime/data/composables/use-upload-queue'
-import type { Pack, Plan, PricedPromotion } from '#hub/billing-records'
+import type { OwnedPack, Pack, Plan, PricedPromotion } from '#hub/billing-records'
+import type { ApiKey } from '../../src/runtime/auth/composables/use-api-keys'
 import { COMPONENT_CONTRACT, type ContractState, type ContractedComponent } from './component-contract'
 import { backendError } from '#hub/errors'
 import { failureOf, isTransient } from '../../src/runtime/core/utils/backend-error'
@@ -50,20 +51,25 @@ const PLANS: Plan[] = [
   { key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: ['reports'], quotas: { projects: 'unlimited' }, prices: { month: price('prod_pro', 900, 'month'), year: { ...price('prod_pro_year', 9000, 'year'), savings: 16 } } },
 ]
 const PACKS: Pack[] = [
-  { key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { units: 100, rollover: true }, perCredit: 5, isBestValue: false },
-  { key: 'credits500', productId: 'prod_pack_500', name: '500 credits', description: null, amount: 2000, currency: 'eur', credits: { units: 500, rollover: true }, perCredit: 4, lessPerCredit: 20, isBestValue: true },
+  { key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { units: 100, rollover: true }, perCredit: 5, features: [], featureKeys: [], isBestValue: false },
+  { key: 'credits500', productId: 'prod_pack_500', name: '500 credits', description: null, amount: 2000, currency: 'eur', credits: { units: 500, rollover: true }, perCredit: 4, lessPerCredit: 20, features: [], featureKeys: [], isBestValue: true },
+]
+/** Packs that sell a feature and a plan for good, bought once. */
+const LIFETIME: Pack[] = [
+  { key: 'export4k', productId: 'prod_export', name: 'Export in 4K', description: null, amount: 900, currency: 'eur', features: ['4K export'], featureKeys: ['export_4k'], isBestValue: false },
+  { key: 'lifetime', productId: 'prod_lifetime', name: 'Lifetime access', description: null, amount: 24900, currency: 'eur', features: [], featureKeys: [], plan: 'pro', covers: ['pro'], isBestValue: false },
 ]
 // Two workspaces share a name, so only their slugs tell their rows apart.
 const WORKSPACES = [
-  { id: 'ws1', name: 'Personal', slug: 'personal', createdAt: 1 },
-  { id: 'ws2', name: 'Acme', slug: 'acme', createdAt: 2 },
-  { id: 'ws3', name: 'Acme', slug: 'acme-labs', createdAt: 3 },
+  { id: 'ws1', name: 'Personal', slug: 'personal', logo: null, createdAt: 1, role: 'owner' },
+  { id: 'ws2', name: 'Acme', slug: 'acme', logo: null, createdAt: 2, role: 'owner' },
+  { id: 'ws3', name: 'Acme', slug: 'acme-labs', logo: null, createdAt: 3, role: 'owner' },
 ]
 // Who is in it: the person, its owner, and two an owner may change.
 const MEMBERS = [
-  { id: 'm1', userId: 'u1', organizationId: 'ws1', role: 'owner', createdAt: 1, user: { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' } },
-  { id: 'm2', userId: 'u2', organizationId: 'ws1', role: 'admin', createdAt: 2, user: { id: 'u2', name: 'Grace Hopper', email: 'grace@example.com' } },
-  { id: 'm3', userId: 'u3', organizationId: 'ws1', role: 'member', createdAt: 3, user: { id: 'u3', name: '', email: 'joan@example.com' } },
+  { id: 'm1', userId: 'u1', role: 'owner', joinedAt: 1, name: 'Ada Lovelace', email: 'ada@example.com', image: null },
+  { id: 'm2', userId: 'u2', role: 'admin', joinedAt: 2, name: 'Grace Hopper', email: 'grace@example.com', image: null },
+  { id: 'm3', userId: 'u3', role: 'member', joinedAt: 3, name: '', email: 'joan@example.com', image: null },
 ]
 /** Where an invite link leads, as anyone who holds it reads it. */
 const LINK_PREVIEW = { status: 'valid', workspace: { id: 'ws2', name: 'Acme', logo: null }, member: false }
@@ -83,6 +89,8 @@ const world = {
   launched: ref(true),
   subscription: ref<Record<string, unknown> | null | undefined>(null),
   pendingChange: ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null),
+  // What the workspace owns for good: a pack's key, its name, the plan it holds and since when.
+  owned: ref<OwnedPack[]>([]),
   benefits: ref<Array<Record<string, unknown>>>([]),
   billingLoading: ref(false),
   billingError: ref<Failure | null>(null),
@@ -171,6 +179,13 @@ const world = {
   waitlistPlace: ref<Record<string, unknown> | undefined>(undefined),
   waitlistPending: ref(false),
   waitlistError: ref<Failure | null>(null),
+  // An AI assistant's request on the consent page: how its check and the person's answer go. `hang` never settles.
+  connectReview: ref<'hang' | 'ask' | 'return' | 'refuse' | 'fail'>('ask'),
+  connectAnswer: ref<'hang' | 'ok'>('hang'),
+  // The assistants the person connected.
+  connectedApps: ref<Array<Record<string, unknown>> | undefined>(undefined),
+  connectedLoading: ref(false),
+  connectedError: ref<Failure | null>(null),
   // How this browser last signed in: the method whose button carries the mark.
   loginLastMethod: ref<string | null>('passkey'),
   loginPending: ref(false),
@@ -181,6 +196,8 @@ const world = {
   sessionsList: ref<Array<Record<string, unknown>> | undefined>(undefined),
   sessionsLoading: ref(false),
   sessionsError: ref<Failure | null>(null),
+  apiKeys: ref<ApiKey[] | undefined>([]),
+  apiKeysError: ref<Failure | null>(null),
   reauthRequired: ref(false),
   reauthStep: ref('choose'),
   reauthPending: ref(false),
@@ -201,6 +218,8 @@ const billing = {
   canManage: computed(() => world.canManage.value),
   canTrial: computed(() => world.subscription.value === null),
   former: computed(() => null),
+  owned: computed(() => world.owned.value),
+  owns: (item: { plan: string } | { pack: string }) => world.owned.value.some(({ pack, plan }) => ('pack' in item ? pack === item.pack : plan === item.plan)),
   error: computed(() => world.billingError.value),
   status: computed(() => (world.subscription.value?.status as string | undefined) ?? null),
   cancelAtPeriodEnd: computed(() => world.subscription.value?.cancelAtPeriodEnd === true),
@@ -338,13 +357,13 @@ const organization = {
   role: computed(() => 'owner'),
   member: computed(() => MEMBERS[0]!),
   members: computed(() => world.members.value),
-  invitations: computed(() => [{ id: 'inv_2', email: 'mary@example.com', role: 'member', status: 'pending' }]),
+  invitations: computed(() => [{ id: 'inv_2', email: 'mary@example.com', role: 'member' }]),
   setActive: vi.fn(never),
   create: vi.fn(never),
   getInvitation: vi.fn(),
   acceptInvitation: vi.fn(),
   declineInvitation: vi.fn(),
-  listReceivedInvitations: vi.fn(async () => []),
+  receivedInvitations: computed(() => []),
   isPending: computed(() => false),
   error: computed(() => null),
   update: vi.fn(never),
@@ -545,6 +564,27 @@ const passkeys = {
   capabilities: computed(() => null),
   passkeyOnly: computed(() => false),
   setPasskeyOnly: vi.fn(never),
+}
+// Two keys that share a name's first word: each button names its own.
+const API_KEYS: ApiKey[] = ['Website', 'Website shop'].map((name, index) => ({
+  id: `key_${index}`, name, permissions: ['strips:read'], status: 'active', start: 'panels_live_0123', end: `abc${index}`, creator: 'Ada', createdAt: Date.parse('2026-08-01T10:00:00.000Z'),
+  expiresAt: null, revokedAt: null, lastUsedAt: null, monthlyCredits: null, spent: 0, replaced: null,
+}))
+const apiKeys = {
+  keys: world.apiKeys,
+  permissions: computed(() => [{ name: 'strips:read', label: 'Read strips' }]),
+  canManage: computed(() => world.canManage.value && world.apiKeys.value !== undefined),
+  max: computed(() => 50),
+  maxDays: computed(() => 365),
+  usesCredits: computed(() => false),
+  isLoading: computed(() => false),
+  isReady: computed(() => world.apiKeys.value !== undefined),
+  isPending: computed(() => false),
+  error: world.apiKeysError,
+  create: vi.fn(never),
+  replace: vi.fn(never),
+  update: vi.fn(never),
+  revoke: vi.fn(never),
 }
 const sessions = {
   sessions: world.sessionsList,
@@ -747,6 +787,39 @@ const ACTIVATION = {
   readOnly: false,
 }
 
+/** The consent page's three calls, as the world says they go; their references stand for `api.agents.*`. */
+const reviewRef = { name: 'reviewConnection' }
+const approveRef = { name: 'approveConnection' }
+const declineRef = { name: 'declineConnection' }
+const CONNECT_REQUEST = { app: { name: 'Claude', host: 'claude.ai' }, redirect: { host: 'claude.ai', local: false } }
+const reviewConnection = vi.fn(async () => {
+  if (world.connectReview.value === 'hang') return never()
+  if (world.connectReview.value === 'fail') throw backendError('unavailable', { service: 'backend', reason: 'down' }, 'It failed.')
+  if (world.connectReview.value === 'refuse') return { kind: 'refused', reason: 'unknown_app' }
+  if (world.connectReview.value === 'return') return { kind: 'return', ...CONNECT_REQUEST, url: 'https://claude.ai/callback?error=invalid_scope' }
+  return {
+    kind: 'ask',
+    ...CONNECT_REQUEST,
+    requestId: 'req_1',
+    permissions: [{ name: 'photos:read', label: 'See your photos' }, { name: 'photos:write', label: 'Add and change photos' }],
+    workspaces: [{ id: 'ws1', name: 'Personal', permissions: ['photos:read', 'photos:write'] }, { id: 'ws2', name: 'Acme', permissions: ['photos:read'] }],
+  }
+})
+const answerConnection = vi.fn(async (): Promise<{ url: string }> => {
+  if (world.connectAnswer.value === 'hang') return never()
+  return { url: 'https://claude.ai/callback?code=1' }
+})
+/** The assistants the person connected, as `useConnectedApps` reads them. */
+const connectedApps = {
+  apps: computed(() => world.connectedApps.value),
+  address: computed(() => 'https://app.example/mcp'),
+  isLoading: computed(() => world.connectedLoading.value),
+  isReady: computed(() => world.connectedApps.value !== undefined),
+  isPending: computed(() => false),
+  error: computed(() => world.connectedError.value),
+  disconnect: vi.fn(never),
+}
+
 /** The question's state, as `useHowDidYouHear` keeps it, driven by the world. */
 const sourceDone = ref(false)
 async function keepSource(): Promise<null> {
@@ -776,9 +849,9 @@ const sourceQuestion = {
 }
 
 /** Every action a component can start, each a mock: a second press of a busy button must call none of them. */
-const ACTIONS = [notifications, billing, credits, auth, admin, organization, inviteLink, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion]
+const ACTIONS = [notifications, billing, credits, auth, admin, organization, inviteLink, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion, connectedApps]
   .flatMap(composable => Object.entries(composable as Record<string, unknown>))
-  .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation], ['joinWorkspace', joinWorkspace]])
+  .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation], ['joinWorkspace', joinWorkspace], ['answerConnection', answerConnection]])
   .filter((entry): entry is [string, ReturnType<typeof vi.fn>] => vi.isMockFunction(entry[1]))
 
 vi.mock('../../src/runtime/billing/composables/use-billing', async importOriginal => ({
@@ -792,15 +865,13 @@ vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({ usePricing
 mockNuxtImport('useRoute', () => () => ({ fullPath: '/pricing', path: '/pricing', query: world.routeQuery.value }))
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 // The session as <JoinWorkspace> asks for it.
-vi.mock('../../src/runtime/core/utils/session-gate', () => ({ useSessionGate: () => ({ signedOut: computed(() => !world.authed.value), authLoading: computed(() => world.authLoading.value) }) }))
+vi.mock('../../src/runtime/core/utils/session-gate', () => ({ useAuthState: () => null, useSessionGate: () => ({ signedOut: computed(() => !world.authed.value), authLoading: computed(() => world.authLoading.value) }) }))
 // Where a person goes on to after joining a workspace.
 vi.mock('../../src/runtime/auth/composables/use-return-path', () => ({ useReturnPath: () => computed(() => '/') }))
 // The auth client a passkey form loads before the tap: nothing to load here.
 vi.mock('../../src/runtime/auth/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
 vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
 vi.mock('../../src/runtime/auth/composables/use-workspace-invite-link', () => ({ useWorkspaceInviteLink: () => inviteLink }))
-// The workspaces a gift may go into: every one here is the person's own.
-vi.mock('../../src/runtime/auth/utils/managed-workspaces', () => ({ useManagedWorkspaces: () => organization.workspaces }))
 vi.mock('../../src/runtime/billing/composables/use-orders', () => ({ useOrders: () => orders }))
 vi.mock('../../src/runtime/billing/composables/use-usage', () => ({ useUsage: () => usage }))
 vi.mock('../../src/runtime/events/composables/use-audit-log', () => ({ useAuditLog: () => auditLog }))
@@ -828,12 +899,16 @@ vi.mock('../../src/runtime/events/composables/use-how-did-you-hear', () => ({ us
 vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
 vi.mock('../../src/runtime/auth/composables/use-login-flow', () => ({ useLoginFlow: () => loginFlow }))
 vi.mock('../../src/runtime/access/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow, waitlistSteps: () => waitlistFlow }))
+vi.mock('../../src/runtime/auth/composables/use-api-keys', () => ({ useApiKeys: () => apiKeys }))
 vi.mock('../../src/runtime/auth/composables/use-email-change', () => ({ useEmailChange: () => emailChange }))
 vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
 vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useSessions: () => sessions,
 }))
+vi.mock('../../src/runtime/auth/composables/use-connected-apps', () => ({ useConnectedApps: () => connectedApps }))
+// Where the consent page sends the browser once the person answered: nowhere here.
+vi.mock('../../src/runtime/core/utils/open-url', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), leaveTo: () => {} }))
 vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
   useReauthentication: () => reauthentication,
   useDialogTurn: () => ({ active: computed(() => true), outcome: () => null }),
@@ -847,7 +922,7 @@ vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal =>
 // The billing links' own seams: the namespace, who may manage, the checkout and the portal action.
 vi.mock('../../src/runtime/core/utils/reader', () => ({ claimsRefreshed: shallowRef(0), useReaderKey: () => computed(() => 'u1:') }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({
-  useBackendNamespace: () => ({ createPortal: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef, previewInviteLink: previewLinkRef, joinWorkspace: joinRef }),
+  useBackendNamespace: () => ({ createPortal: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef, previewInviteLink: previewLinkRef, joinWorkspace: joinRef, reviewConnection: reviewRef, approveConnection: approveRef, declineConnection: declineRef }),
   withoutWarning: <T>(_name: string, setup: () => T) => setup(),
   // The shell's seams: finishing the first run, the checklist, and a catalog that sells a plan.
   useApiNamespace: (name: string) => ({ account: { completeOnboarding: completeRef, getConsentTerms: consentTermsRef }, audit: { getActivation: activationRef, dismissActivation: dismissRef }, billing: { getPricing: {} }, referrals: {} } as Record<string, unknown>)[name],
@@ -888,8 +963,8 @@ vi.mock('@vueuse/core', async importOriginal => ({
 }))
 vi.mock('nuxt-convex-module/client', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
-  useAction: (reference: unknown) => (reference === contactRef ? submitContact : portalSession),
-  useMutation: (reference: unknown) => (reference === completeRef ? completeOnboarding : reference === joinRef ? joinWorkspace : dismissActivation),
+  useAction: (reference: unknown) => (reference === contactRef ? submitContact : reference === reviewRef ? reviewConnection : portalSession),
+  useMutation: (reference: unknown) => (reference === completeRef ? completeOnboarding : reference === joinRef ? joinWorkspace : reference === approveRef || reference === declineRef ? answerConnection : dismissActivation),
 }))
 vi.mock('../../src/runtime/data/composables/use-upload-queue', () => ({ useUploadQueue: uploadQueue }))
 
@@ -932,16 +1007,24 @@ const ADMIN_WORKSPACES = [
   { id: 'w1', name: 'Acme', slug: 'acme', logo: null, createdAt: Date.parse('2026-08-01') },
   { id: 'w2', name: 'Globex', slug: 'globex', logo: null, createdAt: Date.parse('2026-07-01') },
 ]
+// One assistant in two workspaces: the workspace tells their "Disconnect" buttons apart.
+const CONNECTED_APPS = [
+  { id: 'con_1', app: { name: 'Claude', host: 'claude.ai' }, workspace: { id: 'ws1', name: 'Personal' }, permissions: [{ name: 'photos:read', label: 'See your photos' }], connectedAt: Date.parse('2026-08-01T10:00:00.000Z'), lastUsedAt: Date.parse('2026-08-02T10:00:00.000Z'), expiresAt: Date.parse('2099-01-01') },
+  { id: 'con_2', app: { name: 'Claude', host: null }, workspace: { id: 'ws2', name: 'Acme' }, permissions: [], connectedAt: Date.parse('2026-07-01T10:00:00.000Z'), lastUsedAt: Date.parse('2026-07-01T10:00:00.000Z'), expiresAt: Date.parse('2099-01-01') },
+]
 const INVITATION = { id: 'inv_1', workspaceName: 'Acme', inviterEmail: 'grace@example.com', role: 'member', status: 'pending' }
 
 function reset(): void {
   vi.clearAllMocks()
+  world.apiKeys.value = API_KEYS
+  world.apiKeysError.value = null
   world.authed.value = true
   world.authLoading.value = false
   world.referral.value = 'ready'
   world.role.value = 'admin'
   world.plans.value = PLANS
   world.packs.value = PACKS
+  config.billing.packs = PACKS.map(({ key }) => ({ key }))
   world.pricingError.value = null
   world.currencies.value = ['usd']
   world.promotion.value = undefined
@@ -949,6 +1032,7 @@ function reset(): void {
   config.billing.contact = { name: 'Enterprise', features: ['Volume pricing'], href: 'mailto:sales@example.com' }
   world.subscription.value = null
   world.pendingChange.value = null
+  world.owned.value = []
   world.benefits.value = []
   world.billingLoading.value = false
   world.billingError.value = null
@@ -1033,6 +1117,11 @@ function reset(): void {
   world.sessionsList.value = SESSIONS
   world.sessionsLoading.value = false
   world.sessionsError.value = null
+  world.connectReview.value = 'ask'
+  world.connectAnswer.value = 'hang'
+  world.connectedApps.value = CONNECTED_APPS
+  world.connectedLoading.value = false
+  world.connectedError.value = null
   world.reauthRequired.value = false
   world.reauthStep.value = 'choose'
   world.reauthPending.value = false
@@ -1075,6 +1164,10 @@ interface Staging {
 const click = (selector: string) => async (wrapper: VueWrapper) => {
   await wrapper.find(selector).trigger('click')
   await nextTick()
+}
+const submit = (selector: string) => async (wrapper: VueWrapper) => {
+  await wrapper.find(selector).trigger('submit')
+  await flushPromises()
 }
 const marker = (name: string) => () => h('i', { 'data-slot': name })
 /** The app's own content in a shell slot: it carries the shell's hook, as the app's markup around it does not need to. */
@@ -1159,6 +1252,41 @@ const STAGING: Record<ContractedComponent, Staging> = {
       },
     },
   },
+  ConnectApp: {
+    props: { query: '?client_id=claude' },
+    states: {
+      loading: { before: () => (world.connectReview.value = 'hang'), shows: '[data-connect="note"][role="status"]' },
+      ready: { shows: '[data-connect="permissions"] [data-connect="permission"] input[type="checkbox"]' },
+      pending: { busy: '[data-connect="allow"]', shows: '[data-connect="root"][aria-busy="true"]' },
+      allowed: { before: () => (world.connectAnswer.value = 'ok'), after: submit('[data-connect="form"]'), shows: '[data-connect="note"][role="status"]', absent: ['[data-connect="allow"]', '[data-connect="deny"]'] },
+      declined: { before: () => (world.connectAnswer.value = 'ok'), after: click('[data-connect="deny"]'), shows: '[data-connect="note"][role="status"]', absent: ['[data-connect="allow"]', '[data-connect="deny"]'] },
+      returned: { before: () => (world.connectReview.value = 'return'), shows: '[data-connect="note"][role="alert"]', absent: ['[data-connect="allow"]'] },
+      refused: { before: () => (world.connectReview.value = 'refuse'), shows: '[data-connect="note"][role="alert"]', absent: ['[data-connect="allow"]', '[data-connect="back"]'] },
+      error: { before: () => (world.connectReview.value = 'fail'), shows: '[data-connect="note"][role="alert"]', absent: ['[data-connect="allow"]'] },
+    },
+  },
+  ConnectedApps: {
+    props: { confirm: () => true },
+    states: {
+      loading: {
+        before: () => {
+          world.connectedApps.value = undefined
+          world.connectedLoading.value = true
+        },
+        shows: '[data-connected-apps="note"][role="status"]',
+      },
+      empty: { before: () => (world.connectedApps.value = []), shows: '[data-connected-apps="note"][role="status"]' },
+      ready: { shows: '[data-connected-apps="app"] [data-connected-apps="disconnect"]' },
+      pending: { busy: '[data-connected-apps="disconnect"]', shows: '[data-connected-apps="root"][aria-busy="true"]' },
+      error: {
+        before: () => {
+          world.connectedApps.value = undefined
+          world.connectedError.value = failure()
+        },
+        shows: '[data-connected-apps="note"][role="alert"]',
+      },
+    },
+  },
   AcceptInvitation: {
     props: { invitationId: 'inv_1' },
     states: {
@@ -1191,6 +1319,22 @@ const STAGING: Record<ContractedComponent, Staging> = {
       },
     },
   },
+  ApiKeySettings: {
+    props: { confirm: () => true },
+    states: {
+      ready: { shows: '[data-api-keys="key"] [data-api-keys="key-actions"]' },
+      empty: { before: () => (world.apiKeys.value = []), shows: '[data-api-keys="empty"][role="status"]' },
+      pending: { busy: '[data-api-keys="revoke"]', shows: '[data-api-keys="root"][aria-busy="true"]' },
+      error: {
+        before: () => {
+          world.apiKeys.value = undefined
+          world.apiKeysError.value = failure()
+        },
+        shows: '[data-api-keys="error"]',
+      },
+      refused: { before: () => (world.canManage.value = false), shows: null },
+    },
+  },
   PricingTable: {
     props: { title: 'Plans' },
     states: {
@@ -1215,6 +1359,17 @@ const STAGING: Record<ContractedComponent, Staging> = {
       },
       // A catalog priced in two currencies: the switch, a select named by its label.
       'currencies': { before: () => (world.currencies.value = ['usd', 'eur']), shows: '[data-pricing="currency"] select[data-pricing="currency-select"]' },
+      // A feature and a plan sold for good: the owned one says so in place of its button.
+      'lifetime': {
+        before: () => {
+          world.packs.value = [...LIFETIME, ...PACKS]
+          config.billing.packs = world.packs.value.map(({ key }) => ({ key }))
+          world.owned.value = [{ pack: 'export4k', name: 'Export in 4K', since: Date.parse('2026-08-01') }]
+        },
+        busy: '[data-pricing="lifetime"] [data-pricing="pack-action"]',
+        shows: '[data-pricing="lifetime"] [data-pricing="pack"][data-owned] [data-pricing="pack-owned"]',
+        absent: ['[data-pricing="pack"][data-owned] [data-pricing="pack-action"]'],
+      },
       // A promotion on Pro's monthly price and the big pack: its terms and its real end, no countdown.
       'promotion': {
         before: () => {
@@ -1652,6 +1807,16 @@ const STAGING: Record<ContractedComponent, Staging> = {
           world.benefits.value = BENEFITS
         },
         shows: '[data-settings="workspace"][aria-current="true"]',
+      },
+      // Pro held for good, with one payment: nothing to renew or to cancel.
+      'owned': {
+        before: () => {
+          const pro = { pack: 'lifetime', name: 'Lifetime access', plan: 'pro', since: Date.parse('2026-08-01') }
+          subscribed({ owned: pro, interval: null, currentPeriodEnd: null })
+          world.owned.value = [pro]
+        },
+        shows: '[data-settings="plan-status"][data-state="owned"] ~ [data-settings="owned"] [data-settings="owned-pack"]',
+        absent: ['[data-settings="cancel"]'],
       },
       'trialing': { before: () => subscribed({ status: 'trialing', trialEnd: '2026-09-01T00:00:00.000Z' }), shows: '[data-settings="plan-status"][data-state="trialing"]' },
       'past-due': { before: () => subscribed({ status: 'past_due' }), busy: '[data-settings="portal"]', shows: '[data-settings="plan-status"][data-state="past_due"]' },

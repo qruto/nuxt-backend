@@ -24,10 +24,10 @@ export interface SwitcherWorkspace {
   slug: string
   /** The workspace is the active one. */
   isCurrent: boolean
-  /** The person's role in it (`owner`, `admin`, `member` or one of the app's), `null` while that is read. */
-  role: string | null
-  /** The role in words, in the active language; `null` while it is read. */
-  roleLabel: string | null
+  /** The person's role in it: `owner`, `admin` or `member`. */
+  role: string
+  /** The role in words, in the active language. */
+  roleLabel: string
 }
 
 /** What the switcher announces, as a polite status or an alert. */
@@ -42,8 +42,8 @@ export interface UseWorkspaceSwitcherReturn {
   workspaces: ComputedRef<SwitcherWorkspace[]>
   /** The active workspace's name in words ("Untitled workspace" when it has none yet); `''` while none is active. */
   currentName: ComputedRef<string>
-  /** How many invitations wait for the person, read each time the switcher opens; `null` until then. */
-  invitations: Ref<number | null>
+  /** How many invitations wait for the person's answer, live. */
+  invitations: ComputedRef<number>
   /** `true` while workspace state loads. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
@@ -58,8 +58,6 @@ export interface UseWorkspaceSwitcherReturn {
   switchTo: (id: string) => Promise<boolean>
   /** Create a workspace and make it active. Resolves `true` once created; never rejects. */
   create: (name: string) => Promise<boolean>
-  /** Read what only opening the switcher needs: the invitations waiting, each time, and the person's role in each workspace, until it is known. */
-  load: () => Promise<void>
   /** The workspace state the switcher is built on. */
   workspace: ReturnType<typeof useWorkspace>
   /** The switcher's words. */
@@ -85,7 +83,7 @@ export interface PopoverDisclosure {
  *
  * @internal
  */
-export function usePopoverDisclosure(onOpen?: () => void): PopoverDisclosure {
+export function usePopoverDisclosure(): PopoverDisclosure {
   const id = `bk-menu-${useId()}`
   const open = ref(false)
   return {
@@ -97,7 +95,6 @@ export function usePopoverDisclosure(onOpen?: () => void): PopoverDisclosure {
       popover: 'auto',
       onToggle: (event: Event) => {
         open.value = (event as Event & { newState?: string }).newState === 'open'
-        if (open.value) onOpen?.()
       },
       onClick: (event: MouseEvent) => {
         // A press that opens the link elsewhere (a new tab) leaves the panel as it is.
@@ -107,11 +104,6 @@ export function usePopoverDisclosure(onOpen?: () => void): PopoverDisclosure {
       ...extra,
     }),
   }
-}
-
-/** The member row of a workspace as the auth client's `listMembers` answers it. */
-interface MemberAnswer {
-  data?: { members?: Array<{ role?: unknown }> } | null
 }
 
 /**
@@ -128,22 +120,11 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
   const labels = useLabels('shell', () => toValue(overrides))
   const { t } = labels
 
-  const roles = ref<Record<string, string>>({})
-  const invitations = ref<number | null>(null)
   const pending = ref<string | null>(null)
   const message = ref<ShellMessage | null>(null)
   const newName = ref('')
-  /** The switcher has been opened: a workspace that arrives later gets its role read too. */
-  let opened = false
-  /** The workspaces whose role is read or being read; one that failed is asked for again. */
-  const asked = new Set<string>()
-  const accountId = () => (auth.user.value as { id?: string } | null | undefined)?.id
-  // What opening it read is one account's: the next one reads its own.
-  watch(accountId, () => {
-    opened = false
-    asked.clear()
-    roles.value = {}
-    invitations.value = null
+  // What one account's switcher said is not the next one's.
+  watch(() => auth.user.value?.id, () => {
     message.value = null
     newName.value = ''
   }, { flush: 'sync' })
@@ -152,51 +133,14 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
   const nameOf = (entry: Pick<Workspace, 'name'> | null | undefined) => entry?.name?.trim() || unnamed()
   const currentId = computed(() => workspace.current.value?.id ?? null)
 
-  const workspaces = computed<SwitcherWorkspace[]>(() => workspace.workspaces.value.map((entry) => {
-    const isCurrent = entry.id === currentId.value
-    // The active workspace's role is known live; the others' once the switcher has been opened.
-    const role = isCurrent ? workspace.role.value ?? roles.value[entry.id] ?? null : roles.value[entry.id] ?? null
-    return {
-      id: entry.id,
-      name: nameOf(entry),
-      slug: entry.slug,
-      isCurrent,
-      role,
-      roleLabel: role === null ? null : valueLabel(labels, 'shell', 'workspaces.roles', role),
-    }
-  }))
-
-  async function readInvitations(): Promise<void> {
-    const userId = accountId()
-    // Unknown stays unknown: no count is better than a wrong one.
-    const count = await workspace.listReceivedInvitations().then(rows => rows.filter(({ status }) => status === 'pending').length, () => null)
-    if (accountId() === userId) invitations.value = count
-  }
-
-  async function readRole(workspaceId: string): Promise<void> {
-    const userId = accountId()
-    const client = (auth.client?.organization ?? {}) as {
-      listMembers?: (args: { query: Record<string, unknown> }) => Promise<MemberAnswer>
-    }
-    if (!userId || typeof client.listMembers !== 'function' || asked.has(workspaceId)) return
-    asked.add(workspaceId)
-    // A role that cannot be read stays blank; switching still works.
-    const answer = await client.listMembers({ query: { organizationId: workspaceId, filterField: 'userId', filterValue: userId, limit: 1 } }).catch(() => null)
-    if (accountId() !== userId) return
-    const role = answer?.data?.members?.[0]?.role
-    if (typeof role === 'string' && role) roles.value = { ...roles.value, [workspaceId]: role }
-    else asked.delete(workspaceId)
-  }
-
-  const readRoles = () => Promise.all(workspace.workspaces.value.map(({ id }) => readRole(id)))
-  watch(() => workspace.workspaces.value.map(({ id }) => id).join(), () => {
-    if (opened) void readRoles()
-  })
-
-  async function load(): Promise<void> {
-    opened = true
-    await Promise.all([readInvitations(), readRoles()])
-  }
+  const workspaces = computed<SwitcherWorkspace[]>(() => workspace.workspaces.value.map(entry => ({
+    id: entry.id,
+    name: nameOf(entry),
+    slug: entry.slug,
+    isCurrent: entry.id === currentId.value,
+    role: entry.role,
+    roleLabel: valueLabel(labels, 'shell', 'workspaces.roles', entry.role),
+  })))
 
   async function switchTo(id: string): Promise<boolean> {
     if (pending.value !== null) return false
@@ -241,7 +185,7 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
   return {
     workspaces,
     currentName: computed(() => (workspace.current.value ? nameOf(workspace.current.value) : '')),
-    invitations,
+    invitations: computed(() => workspace.receivedInvitations.value.length),
     isLoading: workspace.isLoading,
     isReady: workspace.isReady,
     pending,
@@ -249,7 +193,6 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
     newName,
     switchTo,
     create,
-    load,
     workspace,
     labels,
   }

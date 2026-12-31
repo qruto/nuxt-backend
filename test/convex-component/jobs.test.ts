@@ -103,7 +103,7 @@ const billing = {
   },
   requireFeature: async (_ctx: unknown, feature: string, { userId }: { userId: string }) => {
     if (feature === 'priority_queue' && priority.has(userId)) return
-    throw backendError('feature_required', { feature, plans: feature === 'priority_queue' ? ['pro'] : [] })
+    throw backendError('feature_required', { feature, plans: feature === 'priority_queue' ? ['pro'] : [], packs: [] })
   },
   recordEvent: async () => {},
 } as unknown as Billing

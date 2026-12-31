@@ -1,11 +1,12 @@
-import { computed, type ComputedRef, inject } from 'vue'
-import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 import { createGiftCheckout, notConfigured } from './billing-provider'
 import type { BillingApi, GiftOptions, ReceivedGift, SentGift } from './use-billing'
 
@@ -51,7 +52,7 @@ export interface UseGiftsReturn {
   error: ComputedRef<BackendError | null>
   /**
    * Buy a gift for someone else and open the purchaser's checkout, resolving
-   * with its URL: a credit pack by its catalog key, or a plan as a pass with
+   * with its URL: a pack by its catalog key, or a plan as a pass with
    * `months`. Rejects on failure, which `error` also holds.
    */
   send: (item: string, options: SendGiftOptions) => Promise<string>
@@ -75,7 +76,7 @@ export interface UseGiftsReturn {
 
 /**
  * Gifts, from both sides: what a person received, and what they sent. A gift
- * is a credit pack or a plan pass someone paid for on their own billing
+ * is a pack or a plan pass someone paid for on their own billing
  * account. The recipient claims it, which grants the credits or the plan to
  * a workspace they manage. Nothing is claimed without the recipient asking,
  * so show a "Receive" button, or the `gift` notice of `<BackendNotices>`.
@@ -103,7 +104,7 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
 
   // Gate the queries on auth state, read via `inject` (not `useConvexAuth`,
   // which throws) so `useGifts` still works without the auth integration.
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
 
   // Not while the session is still unknown: someone's gifts may be there.

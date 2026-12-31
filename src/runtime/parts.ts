@@ -26,6 +26,8 @@ import type { UseSessionsReturn } from './auth/composables/use-sessions'
 import type { UseWaitlistReturn } from './access/composables/use-waitlist'
 import type { UseWorkspaceReturn } from './auth/composables/use-workspace'
 import type { UseWorkspaceInviteLinkReturn } from './auth/composables/use-workspace-invite-link'
+import type { ApiKey } from './auth/composables/use-api-keys'
+import type { UseApiKeySettingsReturn } from './auth/composables/use-api-key-settings'
 import type { ResolvedPack, ResolvedPlan } from './billing/components/pricing-table'
 import type { AdminUserRow, AdminWorkspaceRow } from './auth/components/admin/admin'
 import type { AcceptInvitationActionsContext } from './auth/components/workspaces/accept-invitation'
@@ -117,14 +119,14 @@ export interface PricingPlanCardProps extends PricingPartProps {
   /** The plan: its live pricing at the interval shown, joined with the app's copy. */
   plan: ResolvedPlan
 }
-/** `PricingPackCard`: one credit pack. */
+/** `PricingPackCard`: one pack, of credits or of what it sells for good. */
 export interface PricingPackCardProps extends PricingPartProps {
   /** The pack: its live pricing, joined with the app's copy. */
   pack: ResolvedPack
 }
 /** `PricingDigitalConsent`: the consent box of a purchase. */
 export interface PricingDigitalConsentProps {
-  /** Of a plan rather than a credit pack. */
+  /** Of a plan rather than a pack. */
   plan?: boolean
 }
 
@@ -198,6 +200,18 @@ export interface WorkspaceBillingProps {
 export interface WorkspaceCreditsProps {
   /** `useCredits()`. */
   credits: UseCreditsReturn
+}
+/** The parts of `<ApiKeySettings>`: `ApiKeyRow`, `ApiKeyForm` and `ApiKeySecret`. */
+export interface ApiKeySettingsPartProps {
+  /** The keys, the open form and the actions: `useApiKeySettings()`. */
+  settings: UseApiKeySettingsReturn
+}
+export type ApiKeyFormProps = ApiKeySettingsPartProps
+export type ApiKeySecretProps = ApiKeySettingsPartProps
+/** `ApiKeyRow`. */
+export interface ApiKeyRowProps extends ApiKeySettingsPartProps {
+  /** The key the row shows. */
+  entry: ApiKey
 }
 /** `AcceptInvitationActions`. */
 export interface AcceptInvitationActionsProps {

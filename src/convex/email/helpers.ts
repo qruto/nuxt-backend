@@ -119,6 +119,27 @@ export function plainName(name: string | undefined, max: number): string | undef
   if (name === undefined) return undefined
   // The first cuts bound the work, which grows with the square of the length (folding can lengthen a name, so one follows it too); what they cut a domain down to is still taken out.
   const read = clip(readable(clip(name, NAME_READ_MAX)), NAME_READ_MAX)
-  const plain = read.replace(URL_LIKE, ' ').replace(DOMAIN_LIKE, match => DOMAIN_DOT.test(match) ? ' ' : match.replace(LINKING_DOT, '. ')).replace(/\s+/g, ' ').trim()
-  return clip(plain, max).trim() || undefined
+  return clip(withoutLinks(read, ' '), max).trim() || undefined
+}
+
+/** One line of text with `gap` in place of every link and bare domain, its whitespace collapsed. */
+function withoutLinks(line: string, gap: string): string {
+  return line.replace(URL_LIKE, gap).replace(DOMAIN_LIKE, match => DOMAIN_DOT.test(match) ? gap : match.replace(LINKING_DOT, '. ')).replace(/\s+/g, ' ').trim()
+}
+
+/** The longest text a quote shows: an email carries the start of a comment, and its button the rest. */
+const QUOTE_MAX = 500
+
+/**
+ * What someone else wrote, as an email quotes it: its line breaks kept, a
+ * `[…]` where a link or a bare domain stood, and at most
+ * {@link QUOTE_MAX} characters, with a `…` where it was cut. An email from the
+ * app's domain never carries a link a stranger typed.
+ *
+ * @internal
+ */
+export function quotedText(text: string): string {
+  const read = clip(readable(clip(text, QUOTE_MAX * 2)), QUOTE_MAX * 2)
+  const plain = read.split(/\r?\n/).map(line => withoutLinks(line, ' […] ')).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  return plain.length > QUOTE_MAX ? `${clip(plain, QUOTE_MAX - 1).trimEnd()}…` : plain
 }

@@ -60,7 +60,7 @@ const create = withContract('backup create', {
     await holdTarget(rootDir, prod)
     const publicKeys = readPublicKeys(rootDir)
     if (!publicKeys?.length) throw refusal(`there is no public key in ${PUBLIC_KEYS_FILE} to encrypt the copy for, and a copy is never written without one.`, { code: 'backup-key', fix: 'npx nuxt-backend backup init' })
-    const out = args.out || copyName('backup', prod)
+    const out = args.out || copyName(rootDir, 'backup', prod)
     const planned = { file: out, bytes: null, files, keys: publicKeys.length }
     print(`[nuxt-backend] backup create: ${dryRun ? 'would copy' : 'copying'} the ${prod ? 'production' : 'dev'} deployment${files ? ' with its files' : ''} to ${out}`)
     if (dryRun) return { data: planned }

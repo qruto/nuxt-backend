@@ -137,10 +137,10 @@ describe('what a gate takes', () => {
 })
 
 describe('feature gates', () => {
-  it('refuse a feature no plan on sale includes without naming a plan, in an account\'s words', async () => {
+  it('refuse a feature nothing on sale includes without naming a plan or a pack, in an account\'s words', async () => {
     const refused = await billing.requireFeature(makeCtx() as never, 'sso').catch((error: unknown) => error)
-    expect(getBackendError(refused)).toMatchObject({ code: 'feature_required', data: { feature: 'sso', plans: [] } })
-    expect(String((refused as Error).message)).toContain('This account\'s plan does not include "sso", and no plan on sale does')
+    expect(getBackendError(refused)).toMatchObject({ code: 'feature_required', data: { feature: 'sso', plans: [], packs: [] } })
+    expect(String((refused as Error).message)).toContain('This account\'s plan does not include "sso", and nothing on sale does')
     // The plan's own grants pass.
     await expect(billing.requireFeature(makeCtx() as never, 'reports')).resolves.toBeUndefined()
   })
@@ -149,6 +149,49 @@ describe('feature gates', () => {
     expect(await billing.activePlans(makeCtx() as never)).toEqual(['pro'])
     expect(await billing.activePlans(makeCtx(null) as never)).toEqual([])
     expect(await billing.hasFeature(makeCtx(null) as never, 'reports')).toBe(false)
+  })
+})
+
+describe('a feature or a plan owned for good', () => {
+  /** The packs above, a feature and a plan sold for good, and one taken off sale. */
+  const forGood: Catalog = {
+    ...catalog,
+    plans: { free: { name: 'Free', prices: { month: 0 } }, ...catalog.plans },
+    packs: {
+      ...catalog.packs,
+      export4k: { name: 'Export in 4K', price: 900, features: ['export_4k'] },
+      lifetime: { name: 'Pro for life', price: 7900, plan: 'pro' },
+      early: { name: 'Early bird', price: 4900, plan: 'pro', retired: true },
+    },
+  }
+  const products = { 'free': 'local:plan:free', 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'pack': 'prod_pack', 'export4k': 'prod_export', 'lifetime': 'prod_life', 'early': 'prod_early' }
+  const selling = () => setupBilling(components, {
+    ...config,
+    catalog: forGood,
+    products: { sandbox: { polar: { products, free: 'free', packs: ['pack', 'export4k', 'lifetime', 'early'], meters: {} } } },
+  } as unknown as SetupBillingConfig)
+  /** u1 on the free plan, who owns these packs. */
+  const owning = (owned: string[]) => {
+    const ctx = makeCtx()
+    const answer = ctx.runQuery.getMockImplementation()!
+    ctx.runQuery.mockImplementation(async (name, args) => (name === 'ref:getByUser' ? { activeProductIds: ['local:plan:free'], owned, benefits: [], meters: [] } : answer(name, args)))
+    return ctx as never
+  }
+
+  it('reads as the plan, without the free one it replaces; a feature alone changes no plan', async () => {
+    expect(await selling().activePlans(owning(['lifetime']))).toEqual(['pro'])
+    expect(await selling().activePlans(owning(['export4k']))).toEqual(['free'])
+  })
+
+  it('goes on for the owners of a pack taken off sale', async () => {
+    expect(await selling().activePlans(owning(['early']))).toEqual(['pro'])
+    expect(await selling().hasFeature(owning(['early']), 'reports')).toBe(true)
+  })
+
+  it('names the packs that sell a missing feature, never a retired one', async () => {
+    const refused = await selling().requireFeature(owning([]), 'export_4k').catch((error: unknown) => error)
+    expect(getBackendError(refused)).toMatchObject({ code: 'feature_required', data: { feature: 'export_4k', plans: [], packs: ['export4k'] } })
+    expect(await refusal(selling().requireFeature(owning([]), 'reports'))).toMatchObject({ data: { plans: ['pro'], packs: ['lifetime'] } })
   })
 })
 

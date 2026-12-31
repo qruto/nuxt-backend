@@ -1,8 +1,7 @@
 import type { BillingContext } from './context.js'
 import { CONSENT_METADATA_KEYS, EMAIL_OPT_OUT_METADATA } from './consent.js'
 import { readEnv, backendEnvironment } from '../core/delivery.js'
-import { noCatalog } from './catalog-keys.js'
-import { passProductOf } from './passes.js'
+import { noCatalog, passProductOf } from './catalog-keys.js'
 import type { RunQueryCtx } from './types/base.js'
 import type { Campaign } from '../events/funnel.js'
 import type { CheckoutTrial } from './types/options.js'
@@ -150,7 +149,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, f
     throw backendError(
       'invalid_input',
       { field: 'pack' },
-      '[nuxt-backend] Billing: the gift names no credit pack of the app\'s catalog. Gifts are packs only, by their catalog key, once `billing sync` has loaded the product.',
+      '[nuxt-backend] Billing: the gift names no pack on sale in the app\'s catalog. Gifts are packs only, by their catalog key, once `billing sync` has loaded the product.',
     )
   }
 

@@ -392,15 +392,15 @@ export const listChoices = query({
 })
 
 /**
- * Which billing features this deployment has used, so the channel list
+ * Which features this deployment has used, so the channel list
  * leaves out the kinds of one it never has: a gift someone bought, a plan
- * pass of any kind, a reverse trial, a referral. One row each answers it.
+ * pass of any kind, a reverse trial, a referral, a connected AI assistant. One row each answers it.
  * A reverse trial and a reward pass have no purchaser (`purchaserUserId`
  * is empty), and a pass carries its end date from the day it starts.
  */
 export const features = query({
   args: {},
-  returns: v.object({ gifts: v.boolean(), passes: v.boolean(), trialPasses: v.boolean(), referrals: v.boolean() }),
+  returns: v.object({ gifts: v.boolean(), passes: v.boolean(), trialPasses: v.boolean(), referrals: v.boolean(), agents: v.boolean() }),
   handler: async (ctx) => {
     const gifts = () => ctx.db.query('billingGifts')
     const passRunning = await gifts().withIndex('passEndedAt_passEndsAt', q => q.eq('passEndedAt', undefined).gte('passEndsAt', 0)).first()
@@ -409,6 +409,7 @@ export const features = query({
       passes: passRunning !== null || await gifts().withIndex('passEndedAt_passEndsAt', q => q.gte('passEndedAt', 0)).first() !== null,
       trialPasses: await gifts().withIndex('status', q => q.eq('status', 'trial')).first() !== null,
       referrals: await ctx.db.query('referrals').first() !== null,
+      agents: await ctx.db.query('agentConnections').first() !== null,
     }
   },
 })

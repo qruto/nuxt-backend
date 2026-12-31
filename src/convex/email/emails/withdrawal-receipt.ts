@@ -1,7 +1,7 @@
 import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { formatPrice } from '../helpers.js'
 
-/** The `withdrawalReceipt` email: the withdrawal from this plan or credit pack was received on this date, at this time, and what goes back. */
+/** The `withdrawalReceipt` email: the withdrawal from this plan or pack was received on this date, at this time, and what goes back. */
 export function withdrawalReceipt({ email, kind, item, withdrawnAt, refund }: EmailData<'withdrawalReceipt'>, context: EmailRenderContext): EmailMessage {
   const { t, locale } = context
   const at = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(withdrawnAt)

@@ -48,6 +48,8 @@
     "src/runtime/monitoring/sdk/**/*.ts",
     // src/module.ts: the visitor's address for the billing provider's local pricing.
     "src/runtime/server/visitor-ip.ts",
+    // src/nuxt/program-paths.ts: the paths other programs call, handed on to the backend.
+    "src/runtime/server/forward.ts",
     // src/nuxt/installable.ts: the web push worker, and the web app manifest once the icons and the brand name are in place.
     "src/runtime/server/push-worker.ts",
     "src/runtime/server/manifest.ts",
@@ -159,6 +161,7 @@
       "dup:1e5a502c0277f76a:2", // notifications.ts: the event a scheduled delivery carries ↔ the notifications table
       "dup:df392c5d32eeccaa:2", // components/backend/waitlist.ts staging a join ↔ the waitlistJoins table
       "dup:998961e21713db46:2", // components/backend/access.ts admit ↔ the accessAdmissions table
+      "dup:60d989acc4897b8b:2", // components/backend/jobs.ts join ↔ the jobs table
       "dup:658f325883d8481e:2", // a refund as the provider records store it (billing.tables.ts) ↔ as an administrator reads it (billing/validators.ts)
       // Public return types: each is its composable's reference table, with
       // the page's own words for the same fields.

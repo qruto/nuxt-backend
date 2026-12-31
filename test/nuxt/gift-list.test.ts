@@ -14,7 +14,7 @@ import { inRuntimeLocale } from '../helpers/runtime-locale'
 const received = ref<Array<Record<string, unknown>>>([])
 const sent = ref<Array<Record<string, unknown>>>([])
 const loading = ref(false)
-const managed = ref<Array<{ id: string, name: string, slug: string, createdAt: number }>>([])
+const managed = ref<Array<{ id: string, name: string, role: string }>>([])
 const gifts = {
   received: computed(() => received.value),
   unclaimed: computed(() => received.value.filter(gift => gift.status === 'paid')),
@@ -31,8 +31,8 @@ const gifts = {
 const withReauthentication = vi.fn(async <T>(action: () => Promise<T>) => action())
 
 vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: () => gifts }))
-// Which workspaces those are, read over the backend mock: test/app/managed-workspaces.test.ts.
-vi.mock('../../src/runtime/auth/utils/managed-workspaces', () => ({ useManagedWorkspaces: (wanted: () => boolean) => computed(() => wanted() ? managed.value : []) }))
+// Which of a person's workspaces those are, over the backend mock: test/app/gift-workspaces.test.ts.
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => ({ workspaces: managed }) }))
 vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({
   usePricing: () => ({
     plans: computed(() => [{ key: 'pro', name: 'Pro' }]),
@@ -110,7 +110,7 @@ describe('<GiftList>', () => {
 
   it('offers the workspaces a person manages when there is more than one, and claims into the chosen one', async () => {
     received.value = [{ ...waiting, pack: undefined, plan: 'pro', months: 3 }]
-    managed.value = [{ id: 'org-a', name: 'Studio', slug: 'a', createdAt: 1 }, { id: 'org-b', name: 'Family', slug: 'b', createdAt: 1 }]
+    managed.value = [{ id: 'org-a', name: 'Studio', role: 'owner' }, { id: 'org-b', name: 'Family', role: 'admin' }]
     const wrapper = mount(GiftList)
     expect(wrapper.find('[data-gift="entry-what"]').text()).toBe('3 months of Pro')
     const select = wrapper.find('select')

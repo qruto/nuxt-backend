@@ -1,8 +1,10 @@
 import { type Auth, createFunctionHandle, type FunctionReference, type GenericDataModel, type GenericQueryCtx, makeFunctionReference, type Scheduler } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import { vReceivedGift, vSentGift } from './validators.js'
 import { BILLING_MANAGER_ROLES, RUN_GIFT_SWEEP_FUNCTION } from '../core/constants.js'
 import { hasAnyRole } from '../core/policy.js'
+import { isOwnedPack } from './catalog.js'
 import type { BillingContext } from './context.js'
 import { canReceive, readEnv, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import type { BillingCustomers } from './customers.js'
@@ -10,6 +12,7 @@ import { giftDeliverAt, giftMessage, giftSenderName } from './gift-rules.js'
 import { GIFT_ACCESS, giftCaller, notRecipient } from './gift-access.js'
 import { createLedgerGifts, type GiftPaidOrder, type GiftOrder, type LedgerGifts } from './ledger-gifts.js'
 import { createGiftManagement } from './gift-manage.js'
+import { createOwnedPacks } from './owned.js'
 import { createPasses } from './passes.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { PurchaseRules } from './purchase.js'
@@ -21,7 +24,7 @@ import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
 import { pauseCheck, refusePaused } from '../flags/pauses.js'
 
-// Gifts: a credit pack, or a plan as a pass, on every provider. The
+// Gifts: a pack, or a plan as a pass, on every provider. The
 // purchaser buys it on their own billing entity, so the receipt and the
 // invoice are theirs and nothing is created for the recipient: the pack
 // itself, or a plan's private gift product for the length (ledger-gifts.ts).
@@ -64,6 +67,7 @@ export function createGifts(
   const { components, config, billTo, reads, requireEntity, caller, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
   const { buyerOf, profileOf } = customers
   const passes = createPasses(context, customers, freePlan, ctx => registerSweep(ctx))
+  const owned = createOwnedPacks(context, freePlan, passes)
   const gifts = components.backend.gifts
   // The gift sweep, by the name every billing function goes by: scheduled for a gift dated later, woken by the component's cron.
   const sweepReference = makeFunctionReference<'action'>(RUN_GIFT_SWEEP_FUNCTION) as unknown as FunctionReference<'action', 'internal', { giftId?: string }>
@@ -198,7 +202,7 @@ export function createGifts(
    */
   const requireGiftItem = async (ctx: RunQueryCtx, args: { pack?: string, plan?: string, months?: number }): Promise<{ productId: string, giftProductId: string }> => {
     if ((args.pack === undefined) === (args.plan === undefined)) {
-      throw backendError('invalid_input', { field: args.plan === undefined ? 'pack' : 'plan' }, '[nuxt-backend] createGiftCheckout: name the gift: a credit pack by `pack`, or a plan by `plan` with its `months`.')
+      throw backendError('invalid_input', { field: args.plan === undefined ? 'pack' : 'plan' }, '[nuxt-backend] createGiftCheckout: name the gift: a pack by `pack`, or a plan by `plan` with its `months`.')
     }
     if ((args.months === undefined) !== (args.plan === undefined)) {
       throw backendError('invalid_input', { field: 'months' }, '[nuxt-backend] createGiftCheckout: `months` goes with a `plan` (a plan pass), and a plan needs its `months`.')
@@ -213,7 +217,7 @@ export function createGifts(
   }
 
   /**
-   * A gift is a credit pack named by its catalog key, or a plan named by its
+   * A gift is a pack named by its catalog key, or a plan named by its
    * key with a length in months (a plan pass): never a product outside the
    * catalog, and never a plan's own subscription, which would renew on
    * someone's card. The purchaser buys the item's private gift product on
@@ -295,7 +299,8 @@ export function createGifts(
   /**
    * Claim one gift addressed to the caller's verified email, into a billing
    * entity they manage (`workspaceId`, else their own), with no checkout: a
-   * pack's credits are granted to it once, and a plan pass starts there,
+   * pack's credits are granted to it once, what the pack sells for good is
+   * its own from then on, and a plan pass starts there,
    * for an entity on the free plan. A gift dated for later can't be
    * claimed before its date.
    */
@@ -343,7 +348,7 @@ export function createGifts(
    * email.
    */
   const receivedGifts = async (ctx: GenericQueryCtx<GenericDataModel>) => {
-    const identity = await ctx.auth.getUserIdentity()
+    const identity = await identityOf(ctx)
     if (!identity) return null
     const claims = identity as unknown as Record<string, unknown>
     const email = typeof claims.email === 'string' && claims.emailVerified === true ? claims.email.toLowerCase() : null
@@ -356,6 +361,7 @@ export function createGifts(
       id: gift.id,
       purchaserName: giftSenderName(gift.purchaserName),
       pack: gift.pack,
+      ...(isOwnedPack(context.adapter.catalog.packs?.[gift.pack ?? ''] ?? {}) ? { lifetime: true as const } : {}),
       plan: gift.plan,
       months: gift.months,
       productIds: gift.productIds,
@@ -494,7 +500,7 @@ export function createGifts(
   }
 
   // The records' half, made once the pieces it shares are: its handlers run later.
-  const ledgerGifts: LedgerGifts = createLedgerGifts(context, context.adapter, { deliver, recordGift, recordClaimed, overCap })
+  const ledgerGifts: LedgerGifts = createLedgerGifts(context, context.adapter, { deliver, recordGift, recordClaimed, overCap, owned })
 
   const management = createGiftManagement(context, {
     passes,
@@ -535,7 +541,7 @@ export function createGifts(
     handler: (ctx, { direction }) => (direction === 'received' ? receivedGifts(ctx) : sentGifts(ctx)),
   })
 
-  return { createGiftCheckout, ledgerOrderPaid, ledgerOrderReversed, ledgerRefundFailed, claimGift, listGifts, passes, ...managed }
+  return { createGiftCheckout, ledgerOrderPaid, ledgerOrderReversed, ledgerRefundFailed, claimGift, listGifts, passes, owned, ...managed }
 }
 
 export type BillingGifts = ReturnType<typeof createGifts>

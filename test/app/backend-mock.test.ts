@@ -187,7 +187,8 @@ describe('workspaces', () => {
     mockBackend({ user: { id: 'u1' } })
     const workspace = inSetup(() => useWorkspace())
     expect(workspace.workspaces.value.map(workspace => workspace.name)).toEqual(['Personal'])
-    expect(workspace.current.value).toMatchObject({ name: 'Personal', members: [{ role: 'owner', user: { id: 'u1' } }] })
+    expect(workspace.current.value).toMatchObject({ name: 'Personal', role: 'owner' })
+    expect(workspace.members.value).toMatchObject([{ role: 'owner', userId: 'u1' }])
     expect(workspace.role.value).toBe('owner')
   })
 
@@ -230,8 +231,8 @@ describe('workspaces', () => {
     const workspace = inSetup(() => useWorkspace())
     await expect(workspace.create({ name: 'Beta', slug: 'beta' })).resolves.toMatchObject({ id: 'workspace-mock-1', slug: 'beta' })
     expect(workspace.current.value?.id).toBe('workspace-mock-1')
-    await expect(workspace.invite({ email: 'grace@example.com' })).resolves.toMatchObject({ id: 'invitation-mock-2', role: 'member', status: 'pending' })
-    expect(workspace.current.value?.invitations).toHaveLength(1)
+    await expect(workspace.invite({ email: 'grace@example.com' })).resolves.toMatchObject({ id: 'invitation-mock-2', role: 'member' })
+    expect(workspace.invitations.value).toHaveLength(1)
     await expect(workspace.create({ name: 'Again', slug: 'beta' })).rejects.toThrow('That name is taken. Try another one.')
   })
 
@@ -250,10 +251,10 @@ describe('workspaces', () => {
   it('accepts an invitation sent to the account, makes its workspace active when asked to, and reads it as gone after', async () => {
     mockBackend({
       user: {},
-      invitations: [{ id: 'inv-1', email: 'Ada@example.com', role: 'admin', status: 'pending', workspaceId: 'ws9', workspaceName: 'Acme', inviterId: 'u9', expiresAt: Date.now() + DAY }],
+      invitations: [{ id: 'inv-1', email: 'Ada@example.com', role: 'admin', workspaceId: 'ws9', workspaceName: 'Acme', inviterId: 'u9', expiresAt: Date.now() + DAY }],
     })
     const workspace = inSetup(() => useWorkspace())
-    await expect(workspace.listReceivedInvitations()).resolves.toHaveLength(1)
+    expect(workspace.receivedInvitations.value).toHaveLength(1)
     await expect(workspace.getInvitation('inv-1')).resolves.toMatchObject({ workspaceName: 'Acme', workspaceSlug: 'ws9', inviterEmail: 'inviter@example.com' })
     await expect(workspace.acceptInvitation('inv-1', { activate: true })).resolves.toMatchObject({ workspaceId: 'ws9', role: 'admin' })
     expect(workspace.current.value).toMatchObject({ id: 'ws9', name: 'Acme' })
@@ -265,11 +266,12 @@ describe('workspaces', () => {
     const backend = mockBackend({
       user: {},
       invitations: [
-        { id: 'old', email: 'ada@example.com', status: 'pending', workspaceId: 'ws9', inviterId: 'u9', expiresAt: Date.now() - DAY },
-        { id: 'theirs', email: 'grace@example.com', status: 'pending', workspaceId: 'ws9', inviterId: 'u9', expiresAt: Date.now() + DAY },
+        { id: 'old', email: 'ada@example.com', role: 'member', workspaceId: 'ws9', inviterId: 'u9', expiresAt: Date.now() - DAY },
+        { id: 'theirs', email: 'grace@example.com', role: 'member', workspaceId: 'ws9', inviterId: 'u9', expiresAt: Date.now() + DAY },
       ],
     })
     const workspace = inSetup(() => useWorkspace())
+    expect(workspace.receivedInvitations.value).toEqual([])
     await expect(workspace.acceptInvitation('old')).rejects.toThrow('Something went wrong. Try again in a moment.')
     await expect(workspace.getInvitation('old')).resolves.toBeNull()
     await expect(workspace.acceptInvitation('theirs')).rejects.toThrow('You don\'t have access to this.')
@@ -278,13 +280,23 @@ describe('workspaces', () => {
     expect(backend.state.workspaces.map(workspace => workspace.id)).toEqual(['workspace-1'])
   })
 
-  it('fails a read by its hook\'s name', () => {
-    const backend = mockBackend({ user: {} })
-    backend.fail('useActiveOrganization', { status: 500, message: 'Database down', statusText: 'Internal Server Error' })
+  it('answers the workspaces from its state until a test gives them an answer or a failure', async () => {
+    const backend = mockBackend({ user: {}, workspaces: [{ id: 'ws1', name: 'Personal', role: 'member', invitations: [{ id: 'inv-1', email: 'grace@example.com', role: 'member', workspaceId: 'ws1', inviterId: 'u9', expiresAt: 1 }] }] })
     const workspace = inSetup(() => useWorkspace())
-    // The auth client's own text is a developer's: the person reads the catalog's sentence.
+    // A plain member sees the people, and none of the invitations.
+    expect(workspace.members.value).toMatchObject([{ email: 'ada@example.com', role: 'member' }])
+    expect(workspace.invitations.value).toEqual([])
+    backend.state.workspaces[0]!.role = 'owner'
+    await nextTick()
+    expect(workspace.invitations.value).toHaveLength(1)
+
+    backend.fail('backend:getWorkspaces', new Error('Database down'))
+    await nextTick()
+    // A developer's text stays out of it: the person reads the catalog's sentence.
     expect(workspace.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong. Try again in a moment.' })
-    expect((workspace.error.value as { cause?: unknown }).cause).toMatchObject({ message: 'Database down' })
+    backend.stub('backend:getWorkspaces', () => null)
+    await nextTick()
+    expect([workspace.error.value, workspace.workspaces.value, workspace.current.value]).toEqual([null, [], null])
   })
 })
 

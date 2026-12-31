@@ -4,11 +4,10 @@
 // leaves the files alone for a copy without them; that the job queues run
 // after it; and that people can still sign in, on this deployment and on
 // another one.
-import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { text } from 'node:stream/consumers'
+import { appCli } from './app-cli.mjs'
 
 const LEAVING = 'delivered+leaving@resend.dev'
 const MEMBER = 'delivered+member@resend.dev'
@@ -21,12 +20,7 @@ const HOUR = 3_600_000
  * and `owner` signed in. The functions are check-panels.mjs's own.
  */
 export async function backupTrip({ app, env, owner, strip, expect, until, auth, signIn, call, local }) {
-  // Not a synchronous one: the app's own output has to be read meanwhile, or it stops at a full pipe.
-  const npx = async (...args) => {
-    const child = spawn('npx', args, { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] })
-    const [stdout, stderr, status] = await Promise.all([text(child.stdout), text(child.stderr), new Promise(resolve => child.once('close', resolve))])
-    return { status, stdout, stderr }
-  }
+  const { npx, convex } = appCli({ app, env })
   /** `npx nuxt-backend backup …`, and the document it prints. */
   const backup = async (...args) => {
     const { stdout, stderr } = await npx('nuxt-backend', 'backup', ...args, '--json')
@@ -37,11 +31,6 @@ export async function backupTrip({ app, env, owner, strip, expect, until, auth, 
     catch {
       throw new Error(`backup ${args[0]} printed no JSON: ${stdout.slice(0, 200)}`)
     }
-  }
-  const convex = async (...args) => {
-    const { status, stdout, stderr } = await npx('convex', ...args)
-    if (status !== 0) throw new Error(`convex ${args[0]} failed:\n${stderr.trim()}`)
-    return stdout
   }
   const token = async () => (await auth('/convex/token')).token
   /** The strip, and whether its first picture loads. */
@@ -102,7 +91,8 @@ export async function backupTrip({ app, env, owner, strip, expect, until, auth, 
   const again = await drawn()
   expect('a new sign-in reads it too', again.id === before.id && again.picture, again)
 
-  expect('a copy without files restores', (await backup('restore', 'rows.zip.age', '--no-safety-copy')).ok)
+  const without = await backup('restore', 'rows.zip.age', '--no-safety-copy')
+  expect('a copy without files restores', without.ok, without)
   // Who signed in since the copy was made is signed out by it.
   await signIn(owner)
   const kept = await drawn()
@@ -110,10 +100,11 @@ export async function backupTrip({ app, env, owner, strip, expect, until, auth, 
 
   // Another deployment: one with an AUTH_SECRET, and so a signing key, of its own.
   await convex('env', 'set', 'AUTH_SECRET', randomBytes(32).toString('base64'))
-  await convex('run', '--component', 'backend', 'keys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER }))
+  await convex('run', '--component', 'backend', 'signingKeys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER }))
   await signIn(MEMBER)
   expect('the deployment signs sessions under its own secret', Boolean(await token()))
-  expect('another deployment\'s copy restores', (await backup('restore', 'rows.zip.age')).ok)
+  const foreign = await backup('restore', 'rows.zip.age')
+  expect('another deployment\'s copy restores', foreign.ok, foreign)
   await signIn(MEMBER)
   expect('and people sign in, although its signing key can\'t be read here', Boolean(await token()))
 }

@@ -26,11 +26,13 @@ export interface PricingPlan {
   highlight?: boolean
 }
 
-/** How a credit pack reads on the pricing page; `key` is its catalog key. Its price and credits come live from billing. */
+/** How a pack reads on the pricing page, of credits or of a feature or a plan sold for good; `key` is its catalog key. Its price and what it gives come live from billing. */
 export interface CreditPack {
   key: string
   /** One line on the card. Default: the pack's `description` in the catalog. */
   blurb?: string
+  /** What a pack sold for good gives, in your words. Default: the catalog's features. */
+  features?: string[]
 }
 
 /**
@@ -124,8 +126,9 @@ export interface BackendAppConfig {
      */
     plans: PricingPlan[]
     /**
-     * The credit packs `<PricingTable>` and `<WorkspaceSettings>` offer, in
-     * order. Empty: every pack on sale, in catalog order.
+     * The packs `<PricingTable>` offers, and the credit packs among them
+     * `<WorkspaceSettings>` does, in order. Empty: every pack on sale, in
+     * catalog order.
      */
     packs: CreditPack[]
     /** A contact card after the plans (an enterprise tier); none by default. */
@@ -141,9 +144,12 @@ export interface BackendAppConfig {
      * ([Credit packs](/docs/ship/compliance/subscriptions#credit-packs)).
      * With it they ask for the credits at once, and keep 14 days to withdraw
      * for the ones they don't use. The order keeps the proof. Default `true`.
+     * A pack that sells a feature or a plan for good asks nothing: its buyer
+     * gets the whole price back for 14 days.
      *
      * Use `'content'` for packs that are digital content, such as an e-book:
-     * the buyer loses the right to withdraw. With `false`, a buyer in the EU
+     * the buyer loses the right to withdraw. A pack that sells a plan is a
+     * service, and asks nothing then either. With `false`, a buyer in the EU
      * may withdraw for 14 days, whatever they used.
      */
     digitalConsent: boolean | 'content'
@@ -339,6 +345,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'labels.invitation',
   'labels.pricing',
   'labels.settings',
+  'labels.apiKeys',
   'labels.history',
   'labels.usage',
   'labels.audit',
@@ -361,6 +368,8 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'labels.report',
   'labels.legal',
   'labels.consent',
+  'labels.connect',
+  'labels.connectedApps',
   'labels.connection',
   'labels.upload',
   'labels.notifications',

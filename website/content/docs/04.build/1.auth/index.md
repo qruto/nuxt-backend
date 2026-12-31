@@ -78,7 +78,7 @@ Production needs three things from you:
   :::
 
   :::card{icon="i-pixelarticons-avatar-circle" title="Accounts" to="/docs/build/auth/accounts"}
-  Profiles, [passkeys and devices](/docs/build/auth/accounts#manage-passkeys-and-sessions), [export and deletion](/docs/build/auth/accounts/data), and [consents](/docs/build/auth/accounts/consents).
+  Profiles, [passkeys and devices](/docs/build/auth/accounts#manage-passkeys-and-sessions), [export and deletion](/docs/build/auth/accounts/data), [consents](/docs/build/auth/accounts/consents), and [AI assistants](/docs/build/auth/accounts/assistants) people connect.
   :::
 
   :::card{icon="i-pixelarticons-users" title="Workspaces" to="/docs/build/auth/workspaces"}
@@ -103,4 +103,4 @@ Everything the package ships for this part of the app, generated from the code. 
 ::what-you-get{area="auth"}
 ::
 
-API keys and roles that a workspace owner defines are not built yet ([Roadmap](/docs/start/roadmap#service-app-features)).
+Programs sign in with [API keys](/docs/build/data/api). Roles that a workspace owner defines are not built yet ([Roadmap](/docs/start/roadmap#service-app-features)).

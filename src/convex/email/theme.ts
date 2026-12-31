@@ -189,6 +189,7 @@ export function layoutStyles({ dark }: ResolvedEmailTheme): string {
     + text('.nb-ink,.nb-ink a', dark.text)
     + text('.nb-muted,.nb-muted a', dark.muted)
     + text('.nb-accent', dark.accent)
+    + `.nb-quote{border-color:${dark.rule}!important}`
     + `.nb-plate,a.nb-button{background:${dark.accent}!important;color:${dark.accentText}!important}`
     + '}'
     + `${text('[data-ogsc] .nb-ink,[data-ogsc] .nb-ink a', dark.text)}`
