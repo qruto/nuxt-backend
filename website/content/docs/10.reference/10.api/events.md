@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/events"
-description: "The exports of nuxt-backend/events, as TypeScript: defineActivation, vBackendEvent, EventsOptions and 11 more."
+description: "The exports of nuxt-backend/events, as TypeScript: defineActivation, vBackendEvent, EventsOptions and 13 more."
 kind: reference
 navigation:
   title: "nuxt-backend/events"
@@ -30,12 +30,12 @@ The event the `'event:recorded'` hook receives.
 
 ```ts
 const vBackendEvent: VObject<{
-  data?: Record<string, string | number | boolean | string[]>
   actorId?: string
   impersonatorId?: string
   subjectId?: string
   entityId?: string
   targetId?: string
+  data?: Record<string, string | number | boolean | string[]>
   type: string
   id: string
   at: number
@@ -49,7 +49,7 @@ const vBackendEvent: VObject<{
   data: VRecord<Record<string, string | number | boolean | string[]> | undefined, VString<string, 'required'>, VUnion<string | number | boolean | string[], [VString<string, 'required'>, VFloat64<number, 'required'>, VBoolean<boolean, 'required'>, VArray<string[], VString<string, 'required'>, 'required'>], 'required', never>, 'optional', string>
   id: VString<string, 'required'>
   at: VFloat64<number, 'required'>
-}, 'required', 'data' | 'id' | 'type' | 'at' | 'actorId' | 'impersonatorId' | 'subjectId' | 'entityId' | 'targetId' | `data.${string}`>
+}, 'required', 'id' | 'at' | 'type' | 'actorId' | 'impersonatorId' | 'subjectId' | 'entityId' | 'targetId' | 'data' | `data.${string}`>
 ```
 
 ## Types
@@ -128,6 +128,20 @@ One step of the funnel.
 type FunnelStep = 'waitlist' | 'admitted' | 'signup' | 'activation' | 'trial' | 'paid'
 ```
 
+### Campaign
+
+The UTM parameters a campaign link carries.
+
+```ts
+interface Campaign {
+  source?: string
+  medium?: string
+  campaign?: string
+  term?: string
+  content?: string
+}
+```
+
 ### AdminFunnel
 
 The growth funnel over a run of weeks.
@@ -171,6 +185,25 @@ interface BackendEventInput<T extends BackendEventType | AppEventType> {
 
 Uses [`BackendEventData`](#backendeventdata).
 
+### AuditEntry
+
+One entry of a page of activity.
+
+```ts
+interface AuditEntry {
+  id: string
+  type: string
+  at: number // When it happened, epoch ms
+  actor: AuditParty // Who acted
+  subject: AuditParty | null // The account it is about
+  // The workspace it happened in, by its name now
+  workspace: { id: string, name: string | null } | null
+  impersonated: boolean // An administrator acted for the account
+  targetId: string | null // The thing acted on
+  data: Record<string, string | number | boolean | string[]> // The kind's own fields
+}
+```
+
 ### AuditPage
 
 A page of activity, newest first.
@@ -183,7 +216,7 @@ interface AuditPage {
 }
 ```
 
-Uses [`AuditEntry`](/docs/reference/api/composables#useauditlog).
+Uses [`AuditEntry`](#auditentry).
 
 ### Source
 
@@ -196,7 +229,3 @@ interface Source {
   campaign: string | null // The first campaign they arrived through
 }
 ```
-
-## Also exported
-
-[`AuditEntry`](/docs/reference/api/composables#useauditlog), [`Campaign`](/docs/reference/api/composables#usebilling).

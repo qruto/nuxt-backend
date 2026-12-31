@@ -43,8 +43,7 @@ import { CAPABILITY_NAMES, capabilityOfEnv, CAPABILITIES } from '../src/convex/c
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../src/guidance/skills.ts'
 import { WRONG_NAMES } from '../src/guidance/wrong-names.ts'
 import { BACKEND_PAGE_DEFS } from '../src/pages/registry.ts'
-import { DOCS_TABS, REFERENCE_SECTIONS } from '../website/shared/docs-routes.ts'
-import { isPlanned } from '../website/shared/planned.ts'
+import { COMPOSABLES_PAGE, DOCS_TABS, REFERENCE_SECTIONS } from '../website/shared/docs-routes.ts'
 import { frontmatter } from './lib/frontmatter.mjs'
 import { baseModuleSurface, declarationOf, docOf, entrypoints, exportsOf, firstSentence, moduleRegistry, root, sourceOf, ts } from './lib/surface.mjs'
 import { readPages } from './pages-registry.mjs'
@@ -244,12 +243,12 @@ function table(head, rows) {
 /** Backticks around each `<Component>` a docs description names, so Markdown keeps the tag. */
 const tagsAsCode = text => text.replace(/(`[^`]*`)|<([A-Z]\w*)>/g, (match, quoted, tag) => quoted ?? code(`<${tag}>`))
 
-/** The composable or import path a docs `api` link names: `/docs/reference/api/composables#usecredits` → `useCredits()`, `/docs/reference/api#nuxt-backendauth` → `nuxt-backend/auth`. */
+/** The composable or import path a docs `api` link names: `/docs/reference/nuxt/composables#usecredits` → `useCredits()`, `/docs/reference/api#nuxt-backendauth` → `nuxt-backend/auth`. */
 function apiNames(api, data) {
+  if (api?.startsWith(`${COMPOSABLES_PAGE}#`)) return data.composables.filter(item => api.endsWith(`#${item.name.toLowerCase()}`)).map(item => code(`${item.name}()`))
   const [, page, anchor] = /\/docs\/reference\/api(?:\/([\w-]+))?(?:#([\w-]+))?$/.exec(api ?? '') ?? []
   const slug = page ?? Object.keys(REFERENCE_SECTIONS).find(name => REFERENCE_SECTIONS[name] === anchor)
   if (!slug) return []
-  if (slug === 'composables') return data.composables.filter(item => item.name.toLowerCase() === anchor).map(item => code(`${item.name}()`))
   const slugOf = path => path === 'nuxt-backend' ? 'module' : path.slice('nuxt-backend/'.length).replace(/[/.]/g, '-')
   const entry = data.entries.find(item => slugOf(item.path) === slug)
   return entry ? [code(entry.path)] : []
@@ -299,12 +298,10 @@ export function skillOf(route) {
  * each with what it reaches for. A how-to page no skill claims stops the
  * generator, since no agent would be routed to it. A page marked
  * `agents: false` is about this repository's own tooling, which an app's
- * agent cannot use: no skill lists it. Nor does any list a planned page
- * (`status: planned`): what it describes is not built yet, and a skill
- * ships to agents writing code against the version installed.
+ * agent cannot use: no skill lists it.
  */
 function skillTasks(data) {
-  const pages = data.docs.filter(page => page.kind === 'how-to' && page.agents !== 'false' && !isPlanned(page))
+  const pages = data.docs.filter(page => page.kind === 'how-to' && page.agents !== 'false')
   const unowned = pages.filter(page => !skillOf(page.route)).map(page => page.route)
   if (unowned.length > 0) throw new Error(`agent-guidance: no skill covers ${unowned.join(', ')}: add its route to a skill's \`docs\` in src/guidance/skills.ts`)
   return new Map(AGENT_SKILLS.map(skill => [skill.name, DOCS_TABS.map(tab => ({

@@ -185,7 +185,7 @@ export const PAGE_AREAS = {
   accessibility: 'ship',
 }
 
-/** The Convex-side helpers (Reference › Cheat sheet › Backend helpers), by name. */
+/** The Convex-side helpers by name. */
 export const HELPER_AREAS = {
   defineBackend: 'start',
   defineAuthConfig: 'auth',

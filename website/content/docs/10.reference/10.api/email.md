@@ -380,7 +380,7 @@ What an unsubscribe or confirmation link opens.
 
 ```ts
 interface EmailLink {
-  kind: 'confirm' | 'unsubscribe'
+  kind: 'unsubscribe' | 'confirm'
   // The topic, or `null` for an unsubscribe link from every topic
   topic: {
     key: string
@@ -616,8 +616,6 @@ Resolve a label by its dotted key and fill it in.
 type Translate = (key: string, params?: LabelParams) => string
 ```
 
-Uses [`LabelParams`](/docs/reference/api/composables#uselabels).
-
 ### AppLabels
 
 The labels an app sets, as `appConfig.backend.labels` holds them.
@@ -634,5 +632,3 @@ type AppLabels = LabelOverrides<Omit<BackendLabels, 'notifications' | 'errors' |
   audit?: LabelOverrides<BackendLabels['audit']> & { events?: { … } }
 }
 ```
-
-Uses [`LabelOverrides`](/docs/reference/api/composables#uselabels), [`BackendLabels`](/docs/reference/api/composables#uselabels).

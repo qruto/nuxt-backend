@@ -3,7 +3,7 @@ title: Accounts
 description: "Let people manage their own account at /profile and /security. They change their name, language, email choices and address, and look after their passkeys, signed-in devices, sign-in alerts and authenticator app."
 kind: how-to
 capability: auth
-api: /docs/reference/api/composables#useemailchange
+api: /docs/reference/nuxt/composables#useemailchange
 source: src/runtime/auth/components/account/ProfileSettings.vue
 navigation:
   title: Profile

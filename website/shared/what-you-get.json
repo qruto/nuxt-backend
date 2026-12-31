@@ -252,151 +252,151 @@
       "items": [
         {
           "name": "useAuth",
-          "to": "/docs/reference/api/composables#useauth"
+          "to": "/docs/reference/nuxt/composables#useauth"
         },
         {
           "name": "useLoginFlow",
-          "to": "/docs/reference/api/composables#useloginflow"
+          "to": "/docs/reference/nuxt/composables#useloginflow"
         },
         {
           "name": "useEmailChange",
-          "to": "/docs/reference/api/composables#useemailchange"
+          "to": "/docs/reference/nuxt/composables#useemailchange"
         },
         {
           "name": "useWorkspace",
-          "to": "/docs/reference/api/composables#useworkspace"
+          "to": "/docs/reference/nuxt/composables#useworkspace"
         },
         {
           "name": "useAdminReferrals",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useadminreferrals"
         },
         {
           "name": "usePasskeys",
-          "to": "/docs/reference/api/composables#usepasskeys"
+          "to": "/docs/reference/nuxt/composables#usepasskeys"
         },
         {
           "name": "useTwoFactor",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usetwofactor"
         },
         {
           "name": "useSessions",
-          "to": "/docs/reference/api/composables#usesessions"
+          "to": "/docs/reference/nuxt/composables#usesessions"
         },
         {
           "name": "useSignInAlerts",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usesigninalerts"
         },
         {
           "name": "useReauthentication",
-          "to": "/docs/reference/api/composables#usereauthentication"
+          "to": "/docs/reference/nuxt/composables#usereauthentication"
         },
         {
           "name": "useAuditLog",
-          "to": "/docs/reference/api/composables#useauditlog"
+          "to": "/docs/reference/nuxt/composables#useauditlog"
         },
         {
           "name": "useAccount",
-          "to": "/docs/reference/api/composables#useaccount"
+          "to": "/docs/reference/nuxt/composables#useaccount"
         },
         {
           "name": "useConsents",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useconsents"
         },
         {
           "name": "useAdminDirectory",
-          "to": "/docs/reference/api/composables#useadmindirectory"
+          "to": "/docs/reference/nuxt/composables#useadmindirectory"
         },
         {
           "name": "useAccessPhase",
-          "to": "/docs/reference/api/composables#useaccessphase"
+          "to": "/docs/reference/nuxt/composables#useaccessphase"
         },
         {
           "name": "useInvite",
-          "to": "/docs/reference/api/composables#useinvite"
+          "to": "/docs/reference/nuxt/composables#useinvite"
         },
         {
           "name": "useMemberTicket",
-          "to": "/docs/reference/api/composables#usememberticket"
+          "to": "/docs/reference/nuxt/composables#usememberticket"
         },
         {
           "name": "useAdminAccess",
-          "to": "/docs/reference/api/composables#useadminaccess"
+          "to": "/docs/reference/nuxt/composables#useadminaccess"
         },
         {
           "name": "useWaitlist",
-          "to": "/docs/reference/api/composables#usewaitlist"
+          "to": "/docs/reference/nuxt/composables#usewaitlist"
         },
         {
           "name": "useAdminWaitlist",
-          "to": "/docs/reference/api/composables#useadminwaitlist"
+          "to": "/docs/reference/nuxt/composables#useadminwaitlist"
         },
         {
           "name": "useOnboarding",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useonboarding"
         },
         {
           "name": "useActivation",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useactivation"
         },
         {
           "name": "useReturnPath",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usereturnpath"
         },
         {
           "name": "useHumanCheck",
-          "to": "/docs/reference/api/composables#usehumancheck"
+          "to": "/docs/reference/nuxt/composables#usehumancheck"
         },
         {
           "name": "useAuthForm",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useauthform"
         },
         {
           "name": "useReauthenticateDialog",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usereauthenticatedialog"
         },
         {
           "name": "useConsentPrompt",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useconsentprompt"
         },
         {
           "name": "useOnboardingFlow",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useonboardingflow"
         },
         {
           "name": "useHowDidYouHear",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usehowdidyouhear"
         },
         {
           "name": "useProfileSettings",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useprofilesettings"
         },
         {
           "name": "useSecuritySettings",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usesecuritysettings"
         },
         {
           "name": "useAccountData",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useaccountdata"
         },
         {
           "name": "useWorkspaceSettings",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useworkspacesettings"
         },
         {
           "name": "useAcceptInvitation",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useacceptinvitation"
         },
         {
           "name": "useAdminUsers",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useadminusers"
         },
         {
           "name": "useAdminWorkspaces",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useadminworkspaces"
         },
         {
           "name": "useAccessDenied",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useaccessdenied"
         }
       ]
     },
@@ -618,87 +618,87 @@
       "items": [
         {
           "name": "useBilling",
-          "to": "/docs/reference/api/composables#usebilling"
+          "to": "/docs/reference/nuxt/composables#usebilling"
         },
         {
           "name": "useFeatures",
-          "to": "/docs/reference/api/composables#usefeatures"
+          "to": "/docs/reference/nuxt/composables#usefeatures"
         },
         {
           "name": "useCredits",
-          "to": "/docs/reference/api/composables#usecredits"
+          "to": "/docs/reference/nuxt/composables#usecredits"
         },
         {
           "name": "usePricing",
-          "to": "/docs/reference/api/composables#usepricing"
+          "to": "/docs/reference/nuxt/composables#usepricing"
         },
         {
           "name": "useCampaign",
-          "to": "/docs/reference/api/composables#usecampaign"
+          "to": "/docs/reference/nuxt/composables#usecampaign"
         },
         {
           "name": "useOrders",
-          "to": "/docs/reference/api/composables#useorders"
+          "to": "/docs/reference/nuxt/composables#useorders"
         },
         {
           "name": "useUsage",
-          "to": "/docs/reference/api/composables#useusage"
+          "to": "/docs/reference/nuxt/composables#useusage"
         },
         {
           "name": "useGifts",
-          "to": "/docs/reference/api/composables#usegifts"
+          "to": "/docs/reference/nuxt/composables#usegifts"
         },
         {
           "name": "useWithdrawal",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usewithdrawal"
         },
         {
           "name": "useReferrals",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usereferrals"
         },
         {
           "name": "useReferralInvite",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usereferralinvite"
         },
         {
           "name": "formatMoney",
-          "to": "/docs/reference/api/composables#formatmoney"
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
           "name": "usePricingTable",
-          "to": "/docs/reference/api/composables#usepricingtable"
+          "to": "/docs/reference/nuxt/composables#usepricingtable"
         },
         {
           "name": "useWorkspaceBilling",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useworkspacebilling"
         },
         {
           "name": "useBillingCheckoutLink",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usebillingcheckoutlink"
         },
         {
           "name": "useBillingPortalLink",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usebillingportallink"
         },
         {
           "name": "useUpgradePrompt",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useupgradeprompt"
         },
         {
           "name": "useCancelFlow",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usecancelflow"
         },
         {
           "name": "useWithdrawalButton",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usewithdrawalbutton"
         },
         {
           "name": "useGiftForm",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usegiftform"
         },
         {
           "name": "useGiftList",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usegiftlist"
         }
       ]
     },
@@ -915,51 +915,51 @@
       "items": [
         {
           "name": "useNotifications",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usenotifications"
         },
         {
           "name": "useEmailPreferences",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useemailpreferences"
         },
         {
           "name": "useEmailLink",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useemaillink"
         },
         {
           "name": "usePushSubscription",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usepushsubscription"
         },
         {
           "name": "useInstallPrompt",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useinstallprompt"
         },
         {
           "name": "useAnnouncements",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useannouncements"
         },
         {
           "name": "useAdminAnnouncements",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useadminannouncements"
         },
         {
           "name": "useAdminInbox",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useadmininbox"
         },
         {
           "name": "useEmailStatus",
-          "to": "/docs/reference/api/composables#useemailstatus"
+          "to": "/docs/reference/nuxt/composables#useemailstatus"
         },
         {
           "name": "useSandboxInbox",
-          "to": "/docs/reference/api/composables#usesandboxinbox"
+          "to": "/docs/reference/nuxt/composables#usesandboxinbox"
         },
         {
           "name": "useNotificationInbox",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usenotificationinbox"
         },
         {
           "name": "useContactForm",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usecontactform"
         }
       ]
     },
@@ -1103,19 +1103,19 @@
       "items": [
         {
           "name": "useAiStream",
-          "to": "/docs/reference/api/composables#useaistream"
+          "to": "/docs/reference/nuxt/composables#useaistream"
         },
         {
           "name": "useJob",
-          "to": "/docs/reference/api/composables#usejob"
+          "to": "/docs/reference/nuxt/composables#usejob"
         },
         {
           "name": "useChat",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usechat"
         },
         {
           "name": "useAiLabel",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useailabel"
         }
       ]
     },
@@ -1202,23 +1202,23 @@
       "items": [
         {
           "name": "useConnectionState",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useconnectionstate"
         },
         {
           "name": "useBackendClient",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usebackendclient"
         },
         {
           "name": "useSearch",
-          "to": "/docs/reference/api/composables#usesearch"
+          "to": "/docs/reference/nuxt/composables#usesearch"
         },
         {
           "name": "useRoomPresence",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useroompresence"
         },
         {
           "name": "useShareLink",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usesharelink"
         },
         {
           "name": "preparePhoto",
@@ -1234,19 +1234,19 @@
         },
         {
           "name": "getBackendError",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#getbackenderror"
         },
         {
           "name": "useWorkflowStatus",
-          "to": "/docs/reference/api/composables#useworkflowstatus"
+          "to": "/docs/reference/nuxt/composables#useworkflowstatus"
         },
         {
           "name": "useUploadField",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useuploadfield"
         },
         {
           "name": "useConnectionStatus",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useconnectionstatus"
         }
       ]
     }
@@ -1507,27 +1507,27 @@
       "items": [
         {
           "name": "useBackendConfig",
-          "to": "/docs/reference/api/composables#usebackendconfig"
+          "to": "/docs/reference/nuxt/composables#usebackendconfig"
         },
         {
           "name": "useLabels",
-          "to": "/docs/reference/api/composables#uselabels"
+          "to": "/docs/reference/nuxt/composables#uselabels"
         },
         {
           "name": "usePagePath",
-          "to": "/docs/reference/api/composables#usepagepath"
+          "to": "/docs/reference/nuxt/composables#usepagepath"
         },
         {
           "name": "useAppShell",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useappshell"
         },
         {
           "name": "useGate",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usegate"
         },
         {
           "name": "useBackendNotices",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usebackendnotices"
         }
       ]
     }
@@ -1588,47 +1588,47 @@
       "items": [
         {
           "name": "useFlag",
-          "to": "/docs/reference/api/composables#useflag"
+          "to": "/docs/reference/nuxt/composables#useflag"
         },
         {
           "name": "useAdminFlags",
-          "to": "/docs/reference/api/composables#useadminflags"
+          "to": "/docs/reference/nuxt/composables#useadminflags"
         },
         {
           "name": "useReportForm",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usereportform"
         },
         {
           "name": "useReportAppeal",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#usereportappeal"
         },
         {
           "name": "useRateLimit",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#useratelimit"
         },
         {
           "name": "useLegalProcessors",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#uselegalprocessors"
         },
         {
           "name": "useLegalStorage",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#uselegalstorage"
         },
         {
           "name": "useLegalDetail",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#uselegaldetail"
         },
         {
           "name": "useLegalVersion",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#uselegalversion"
         },
         {
           "name": "useLegalContactPoints",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#uselegalcontactpoints"
         },
         {
           "name": "useLegalModeration",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/nuxt/composables#uselegalmoderation"
         }
       ]
     },
@@ -1710,7 +1710,7 @@
       "items": [
         {
           "name": "4 in all",
-          "to": "/docs/reference/cheat-sheet#backend-helpers",
+          "to": "/docs/reference/entrypoints#exports-map",
           "label": "4 in all: backend helpers"
         }
       ]

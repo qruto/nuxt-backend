@@ -34,7 +34,7 @@ It runs on [Convex](https://convex.dev), a live database with server functions, 
 - **The pages:** `/login`, `/pricing`, `/settings`, `/admin` and more. Change them with CSS tokens, words, slots or your own page at the same path.
 - **Tools:** a CLI with `doctor`, a DevTools tab, test helpers, and skills for coding agents.
 
-The [Feature map](https://nuxt-backend.dev/docs/reference/feature-map) lists every feature with its status, and the [Roadmap](https://nuxt-backend.dev/docs/start/roadmap) what waits for a later release.
+[Capabilities](https://nuxt-backend.dev/docs/reference/capabilities) lists every feature with its status, and the [Roadmap](https://nuxt-backend.dev/docs/start/roadmap) what waits for a later release.
 
 <!-- START: Include on https://convex.dev/components -->
 

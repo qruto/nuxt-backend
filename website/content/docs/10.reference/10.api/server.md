@@ -17,7 +17,7 @@ navigation:
 Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. The data is checked against the code's validator, so a throw site cannot send a field the catalog does not list.
 
 ```ts
-function backendError<C extends 'unauthenticated' | 'forbidden' | 'reauthentication_required' | …>(code: C, ...args: BackendErrorArgs<C>): ConvexError<BackendErrorPayload<C>>
+function backendError<C extends 'unavailable' | 'unauthenticated' | 'forbidden' | …>(code: C, ...args: BackendErrorArgs<C>): ConvexError<BackendErrorPayload<C>>
 ```
 
 ### getBackendError()
@@ -126,7 +126,7 @@ const BACKEND_ERRORS: {
   }
   forbidden: {
     status: 403
-    data: VObject<{ … }, { … }, 'required', 'message' | 'reason' | 'phase' | 'invite' | 'kind' | 'until' | 'waitlist' | 'waitlist.position' | 'waitlist.total' | 'waitlist.token'>
+    data: VObject<{ … }, { … }, 'required', 'waitlist' | 'invite' | 'kind' | 'until' | 'message' | 'reason' | 'phase' | 'waitlist.total' | 'waitlist.token' | 'waitlist.position'>
   }
   reauthentication_required: {
     status: 403
@@ -138,31 +138,31 @@ const BACKEND_ERRORS: {
   }
   rate_limited: {
     status: 429
-    data: VObject<{ … }, { … }, 'required', 'message' | 'retryAfter' | 'limit' | 'plans'>
+    data: VObject<{ … }, { … }, 'required', 'message' | 'plans' | 'limit' | 'retryAfter'>
   }
   insufficient_credits: {
     status: 402
-    data: VObject<{ … }, { … }, 'required', 'message' | 'meter' | 'balance' | 'need'>
+    data: VObject<{ … }, { … }, 'required', 'balance' | 'message' | 'meter' | 'need'>
   }
   feature_required: {
     status: 402
-    data: VObject<{ … }, { … }, 'required', 'message' | 'plans' | 'feature'>
+    data: VObject<{ … }, { … }, 'required', 'feature' | 'message' | 'plans'>
   }
   quota_exceeded: {
     status: 402
-    data: VObject<{ … }, { … }, 'required', 'message' | 'limit' | 'plans' | 'quota' | 'used' | 'amount'>
+    data: VObject<{ … }, { … }, 'required', 'quota' | 'used' | 'message' | 'plans' | 'limit' | 'amount'>
   }
   invalid_input: {
     status: 400
-    data: VObject<{ … }, { … }, 'required', 'message' | 'reason' | 'need' | 'field' | 'units'>
+    data: VObject<{ … }, { … }, 'required', 'units' | 'message' | 'reason' | 'need' | 'field'>
   }
   not_ready: {
     status: 409
-    data: VObject<{ … }, { … }, 'required', 'message' | 'reason' | 'until'>
+    data: VObject<{ … }, { … }, 'required', 'until' | 'message' | 'reason'>
   }
   unavailable: {
     status: 503
-    data: VObject<{ … }, { … }, 'required', 'message' | 'reason' | 'service'>
+    data: VObject<{ … }, { … }, 'required', 'service' | 'message' | 'reason'>
   }
 }
 ```
@@ -376,12 +376,12 @@ interface BackendHooks {
   }) => unknown
   // After an event is recorded on the audit trail, the package's own and yours
   'event:recorded'?: (ctx: GenericActionCtx<GenericDataModel>, event: {
-    data?: Record<string, string | number | boolean | string[]>
     actorId?: string
     impersonatorId?: string
     subjectId?: string
     entityId?: string
     targetId?: string
+    data?: Record<string, string | number | boolean | string[]>
     type: string
     id: string
     at: number

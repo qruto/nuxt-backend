@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/ai"
-description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 44 more."
+description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 45 more."
 kind: reference
 navigation:
   title: "nuxt-backend/ai"
@@ -296,7 +296,7 @@ interface JobContext {
 }
 ```
 
-Uses [`StepResult`](#stepresult), [`JobProgress`](/docs/reference/api/composables#usejob), [`JobChargeOptions`](#jobchargeoptions).
+Uses [`StepResult`](#stepresult), [`JobChargeOptions`](#jobchargeoptions).
 
 ### StepResult
 
@@ -362,6 +362,31 @@ interface JobStepDefinition<Args extends PropertyValidators, Result> {
 ```
 
 Uses [`JobStepContext`](#jobstepcontext).
+
+### Job
+
+A job as `getJob` reads it, for `useJob`.
+
+```ts
+interface Job {
+  id: string
+  kind: string
+  status: 'failed' | 'canceled' | 'running' | 'queued' | 'done'
+  waitingOn?: 'owner' | 'paused' | 'line'
+  position?: number | null
+  estimatedWait?: number
+  progress?: JobProgress
+  result?: unknown
+  error?: Record<string, unknown> // Why it failed, as a catalog error payload
+  joinedAt: number
+  startedAt?: number
+  endedAt?: number
+  canCancel: boolean // Whether the caller may cancel it
+  provenance?: JobProvenance // What made its result
+  charged: number // The credits it was charged so far
+  free: boolean // Put in line `{ free: true }`
+}
+```
 
 ### CancelOptions
 
@@ -440,7 +465,7 @@ interface JobQueue {
 }
 ```
 
-Uses [`JobDefinition`](#jobdefinition), [`JobStepDefinition`](#jobstepdefinition), [`EnqueueOptions`](#enqueueoptions), [`CancelOptions`](#canceloptions), [`Job`](/docs/reference/api/composables#usejob), [`ModerationInput`](#moderationinput).
+Uses [`JobDefinition`](#jobdefinition), [`JobStepDefinition`](#jobstepdefinition), [`EnqueueOptions`](#enqueueoptions), [`CancelOptions`](#canceloptions), [`Job`](#job), [`ModerationInput`](#moderationinput).
 
 ### KnowledgeDocument
 
@@ -779,7 +804,3 @@ AI, the `ai` key of `defineBackend`.
 ```ts
 type AiOptions = Omit<SetupAiConfig, 'audit' | 'billing' | 'hooks' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 ```
-
-## Also exported
-
-[`Job`](/docs/reference/api/composables#usejob).

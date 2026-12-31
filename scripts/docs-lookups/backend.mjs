@@ -1,5 +1,5 @@
 /**
- * Reference › Backend: the Convex-side helpers the cheat sheet lists (each
+ * Reference › Backend: the Convex-side helpers (each
  * Convex subpath's `setup*`, `define*`, `create*` and `register*` exports), the component's
  * functions and tables (its generated `ComponentApi` and its schema), the
  * HTTP routes the package mounts, the billing and email events, and the

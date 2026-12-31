@@ -558,57 +558,16 @@ card. `kind` says what the page is for, one of `landing`, `tutorial`, `how-to`, 
 page documenting the experimental tier of STABILITY.md also sets `status: experimental`, which
 draws the page's Experimental chip and the navigation's badge.
 
-**Pages ahead of the code.** The docs describe the whole coming release before all of it is
-built, so a page says when the code is not there yet. Two frontmatter pairs do it, each naming
-the unit of the release plan that closes the gap:
+**The feature tables are generated.** A page gets a row on [Capabilities](https://nuxt-backend.dev/docs/reference/capabilities)
+by naming its section, `capability: <id>`: one of the twelve capabilities (`auth`, `data`, `jobs`,
+`billing`, `email`, `notifications`, `ai`, `protection`, `monitoring`, `flags`, `analytics`,
+`hosting`), or `ui` and `tools` for what spans them
+([`website/shared/docs-capabilities.ts`](./website/shared/docs-capabilities.ts) holds the list, and
+`content.config.ts` takes no other value). `pnpm docs:lookups` (part of `pnpm generate`) writes the
+row from the page's `title`, `description` and `status`: set the fields, regenerate, and commit both.
+A concept gets no `capability` and stays out of the tables.
 
-- `status: planned` and `plannedBy: <UNIT>`: the feature is not built yet. The page gets an
-  unlit Planned chip and a callout first in its body ("Arrives in 0.8.0: described here so you
-  can see the whole package").
-- `status: changing` and `changedBy: <UNIT>`: the feature is built, and the page shows its API
-  as the release reshapes it (renamed, simplified, moved). The page gets an amber Changing chip
-  and a callout ("Describes the 0.8.0 API. The code still has the previous one until RENAME
-  lands").
-
-```md
----
-title: Notify users about your own events
-description: …
-kind: how-to
-capability: notifications
-status: planned
-plannedBy: NOTIFY
----
-```
-
-The chip links to the statuses of the Feature map (`/docs/reference/feature-map`). The callout is
-also what the site's search and the Markdown twin carry; the sidebar shows a badge, the twin's
-header says `Status: planned` or `Status: changing`, and the page's `llms.txt` description
-opens with its marker (`website/shared/planned.ts` holds the wording). Write the page as the
-release will ship it, with the names its unit's spec gives; where the spec leaves a name open,
-describe the capability and say the name lands with the unit. A planned page gets no
-`api` or `source` key: they lead into code that does not exist yet. The pins
-that hold a page to the code (real names, published subpaths, the experimental chip) skip both
-kinds of page; the rest of the contract applies. When the unit lands, it makes the code match
-the page and drops both fields, and the page joins the pins. A page that shows a built part and
-a planned part takes the marker of what it mostly shows, and says which part arrives with which
-unit.
-
-**The Feature map is generated.** A page joins the map by naming its section, `capability: <id>`:
-one of the twelve capabilities (`auth`, `data`, `jobs`, `billing`, `email`, `notifications`,
-`ai`, `protection`, `monitoring`, `flags`, `analytics`, `hosting`), or `ui` and `tools` for
-what spans them ([`website/shared/docs-capabilities.ts`](./website/shared/docs-capabilities.ts) holds the
-list, and `content.config.ts` takes no other value). `pnpm docs:lookups` (part of
-`pnpm generate`) writes a row per page from its `title`, `description`, `status` and unit, so
-nobody edits the map's rows and parallel writers never touch one shared list: set the fields,
-regenerate, commit the page and the map together.
-[`test/docs/planned-pages.test.ts`](./test/docs/planned-pages.test.ts) holds the rules: a unit
-of the plan exactly when a page is planned or changing, a `capability` on every planned page, no
-code keys on a planned page, and a map in step with the frontmatter. A changing page that
-documents a feature names its `capability` too; a concept gets none and stays off the map. The
-tutorial's parts name `tools`, since they are planned.
-
-The page header's keys come from two more fields, each optional: `api` (its generated reference page)
+The page header's keys come from two more fields, each optional: `api` (its generated reference page, or its section on the Composables page)
 and `source` (the repository path of its code). `related` lists the routes the aside offers next. The
 aside's last-updated date comes from git at build time; no page writes it.
 [`test/docs/page-header.test.ts`](./test/docs/page-header.test.ts) holds each of these to a real
@@ -653,7 +612,7 @@ check, and `pnpm run docs:reference:check` runs it for the reference alone.
 
 **Generated lookups.** The reference's tables (the environment variables, labels, entrypoints,
 components, backend helpers, routes, events, errors, limits, the CLI's contract lines, Diagnostics,
-the cheat sheet) and each tab landing's "What you get" are written from the code's registries by
+Capabilities) and each tab landing's "What you get" are written from the code's registries by
 `pnpm run docs:lookups` (part of `pnpm generate`). A page keeps its prose and marks where a lookup
 goes with `<!-- generated:<name> … -->` and `<!-- /generated:<name> -->`; edit the registry, never
 the text between the markers, then regenerate. `test/docs/docs-lookups.test.ts` fails while a page
@@ -665,8 +624,8 @@ module's auto-imports), which plain Node loads with `scripts/lib/ts-resolve.mjs`
 guarantees are the `@guarantee` tag on its option's doc comment.
 
 **Capabilities.** The package describes an app as capabilities (`src/convex/core/capabilities/registry.ts`): `auth`,
-`data`, `jobs`, `billing`, `email`, `ai` and `agents`. A feature that adds an env name, a
-finding group, a playground page or an agent scope gives it to exactly one capability in the same change;
+`data`, `jobs`, `billing`, `email`, `notifications`, `ai`, `protection`, `monitoring`, `flags`, `analytics` and `hosting`. A feature that adds an env name, a
+finding group or a playground page gives it to exactly one capability in the same change;
 a new part of the app adds a capability of its own, with every field of `CapabilityDefinition` filled and a
 `detect` that reads the env and doctor's findings. `test/unit/capabilities.test.ts` fails until each
 entry is complete and each name belongs to one capability, and the docs' Capabilities page

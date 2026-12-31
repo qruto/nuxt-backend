@@ -180,7 +180,7 @@ const job = useJob(() => strip.value?.jobId)
 </template>
 ```
 
-`strips.get` is a query of yours. [`useJob`](/docs/reference/api/composables#usejob) also gives you the `result`, and [what a job is waiting for](/docs/build/ai/jobs/priority#show-the-place-in-line).
+`strips.get` is a query of yours. [`useJob`](/docs/reference/nuxt/composables#usejob) also gives you the `result`, and [what a job is waiting for](/docs/build/ai/jobs/priority#show-the-place-in-line).
 
 Every member of the workspace can see its jobs. The person who started one, and the workspace's owners and admins, can cancel it.
 
