@@ -99,6 +99,12 @@
        through. A text button sets `background: none` itself. */
     --bk-background-accent: inherit;
     --bk-background-control: inherit;
+    /* What floats over the page: a dialog, a menu, a popover, a drawer. It is
+       opaque, so the page never shows through. `Canvas` is the browser's own
+       page colour, near-black in a dark scheme: an app that paints its page
+       another colour sets this one to match. A colour, not a gradient, since
+       the connection notice mixes its tone into it. */
+    --bk-background-overlay: Canvas;
 
     /* The press: a button drawn as a button can change its shadow and move
        on hover and while pressed (`translate` values: `-1px -2px` lifts it,
