@@ -11,8 +11,9 @@ import { type PackageManager, runWith } from '~~/shared/pm'
  * such as `--agents` stays whole; an address too long for a phone breaks after a slash. `large` is for a screen: lit lettering as
  * large as the text around it says, a tone lighter than a title, the cursor
  * after it, raised a hair, because small letters stand low in their line. From a
- * tablet up it is one line as long as its well whichever manager is picked, so
- * its size comes from how many letters it has (`--n`; one is 0.4em wide). What
+ * tablet up a command in every manager's words is one line as long as its well
+ * whichever is picked, so its size comes from how many letters it has (`--n`; one
+ * is 0.4em wide); a shorter one keeps the size it is given. What
  * wraps starts under the command and not under its prompt. The well is cut in
  * whatever it stands on, the plate or the glass.
  */
@@ -47,8 +48,8 @@ const copied = computed(() => typeof props.command === 'string' ? runWith(pm.val
       v-for="form in forms"
       :key="form.name"
       :data-pm-variant="form.name"
-      :class="{ '@min-[36rem]:text-[length:calc((100cqw-7rem)/(var(--n)*0.405+1.8))]': props.large }"
-      :style="props.large ? { '--n': form.n } : undefined"
+      :class="{ '@min-[36rem]:text-[length:calc((100cqw-7rem)/(var(--n)*0.405+1.8))]': props.large && form.name }"
+      :style="props.large && form.name ? { '--n': form.n } : undefined"
     ><template
       v-for="(word, index) in form.words"
       :key="index"

@@ -6,5 +6,5 @@
 </script>
 
 <template>
-  <SearchField />
+  <SearchField class="w-full" />
 </template>

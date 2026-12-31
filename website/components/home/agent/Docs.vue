@@ -19,7 +19,7 @@ const turned = ref(false)
     <div class="bank">
       <button
         type="button"
-        class="k justify-start! gap-0.5! font-medium! tracking-normal! normal-case! [--k-fs:12px] [--k-px:18px]!"
+        class="k flex-row! justify-start! gap-0.5! font-medium! tracking-normal! normal-case! [--k-fs:12px] [--k-px:18px]!"
         :aria-pressed="turned"
         @click="turned = !turned"
       >

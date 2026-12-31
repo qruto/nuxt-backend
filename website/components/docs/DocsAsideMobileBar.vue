@@ -114,7 +114,7 @@ function focusPicked(event: Event) {
           :open="true"
           default-open
           :ui="{
-            root: '!mx-0 !px-1 top-0 overflow-visible',
+            root: '!mx-0 !px-1 top-0 overflow-visible bg-transparent! backdrop-blur-none!',
             container: '!pt-0 border-b-0',
             trailingIcon: 'hidden',
             bottom: 'flex flex-col',

@@ -4,38 +4,21 @@
  * reader tunes in to a page. It is one well and nothing is set in it: the lens,
  * the words and the two keys that do the same from the keyboard are lettering
  * on its floor, a scale is cut along its foot, and a lit needle stands before
- * the words and follows the pointer. With `compact` it is the lens' key alone,
- * for the header below lg. The well is one button, and a finger's reach goes
- * past its edges.
+ * the words and follows the pointer. A phone's header has room for the lens and
+ * the scale alone (`dial-small`), and there the needle runs over it once, as
+ * the page comes on. The well is one button, and a finger's reach goes past its
+ * edges.
  */
-defineProps<{ compact?: boolean }>()
 const { open } = useContentSearch()
 const early = useEarlyPress('search', () => {
   open.value = true
 })
-const LABEL = 'Search the docs'
 </script>
 
 <template>
   <button
-    v-if="compact"
     type="button"
-    class="k [--k-h:36px] [--k-px:8px] pointer-coarse:[--k-h:44px] pointer-coarse:[--k-px:12px]"
-    :class="{ 'k-down': open }"
-    :aria-label="LABEL"
-    aria-haspopup="dialog"
-    :data-early="early"
-    @click="open = true"
-  >
-    <UIcon
-      name="i-pixelarticons-search"
-      class="size-4.5"
-    />
-  </button>
-  <button
-    v-else
-    type="button"
-    class="slot dial flex h-10 w-full cursor-pointer items-center gap-5 px-3.5 pb-1.5 text-start text-[13px] text-(--ink-dim) [--slot-r:var(--r-sm)] hover:text-(--ink)"
+    class="slot dial flex h-10 cursor-pointer items-center gap-5 px-3.5 text-start text-[13px] text-(--ink-dim) [--slot-r:var(--r-sm)] hover:text-(--ink) pointer-coarse:h-11 max-sm:dial-small sm:pb-1.5"
     aria-haspopup="dialog"
     :data-early="early"
     @click="open = true"
@@ -46,7 +29,7 @@ const LABEL = 'Search the docs'
       aria-hidden="true"
     />
     <i aria-hidden="true" />
-    <span class="truncate">{{ LABEL }}</span>
+    <span class="truncate max-sm:sr-only">Search the docs</span>
     <span class="ms-auto hidden items-center gap-0.5 lg:flex">
       <UKbd
         v-for="key in ['meta', 'k']"
