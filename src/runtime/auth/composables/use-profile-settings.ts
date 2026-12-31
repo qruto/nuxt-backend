@@ -85,12 +85,16 @@ export function useProfileSettings(options: UseProfileSettingsOptions = {}): Use
   const savingName = ref(false)
 
   const name = ref('')
-  // The account the field was filled for, and with what: it follows the
-  // account's name until the person types, and another account's fills it anew.
-  let filled: { id: unknown, name: string } | null = null
+  // What the field was filled with, and for which account: it follows the
+  // account's name until the person types, before the account has loaded
+  // included, and another account's fills it anew.
+  const filled: { id?: unknown, name: string } = { name: '' }
   watch(auth.user, (user) => {
-    if (!user || (filled?.id === user.id && name.value !== filled?.name)) return
-    filled = { id: user.id, name: (user.name as string | undefined) ?? '' }
+    if (!user) return
+    const typed = name.value !== filled.name && (filled.id === undefined || filled.id === user.id)
+    filled.id = user.id
+    if (typed) return
+    filled.name = (user.name as string | undefined) ?? ''
     name.value = filled.name
   }, { immediate: true, flush: 'sync' })
 
@@ -139,7 +143,7 @@ export function useProfileSettings(options: UseProfileSettingsOptions = {}): Use
     try {
       const saved = name.value
       await auth.updateUser({ name: saved.trim() })
-      if (filled) filled.name = saved
+      filled.name = saved
       note.value = { ok: true, text: () => t('saved') }
       return true
     }
