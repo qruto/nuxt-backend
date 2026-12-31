@@ -213,6 +213,37 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).not.toContain('data-credits="banner"')
   })
 
+  it('puts the catalog\'s prices on the home page, in its HTML, in the frame of the public pages', async () => {
+    const html = await $fetch<string>('/')
+    expect(html).toContain('data-pricing="table"')
+    expect(html).toContain('Pro plan')
+    expect(html).toContain('$29')
+    // A plan is on sale, so there is one to cancel.
+    expect(html).toContain('Can I cancel my plan?')
+    for (const path of ['/', '/pricing', '/blog', '/legal/terms']) expect(await $fetch<string>(path), path).toContain('class="footer"')
+    expect(await $fetch<string>('/login')).not.toContain('class="footer"')
+  })
+
+  it('writes the blog to files, the newest post first, and has no page for a post that is not there', async () => {
+    const publicDir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'public')
+    const posts = ['/blog/first-post', '/blog/what-to-write']
+    for (const path of ['/blog', ...posts]) expect(existsSync(join(publicDir, path, 'index.html')), path).toBe(true)
+    const index = await $fetch<string>('/blog')
+    const order = posts.map(path => index.indexOf(`href="${path}"`))
+    expect(order[0]).toBeGreaterThan(-1)
+    expect(order[1]).toBeGreaterThan(order[0]!)
+    expect(await $fetch<string>(posts[0]!)).toContain('<meta property="og:type" content="article">')
+    expect((await fetch('/blog/nope')).status).toBe(404)
+  })
+
+  it('lists the public pages and each post in the sitemap, and no page behind a sign-in', async () => {
+    const sitemap = await $fetch<string>('/sitemap.xml', { responseType: 'text' })
+    const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => new URL(match[1]!).pathname)
+    expect(paths).toEqual(expect.arrayContaining(['/', '/pricing', '/blog', '/blog/first-post', '/blog/what-to-write', '/legal/privacy']))
+    for (const path of ['/app', '/login', '/settings', '/members-only']) expect(paths, path).not.toContain(path)
+    expect(await $fetch<string>('/robots.txt', { responseType: 'text' })).toMatch(/^Sitemap: \S+\/sitemap\.xml$/m)
+  })
+
   it('server-renders the ready-made login page with the passwordless form', async () => {
     const response = await fetch('/login')
     expect(response.status).toBe(200)
@@ -535,12 +566,15 @@ describe('a sensitive action in a browser', { timeout: 90_000 }, () => {
 })
 
 /**
- * Every module page a signed-out visitor reaches, at each step that changes
- * its markup, for the axe smoke below. A pull request that adds a module
- * page adds its line here: where it is, how to get to the step, and what
+ * The starter's own public pages, and every module page a signed-out visitor
+ * reaches, at each step that changes its markup, for the axe smoke below. A
+ * pull request that adds a module page adds its line here: where it is, how to get to the step, and what
  * shows once it is there.
  */
 const AXE_STEPS: Array<{ name: string, path: string, ready: string, as?: keyof typeof SIGNED_IN, act?: (page: Page) => Promise<void> }> = [
+  { name: '/', path: '/', ready: '[data-pricing="plan"]' },
+  { name: '/blog', path: '/blog', ready: 'article' },
+  { name: '/blog, a post', path: '/blog/first-post', ready: '.prose pre' },
   { name: '/login, choosing a way in', path: '/login', ready: '[data-auth="step-choose"]' },
   {
     name: '/login, asking for a code',

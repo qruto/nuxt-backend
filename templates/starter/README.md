@@ -6,6 +6,9 @@ running on a [Convex](https://convex.dev) deployment of your own. `backend/backe
 backend: one `defineBackend` call, and the package's functions exported beside it. The other files
 in `backend/` are the package's to keep, so the app has no custom backend code yet.
 
+Around it is the site people see first: a home page that shows your prices, a blog, and what search
+engines ask for. [Make it yours](#make-it-yours) says where each part is.
+
 Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) and the
 [nuxt-backend documentation](https://nuxt-backend.dev/docs/start) to learn more.
 
@@ -66,6 +69,52 @@ click through the pages the module mounts: `/login`, `/settings` (the workspace 
 and billing is off until `backend/backend.ts` turns it on.
 [Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes) covers each provider's
 test mode.
+
+## Make it yours
+
+| What | Where |
+|---|---|
+| The home page | `app/pages/index.vue`. The headline, the line under it and the description are placeholders, so write yours first |
+| The name of your app | `backend.brand.name` in [`app.config.ts`](https://nuxt-backend.dev/docs/reference/configuration/app-config), for the pages and the emails, and `app.head.title` in `nuxt.config.ts` |
+| Your colour | `--bk-accent` on `:root`, in `app/assets/main.css`. The buttons, the packaged pages and the drawings on the home page all follow it |
+| The frame of the public pages | `app/layouts/site.vue`: the header and the footer of the home page, the prices, the blog and the legal pages. `nuxt.config.ts` lists them. Every other page is in `app/layouts/default.vue` |
+| The first page after signing in | `app/pages/app/index.vue` |
+
+The prices come from your catalog, `backend/billing.catalog.ts`. While the app sells nothing, the
+home page has no prices and the header no link to them. Both show once `billing` is on in
+`backend/backend.ts`.
+
+### Write in the blog
+
+A post is one Markdown file in `content/blog`, and the file's name is its address:
+
+```md
+---
+title: Write your first post
+description: One or two sentences on what the post is about.
+date: 2026-12-31
+---
+
+The text starts here.
+```
+
+The two posts there are examples. Replace them with your own, or delete them.
+
+`nuxt build` writes the blog to files, so a new post is online after a deploy, and reading one
+never asks a database.
+
+To have no blog, delete `content/`, `content.config.ts`, `app/pages/blog/` and
+`app/utils/formatDay.ts`. In `nuxt.config.ts`, take out `@nuxt/content`, the `content` key and the two
+`/blog` rules, and in `app/layouts/site.vue` the links to `/blog`.
+
+### Be found in search
+
+`/sitemap.xml` lists your public pages and every post, and `/robots.txt` tells search engines where
+it is. Both need your address: set `NUXT_SITE_URL` to it, such as `https://example.com`, where the
+app is built. On Vercel it is found without that.
+
+`/legal/privacy` and `/legal/terms`, linked at the foot of each page, are drafts. Read and complete
+them before you open the app to people ([Legal pages](https://nuxt-backend.dev/docs/ship/compliance/privacy)).
 
 ## Connect services
 
