@@ -120,12 +120,23 @@ export const backend = defineBackend({
   },
   // The strip-ready event strips.ts records becomes a notification in the
   // inbox, an email, and a push to each device that allowed them. Its words
-  // are labels: app.config.ts sets them.
+  // are labels: app.config.ts sets them. The email shows the first panel.
   notifications: {
     notify: {
       'app.strip_ready': {
         channels: ['app', 'email', 'push'],
         link: event => routes.strip(event.targetId ?? ''),
+        email: async ({ event, words, link }, { ctx }) => {
+          const cover = await ctx.runQuery(internal.strips.cover, { id: event.targetId as Id<'strips'> })
+          return cover && {
+            subject: words.title,
+            blocks: [
+              { image: { src: cover.url, alt: cover.caption, url: link } },
+              { heading: cover.idea },
+              { button: { label: 'Read it', url: link } },
+            ],
+          }
+        },
       },
     },
   },

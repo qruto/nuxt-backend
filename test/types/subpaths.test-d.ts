@@ -26,7 +26,7 @@ import { env, forwardEnv, type Stage, stage } from 'nuxt-backend/app'
 import { type BillingEntity, defineCatalog } from 'nuxt-backend/billing'
 import type { BillingAccessRule, BillingEntityCtx, SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import { setupBilling } from '#hub/billing'
-import type { AppLabels, NotificationPage, UnreadCount } from 'nuxt-backend/email'
+import type { AppLabels, EmailData, NotificationEmail, NotificationPage, UnreadCount } from 'nuxt-backend/email'
 import type { EmailWebhookEventType, EMAIL_EVENTS } from '#hub/email'
 import type { NotifyOptions } from '../../src/convex/email/notifications/rules'
 import { setupEmail } from '#hub/email'
@@ -311,6 +311,15 @@ describe('integrations', () => {
     expectTypeOf<Answers<typeof notifications.api.listNotifications>>().toEqualTypeOf<NotificationPage>()
     expectTypeOf<Answers<typeof notifications.api.getUnreadCount>>().toEqualTypeOf<UnreadCount>()
     expectTypeOf<NotifyOptions>().toMatchTypeOf<Record<`app.${string}`, unknown>>()
+    // A kind's own email: the message without its address, or none; what the package makes by default is one too.
+    const stripReady: NotificationEmail = async (notification, { ctx, byDefault }) => {
+      expectTypeOf(notification).toEqualTypeOf<EmailData<'notification'>>()
+      expectTypeOf(ctx.runQuery).toBeFunction()
+      return notification.event.targetId ? { ...await byDefault(notification), subject: notification.words.title } : null
+    }
+    setupNotifications(components, { notify: { 'app.strip_ready': { channels: ['email'], email: stripReady }, 'app.strip_shared': { channels: ['email'], email: ({ words }) => ({ subject: words.title, blocks: [{ quote: { text: 'Hi' } }] }) } } })
+    // @ts-expect-error -- a picture says what it shows
+    setupNotifications(components, { notify: { 'app.strip_ready': { channels: ['email'], email: () => ({ subject: 'Ready', blocks: [{ image: { src: 'https://example.com/a.png' } }] }) } } })
     // @ts-expect-error -- a notify key is one of the app's own, under app.
     setupNotifications(components, { notify: { strip_ready: { channels: ['app'] } } })
     // @ts-expect-error -- the channels are app, email and push

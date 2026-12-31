@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
+import { componentsGeneric, defineSchema, internalQueryGeneric, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
@@ -25,11 +25,10 @@ const notified: NotificationEmailData[] = []
 const email = setupEmail(components as never, {
   brand: { name: 'Panels' },
   templates: {
-    // A kind of its own: the printed strip says how many copies ship, from the kind's fields; every other kind gets the default.
+    // The email every kind shares, the package's except for a role someone was given.
     notification: (data, { byDefault }) => {
       notified.push(data)
-      if (data.type !== 'app.strip_printed') return byDefault(data)
-      return { to: data.email, subject: data.words.title, blocks: [{ heading: data.words.title }, { paragraph: `${String(data.fields.copies)} copies ship today.` }, { button: { label: 'Track it', url: data.link } }] }
+      return data.event.type === 'admin.role_changed' ? { ...byDefault(data), subject: `Your role: ${String(data.event.data.role)}` } : byDefault(data)
     },
   },
   caps: { perWeek: 1, quietHours: { start: '21:00', end: '08:00' } },
@@ -37,8 +36,13 @@ const email = setupEmail(components as never, {
     strip_shared: { title: '{actor} shared a strip with you', body: 'Open it to read and comment.' },
     strip_titled: { title: '{actor} titled a strip {title}', body: 'In {workspace}.' },
     strip_printed: { title: 'Your strip is printed', body: 'It ships today.' },
+    strip_drawn: { title: 'Your strip is ready' },
+    strip_answered: { title: '{actor} answered you' },
   } } } },
 })
+/** What the emails of the app's own kinds were written from. */
+const written: NotificationEmailData[] = []
+const stripRef = makeFunctionReference<'query', { id: string }, { title: string, cover: string } | null>('strips:strip')
 /** What the email channel handed to the sending rules: the message, as rendered. */
 const prepared: Array<{ to: string, subject: string, html?: string, deliverAt?: number }> = []
 /** What a transactional kind sent at once, past the sending rules. */
@@ -64,6 +68,43 @@ const notifications = setupNotifications(components as never, {
     'app.strip_shared': { channels: ['app', 'email', 'push'], link: event => `/strips/${event.targetId}` },
     'app.strip_printed': { channels: ['app', 'email', 'push'], transactional: true },
     'app.strip_titled': { channels: ['email'] },
+    // An email of its own, from the app's tables: none for a strip that is gone.
+    'app.strip_drawn': {
+      channels: ['app', 'email'],
+      transactional: true,
+      link: event => `/strips/${event.targetId}`,
+      email: async (notification, { ctx, brand }) => {
+        written.push(notification)
+        const strip = await ctx.runQuery(stripRef, { id: notification.event.targetId! })
+        return strip && {
+          to: 'someone-else@example.com',
+          subject: `${strip.title} is ready`,
+          blocks: [
+            { image: { src: strip.cover, alt: strip.title, url: notification.link } },
+            { heading: strip.title },
+            { note: `Drawn by ${brand.name}` },
+          ],
+        }
+      },
+    },
+    // The shared email under a subject of its own.
+    'app.strip_answered': {
+      channels: ['email'],
+      transactional: true,
+      email: async (notification, { byDefault }) => {
+        written.push(notification)
+        return { ...await byDefault(notification), subject: `${notification.actor}: ${String(notification.event.data.start)}` }
+      },
+    },
+  },
+})
+
+/** A strip as an email of the app's own reads it. */
+const strip = internalQueryGeneric({
+  args: { id: v.string() },
+  handler: async (_ctx, { id }) => {
+    if (id === 'strip_broken') throw new Error('the strip could not be read')
+    return id === 'strip_7' ? { title: 'A fox who wants to fly', cover: 'https://cdn.example.com/7.png' } : null
   },
 })
 const audit = setupAudit(components as never, { notifications })
@@ -83,6 +124,7 @@ const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve({ record, gift }),
   './notifications.js': () => Promise.resolve({ ...notifications.api }),
+  './strips.js': () => Promise.resolve({ strip }),
 })
 type App = ReturnType<typeof testApp>
 
@@ -106,6 +148,7 @@ beforeEach(async () => {
   prepared.length = 0
   sent.length = 0
   notified.length = 0
+  written.length = 0
   t = testApp()
 })
 
@@ -218,25 +261,60 @@ describe('the email channel', () => {
     expect(prepared).toEqual([expect.objectContaining({ subject: 'Grace shared a strip with you', deliverAt: Date.UTC(2026, 9, 29, 8) })])
   })
 
-  test('renders every kind through the notification template, so one kind gets its own email and the rest the default', async () => {
-    const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
+  test('writes a kind with no email of its own with the notification template, from the event, the names and the words', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com', name: 'Ada', workspace: false })
     await t.mutation(recordRef, { event: { type: 'app.strip_printed', actor: null, subjectId: ada.userId, targetId: 'strip_7', data: { copies: 3 } } })
     await ada.mutation(recordRef, { event: { type: 'auth.passkey_added' } })
     await settle()
+    const at = expect.any(Number)
     expect(notified).toEqual([
-      { email: 'ada@example.com', type: 'app.strip_printed', words: { title: 'Your strip is printed', body: 'It ships today.' }, link: 'https://app.example.com/profile', fields: { copies: 3 } },
-      { email: 'ada@example.com', type: 'auth.passkey_added', words: { title: 'A passkey was added', body: 'If this wasn\'t you, remove it in your security settings.' }, link: 'https://app.example.com/security', fields: {} },
+      { userId: ada.userId, email: 'ada@example.com', event: { id: expect.any(String), type: 'app.strip_printed', at, targetId: 'strip_7', data: { copies: 3 } }, actor: 'The app', words: { title: 'Your strip is printed', body: 'It ships today.' }, link: 'https://app.example.com/profile' },
+      { userId: ada.userId, email: 'ada@example.com', event: { id: expect.any(String), type: 'auth.passkey_added', at, actorId: ada.userId, data: {} }, actor: 'Ada', words: { title: 'A passkey was added', body: 'If this wasn\'t you, remove it in your security settings.' }, link: 'https://app.example.com/security' },
     ])
     expect(sent.map(message => message.subject)).toEqual(['Your strip is printed', 'A passkey was added'])
-    // The override, in the layout: its own words and button, no note.
-    expect(sent[0]!.html).toContain('3 copies ship today.')
-    expect(sent[0]!.html).toContain('Track it')
-    expect(sent[0]!.html).toContain('Panels')
-    expect(sent[0]!.html).not.toContain('You can choose which notifications reach you by email')
-    // The default: the kind's words, a button to its page and the link written out, and where to choose.
+    // The kind's words, a button to its page and the link written out, and where to choose.
     expect(sent[1]!.html).toContain('If this wasn&#39;t you, remove it in your security settings.')
     expect(sent[1]!.html).toContain('href="https://app.example.com/security"')
     expect(sent[1]!.text).toContain('You can choose which notifications reach you by email on your profile.')
+  })
+
+  test('writes a kind with an email of its own from the app\'s tables, in the layout, to the person notified alone', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
+    await t.mutation(recordRef, { event: { type: 'app.strip_drawn', actor: null, subjectId: ada.userId, targetId: 'strip_7' } })
+    await settle()
+    expect(written).toEqual([expect.objectContaining({ words: { title: 'Your strip is ready' }, link: 'https://app.example.com/strips/strip_7' })])
+    expect(sent).toEqual([expect.objectContaining({ to: 'ada@example.com', subject: 'A fox who wants to fly is ready' })])
+    expect(sent[0]!.html).toMatch(/<a href="https:\/\/app\.example\.com\/strips\/strip_7"[^>]*><img src="https:\/\/cdn\.example\.com\/7\.png" alt="A fox who wants to fly"/)
+    expect(sent[0]!.html).toContain('<!doctype html>')
+    expect(sent[0]!.text).toContain('Drawn by Panels')
+    expect(notified).toEqual([])
+  })
+
+  test('sends no email when the kind\'s own says there is none, and the shared one when it throws', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
+    await t.mutation(recordRef, { event: { type: 'app.strip_drawn', actor: null, subjectId: ada.userId, targetId: 'strip_gone' } })
+    await settle()
+    expect(written).toHaveLength(1)
+    expect(sent).toEqual([])
+    await t.mutation(recordRef, { event: { type: 'app.strip_drawn', actor: null, subjectId: ada.userId, targetId: 'strip_broken' } })
+    await settle()
+    expect(sent).toEqual([expect.objectContaining({ to: 'ada@example.com', subject: 'Your strip is ready' })])
+    expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).toContain('app.strip_drawn')
+  })
+
+  test('changes a line of the shared email, and never names the administrator behind a visit', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
+    const admin = await asUser(t, { name: 'Root', role: 'admin', workspace: false })
+    const grace = await asUser(t, { name: 'Grace evil.com', workspace: false })
+    const answer = { type: 'app.strip_answered', subjectId: ada.userId, data: { start: 'Lovely' } }
+    await grace.mutation(recordRef, { event: answer })
+    await settle()
+    const visit = await asUser(t, { name: 'Grace', impersonatedBy: admin.userId, workspace: false })
+    await visit.mutation(recordRef, { event: answer })
+    await settle()
+    expect(sent.map(message => message.subject)).toEqual(['Grace: Lovely', 'An administrator: Lovely'])
+    expect(sent[0]!.text!.match(/Sent by Panels/g)).toHaveLength(1)
+    expect(written.map(({ event }) => event.actorId)).toEqual([grace.userId, undefined])
   })
 
   test('holds a transactional kind to the person\'s channel choice', async () => {
