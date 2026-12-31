@@ -163,7 +163,7 @@ const SCAFFOLDED = {
 }
 
 /** Each file the scaffold writes into the functions directory, with its line of {@link SCAFFOLDED}. */
-export function scaffoldedFiles() {
+function scaffoldedFiles() {
   return Object.entries(BACKEND_FILE_TEMPLATES).map(([file, text]) => {
     const facts = SCAFFOLDED[file]
     if (!facts) throw new Error(`the scaffold's ${file} has no line in SCAFFOLDED (scripts/docs-lookups/configuration.mjs)`)

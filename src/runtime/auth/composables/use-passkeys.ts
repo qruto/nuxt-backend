@@ -56,12 +56,12 @@ export interface UsePasskeysReturn {
 }
 
 /**
- * Passkey management over the auth client — list, register, rename, remove.
- * Loading the list is a read: it never rejects, and a failed load shows in
- * `error`. The actions resolve, or reject with an `Error` carrying the
- * server's message (the client's error as its `cause`), and keep the
- * failure in `error`. The list only loads in the browser (WebAuthn and
- * the session cookie live there), starting as `undefined` during SSR.
+ * The person's passkeys: list, register, rename and remove them. Loading the
+ * list is a read: it never rejects, and a failed load shows in `error`. The
+ * actions resolve, or reject with an `Error` that has the server's message
+ * (the client's error as its `cause`), and keep the failure in `error`. The
+ * list only loads in the browser (WebAuthn and the session cookie live
+ * there), starting as `undefined` during SSR.
  *
  * @example
  * ```vue

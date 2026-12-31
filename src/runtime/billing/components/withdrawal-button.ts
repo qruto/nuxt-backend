@@ -65,14 +65,14 @@ export interface UseWithdrawalButtonReturn {
 const idOf = (purchase: Withdrawal) => purchase.kind === 'pack' ? purchase.orderId : purchase.subscriptionId
 
 /**
- * The headless EU withdrawal button `<WithdrawalButton>` renders, over
- * `useWithdrawal()`:
- * shown for a purchase inside its withdrawal period, to a billing manager, while
- * `billing.lifecycle.withdrawal` is on. A confirm step,
- * where a person with several such purchases chooses one, then the server ends
- * the plan, or takes the pack's unused credits back, and emails the receipt. A step machine:
- * `confirm` never rejects, and a failed withdrawal stays on the confirm
- * step with the reason in `error`.
+ * `<WithdrawalButton>` without its markup, over `useWithdrawal()`. It shows
+ * for a purchase inside its withdrawal period, to a billing manager, while
+ * `billing.lifecycle.withdrawal` is on. In a confirm step, a person with
+ * several such purchases chooses one. The server then ends the plan, or
+ * takes the pack's unused credits back, and emails the receipt.
+ *
+ * It works in steps: `confirm` never rejects, and a failed withdrawal stays
+ * on the confirm step with the reason in `error`.
  */
 export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): UseWithdrawalButtonReturn {
   const withdrawal = useWithdrawal()

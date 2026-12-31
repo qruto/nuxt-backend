@@ -7,18 +7,19 @@ import type { ConsentPromptSlots } from './consent-prompt'
 import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
- * Asks for the consents a person has not given at their current version,
- * and nothing else: the required kinds `defineBackend({ account: { consents } })`
- * declares after a version rises (the page waits behind a dialog until they
- * are accepted), the age of an account that never answered the minimum age,
- * and, while the app uses optional storage, one question per browser with
- * **Allow** and **Decline** of equal weight. Nothing is ticked for the person.
- * It renders nothing when there is nothing to ask, on the server, and while
- * an administrator visits the account. Every ready-made page renders it; in
- * a layout of your own, render it once.
+ * Asks a person for the consents they haven't given at their current
+ * version. A dialog holds the page until they accept each required kind that
+ * `defineBackend({ account: { consents } })` declares, and it returns when a
+ * version rises. The prompt also asks for the age of an account that never
+ * gave one, and asks each browser once about optional storage, with
+ * **Allow** and **Decline** of equal weight. It renders nothing on the
+ * server, while an administrator visits the account, or when there is
+ * nothing to ask. Every ready-made page renders it, so add it only to a
+ * layout of your own, once.
  *
- * Semantic markup with `data-consent` attributes for styling.
- * The logic is `useConsentPrompt`, so markup of your own can do the same.
+ * Nothing is ticked for the person, and the storage question shows only
+ * while the app uses optional storage. Style it by its `data-consent`
+ * attributes. To write your own markup, use `useConsentPrompt`.
  *
  * @example
  * ```vue

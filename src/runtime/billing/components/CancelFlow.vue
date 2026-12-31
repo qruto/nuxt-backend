@@ -5,23 +5,23 @@ import { type CancelFlowSlots, useCancelFlow } from './cancel-flow'
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
- * Cancelling takes one step; a save offer is one optional step.
- * The flow asks one optional question, the main reason with a comment, and
- * shows at most the one offer the server answers for it (a pause, a cheaper
- * plan or a discount, by its real terms), then the end: the date the plan
- * ends and a "Keep my plan" button until then. "Cancel my plan" is on every
- * screen and finishes at once, a button of the same size and style as the
- * offer's. Which offer, and whether one may be made at all (none in the
- * withdrawal period, on a past-due plan or a trial, one per customer in 12
- * months), is the server's: `billing.lifecycle.saveOffers`.
- * When none can stand for the reason, the question's button is "Cancel my
- * plan" itself, and a confirmation comes before the plan ends.
- * The logic is `useCancelFlow`, so markup of your own can do the same.
+ * Cancels the plan in one step, with one optional question and at most one
+ * save offer. The question asks for the main reason and a comment, and the
+ * server may answer it with a pause, a cheaper plan or a discount, by its
+ * real terms. The server decides which offer, if any
+ * (`billing.lifecycle.saveOffers`): none in the withdrawal period, on a
+ * past-due plan or on a trial, and one per customer in 12 months. The end
+ * shows the date the plan ends, with a "Keep my plan" button until then. To
+ * write your own markup, use `useCancelFlow`.
+ *
+ * "Cancel my plan" is on every screen and finishes at once, with the size
+ * and style of the offer's button. When no offer can stand for the reason,
+ * the question's button is "Cancel my plan" itself, and a confirmation comes
+ * before the plan ends.
  *
  * Its steps are the parts `CancelFlowQuestion`, `CancelFlowOffer`,
- * `CancelFlowConfirm` and `CancelFlowEnd`, each given `useCancelFlow()`;
- * slots of the same names replace them here. Its words are the
- * `cancelFlow` labels.
+ * `CancelFlowConfirm` and `CancelFlowEnd`, each given `useCancelFlow()`.
+ * Slots of the same names replace them here.
  *
  * @example
  * ```vue

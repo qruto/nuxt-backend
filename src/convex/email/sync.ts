@@ -1,8 +1,9 @@
 import type { FunctionReference, GenericActionCtx, GenericDataModel, RegisteredAction } from 'convex/server'
 import { v } from 'convex/values'
-import { Resend, type Topic } from 'resend'
+import type { Resend, Topic } from 'resend'
 import { type EmailTopic, type EmailTopics, type ResolvedCaps, topicVersion } from './preferences/rules.js'
 import { senderDomain } from './posture.js'
+import { emailProvider } from './provider.js'
 import type { PackagedBuilders } from '../core/packaged.js'
 import { vEmailSyncReport } from './validators.js'
 import { flowAutomationName, type FlowSettings, flowTemplateAlias, type LifecycleFlow } from './lifecycle/flows.js'
@@ -602,7 +603,7 @@ export async function syncEmail(
   report.flows.retired = flows.retired
   const apiKey = readEnv('EMAIL_API_KEY')
   if (!apiKey) return report
-  const resend = paced(new Resend(apiKey))
+  const resend = paced(await emailProvider(apiKey))
   const listed = await listTopics(resend)
   if (listed.error) {
     if (restricted(listed.error)) return { ...report, key: 'restricted' }

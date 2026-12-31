@@ -51,15 +51,16 @@ export interface UseUsageReturn {
 }
 
 /**
- * Consumption history for a credit meter, read from the deployment's credit
- * ledger — each spend your server settled, on every provider. The ledger is
- * the record (`useCredits()` reads its balance; this reads its spends). Where
- * the provider has meters, only the units past the balance are reported to it.
+ * The spends of a credit meter, one by one, read from the deployment's
+ * credit ledger. Each is a spend your server settled, on every provider. The
+ * ledger is the record: `useCredits()` reads its balance, and this reads its
+ * spends. Where the provider has meters, only the units past the balance are
+ * reported to it.
  *
- * Degrades all the way down: signed-out visitors and backends without
- * `listUsageEvents` get an empty list rather than an error, and a failed load
- * lands in `error` instead of rejecting. Loads happen in the browser only;
- * changing `meter` or `limit` reloads from the first page.
+ * Signed-out visitors and backends without `listUsageEvents` get an empty
+ * list instead of an error, and a failed load shows in `error` instead of
+ * rejecting. Loads happen in the browser only. Changing `meter` or `limit`
+ * reloads from the first page.
  *
  * @example
  * ```vue

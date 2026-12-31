@@ -6,15 +6,15 @@ import type { BackendError } from '../../core/utils/backend-error'
 import type { ContactFormSlots } from './contact-form'
 
 /**
- * A contact form for visitors, and a feedback form for signed-in people:
- * the same component. Signed out it asks for a name, an address to answer
- * and a message; signed in it sends as the account and asks for the message
- * alone. The deployment checks the message, a hidden honeypot field and the
- * bot check, limits each sender, and stores the message before anything is
- * sent to your team. The form never emails the address someone typed: the
- * confirmation is the form itself. The logic is `useContactForm`, so markup
- * of your own can do the same with its bindings. Needs
- * `defineBackend({ email: { contact } })` in `backend/backend.ts`.
+ * A contact form for visitors that is also a feedback form for signed-in
+ * people. A visitor gives a name, an address to answer and a message, while
+ * a signed-in person sends as their account and gives the message alone. The
+ * deployment checks the message, a hidden honeypot field and the bot check,
+ * limits each sender, and stores the message before anything is sent to your
+ * team. The confirmation shows in the form, which never emails the address
+ * someone typed. It needs `defineBackend({ email: { contact } })` in
+ * `backend/backend.ts`, and its logic is `useContactForm`, for markup of
+ * your own.
  *
  * @example
  * ```vue

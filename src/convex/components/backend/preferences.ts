@@ -1,7 +1,8 @@
 import { v } from 'convex/values'
-import { Resend } from 'resend'
+import type { Resend } from 'resend'
 import { undeliverableReason } from '../../core/delivery.js'
 import { ALL_TOPICS, CONFIRMATION_TTL_MS, MINUTE_MS, PER_WEEK_MAX, quietHoursEnd, topicConsentKind, type TopicState, vResolvedCaps, WEEK_MS } from '../../email/preferences/rules.js'
+import { emailProvider } from '../../email/provider.js'
 import { logBackend } from '../../core/log.js'
 import { normalizeEmail } from '../../core/tokens.js'
 import { addressDigest } from '../../access/waitlist/rules.js'
@@ -700,7 +701,7 @@ export const writeContact = internalAction({
       return null
     }
     try {
-      await writeToProvider(new Resend(key), contact)
+      await writeToProvider(await emailProvider(key), contact)
       await ctx.runMutation(internal.preferences.contactWritten, { contactId, version: contact.version })
     }
     catch (error) {
@@ -733,7 +734,7 @@ export const removeContact = internalAction({
   handler: async (ctx, { email, attempt }) => {
     const key = env.EMAIL_API_KEY
     if (!key || undeliverableReason(email) || await ctx.runQuery(internal.preferences.addressHeld, { email })) return null
-    const { error } = await new Resend(key).contacts.remove({ email })
+    const { error } = await (await emailProvider(key)).contacts.remove({ email })
     if (!error || alreadyGone(error)) return null
     if (attempt >= PROVIDER_ATTEMPTS) {
       logBackend('warn', 'email.preferences_unsynced', 'An account\'s old address could not be removed from the email provider\'s contacts after a few tries; remove it there by hand.', error)

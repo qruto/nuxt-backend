@@ -55,7 +55,7 @@ describe('the Reports tab', () => {
     // Only where more reports are open than the tab read.
     expect(tab.findAll('[data-admin="reports-more"]').map(item => item.text())).toEqual(['Not every report is shown here. Your decision closes them all.'])
     expect(text).toContain('Flagged for the authorities')
-    expect(text).toContain('Appeal against hiding "Self-portrait"')
+    expect(text).toContain('Appeal against hiding “Self-portrait”')
 
     const [first] = tab.findAll('[data-admin="reports-decision"]')
     // No reason, no decision.
@@ -194,7 +194,7 @@ describe('the report page', () => {
     })
     const page = await mountSuspended(ReportAppeal, { props: { token: 'a'.repeat(43) }, attachTo: document.body })
     await flushPromises()
-    expect(page.text()).toContain('we removed "A fox"')
+    expect(page.text()).toContain('we removed “A fox”')
     expect(page.text()).toContain('Our reason: Harassment.')
     await page.find('[data-report="input-appeal"]').setValue('The fox is mine.')
     ;(page.find('button[type="submit"]').element as HTMLElement).focus()

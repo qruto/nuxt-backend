@@ -174,19 +174,23 @@ function pageAddress(): string {
 }
 
 /**
- * A report about content of the app's, without its markup. By default a
- * notice (DSA Art. 16), which anyone may send and a host must accept: the
- * content's exact address (filled in from the page), the reason, why it is
- * illegal or breaks the terms, the reporter's name and address (both may
- * be left out for child sexual abuse material), a signature for an
- * intimate image, and the statement that it is made in good faith. It is
- * sent through `sendNotice` with the bot check; the reporter gets a receipt
- * by email, and the decision once a person on your team made it.
+ * A report about content of the app's, without its markup. By default it is
+ * a notice (DSA Art. 16), which anyone may send and a host must accept. It
+ * has the content's exact address (filled in from the page), the reason, and
+ * why the content is illegal or breaks the terms.
+ *
+ * The reporter gives a name and address (both may be left out for child
+ * sexual abuse material), and states that the notice is made in good faith.
+ * A notice about an intimate image also takes their signature.
+ *
+ * It is sent through `sendNotice` with the bot check. The reporter gets a
+ * receipt by email, and the decision once a person on your team made it.
+ *
  * `mode: 'quick'` is a signed-in person's one-click report instead, through
- * `reportContent`: a reason and optional details, into the Reports tab,
- * with no receipt. Both keep a honeypot, and the `report` limit of 10 an
- * hour per person or address. Needs
- * `defineBackend({ admin: { reports } })` in `backend/backend.ts`.
+ * `reportContent`: a reason and optional details, into the Reports tab, with
+ * no receipt. Both keep a honeypot, and the `report` limit of 10 an hour per
+ * person or address. Needs `defineBackend({ admin: { reports } })` in
+ * `backend/backend.ts`.
  *
  * @example
  * ```vue

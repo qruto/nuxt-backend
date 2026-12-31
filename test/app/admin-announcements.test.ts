@@ -280,7 +280,7 @@ describe('the Announcements tab', () => {
     } })
     await item(wrapper, 'a1').find('[data-admin="announcement-send"]').trigger('click')
     await flushPromises()
-    expect(asked).toEqual(['Send this email now to everyone in its audience who opted in? It goes out once and cannot be called back.'])
+    expect(asked).toEqual(['Send this email now to everyone in its audience who opted in? It goes out once and can\'t be called back.'])
     expect(backend.callsTo('backend:sendAnnouncement')).toEqual([])
 
     // With a time typed, the question says it.

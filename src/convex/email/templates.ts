@@ -29,8 +29,9 @@ import { welcome } from './emails/welcome.js'
 import { withdrawalReceipt } from './emails/withdrawal-receipt.js'
 import { withdrawalReceived } from './emails/withdrawal-received.js'
 import { purchaseConfirmation } from './emails/purchase-confirmation.js'
-import { TRANSLATED_LOCALES } from '../labels/format.js'
-import { type AppLabels, findLabel, formatLabel, LABELS, type LabelParams, type LabelTree, type Translate } from '../labels/index.js'
+import { TRANSLATED_LOCALES, findLabel, formatLabel } from '../labels/format.js'
+import type { AppLabels, LabelParams, LabelTree, Translate } from '../labels/index.js'
+import { BACKEND_LABELS } from '../labels/backend.js'
 import { LABEL_TRANSLATIONS } from '../labels/translations.js'
 import type { ReportReason } from '../ai/reports/rules.js'
 import { baseLanguage, matchLocale, normalizeLocale, textDirection } from '../core/locale.js'
@@ -998,7 +999,7 @@ export function emailTranslate(messages: EmailMessages | undefined, locale: stri
   const fallback = defaultLocale && defaultLocale !== locale && defaultLocale !== 'en' ? tree(defaultLocale) : undefined
   const ownSources = [own, fallback, english].filter(source => source !== undefined)
   const message = (key: string): string | undefined => {
-    const packaged = findLabel(LABELS, key)
+    const packaged = findLabel(BACKEND_LABELS, key)
     // App config's labels first, as on the app's pages.
     const labelKey = packaged !== undefined ? key : key.startsWith('backend.') ? key.slice('backend.'.length) : undefined
     const set = appLabels && labelKey !== undefined ? findLabel(appLabels, labelKey) : undefined

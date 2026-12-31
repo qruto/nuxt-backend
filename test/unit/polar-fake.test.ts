@@ -315,7 +315,8 @@ describe('the fake provider through the Polar adapter', () => {
     const secret = newWebhookSecret()
     fake.ensureEndpoint(ENDPOINT, secret)
     const synced = await sync()
-    expect(synced.webhook).toMatchObject({ created: false, secret })
+    // Its secret is the deployment's own: Polar shows none.
+    expect(synced.webhook).toMatchObject({ created: false, secret: undefined })
     await subscribe(synced.ids.products.pro!, 'user_1')
     await fake.idle()
     const types = deliveries.map((delivery) => {

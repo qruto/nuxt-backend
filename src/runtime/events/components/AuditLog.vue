@@ -8,17 +8,18 @@ import PagedList from '../../core/components/PagedList.vue'
 import { type AuditLogSlotContext, type AuditLogSlots, describeAuditEvent, provideAuditLogContext } from './audit-log'
 
 /**
- * The activity trail as a list, a page at a time: the signed-in account's
- * own (`scope="mine"`, the default), the active workspace's for its owners
- * and admins (`scope="workspace"`), or every event for administrators
- * (`scope="all"`). Each event (`AuditLogEvent`) is one sentence from the
- * `audit` labels, who acted first, then what the sentence leaves out.
+ * The activity trail as a list, one page at a time. It shows the signed-in
+ * account's own activity (`scope="mine"`, the default), the active
+ * workspace's for its owners and admins (`scope="workspace"`), or every
+ * event for administrators (`scope="all"`). Each event (`AuditLogEvent`) is
+ * one sentence from the `audit` labels, who acted first, then what the
+ * sentence leaves out. It renders nothing for a caller who may not read the
+ * scope, so a page can mount it for everyone. To write your own markup, use
+ * `useAuditLog`.
  *
- * `data-audit` attributes for styling, a slot for every region (each
- * receives {@link AuditLogSlotContext}), and its copy from the `audit`
- * labels. Renders its empty state, never an error, when the visitor is
- * signed out, and nothing at all for a caller who may not read the scope,
- * so a page can mount it for everyone.
+ * A signed-out visitor sees its empty state, never an error. Style it by its
+ * `data-audit` attributes, or replace a region through its slot, which
+ * receives `AuditLogSlotContext`.
  *
  * @example
  * ```vue

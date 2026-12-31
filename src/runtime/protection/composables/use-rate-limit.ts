@@ -36,8 +36,8 @@ export interface UseRateLimitReturn {
 
 /**
  * How much of a rate limit the signed-in person has left, live, before they
- * run into it: a button that waits the limit out and counts the seconds,
- * instead of a call that comes back `rate_limited`.
+ * run into it. With it a button can wait the limit out and count the
+ * seconds, instead of making a call that comes back `rate_limited`.
  *
  * `name` is the limit's name in `limits` of `defineBackend`, or one of the
  * package's own, such as `write`, `upload` and `ai`. It reads limits counted

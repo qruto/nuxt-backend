@@ -101,11 +101,11 @@ export interface UseGiftListReturn {
 }
 
 /**
- * The gift lists without their markup: what a person received and sent,
- * with names, dates and states in their language, and every action over
- * `useGifts()`, a cancel behind a recent sign-in. Actions never reject:
- * their outcome is `announcement`, their refusal `error`, both in words.
- * `<GiftList>`, on the `/gifts` page, is this with the package's markup.
+ * `<GiftList>` without its markup: the gifts a person received and sent, and
+ * every action on them. Names, dates and states are in the person's
+ * language. The actions run over `useGifts()`, and a cancel asks for a
+ * recent sign-in. They never reject: their outcome is `announcement`, their
+ * refusal `error`, both in words. The packaged `/gifts` page shows the list.
  *
  * @example
  * ```vue

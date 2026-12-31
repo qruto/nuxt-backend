@@ -206,7 +206,7 @@ export async function syncAdapterCatalog(
   keepSoldIds(ids, options.previous, sold)
   // On the products' ids, so after them.
   if (discounts) await syncDiscounts(dated, { provider: { discounts }, ids, currency, dryRun: options.dryRun, adopt: options.adopt, previous: options.previous?.discounts, log })
-  const webhook = options.webhookUrl ? await syncWebhookEndpoint(client, options.provider, { url: options.webhookUrl, dryRun: options.dryRun, blocked: options.webhookBlocked }, log) : undefined
+  const webhook = options.webhookUrl ? await syncWebhookEndpoint(client, options.provider, { url: options.webhookUrl, dryRun: options.dryRun, blocked: options.webhookBlocked, takesSecret: options.webhookTakesSecret }, log) : undefined
   return { log, ids, ...(webhook ? { webhook } : {}) }
 }
 
