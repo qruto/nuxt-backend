@@ -22,7 +22,7 @@ import { handWritten, prose } from './shared'
 const README = read('README.md')
 const STABILITY = read('STABILITY.md')
 const CONTRIBUTING = read('CONTRIBUTING.md')
-const manifest = JSON.parse(read('package.json')) as { engines: { node: string }, peerDependencies: Record<string, string> }
+const manifest = JSON.parse(read('package.json')) as { description: string, engines: { node: string }, peerDependencies: Record<string, string> }
 
 /** Why a docs route with an optional `#anchor` lands nowhere: the page or the heading it misses; `undefined` when it lands. */
 function pageMisses(target: string): string | undefined {
@@ -102,6 +102,10 @@ describe('stability', () => {
   it('offers the registry the Nuxt range the module declares', () => {
     const nuxtRange = read('src/module.ts').match(/compatibility: \{ nuxt: '([^']+)' \}/)?.[1]
     expect(read('.github/registry/backend.yml')).toContain(`nuxt: '${nuxtRange}'`)
+  })
+
+  it('offers the registry the description npm shows, which its weekly sync copies', () => {
+    expect(read('.github/registry/backend.yml')).toContain(`description: '${manifest.description}'`)
   })
 
   it('names the 0.x line, not a version that never shipped', () => {

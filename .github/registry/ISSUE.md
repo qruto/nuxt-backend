@@ -6,22 +6,32 @@ https://github.com/nuxt/modules/issues/new?template=module_request.yml
 
 ### Description
 
-`nuxt-backend` is the backend for client apps on Nuxt and Convex: one module, one Convex component,
-scaffolded into the app by `npx nuxt-backend init`.
+`nuxt-backend` gives a Nuxt app its complete backend on [Convex](https://convex.dev), from one module:
 
-What it ships, enabled out of the box: passwordless auth (email OTP + passkeys, no passwords, no
-social providers), workspaces with emailed invitations, subscriptions with feature gating, prepaid
-credits with top-ups and gifts (provider-native meters, no local ledger), transactional email with
-delivery tracking, fail-closed webhooks for both providers, metered AI actions and streaming, a
-`doctor` command that checks the
-project and the deployment, and a Nuxt DevTools tab. Every public name is brand-neutral
-(`nuxt-backend/billing`, `useCredits`, `<PricingTable>`); the providers underneath are Convex,
-Better Auth, Polar and Resend.
+- **Sign-in** by email code and passkey, with no passwords, plus workspaces, invitations and an admin console.
+- **Billing** from a catalog in code: plans, prepaid credits and gifts, with a pricing page, checkout and a
+  customer portal. Polar is the default provider; Stripe, Dodo Payments and Creem are experimental.
+- **Email and notifications** in the app's own brand and languages, with an in-app inbox and web push.
+- **Metered AI**: model calls and streams that spend credits, generation jobs and chat (experimental).
+- **Data**: live queries, search, file uploads and background jobs.
+- **Tools**: a CLI whose `doctor` checks the project and the deployment, a Nuxt DevTools tab, test helpers,
+  and skills for coding agents.
 
-Docs: https://nuxt-backend.dev. A finished app to run locally:
-https://nuxt-backend.dev/docs/start/playground. MIT, signed releases with npm
-provenance. I maintain it; the entry for `modules/` is ready to copy if a pull request is easier
-for you: https://github.com/qruto/nuxt-backend/blob/main/.github/registry/backend.yml
+It adds the pages too (`/login`, `/pricing`, `/settings`, `/admin`), which an app restyles or replaces with
+its own. It builds on [`nuxt-convex-module`](https://nuxt.com/modules/nuxt-convex-module), which is already
+listed: that one connects Nuxt to Convex, this one adds the product features on top.
+
+A new app runs on your machine with no account:
+
+```bash
+npm create nuxt@latest my-app -- -t gh:qruto/nuxt-backend/templates/starter
+cd my-app
+npx nuxt-backend dev --anonymous
+```
+
+Docs: https://nuxt-backend.dev. A finished app to run locally: https://nuxt-backend.dev/docs/start/playground.
+MIT, released with npm provenance. I maintain it. The entry for `modules/` is ready to copy, if a pull
+request is easier for you: https://github.com/qruto/nuxt-backend/blob/main/.github/registry/backend.yml
 
 ### Repository
 
@@ -33,4 +43,4 @@ https://www.npmjs.com/package/nuxt-backend
 
 ### Nuxt Compatibility
 
-Nuxt 4 (`^4.7.0`), Node >= 24.11, Convex >= 1.49.
+Nuxt 4 (`^4.7.0`), not Nuxt 5 yet. Node >= 24.11, Convex >= 1.49.

@@ -1,4 +1,4 @@
-import { readRequestBody } from '@modelcontextprotocol/sdk/server/requestBody.js'
+import { readRequestBody } from '@modelcontextprotocol/server'
 import { streamText } from 'ai'
 import { createAssistantResponse, getAssistantDefaultOptions } from 'docus/modules/assistant/runtime/server/utils/assistant'
 import { createError, defineEventHandler, getRequestHeader, getRequestHost, type H3Event, setResponseHeader, setResponseStatus, toWebRequest } from 'h3'
@@ -54,8 +54,10 @@ export default defineEventHandler(async (event) => {
   return createAssistantResponse(streamText({
     ...await getAssistantDefaultOptions(event),
     model: config.assistant.model,
-    // Gateway specific, as in Docus's handler.
-    providerOptions: { gateway: { caching: 'auto' } },
+    // Gateway specific: caching as in Docus's handler, and only providers
+    // that agreed with Vercel to keep no question or answer and to train on
+    // none, as /docs/operate/releases/site-privacy promises.
+    providerOptions: { gateway: { caching: 'auto', zeroDataRetention: true, disallowPromptTraining: true } },
     messages: conversation.turns,
   }))
 })
