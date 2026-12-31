@@ -125,6 +125,16 @@ function refuseUnlistedAdopt(wanted: readonly Wanted[], adopt: Readonly<Record<s
   throw new Error(`[nuxt-backend] billing sync: ${provider} lists no product to adopt for ${unlisted.join(', ')}, so nothing was written. It takes ${ID_SHAPE[provider].what} of the account and mode BILLING_ACCESS_TOKEN is for, on sale there. Correct the id in --adopt, or leave the key out to have a new product made.`)
 }
 
+/** Refuse a key whose product is billed in a period no catalog has, such as every 3 months: brought in line, it would charge the catalog's price in its own period. */
+function refuseOtherPeriods(wanted: readonly Wanted[], held: ReadonlyMap<string, ProviderProduct>, provider: AdapterName): void {
+  const other = wanted.flatMap(({ key }) => {
+    const product = held.get(key)
+    return product?.otherPeriod ? [`${key} is ${product.id} there, billed ${product.otherPeriod}`] : []
+  })
+  if (other.length === 0) return
+  throw new Error(`[nuxt-backend] billing sync: ${other.join('; ')} (${provider}). A plan is billed every month or every year, and a pack once, so nothing was written. Give the plan or pack another key in billing.catalog.ts, or take its key off that product.`)
+}
+
 /**
  * Whether a changed price makes a new id at the provider: Stripe's prices
  * cannot change, so the sync makes a new one. The old one stays active: the
@@ -186,6 +196,7 @@ export async function syncAdapterCatalog(
   const { products: listed } = ownFirst(await client.catalog.list(), options.previous)
   refuseUnlistedAdopt([...products, ...gifts.map(gift => gift.wanted)], options.adopt, listed, options.provider)
   const held = heldByKey(listed, options.adopt)
+  refuseOtherPeriods([...products, ...gifts.map(gift => gift.wanted)], held, options.provider)
   /** What each key's product at the provider was before this run. */
   const sellable = sellableKeys(catalog)
   const sold = Object.fromEntries([...held].filter(([key]) => sellable.has(key)).map(([key, { id }]) => [id, key]))

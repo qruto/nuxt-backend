@@ -337,6 +337,18 @@ describe('syncAdapterCatalog', () => {
     expect(writes).toEqual([])
   })
 
+  it('leaves a product billed in another period alone, and refuses one that stands for a catalog key', async () => {
+    const quarterly: ProviderProduct = { id: 'prod_quarter', key: null, name: 'Support', archived: false, interval: null, otherPeriod: 'every three months', prices: [{ currency: 'usd', amount: 9000 }], trialDays: null }
+    const beside = fakeProvider([quarterly])
+    expect((await syncAdapterCatalog(CATALOG, options('creem'), beside.client)).log.every(entry => entry.action === 'created')).toBe(true)
+    // By the catalog's key, or adopted: it would charge the monthly price every three months.
+    for (const [held, adopt] of [[{ ...quarterly, key: 'pro' }, {}], [quarterly, { pro: 'prod_quarter' }]] as const) {
+      const { client, writes } = fakeProvider([held])
+      await expect(syncAdapterCatalog(CATALOG, options('creem', { adopt }), client)).rejects.toThrow('pro is prod_quarter there, billed every three months (creem)')
+      expect(writes).toEqual([])
+    }
+  })
+
   it('refuses a plan and a pack of one key: a checkout of the plan would sell the pack', async () => {
     const { client, writes } = fakeProvider()
     await expect(syncAdapterCatalog({ ...CATALOG, packs: { pro: CATALOG.packs!.credits100! } }, options('dodo'), client)).rejects.toThrow('plans.pro and packs.pro share a key')

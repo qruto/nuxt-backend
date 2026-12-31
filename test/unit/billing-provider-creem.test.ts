@@ -934,10 +934,16 @@ describe('creem, on the wire', () => {
       { id: STUDIO, key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null },
     ])
     expect(sent.map(request => request.url.pathname + request.url.search)).toEqual(['/v1/products/search?page_number=1&page_size=100', '/v1/products/search?page_number=2&page_size=100'])
-    // A trial is the product's own, as is the key a catalog gave it; one billed every three months has no word here.
+    // A trial is the product's own, as is the key a catalog gave it.
     const trial = wire(() => ({ items: [{ ...products[3], trial_period_days: 7, status: 'archived', metadata: { key: 'studio' } }] }))
     expect(await trial.adapter.catalog.list()).toMatchObject([{ key: 'studio', trialDays: 7, archived: true }])
-    await expect(wire(() => ({ items: [{ ...products[3], billing_period: 'every-three-months' }] })).adapter.catalog.list()).rejects.toMatchObject({ code: 'unreadable_answer', objectId: STUDIO })
+    // One billed in a period no catalog has is listed beside the others and says so: it is the seller's own, and no reason to read none.
+    const others = ['every-day', 'every-three-months', 'every-six-months', 'custom'].map(billing_period => ({ ...products[3], billing_period }))
+    expect(await wire(() => ({ items: [...others, products[3]] })).adapter.catalog.list()).toMatchObject([
+      { interval: null, otherPeriod: 'every day' }, { interval: null, otherPeriod: 'every three months' }, { interval: null, otherPeriod: 'every six months' }, { interval: null, otherPeriod: 'in a custom period' }, { interval: 'month' },
+    ])
+    // A recurring product that names no period is an answer nobody can read.
+    await expect(wire(() => ({ items: [{ ...products[3], billing_period: undefined }] })).adapter.catalog.list()).rejects.toMatchObject({ code: 'unreadable_answer', objectId: STUDIO })
     // A next page that is not past the one read would loop: the listing fails as an answer it cannot read, after one request.
     for (const next of [1, 0]) {
       const looping = wire(() => ({ items: products.slice(0, 1), pagination: { next_page: next } }))

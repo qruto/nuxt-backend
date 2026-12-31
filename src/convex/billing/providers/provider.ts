@@ -172,8 +172,10 @@ export interface ProviderProduct {
   managed?: boolean
   name: string
   archived: boolean
-  /** `null` for a one-time product. */
+  /** `null` for a one-time product, and for one billed in an `otherPeriod`. */
   interval: 'month' | 'year' | null
+  /** How often it is billed, in words, where that is no month or year (every day, every 3 months): nothing of a catalog is, so the sync refuses a key that names such a product. Stripe, Dodo, Creem. */
+  otherPeriod?: string
   /** One price per currency, in the minor unit, with its tax treatment where the adapter reads one: Stripe. */
   prices: Array<{ currency: string, amount: number, taxBehavior?: 'inclusive' | 'exclusive' }>
   trialDays: number | null

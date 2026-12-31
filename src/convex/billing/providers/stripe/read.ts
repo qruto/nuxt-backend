@@ -1,4 +1,4 @@
-import { cancelReasonOf, checkoutKeyOf, ENTITY_METADATA_KEY, idOf, millis, num, startOf, str, stringMetadata, trialEndOf } from '../http.js'
+import { billedEvery, cancelReasonOf, checkoutKeyOf, ENTITY_METADATA_KEY, idOf, millis, num, startOf, str, stringMetadata, trialEndOf } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
@@ -363,7 +363,7 @@ export function stripeProductOf(value: unknown): ProviderProduct | null {
     key: str(price.lookup_key),
     name,
     archived: price.active !== true || product?.active === false,
-    interval: recurring?.interval === 'month' || recurring?.interval === 'year' ? recurring.interval : null,
+    ...billedEvery(str(recurring?.interval), num(recurring?.interval_count)),
     prices: pricesOf(price),
     trialDays: num(recurring?.trial_period_days),
     ...(product && 'tax_code' in product ? { taxCode: idOf(product.tax_code) } : {}),

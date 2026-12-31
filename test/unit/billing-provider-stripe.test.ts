@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { keepsPlan } from '../../src/convex/billing/pipeline/apply'
 import { createStripeProvider, STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe/index'
+import { billedEvery } from '../../src/convex/billing/providers/http'
 import { everyPage } from '../../src/convex/billing/providers/listing'
 import { heldPriceChange, stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from '../../src/convex/billing/providers/stripe/forms'
 import { stripeDisputeOf, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from '../../src/convex/billing/providers/stripe/read'
@@ -1083,6 +1084,14 @@ describe('stripe, the tax code Managed Payments asks of each product', () => {
     await expect(adapter.catalog.upsert(pack)).rejects.toThrow(/no default tax code.*dashboard\.stripe\.com\/settings\/tax/)
     expect(routes()).not.toContain('POST products')
   })
+})
+
+it('says of a price billed in another period how often it is, as Stripe and Dodo count it', () => {
+  const read = (recurring: Json | null) => stripeProductOf({ id: 'price_1', currency: 'usd', unit_amount: 900, active: true, recurring, product: { name: 'Support' } })
+  expect(read({ interval: 'month', interval_count: 3 })).toMatchObject({ interval: null, otherPeriod: 'every 3 months' })
+  expect(read({ interval: 'week', interval_count: 1 })).toMatchObject({ interval: null, otherPeriod: 'every week' })
+  for (const [recurring, interval] of [[{ interval: 'year', interval_count: 1 }, 'year'], [null, null]] as const) expect([read(recurring)?.interval, read(recurring)?.otherPeriod]).toEqual([interval, undefined])
+  expect(billedEvery('Day', 1)).toEqual({ interval: null, otherPeriod: 'every day' })
 })
 
 describe('stripe, adopting a price sold before (review of A3b1)', () => {

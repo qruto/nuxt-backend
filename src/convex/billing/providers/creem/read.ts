@@ -273,16 +273,17 @@ function reversalOf(value: Raw, kind: Refund['kind']): Refund | null {
 
 const INTERVALS: Readonly<Record<string, 'month' | 'year'>> = { 'every-month': 'month', 'every-year': 'year' }
 
-/** A product, as far as `billing check` compares it with the catalog: one price, in one currency. One billed every three or six months has no word here and is not read. */
+/** A product, as far as `billing check` compares it with the catalog: one price, in one currency. One billed every day, every three months or in a period of the seller's own (`custom`) says so in `otherPeriod`. */
 export function creemProduct(value: unknown): ProviderProduct | null {
   const data = raw(value)
   const id = str(data?.id)
   const name = str(data?.name)
   const amount = num(data?.price)
   const currency = str(data?.currency)
-  const interval = data?.billing_type === 'recurring' ? wordOf(INTERVALS, data.billing_period) : null
-  if (!data || !id || !name || amount === null || !currency || interval === undefined) return null
-  return { id, key: str(stringMetadata(data.metadata).key), name, archived: data.status !== 'active', interval, prices: [{ currency: currency.toLowerCase(), amount }], trialDays: num(data.trial_period_days) }
+  const period = data?.billing_type === 'recurring' ? str(data.billing_period) : undefined
+  if (!data || !id || !name || amount === null || !currency || period === null) return null
+  const interval = wordOf(INTERVALS, period) ?? null
+  return { id, key: str(stringMetadata(data.metadata).key), name, archived: data.status !== 'active', interval, ...(period && !interval ? { otherPeriod: period === 'custom' ? 'in a custom period' : period.replaceAll('-', ' ') } : {}), prices: [{ currency: currency.toLowerCase(), amount }], trialDays: num(data.trial_period_days) }
 }
 
 /** A billing event before it is named: each member of the union without the provider's name for it. */
